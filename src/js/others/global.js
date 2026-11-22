@@ -57,27 +57,29 @@ export function setupTabNavigation({ menus, onEnter = {}, onChange, navBarId = "
     return { changeTo };
 }
 export function mover(objeto) {
-    let draggedElement = null;
     let shiftX, shiftY;
     let isDragging = false;
     let animationFrameId = null;
     const MOVE_THRESHOLD = 5;
-    // Valores de destino para a animação
     let targetX = 0;
     let targetY = 0;
+    const style = getComputedStyle(objeto);
+    const matrix = new DOMMatrix(style.transform);
+    let translateX = matrix.m41;
+    let translateY = matrix.m42;
     const updatePosition = () => {
-        if (!draggedElement)
+        if (!isDragging) {
+            animationFrameId = null;
             return;
-        // Aplica a posição apenas no momento em que a tela vai atualizar
-        draggedElement.style.left = `${targetX}px`;
-        draggedElement.style.top = `${targetY}px`;
+        }
+        objeto.style.transform =
+            `translate(${targetX}px, ${targetY}px)`;
         animationFrameId = requestAnimationFrame(updatePosition);
     };
     objeto.addEventListener('mousedown', (e) => {
-        if (!e)
+        if (e.button !== 0)
             return;
-        draggedElement = objeto;
-        const rect = draggedElement.getBoundingClientRect();
+        const rect = objeto.getBoundingClientRect();
         shiftX = e.clientX - rect.left;
         shiftY = e.clientY - rect.top;
         const startX = e.clientX;
@@ -88,23 +90,23 @@ export function mover(objeto) {
                 (Math.abs(e.clientX - startX) > MOVE_THRESHOLD ||
                     Math.abs(e.clientY - startY) > MOVE_THRESHOLD)) {
                 isDragging = true;
-                // Inicia o ciclo de animação
                 animationFrameId = requestAnimationFrame(updatePosition);
             }
             if (isDragging) {
-                // Em vez de mover o DOM aqui, apenas guardamos as coordenadas
-                targetX = e.pageX - shiftX - window.scrollX;
-                targetY = e.pageY - shiftY - window.scrollY;
+                targetX = translateX + e.clientX - startX;
+                targetY = translateY + e.clientY - startY;
             }
         };
         const onMouseUp = () => {
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
+            isDragging = false;
             if (animationFrameId !== null) {
-                // Para o ciclo de animação
                 cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
             }
-            draggedElement = null;
+            translateX = targetX;
+            translateY = targetY;
         };
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', onMouseUp);

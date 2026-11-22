@@ -724,6 +724,7 @@ async function cadastrarConta() {
         return;
     }
     mostrarUsuario();
+    location.reload();
 }
 async function loginConta() {
     try {
@@ -739,6 +740,7 @@ async function loginConta() {
             return;
         }
         mostrarUsuario();
+        location.reload();
     }
     catch (error) {
         console.error("Erro ao fazer login:", error);
@@ -752,6 +754,7 @@ async function logoutConta() {
             return;
         }
         irParaTelaConta("usuario-nao-logado");
+        location.reload();
     }
     catch (error) {
         console.error("Erro ao fazer logout:", error);

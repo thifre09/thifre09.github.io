@@ -93,53 +93,60 @@ export function setupTabNavigation<T extends string>({
     return { changeTo };
 }
 
+
 export function mover(objeto: HTMLElement) {
-    let draggedElement: HTMLElement | null = null;
     let shiftX: number, shiftY: number;
     let isDragging = false;
     let animationFrameId: number | null = null;
+
     const MOVE_THRESHOLD = 5;
 
-    // Valores de destino para a animação
     let targetX = 0;
     let targetY = 0;
 
-    const updatePosition = () => {
-        if (!draggedElement) return;
+    const style = getComputedStyle(objeto);
+    const matrix = new DOMMatrix(style.transform);
 
-        // Aplica a posição apenas no momento em que a tela vai atualizar
-        draggedElement.style.left = `${targetX}px`;
-        draggedElement.style.top = `${targetY}px`;
+    let translateX = matrix.m41;
+    let translateY = matrix.m42;
+
+    const updatePosition = () => {
+        if (!isDragging) {
+            animationFrameId = null;
+            return;
+        }
+
+        objeto.style.transform =
+            `translate(${targetX}px, ${targetY}px)`;
 
         animationFrameId = requestAnimationFrame(updatePosition);
     };
 
     objeto.addEventListener('mousedown', (e: MouseEvent) => {
-        if (!e) return;
+        if (e.button !== 0) return;
 
-        draggedElement = objeto;
-        const rect = draggedElement.getBoundingClientRect();
+        const rect = objeto.getBoundingClientRect();
 
         shiftX = e.clientX - rect.left;
         shiftY = e.clientY - rect.top;
 
         const startX = e.clientX;
         const startY = e.clientY;
+
         isDragging = false;
 
         const onMouseMove = (e: MouseEvent) => {
             if (!isDragging &&
                 (Math.abs(e.clientX - startX) > MOVE_THRESHOLD ||
                     Math.abs(e.clientY - startY) > MOVE_THRESHOLD)) {
+
                 isDragging = true;
-                // Inicia o ciclo de animação
                 animationFrameId = requestAnimationFrame(updatePosition);
             }
 
             if (isDragging) {
-                // Em vez de mover o DOM aqui, apenas guardamos as coordenadas
-                targetX = e.pageX - shiftX - window.scrollX;
-                targetY = e.pageY - shiftY - window.scrollY;
+                targetX = translateX + e.clientX - startX;
+                targetY = translateY + e.clientY - startY;
             }
         };
 
@@ -147,17 +154,22 @@ export function mover(objeto: HTMLElement) {
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
 
+            isDragging = false;
+
             if (animationFrameId !== null) {
-                // Para o ciclo de animação
                 cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
             }
-            draggedElement = null;
+
+            translateX = targetX;
+            translateY = targetY;
         };
 
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', onMouseUp);
     });
 }
+
 
 export interface SaveOption {
     /** Executada ao confirmar com a ação "salvar". */

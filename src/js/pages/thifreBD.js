@@ -2,7 +2,7 @@
 import dagre from "https://cdn.jsdelivr.net/npm/@dagrejs/dagre/+esm";
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
-import { setupTabNavigation, setupSaveLoadUI } from "../others/global.js";
+import { setupTabNavigation, setupSaveLoadUI, mover } from "../others/global.js";
 setupTabNavigation({
     menus: ["dashboard", "terminal", "logical", "save", "help"],
     initial: "dashboard",
@@ -425,10 +425,8 @@ var DB;
                 abrirFechar(false, "configurar-database");
             });
             databaseGroup.c.push(this);
-            this.schemas = {
-                "public": new Schema("public", this)
-            };
-            currentSchema = "public";
+            this.schemas = {};
+            currentSchema = null;
             currentTable = null;
         }
         /**
@@ -569,8 +567,18 @@ var DB;
         }
         static toSQL(database) {
             let sql = `CREATE DATABASE ${database.name};\n\n`;
+            let referencingColumnsInDatabase = [];
             for (const schema of Object.values(database.schemas)) {
-                sql += Schema.toSQL(schema) + "\n\n";
+                const { sql: schemaSQL, referencingColumns } = Schema.toSQL(schema);
+                sql += schemaSQL;
+                if (referencingColumns.length > 0) {
+                    referencingColumnsInDatabase.push(...referencingColumns);
+                }
+            }
+            if (referencingColumnsInDatabase.length > 0) {
+                for (const column of referencingColumnsInDatabase) {
+                    sql += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+                }
             }
             return sql;
         }
@@ -646,10 +654,15 @@ var DB;
         }
         static toSQL(schema) {
             let sql = `CREATE SCHEMA ${schema.name};\n\n`;
+            let referencingColumns = [];
             for (const table of Object.values(schema.tables)) {
-                sql += Table.toSQL(table) + "\n\n";
+                const { sql: tableSQL, referencingColumns: tableReferencingColumns } = Table.toSQL(table);
+                sql += tableSQL;
+                if (tableReferencingColumns.length > 0) {
+                    referencingColumns.push(...tableReferencingColumns);
+                }
             }
-            return sql;
+            return { sql, referencingColumns };
         }
     }
     DB.Schema = Schema;
@@ -771,14 +784,20 @@ var DB;
         }
         static toSQL(table) {
             let sql = `CREATE TABLE ${table.parent.name}.${table.name} (\n`;
+            let referencingColumns = [];
             for (const [name, column] of Object.entries(table.columns)) {
-                sql += `  ${Column.toSQL(column)},\n`;
+                const { sql: columnSQL, referencingColumn } = Column.toSQL(column);
+                sql += `  ${columnSQL},\n`;
+                if (referencingColumn !== null) {
+                    referencingColumns.push(referencingColumn);
+                }
             }
-            sql = sql.slice(0, -2) + "\n);";
+            sql = sql.slice(0, -2) + "\n);\n\n";
             for (const row of table.rows) {
-                sql += "\n" + Row.toSQL(row);
+                sql += Row.toSQL(row);
             }
-            return sql;
+            sql += sql.includes("INSERT") ? "\n" : "";
+            return { sql, referencingColumns };
         }
         get children() {
             return [
@@ -893,13 +912,16 @@ var DB;
         static toSQL(column) {
             let sql = `${column.name} ${column.type.name}${compareTypes(column.type, types.VARCHAR(0)) ? `(${column.type.getMaxLength()})` : ""}${compareTypes(column.type, types.ENUM([])) ? `(${column.type.getAllowedValues().map(v => `"${v}"`).join(", ")})` : ""}`;
             sql += column.isPrimaryKey ? " PRIMARY KEY" : "";
-            sql += column.isForeignKey && column.reference ? ` REFERENCES ${column.reference.schema}.${column.reference.table}(${column.reference.column})` : "";
             sql += column.isNotNull ? " NOT NULL" : "";
             sql += column.isUnique ? " UNIQUE" : "";
             sql += column.isAutoIncrement ? " AUTO_INCREMENT" : "";
             sql += column.hasDefault ? ` DEFAULT ${column.defaultValue}` : "";
             sql += column.isCurrentTimestamp ? " CURRENT_TIMESTAMP" : "";
-            return sql;
+            let referencingColumn = null;
+            if (column.isForeignKey && column.reference) {
+                referencingColumn = column;
+            }
+            return { sql, referencingColumn };
         }
         get icon() {
             if (this.isPrimaryKey) {
@@ -1003,8 +1025,30 @@ var DB;
         static toSQL(row) {
             const table = row.parent;
             const columns = Object.keys(row.values);
-            const values = Object.values(row.values);
-            return `INSERT INTO ${table.parent.name}.${table.name} (${columns.join(", ")}) VALUES (${values.join(", ")});`;
+            const values = Object.values(row.values).map((value, index) => {
+                let parsedValue = table.columns[columns[index]].type.parse(value);
+                if (compareTypes(table.columns[columns[index]].type, types.DATE)) {
+                    parsedValue = SQLDate.toString(parsedValue);
+                }
+                if (compareTypes(table.columns[columns[index]].type, types.TIME)) {
+                    parsedValue = SQLTime.toString(parsedValue);
+                    console.log("TIME", parsedValue);
+                }
+                if (compareTypes(table.columns[columns[index]].type, types.ENUM([]))
+                    || compareTypes(table.columns[columns[index]].type, types.VARCHAR(0))
+                    || compareTypes(table.columns[columns[index]].type, types.TEXT)
+                    || compareTypes(table.columns[columns[index]].type, types.DATE)
+                    || compareTypes(table.columns[columns[index]].type, types.TIME)) {
+                    if (!valueExists(parsedValue)) {
+                        parsedValue = "NULL";
+                    }
+                    else {
+                        parsedValue = `"${parsedValue}"`;
+                    }
+                }
+                return parsedValue;
+            });
+            return `INSERT INTO ${table.parent.name}.${table.name} (${columns.join(", ")}) VALUES (${values.join(", ")});\n`;
         }
         get icon() {
             return `
@@ -1727,6 +1771,9 @@ var DataTypes;
         }
         /** Converte um valor para texto. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
     }
@@ -1754,7 +1801,8 @@ var DataTypes;
         }
         /** Converte um valor para número de ponto flutuante. */
         parse(value) {
-            return parseFloat(value);
+            const parsed = parseFloat(value);
+            return isNaN(parsed) ? null : parsed;
         }
     }
     DataTypes.FloatType = FloatType;
@@ -1839,6 +1887,9 @@ var DataTypes;
         }
         /** Converte um valor para texto do enum. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
         /** Retorna os valores permitidos pelo enum. */
@@ -1869,6 +1920,9 @@ var DataTypes;
         }
         /** Converte um valor para texto. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
         /** Retorna o tamanho máximo configurado. */
@@ -2319,17 +2373,6 @@ function alterColumnsInterface() {
                 return;
             }
         }
-        if (newColumn.reference) {
-            const refTable = getCurrentSchema().tables[newColumn.reference.table];
-            const refIndex = refTable.indexes[newColumn.reference.column];
-            for (const row of table.rows) {
-                const value = row.values[oldColumnName];
-                if (value !== null && value !== undefined && !refIndex.has(value)) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores nessa coluna que não correspondem a nenhuma entrada na tabela referenciada.</p>");
-                    return;
-                }
-            }
-        }
         if (compareTypes(newColumn.type, types.VARCHAR(0))) {
             for (const row of table.rows) {
                 const value = row.values[oldColumnName];
@@ -2446,10 +2489,75 @@ function changeTabelaSelecionadaTabela() {
         divLinha.appendChild(divColuna);
     });
     const headerActions = document.createElement("div");
-    headerActions.innerHTML = "<p>Ações</p>";
+    headerActions.innerHTML = `
+    <p>Ações</p>
+    <p>
+        <button id="open-window-button">
+            <svg viewBox="0 0 24 24" height="24px" width="24px" fill="currentcolor">
+                <path d="M5,21q-0.83,0-1.41-0.59T3,19V5Q3,4.17 3.59,3.59T5,3h7V5H5V19H19V12h2v7q0,0.82-0.59,1.41T19,21H5Zm4.7-5.3L8.3,14.3L17.6,5H14V3h7v7H19V6.4L9.7,15.7Z"/>
+            </svg>
+        </button>
+    </p>
+    `;
     divLinha.appendChild(headerActions);
     document.getElementById("tabela-selecionada-tabela").innerHTML = "";
     document.getElementById("tabela-selecionada-tabela").appendChild(divLinha);
+    document.getElementById("open-window-button").onclick = function () {
+        const dashboard = document.getElementById("dashboard");
+        const tabela = document.createElement("div");
+        tabela.classList.add("tabela-selecionada-tabela", "window");
+        const titleBar = document.createElement("caption");
+        titleBar.classList.add("window-title-bar");
+        const tableName = document.createElement("h3");
+        tableName.textContent = table.name;
+        const closeButton = document.createElement("button");
+        closeButton.classList.add("close-window-button");
+        closeButton.type = "button";
+        closeButton.innerHTML = `
+        <svg viewBox="0 0 24 24" height="24px" width="24px" fill="currentcolor">
+            <path d="M6.4,19L5,17.6L10.6,12L5,6.4L6.4,5L12,10.6L17.6,5L19,6.4L13.4,12L19,17.6L17.6,19L12,13.4L6.4,19Z"/>
+        </svg>`;
+        closeButton.setAttribute("aria-label", "Fechar tabela");
+        closeButton.addEventListener("mousedown", (event) => event.stopPropagation());
+        closeButton.onclick = () => tabela.remove();
+        titleBar.appendChild(tableName);
+        titleBar.appendChild(closeButton);
+        tabela.appendChild(titleBar);
+        const header = document.createElement("div");
+        header.classList.add("linha-tabela");
+        for (const column of Object.values(table.columns)) {
+            const headerColumn = document.createElement("div");
+            const name = document.createElement("p");
+            name.textContent = column.name;
+            const details = document.createElement("p");
+            details.textContent = `${column.type.name.toUpperCase()}${column.isPrimaryKey ? " • PK" : ""}${column.isForeignKey ? " • FK → " + column.reference?.table + ", " + column.reference?.column : ""}${column.isNotNull ? " • NOT NULL" : ""}${column.isUnique ? " • UNIQUE" : ""}${column.isAutoIncrement ? " • AUTO INCREMENT" : ""}${column.isCurrentTimestamp ? " • CURRENT_TIMESTAMP" : ""}`;
+            headerColumn.appendChild(name);
+            headerColumn.appendChild(details);
+            header.appendChild(headerColumn);
+        }
+        tabela.appendChild(header);
+        for (const row of table.rows) {
+            const rowElement = document.createElement("div");
+            rowElement.classList.add("linha-tabela");
+            for (const column of Object.values(table.columns)) {
+                const cell = document.createElement("div");
+                let displayValue = row.values[column.name];
+                if (compareTypes(column.type, types.DATE) && valueExists(displayValue)) {
+                    displayValue = SQLDate.toString(displayValue);
+                }
+                else if (compareTypes(column.type, types.TIME) && valueExists(displayValue)) {
+                    displayValue = SQLTime.toString(displayValue);
+                }
+                const value = document.createElement("p");
+                value.textContent = displayValue == null ? "null" : String(displayValue);
+                cell.appendChild(value);
+                rowElement.appendChild(cell);
+            }
+            tabela.appendChild(rowElement);
+        }
+        dashboard.appendChild(tabela);
+        mover(tabela);
+    };
     table.rows.forEach((row, index) => {
         const divLinha = document.createElement("div");
         divLinha.classList.add("linha-tabela");
@@ -3800,11 +3908,17 @@ function updateForeignKeyReferenceTableOptions(parentDiv) {
  * @param parentDiv - Container do bloco de criação/edição da coluna.
  */
 function updateForeignKeyReferenceColumnOptions(parentDiv) {
-    const schema = getCurrentSchema();
     const columnSelect = parentDiv.querySelector(".referencia :nth-child(4) .custom-dropdown-menu");
+    const refSchemaButton = parentDiv.querySelector(".referencia :nth-child(2) .custom-dropdown-trigger");
     const refTableButton = parentDiv.querySelector(".referencia :nth-child(3) .custom-dropdown-trigger");
     const refButton = parentDiv.querySelector(".referencia :nth-child(4) .custom-dropdown-trigger");
     columnSelect.innerHTML = "";
+    const schema = getCurrentDatabase().schemas[refSchemaButton.textContent];
+    if (!schema) {
+        refButton.textContent = "Selecione uma coluna";
+        updateCustomDropdowns();
+        return;
+    }
     const referencedTable = schema.tables[refTableButton.textContent];
     if (!referencedTable) {
         refButton.textContent = "Selecione uma coluna";
@@ -4453,7 +4567,7 @@ var SQL;
                         return;
                     }
                     if (!refColumn.isUnique && !refColumn.isPrimaryKey) {
-                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não é UNIQUE`], "error");
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não é PRIMARY KEY ou UNIQUE`], "error");
                         return;
                     }
                     newColumn.reference = {
@@ -5131,7 +5245,8 @@ var SQL;
                     const colType = table.columns[columnName].type;
                     let value = row.values[columnName];
                     if (compareTypes(colType, types.TEXT) || compareTypes(colType, types.DATE)
-                        || compareTypes(colType, types.TIME) || compareTypes(colType, types.VARCHAR(0))) {
+                        || compareTypes(colType, types.TIME) || compareTypes(colType, types.VARCHAR(0))
+                        || compareTypes(colType, types.ENUM([]))) {
                         if (!(value.startsWith("'") && value.endsWith("'") || value.startsWith('"') && value.endsWith('"'))) {
                             return "Tipo deve começar e acabar com \" ou \'";
                         }
@@ -6209,9 +6324,15 @@ function transformFromJson(json) {
         databases = {};
     }
 }
-/**
- * Persiste o estado atual de `databases` no `localStorage` do navegador.
- */
+function downloadFile(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
 /** Salva o estado atual no armazenamento local do navegador. */
 function saveToLocalStorage() {
     localStorage.setItem("databases", transformToJson());
@@ -6224,13 +6345,7 @@ function loadFromLocalStorage() {
 /** Exporta o banco atual como arquivo JSON. */
 function saveToJson() {
     const json = transformToJson();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "database.json";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile("database.json", json, "application/json");
 }
 /** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
 function loadFromJson() {
@@ -6256,19 +6371,15 @@ function saveToSql() {
     for (const [name, db] of Object.entries(databases)) {
         sql += DB.Database.toSQL(db) + "\n\n";
     }
-    const blob = new Blob([sql], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "database.sql";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile("database.sql", sql.trim(), "application/sql");
 }
 /** Importa e executa comandos SQL de um arquivo selecionado. */
 function loadFromSql() {
 }
 /** Salva o estado atual no Supabase quando o usuário está autenticado. */
 async function saveToSupabase() {
+    if (!(await Auth.isUserLoggedIn()))
+        return;
     const user = await Auth.getUser();
     const { error } = await supabase.from("profiles")
         .update({
@@ -6309,6 +6420,29 @@ function showHelp(index) {
 }
 showHelp(0);
 // #endregion
+// #region Events
+document.getElementById("configurar-database-baixar").addEventListener("click", () => {
+    let sql = DB.Database.toSQL(getCurrentDatabase()).trim();
+    downloadFile(`database-${getCurrentDatabase()?.name}.sql`, sql, "application/sql");
+});
+document.getElementById("configurar-schema-baixar").addEventListener("click", () => {
+    let { sql: schemaSQL, referencingColumns: schemaReferencingColumns } = DB.Schema.toSQL(getCurrentSchema());
+    if (schemaReferencingColumns.length > 0) {
+        for (let column of schemaReferencingColumns) {
+            schemaSQL += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+        }
+    }
+    downloadFile(`schema-${getCurrentSchema()?.name}.sql`, schemaSQL, "application/sql");
+});
+document.getElementById("configurar-tabela-baixar").addEventListener("click", () => {
+    let { sql: tableSQL, referencingColumns: tableReferencingColumns } = DB.Table.toSQL(getCurrentTable());
+    if (tableReferencingColumns.length > 0) {
+        for (let column of tableReferencingColumns) {
+            tableSQL += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+        }
+    }
+    downloadFile(`table-${getCurrentTable()?.name}.sql`, tableSQL, "application/sql");
+});
 createTerminalSession();
 commandTextarea.addEventListener("input", () => {
     commandTextarea.style.height = "auto";
@@ -6405,6 +6539,12 @@ changeLeftSide();
 function teste() {
     console.log(databases);
 }
+function deleteAll() {
+    if (!confirm("Tem certeza que deseja deletar todos os bancos de dados?"))
+        return;
+    databases = {};
+    refreshUI();
+}
 //@ts-ignore
 window.thifrebd = {
     showHideTabelaSelecionadaLinhaColuna,
@@ -6427,8 +6567,10 @@ window.thifrebd = {
     changeEditRowMenu,
     DB,
     DataTypes,
-    teste
+    teste,
+    deleteAll,
 };
+// #endregion
 // To Do
 // -Aba de ajuda
 // -ver () dentro de strings no insert

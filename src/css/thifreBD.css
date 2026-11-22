@@ -236,7 +236,8 @@ input[type="number"]::-webkit-inner-spin-button {
                 justify-content: center;
                 width: 100%;
 
-                #tabela-selecionada-tabela {
+                #tabela-selecionada-tabela,
+                .tabela-selecionada-tabela {
                     display: flex;
                     flex-direction: column;
                     width: 100%;
@@ -257,6 +258,35 @@ input[type="number"]::-webkit-inner-spin-button {
                         min-width: 97%;
                         cursor: pointer;
 
+                        &:first-child {
+                            background-color: var(--gray14);
+
+                            div:last-child {
+                                flex-direction: column;
+                                align-items: center;
+
+                                button {
+                                    color: var(--gray3) !important;
+                                }
+
+                                button:hover {
+                                    background-color: var(--gray10) !important;
+                                }
+                            }
+
+                            div:not(:last-child):hover {
+                                background-color: var(--gray13);
+                            }
+                        }
+
+                        &:last-child {
+                            border-bottom: none;
+                        }
+
+                        &:not(:first-child):hover {
+                            background-color: var(--gray14);
+                        }
+
                         div {
                             flex: 0 0 200px;
                             width: fit-content;
@@ -264,46 +294,49 @@ input[type="number"]::-webkit-inner-spin-button {
                             overflow: auto;
                             padding: 0 1rem;
 
+                            &:last-child {
+                                flex: 0 0 100px;
+                                display: flex;
+                                justify-content: center;
+                                width: auto;
+                                min-width: max-content;
+                                max-width: none;
+                                margin-left: auto;
+
+                                button {
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    width: 30px;
+                                    height: 30px;
+                                    border: none;
+                                    border-radius: 5px;
+                                    margin-right: var(--p4);
+                                    background-color: transparent;
+                                    transition: var(--transition-time1);
+                                    cursor: pointer;
+
+                                    &:first-child {
+                                        color: var(--green3);
+                                    }
+
+                                    &:first-child:hover {
+                                        background-color: var(--green8);
+                                    }
+
+                                    &:last-child {
+                                        color: var(--red4)
+                                    }
+
+                                    &:last-child:hover {
+                                        background-color: var(--red8);
+                                    }
+                                }
+                            }
+
                             p:nth-child(2) {
                                 color: var(--gray10);
                                 font-size: small;
-                            }
-                        }
-
-                        div:last-child {
-                            flex: 0 0 100px;
-                            display: flex;
-                            justify-content: center;
-                            width: auto;
-                            min-width: max-content;
-                            max-width: none;
-                            margin-left: auto;
-
-                            button {
-                                width: 30px;
-                                height: 30px;
-                                border: none;
-                                border-radius: 5px;
-                                margin-right: var(--p4);
-                                background-color: transparent;
-                                transition: var(--transition-time1);
-                                cursor: pointer;
-                            }
-
-                            button:first-child {
-                                color: var(--green3);
-                            }
-
-                            button:first-child:hover {
-                                background-color: var(--green8);
-                            }
-
-                            button:last-child {
-                                color: var(--red4)
-                            }
-
-                            button:last-child:hover {
-                                background-color: var(--red8);
                             }
                         }
 
@@ -311,22 +344,6 @@ input[type="number"]::-webkit-inner-spin-button {
                             width: 20px;
                             height: 20px;
                         }
-                    }
-
-                    .linha-tabela:first-child {
-                        background-color: var(--gray14);
-
-                        div:not(:last-child):hover {
-                            background-color: var(--gray13);
-                        }
-                    }
-
-                    .linha-tabela:last-child {
-                        border-bottom: none;
-                    }
-
-                    .linha-tabela:not(:first-child):hover {
-                        background-color: var(--gray14);
                     }
                 }
 
@@ -392,6 +409,99 @@ input[type="number"]::-webkit-inner-spin-button {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    .window {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: fit-content;
+        max-width: 50%;
+        height: fit-content;
+        max-height: 50%;
+        margin: 0;
+        flex: none;
+        background-color: white;
+        border: solid 2px var(--gray10);
+        border-radius: 15px;
+        overflow: auto;
+        z-index: 1000;
+        transform: translate(-50%, -50%);
+
+        &.tabela-selecionada-tabela {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .window-title-bar {
+            position: sticky;
+            top: 0;
+            left: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            min-height: 46px;
+            padding: var(--p3);
+            box-sizing: border-box;
+            border-bottom: solid 2px var(--gray10);
+            background-color: var(--gray13);
+
+            h3 {
+                margin: 0;
+                font-size: var(--fs5);
+                padding: 0 1rem;
+            }
+
+            .close-window-button {
+                width: 30px;
+                height: 30px;
+                margin-left: var(--p2);
+                padding: 0;
+                border: none;
+                border-radius: 5px;
+                background-color: transparent;
+                color: var(--gray3);
+                font-size: 20px;
+                cursor: pointer;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                transition: var(--transition-time1);
+
+                &:hover {
+                    background-color: var(--gray10);
+                }
+            }
+        }
+
+        .linha-tabela {
+            display: flex;
+            width: fit-content;
+            min-width: 97%;
+            padding: var(--p3);
+            border-bottom: solid 2px var(--gray10);
+
+            &:nth-child(2) {
+                background-color: var(--gray14);
+            }
+
+            &:hover {
+                background-color: var(--gray14);
+            }
+
+            div {
+                flex: 0 0 200px;
+                max-height: 51px;
+                overflow: auto;
+                padding: 0 1rem;
+            }
+
+            p:nth-child(2) {
+                color: var(--gray10);
+                font-size: small;
             }
         }
     }
