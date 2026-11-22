@@ -221,12 +221,6 @@ var DB;
             this.onConfig = onConfig;
             this.parent = parent;
         }
-        get children() {
-            return [];
-        }
-        get icon() {
-            return "";
-        }
         /** Constrói o elemento HTML que representa o nó e seus descendentes. */
         buildTree() {
             if (this.children.length === 0) {
@@ -296,6 +290,12 @@ var DB;
                     ch.rebuildParent();
                 }
             }
+        }
+        get children() {
+            return [];
+        }
+        get icon() {
+            return "";
         }
     }
     DB.Node = Node;
@@ -539,21 +539,6 @@ var DB;
                 }
             }
         }
-        get children() {
-            return [
-                new NodeGroup("Schemas", Object.values(this.schemas), () => {
-                    this.clickBehavior();
-                    abrirFechar(false, "criacao-schema");
-                })
-            ];
-        }
-        get icon() {
-            return `
-            <svg viewBox="0 -960 960 960" fill="var(--blue5)">
-                <path d="M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z"/>
-            </svg>
-            `;
-        }
         /** Seleciona esta database e atualiza a interface. */
         clickBehavior() {
             currentDatabase = this.name;
@@ -581,6 +566,28 @@ var DB;
                 db.recreateForeignKeyMap();
             }
             return db;
+        }
+        static toSQL(database) {
+            let sql = `CREATE DATABASE ${database.name};\n\n`;
+            for (const schema of Object.values(database.schemas)) {
+                sql += Schema.toSQL(schema) + "\n\n";
+            }
+            return sql;
+        }
+        get children() {
+            return [
+                new NodeGroup("Schemas", Object.values(this.schemas), () => {
+                    this.clickBehavior();
+                    abrirFechar(false, "criacao-schema");
+                })
+            ];
+        }
+        get icon() {
+            return `
+            <svg viewBox="0 -960 960 960" fill="var(--blue5)">
+                <path d="M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z"/>
+            </svg>
+            `;
         }
     }
     DB.Database = Database;
@@ -636,6 +643,13 @@ var DB;
                 schema.tables[name] = Table.fromJSON(tableObj, schema);
             }
             return schema;
+        }
+        static toSQL(schema) {
+            let sql = `CREATE SCHEMA ${schema.name};\n\n`;
+            for (const table of Object.values(schema.tables)) {
+                sql += Table.toSQL(table) + "\n\n";
+            }
+            return sql;
         }
     }
     DB.Schema = Schema;
@@ -755,6 +769,17 @@ var DB;
             }
             return table;
         }
+        static toSQL(table) {
+            let sql = `CREATE TABLE ${table.parent.name}.${table.name} (\n`;
+            for (const [name, column] of Object.entries(table.columns)) {
+                sql += `  ${Column.toSQL(column)},\n`;
+            }
+            sql = sql.slice(0, -2) + "\n);";
+            for (const row of table.rows) {
+                sql += "\n" + Row.toSQL(row);
+            }
+            return sql;
+        }
         get children() {
             return [
                 new NodeGroup("Colunas", Object.values(this.columns), () => {
@@ -865,6 +890,17 @@ var DB;
             column.defaultValue = obj.defaultValue;
             return column;
         }
+        static toSQL(column) {
+            let sql = `${column.name} ${column.type.name}${compareTypes(column.type, types.VARCHAR(0)) ? `(${column.type.getMaxLength()})` : ""}${compareTypes(column.type, types.ENUM([])) ? `(${column.type.getAllowedValues().map(v => `"${v}"`).join(", ")})` : ""}`;
+            sql += column.isPrimaryKey ? " PRIMARY KEY" : "";
+            sql += column.isForeignKey && column.reference ? ` REFERENCES ${column.reference.schema}.${column.reference.table}(${column.reference.column})` : "";
+            sql += column.isNotNull ? " NOT NULL" : "";
+            sql += column.isUnique ? " UNIQUE" : "";
+            sql += column.isAutoIncrement ? " AUTO_INCREMENT" : "";
+            sql += column.hasDefault ? ` DEFAULT ${column.defaultValue}` : "";
+            sql += column.isCurrentTimestamp ? " CURRENT_TIMESTAMP" : "";
+            return sql;
+        }
         get icon() {
             if (this.isPrimaryKey) {
                 return `
@@ -946,14 +982,6 @@ var DB;
             this.values = values;
             Row.counter++;
         }
-        get icon() {
-            return `
-            <svg viewBox="0 -960 960 960" fill="var(--yellow5)">
-                <path
-                    d="M760-200v-120H200v120h560Zm0-200v-160H200v160h560Zm0-240v-120H200v120h560ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Z" />
-            </svg>
-            `;
-        }
         /**
          * Reconstrói uma linha e converte seus valores pelos tipos das colunas.
          * @param obj - Dados serializados da linha.
@@ -971,6 +999,20 @@ var DB;
             const row = new Row(parent, v);
             row.name = obj.name;
             return row;
+        }
+        static toSQL(row) {
+            const table = row.parent;
+            const columns = Object.keys(row.values);
+            const values = Object.values(row.values);
+            return `INSERT INTO ${table.parent.name}.${table.name} (${columns.join(", ")}) VALUES (${values.join(", ")});`;
+        }
+        get icon() {
+            return `
+            <svg viewBox="0 -960 960 960" fill="var(--yellow5)">
+                <path
+                    d="M760-200v-120H200v120h560Zm0-200v-160H200v160h560Zm0-240v-120H200v120h560ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Z" />
+            </svg>
+            `;
         }
     }
     DB.Row = Row;
@@ -6129,7 +6171,7 @@ const { isAutoSaveEnabled, showNotification } = setupSaveLoadUI({
     options: {
         "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
         "salvar-json": { save: saveToJson, load: loadFromJson },
-        // "salvar-sql":    { save: saveToSql,          load: loadFromSql },
+        "salvar-sql": { save: saveToSql, load: loadFromSql },
         "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
     },
 });
@@ -6210,11 +6252,20 @@ function loadFromJson() {
 }
 /** Exporta o banco atual como comandos SQL. */
 function saveToSql() {
-    alert("Função de exportação para SQL ainda não implementada.");
+    let sql = "";
+    for (const [name, db] of Object.entries(databases)) {
+        sql += DB.Database.toSQL(db) + "\n\n";
+    }
+    const blob = new Blob([sql], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "database.sql";
+    a.click();
+    URL.revokeObjectURL(url);
 }
 /** Importa e executa comandos SQL de um arquivo selecionado. */
 function loadFromSql() {
-    alert("Função de importação de SQL ainda não implementada.");
 }
 /** Salva o estado atual no Supabase quando o usuário está autenticado. */
 async function saveToSupabase() {
@@ -6386,3 +6437,5 @@ window.thifrebd = {
 // -Pesquisar(Dashboard)
 // -Permitir sincronização com banco real
 // -Adicionar mais tipos de dados (JSON, BLOB, decimal, etc)
+// -Icone de ajuda na hora de escolher o nome de um atributo ou tabela (tooltip)
+// -Aprimorar o warning de erro de nome, mostrando onde esta o erro, e colorir de vermelho o input com o erro

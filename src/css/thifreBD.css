@@ -413,9 +413,9 @@ input[type="number"]::-webkit-inner-spin-button {
 
     >div {
         background-color: white;
-        width: 40%;
+        width: 60%;
         height: fit-content;
-        max-height: 50vh;
+        max-height: 75vh;
         overflow: auto;
         padding: var(--p3);
         border-radius: 15px;

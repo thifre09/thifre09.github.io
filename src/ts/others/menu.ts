@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // Personaliza o título do menu
             const pageTitle = document.body.getAttribute('data-title');
-            const titleElement = document.querySelector('nav h6 a');
+            const titleElement = document.querySelector('#pagina-atual');
             if (titleElement && pageTitle) {
                 titleElement.textContent = pageTitle;
             }

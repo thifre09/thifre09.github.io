@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let visor = document.getElementById("visor"); // Adiciona a variável visor para a calculadora
         // Personaliza o título do menu
         const pageTitle = document.body.getAttribute('data-title');
-        const titleElement = document.querySelector('nav h6 a');
+        const titleElement = document.querySelector('#pagina-atual');
         if (titleElement && pageTitle) {
             titleElement.textContent = pageTitle;
         }
