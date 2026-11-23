@@ -885,6 +885,7 @@ section#bloco-notas-container {
             }
 
             button {
+                width: 100%;
                 font-size: var(--fs5);
                 margin: var(--p5) 0;
                 padding: var(--p5) 0;
@@ -894,6 +895,11 @@ section#bloco-notas-container {
                 color: var(--white);
                 transition: var(--transition-time1);
                 cursor: pointer;
+
+                &[disabled] {
+                    background-color: var(--blue8);
+                    cursor: not-allowed;
+                }
 
                 &:hover {
                     background-color: var(--blue4);

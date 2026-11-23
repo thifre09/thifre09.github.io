@@ -12,8 +12,6 @@
             </svg>
         </div>
 
-        
-
         <h6 id="titulo">
             <a href="#title" id="pagina-atual">Bem vindo ao incrível site</a>
         </h6>
@@ -364,7 +362,7 @@
             <div id="signIn" style="display: none;">
                 <h2>Login</h2>
                 <p>Preencha os campos abaixo para entrar na sua conta</p>
-                <form>
+                <form id="form-login">
                     <label for="email-login">
                         Email
                         <input type="email" autocomplete="email" id="email-login" placeholder="Email" required>
@@ -376,8 +374,10 @@
                         Senha
                         <input type="password" autocomplete="current-password" id="senha-login" placeholder="Senha" required>
                     </label>
+
+                    <button type="submit" onclick="menu.loginConta()">Entrar</button>
                 </form>
-                <button onclick="menu.loginConta()">Entrar</button>
+                
                 <button style="background-color: var(--gray12); color: black;" onclick="menu.irParaTelaConta('usuario-nao-logado')">Voltar</button>
             </div>
         </div>

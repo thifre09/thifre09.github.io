@@ -29,6 +29,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             mover(document.getElementById('conta')!);
 
             criarNotasAtualizacao();
+
+            document.getElementById('form-login')!.addEventListener('submit', (event) => {
+                event.preventDefault();
+                loginConta();
+            });
         })
         .catch(error => console.error('Erro ao carregar o menu:', error)); // Exibe um erro no console caso haja algum problema ao carregar o menu
 
@@ -37,6 +42,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (session) {
         mostrarUsuario();
     }
+
+
 });
 
 function abrirMenu(estado: boolean) {
@@ -801,10 +808,14 @@ async function cadastrarConta() {
 }
 
 async function loginConta() {
+    const submitButton = document.querySelector("#form-login button")!;
+    submitButton.setAttribute("disabled", "true");
+
     try {
         const email = (document.getElementById("email-login") as HTMLInputElement).value;
         const senha = (document.getElementById("senha-login") as HTMLInputElement).value;
         if (!email || !senha) {
+            submitButton.removeAttribute("disabled");
             alert("Por favor, preencha todos os campos.");
             return;
         }
@@ -812,6 +823,7 @@ async function loginConta() {
 
         if (error) {
             alert(error.message);
+            submitButton.removeAttribute("disabled");
             return;
         }
 
@@ -820,6 +832,7 @@ async function loginConta() {
     } catch (error) {
         console.error("Erro ao fazer login:", error);
     }
+    submitButton.removeAttribute("disabled");
 }
 
 async function logoutConta() {
