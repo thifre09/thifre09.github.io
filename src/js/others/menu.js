@@ -683,13 +683,11 @@ let bannerAtivo = true;
 function toggleBanner() {
     if (bannerAtivo) {
         document.getElementById("barra-main").style.display = "none";
-        document.getElementById("title").style.display = "none";
         document.getElementById("botao-menu-lateral-reserva").style.display = "block";
         bannerAtivo = false;
     }
     else {
         document.getElementById("barra-main").style.display = "flex";
-        document.getElementById("title").style.display = "block";
         document.getElementById("botao-menu-lateral-reserva").style.display = "none";
         bannerAtivo = true;
     }

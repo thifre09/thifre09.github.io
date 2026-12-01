@@ -3,7 +3,7 @@ import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
 import * as monaco from "monaco-editor";
 setupTabNavigation({
-    menus: ["dashboard", "codigo", "save", "help"],
+    menus: ["dashboard", "codigo", "save"],
     initial: "dashboard",
 });
 // #region Classes, Interfaces and Types

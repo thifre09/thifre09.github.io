@@ -940,6 +940,71 @@ input[type="number"]::-webkit-inner-spin-button {
                 font-size: var(--fs7);
             }
         }
+
+        .sql-result {
+            width: fit-content;
+            max-width: 100%;
+            max-height: 320px;
+            overflow: auto;
+            margin: 8px 0;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            border-radius: 8px;
+            white-space: normal;
+            color: white;
+
+            table {
+                border-collapse: separate;
+                border-spacing: 0;
+                font-family: monospace;
+                font-size: 14px;
+                text-align: left;
+
+                th,
+                td {
+                    padding: 6px 14px;
+                    border-right: 1px solid rgba(128, 128, 128, 0.25);
+                    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+                    white-space: pre;
+
+                    &:last-child {
+                        border-right: none;
+                    }
+                }
+
+                th {
+                    position: sticky;
+                    top: 0;
+                    background: var(--gray4);
+                    color: #fff;
+                    font-weight: bold;
+                }
+
+                td {
+                    &.sql-null, &.sql-empty {
+                        font-style: italic;
+                        opacity: 0.55;
+                    }
+
+                    &.sql-empty {
+                        text-align: center;
+                    }
+                }
+
+                tbody {
+                    tr:last-child td {
+                        border-bottom: none;
+                    }
+
+                    tr:nth-child(even) {
+                        background: var(--gray2);
+                    }
+
+                    tr:hover {
+                        background: var(--blue1);
+                    }
+                }
+            }
+        }
     }
 
     div#terminal-input {
