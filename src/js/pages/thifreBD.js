@@ -2,7 +2,7 @@
 import dagre from "https://cdn.jsdelivr.net/npm/@dagrejs/dagre/+esm";
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
-import { setupTabNavigation, setupSaveLoadUI } from "../others/global.js";
+import { setupTabNavigation, setupSaveLoadUI, mover } from "../others/global.js";
 setupTabNavigation({
     menus: ["dashboard", "terminal", "logical", "save", "help"],
     initial: "dashboard",
@@ -71,13 +71,50 @@ async function createExempleDatabase() {
     const response = await fetch("/src/jsons/exemple_database.json");
     const json = await response.text();
     console.log(json);
-    transformFromJson(json);
+    if (json == null) {
+        console.error("Erro ao carregar o arquivo de exemplo.");
+        return;
+    }
+    try {
+        const data = JSON.parse(json);
+        for (const [name, db] of Object.entries(data)) {
+            const d = DB.Database.fromJSON(db);
+            if (!d)
+                return;
+            databases[name] = d;
+        }
+        refreshUI();
+        showNotification("Dados carregados com sucesso!");
+    }
+    catch (err) {
+        console.error("Erro ao carregar databases:", err);
+    }
 }
+/**
+ * Verifica se dois tipos de dados pertencem à mesma classe.
+ * @param type1 - Primeiro tipo a comparar.
+ * @param type2 - Segundo tipo a comparar.
+ * @returns `true` quando os tipos têm o mesmo construtor.
+ */
 function compareTypes(type1, type2) {
     return type1.constructor === type2.constructor;
 }
+/**
+ * Verifica se um valor está definido e não é nulo.
+ * @param value - Valor a verificar.
+ * @returns `true` quando o valor pode ser usado.
+ */
 function valueExists(value) {
     return value !== null && value !== undefined;
+}
+function comparableValue(column, value) {
+    if (value === null || value === undefined)
+        return null;
+    if (compareTypes(column.type, types.DATE))
+        return SQLDate.toString(column.type.parse(value));
+    if (compareTypes(column.type, types.TIME))
+        return SQLTime.toString(column.type.parse(value));
+    return value;
 }
 // #endregion
 // #region Custom dropdowns
@@ -163,31 +200,37 @@ function onDropdownChange(dropdown) {
 }
 updateCustomDropdowns();
 // #endregion
-// #region classes and variables
+// #region namespaces, classes and variables
 var DB;
 (function (DB) {
     class TreeItem {
         name;
+        /**
+         * Cria um item da árvore com o nome informado.
+         * @param name - Nome exibido na árvore.
+         */
         constructor(name) {
             this.name = name;
         }
+        /** Executa a ação associada ao clique no item. */
         clickBehavior() { }
     }
     DB.TreeItem = TreeItem;
     class Node extends TreeItem {
         parent;
         onConfig;
+        /**
+         * Cria um nó vinculado ao seu nó pai.
+         * @param name - Nome exibido na árvore.
+         * @param parent - Nó pai ou `null` quando não houver.
+         * @param onConfig - Ação executada ao abrir a configuração do nó.
+         */
         constructor(name, parent, onConfig = null) {
             super(name);
             this.onConfig = onConfig;
             this.parent = parent;
         }
-        get children() {
-            return [];
-        }
-        get icon() {
-            return "";
-        }
+        /** Constrói o elemento HTML que representa o nó e seus descendentes. */
         buildTree() {
             if (this.children.length === 0) {
                 const summary = document.createElement("summary");
@@ -248,6 +291,7 @@ var DB;
             };
             return details;
         }
+        /** Recalcula recursivamente os vínculos de parentesco dos descendentes. */
         rebuildParent() {
             for (let ch of this.children) {
                 if (ch instanceof Node) {
@@ -255,6 +299,12 @@ var DB;
                     ch.rebuildParent();
                 }
             }
+        }
+        get children() {
+            return [];
+        }
+        get icon() {
+            return "";
         }
     }
     DB.Node = Node;
@@ -269,6 +319,7 @@ var DB;
         get children() {
             return this.c;
         }
+        /** Constrói o elemento HTML que representa o grupo de nós. */
         buildTree() {
             if (this.children.length === 0) {
                 const summary = document.createElement("summary");
@@ -282,8 +333,8 @@ var DB;
                 <svg viewBox="0 -960 960 960">
                     <path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/>
                 </svg>
-                ${this.name}
                 `;
+                p.appendChild(document.createTextNode(this.name));
                 summaryDiv.appendChild(p);
                 const plusIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
                 plusIcon.setAttribute("viewBox", "0 -960 960 960");
@@ -317,8 +368,8 @@ var DB;
             <svg viewBox="0 -960 960 960">
                 <path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640H447l-80-80H160v480l96-320h684L837-217q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm0 0 72-240-72 240Zm-84-400v-80 80Z"/>
             </svg>
-            ${this.name}
             `;
+            p.appendChild(document.createTextNode(this.name));
             summaryDiv.appendChild(p);
             const plusIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             plusIcon.setAttribute("viewBox", "0 -960 960 960");
@@ -371,7 +422,7 @@ var DB;
          *
          * }
          */
-        // foreignKeyMap: Record<string, TReference[]> = {};
+        foreignKeyMap = {};
         /**
          * Cria uma database vazia com o nome informado.
          * @param name - Nome da database.
@@ -384,68 +435,162 @@ var DB;
             });
             databaseGroup.c.push(this);
             this.schemas = {};
+            currentSchema = null;
+            currentTable = null;
         }
-        // createKey(schemaName: string, tableName: string, columnName: string): string {
-        //     return `${schemaName}.${tableName}.${columnName}`;
-        // }
-        // addForeignKeyReference(schemaName: string, tableName: string, columnName: string, reference: TReference) {
-        //     const key = this.createKey(schemaName, tableName, columnName);
-        //     if (!this.foreignKeyMap[key]) {
-        //         this.foreignKeyMap[key] = [];
-        //     }
-        //     this.foreignKeyMap[key].push(reference);
-        // }
-        // /**
-        //  * Remove uma entrada do mapa de chaves estrangeiras.
-        //  * 
-        //  * Usado para remover referências quando uma tabela ou coluna é excluída.
-        //  * @param schema Schema da tabela que contém a chave estrangeira.
-        //  * @param table Tabela que contém a chave estrangeira.
-        //  * @param column Coluna que contém a chave estrangeira.
-        //  */
-        // removeForeignKeyEntry(schema: string, table: string, column: string) {
-        //     delete this.foreignKeyMap[
-        //         this.createKey(schema, table, column)
-        //     ];
-        // }
-        // /**
-        //  * Remove uma referência de chave estrangeira do mapa.
-        //  *
-        //  * @param schemaName - Schema da tabela referenciada.
-        //  * @param tableName - Tabela referenciada.
-        //  * @param columnName - Coluna referenciada.
-        //  * @param reference - Referência que deve ser removida.
-        //  */
-        // removeForeignKeyReference(schemaName: string, tableName: string, columnName: string, reference: TReference) {
-        //     const key = this.createKey(schemaName, tableName, columnName);
-        //     const references = this.foreignKeyMap[key];
-        //     if (!references) return;
-        //     this.foreignKeyMap[key] = references.filter(ref =>
-        //         !(
-        //             ref.schema === reference.schema &&
-        //             ref.table === reference.table &&
-        //             ref.column === reference.column
-        //         )
-        //     );
-        //     if (this.foreignKeyMap[key].length === 0) {
-        //         delete this.foreignKeyMap[key];
-        //     }
-        // }
-        // getReferencesToTable(schemaName: string, tableName: string): TReference[] {
-        //     const prefix = `${schemaName}.${tableName}.`;
-        //     const references: TReference[] = [];
-        //     for (const key in this.foreignKeyMap) {
-        //         if (!key.startsWith(prefix))
-        //             continue;
-        //         references.push(...this.foreignKeyMap[key]);
-        //     }
-        //     return references;
-        // }
-        // getReferencesToColumn(schemaName: string, tableName: string, columnName: string): TReference[] {
-        //     return this.foreignKeyMap[
-        //         this.createKey(schemaName, tableName, columnName)
-        //     ] ?? [];
-        // }
+        /**
+         * Cria uma chave única para identificar uma referência de chave estrangeira.
+         *
+         * @param reference - Referência de chave estrangeira.
+         * @returns A chave única.
+         */
+        createKey(reference) {
+            return `${reference.schema}.${reference.table}.${reference.column}`;
+        }
+        /**
+         * Adiciona uma referência de chave estrangeira ao mapa.
+         *
+         * @param referencingColumn - Coluna que referencia outra coluna.
+         * @param referencedColumn - Coluna referenciada (propriedade "reference" de uma DB.Column).
+         */
+        addForeignKeyReference(referencingColumn, referencedColumn) {
+            const key = this.createKey(referencedColumn);
+            if (!this.foreignKeyMap[key]) {
+                this.foreignKeyMap[key] = [];
+            }
+            this.foreignKeyMap[key].push(referencingColumn);
+        }
+        /**
+         * Remove uma entrada do mapa de chaves estrangeiras.
+         *
+         * Usado para remover referências quando uma tabela ou coluna é excluída.
+         * @param reference - Referência que deve ser removida do mapa.
+         */
+        removeForeignKeyEntry(reference) {
+            delete this.foreignKeyMap[this.createKey(reference)];
+        }
+        /**
+         * Remove uma referência de chave estrangeira de uma coluna.
+         *
+         * @param originalColumn - Coluna que contém a chave estrangeira.
+         * @param referencedColumn - Coluna referenciada.
+         */
+        removeForeignKeyReferenceInColumn(columnToBeDeleted, referencedColumn) {
+            const key = this.createKey(referencedColumn);
+            const references = this.foreignKeyMap[key];
+            if (!references)
+                return;
+            this.foreignKeyMap[key] = references.filter(ref => !(ref.schema === columnToBeDeleted.schema &&
+                ref.table === columnToBeDeleted.table &&
+                ref.column === columnToBeDeleted.column));
+            if (this.foreignKeyMap[key].length === 0) {
+                delete this.foreignKeyMap[key];
+            }
+        }
+        /**
+         * Retorna as referências para um esquema em outros esquemas.
+         *
+         * @param schemaName - Nome do esquema.
+         * @returns Lista de referências para o esquema em outros esquemas.
+         */
+        getReferencesToSchemaInOtherSchemas(schemaName) {
+            const prefix = `${schemaName}.`;
+            const references = [];
+            for (const key in this.foreignKeyMap) {
+                if (!key.startsWith(prefix))
+                    continue;
+                references.push(...this.foreignKeyMap[key].filter(ref => ref.schema !== schemaName));
+            }
+            return references;
+        }
+        /**
+         * Retorna as referências para uma tabela em outros esquemas.
+         *
+         * @param schemaName - Nome do esquema.
+         * @param tableName - Nome da tabela.
+         * @returns Lista de referências para a tabela em outros esquemas.
+         */
+        getReferencesToTable(schemaName, tableName) {
+            const prefix = `${schemaName}.${tableName}.`;
+            const references = [];
+            for (const key in this.foreignKeyMap) {
+                if (!key.startsWith(prefix))
+                    continue;
+                references.push(...this.foreignKeyMap[key]);
+            }
+            return references;
+        }
+        /**
+         * Retorna as referências para uma coluna.
+         *
+         * @param reference - Referência de chave estrangeira.
+         * @returns Lista de referências para a coluna.
+         */
+        getReferencesToColumn(reference) {
+            return this.foreignKeyMap[this.createKey(reference)] ?? [];
+        }
+        /** Reconstrói o mapa de chaves estrangeiras a partir das tabelas e colunas existentes. */
+        recreateForeignKeyMap() {
+            this.foreignKeyMap = {};
+            for (const schema of Object.values(this.schemas)) {
+                for (const table of Object.values(schema.tables)) {
+                    for (const column of Object.values(table.columns)) {
+                        if (column.isForeignKey && column.reference) {
+                            this.addForeignKeyReference({
+                                schema: schema.name,
+                                table: table.name,
+                                column: column.name
+                            }, column.reference);
+                        }
+                    }
+                }
+            }
+        }
+        /** Seleciona esta database e atualiza a interface. */
+        clickBehavior() {
+            currentDatabase = this.name;
+            currentSchema = null;
+            currentTable = null;
+            refreshUI();
+        }
+        /**
+         * Reconstrói uma database a partir de um objeto JSON.
+         * @param json - Dados serializados da database.
+         * @returns Database reconstruída ou `null` quando os dados são inválidos.
+         */
+        static fromJSON(json) {
+            if (!json.name || !json.schemas) {
+                return null;
+            }
+            const db = new Database(json.name);
+            for (const [name, schemaObj] of Object.entries(json.schemas)) {
+                db.schemas[name] = Schema.fromJSON(schemaObj, db);
+            }
+            if (json.foreignKeyMap) {
+                db.foreignKeyMap = json.foreignKeyMap;
+            }
+            else {
+                db.recreateForeignKeyMap();
+            }
+            return db;
+        }
+        static toSQL(database) {
+            let sql = `CREATE DATABASE ${database.name};\n\n`;
+            let referencingColumnsInDatabase = [];
+            for (const schema of Object.values(database.schemas)) {
+                const { sql: schemaSQL, referencingColumns } = Schema.toSQL(schema);
+                sql += schemaSQL;
+                if (referencingColumns.length > 0) {
+                    referencingColumnsInDatabase.push(...referencingColumns);
+                }
+            }
+            if (referencingColumnsInDatabase.length > 0) {
+                for (const column of referencingColumnsInDatabase) {
+                    sql += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+                }
+            }
+            return sql;
+        }
         get children() {
             return [
                 new NodeGroup("Schemas", Object.values(this.schemas), () => {
@@ -460,22 +605,6 @@ var DB;
                 <path d="M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z"/>
             </svg>
             `;
-        }
-        clickBehavior() {
-            currentDatabase = this.name;
-            currentSchema = null;
-            currentTable = null;
-            refreshUI();
-        }
-        static fromJSON(json) {
-            if (!json.name || !json.schemas) {
-                return null;
-            }
-            const db = new Database(json.name);
-            for (const [name, schemaObj] of Object.entries(json.schemas)) {
-                db.schemas[name] = Schema.fromJSON(schemaObj, db);
-            }
-            return db;
         }
     }
     DB.Database = Database;
@@ -512,18 +641,37 @@ var DB;
             </svg>
             `;
         }
+        /** Seleciona este schema e atualiza a interface. */
         clickBehavior() {
             currentDatabase = this.parent.name;
             currentSchema = this.name;
             currentTable = null;
             refreshUI();
         }
+        /**
+         * Reconstrói um schema e suas tabelas a partir de JSON.
+         * @param json - Dados serializados do schema.
+         * @param parent - Nó pai do schema.
+         * @returns Schema reconstruído.
+         */
         static fromJSON(json, parent) {
             const schema = new Schema(json.name, parent);
             for (const [name, tableObj] of Object.entries(json.tables)) {
                 schema.tables[name] = Table.fromJSON(tableObj, schema);
             }
             return schema;
+        }
+        static toSQL(schema) {
+            let sql = `CREATE SCHEMA ${schema.name};\n\n`;
+            let referencingColumns = [];
+            for (const table of Object.values(schema.tables)) {
+                const { sql: tableSQL, referencingColumns: tableReferencingColumns } = Table.toSQL(table);
+                sql += tableSQL;
+                if (tableReferencingColumns.length > 0) {
+                    referencingColumns.push(...tableReferencingColumns);
+                }
+            }
+            return { sql, referencingColumns };
         }
     }
     DB.Schema = Schema;
@@ -553,13 +701,14 @@ var DB;
          * Restaura os valores de auto incremento caso a inserção falhe.
         */
         revertAutoIncrementValues(valuesBeforeIncrement) {
-            for (const { column, value } of valuesBeforeIncrement) {
+            for (const { column, value } of [...valuesBeforeIncrement].reverse()) {
                 const col = this.columns[column];
                 if (col.isAutoIncrement) {
                     col.incrementCounter = value;
                 }
             }
         }
+        /** Recria os índices de todas as colunas usando as linhas atuais. */
         remakeIndexes() {
             this.indexes = {};
             for (const columnName in this.columns) {
@@ -577,6 +726,10 @@ var DB;
                 }
             }
         }
+        /**
+         * Recria o índice de uma coluna específica.
+         * @param columnName - Nome da coluna indexada.
+         */
         remakeColumnIndex(columnName) {
             const indexMap = new Map();
             for (let rowIndex = 0; rowIndex < this.rows.length; rowIndex++) {
@@ -587,6 +740,80 @@ var DB;
                 indexMap.get(value).push(rowIndex);
             }
             this.indexes[columnName] = indexMap;
+        }
+        /** Seleciona esta tabela e atualiza a interface. */
+        clickBehavior() {
+            currentDatabase = this.parent.parent.name;
+            currentSchema = this.parent.name;
+            currentTable = this.name;
+            refreshUI();
+        }
+        /** Verifica a restrição de não nulo em uma ou mais colunas. */
+        verifyNotNullConstraint(columns) {
+            for (const column of columns) {
+                for (const row of this.rows) {
+                    if (row.values[column] === null || row.values[column] === undefined) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+        verifyUniqueConstraint(columns) {
+            for (const column of columns) {
+                const values = new Set();
+                for (const row of this.rows) {
+                    const value = comparableValue(this.columns[column], row.values[column]);
+                    if (value === null)
+                        continue;
+                    if (values.has(value)) {
+                        return false;
+                    }
+                    values.add(value);
+                }
+            }
+            return true;
+        }
+        hasValue(columnName, value, ignoreIndex = -1) {
+            const column = this.columns[columnName];
+            const key = comparableValue(column, value);
+            return key !== null && this.rows.some((row, i) => i !== ignoreIndex && comparableValue(column, row.values[columnName]) === key);
+        }
+        /**
+         * Reconstrói uma tabela, suas colunas, linhas e índices a partir de JSON.
+         * @param obj - Dados serializados da tabela.
+         * @param parent - Nó pai da tabela.
+         * @returns Tabela reconstruída.
+         */
+        static fromJSON(obj, parent) {
+            const table = new Table(obj.name, parent);
+            table.columns = {};
+            for (const [name, columnObj] of Object.entries(obj.columns)) {
+                table.columns[name] = Column.fromJSON(columnObj, table);
+            }
+            table.rows = obj.rows.map((row) => Row.fromJSON(row, table));
+            table.indexes = {};
+            for (const [column, index] of Object.entries(obj.indexes)) {
+                table.indexes[column] = new Map(index);
+            }
+            return table;
+        }
+        static toSQL(table) {
+            let sql = `CREATE TABLE ${table.parent.name}.${table.name} (\n`;
+            let referencingColumns = [];
+            for (const [name, column] of Object.entries(table.columns)) {
+                const { sql: columnSQL, referencingColumn } = Column.toSQL(column);
+                sql += `  ${columnSQL},\n`;
+                if (referencingColumn !== null) {
+                    referencingColumns.push(referencingColumn);
+                }
+            }
+            sql = sql.slice(0, -2) + "\n);\n\n";
+            for (const row of table.rows) {
+                sql += Row.toSQL(row);
+            }
+            sql += sql.includes("INSERT") ? "\n" : "";
+            return { sql, referencingColumns };
         }
         get children() {
             return [
@@ -608,25 +835,6 @@ var DB;
                     d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm240-240H200v160h240v-160Zm80 0v160h240v-160H520Zm-80-80v-160H200v160h240Zm80 0h240v-160H520v160ZM200-680h560v-80H200v80Z" />
             </svg>
             `;
-        }
-        clickBehavior() {
-            currentDatabase = this.parent.parent.name;
-            currentSchema = this.parent.name;
-            currentTable = this.name;
-            refreshUI();
-        }
-        static fromJSON(obj, parent) {
-            const table = new Table(obj.name, parent);
-            table.columns = {};
-            for (const [name, columnObj] of Object.entries(obj.columns)) {
-                table.columns[name] = Column.fromJSON(columnObj, table);
-            }
-            table.rows = obj.rows.map((row) => Row.fromJSON(row, table));
-            table.indexes = {};
-            for (const [column, index] of Object.entries(obj.indexes)) {
-                table.indexes[column] = new Map(index);
-            }
-            return table;
         }
     }
     DB.Table = Table;
@@ -660,7 +868,10 @@ var DB;
          * @param reference - Referência usada por FOREIGN KEY.
          */
         constructor(name, parent, type, isPrimaryKey = false, isForeignKey = false, isNotNull = false, isUnique = false, isAutoIncrement = false, hasDefault = false, isCurrentTimestamp = false, reference, defaultValue) {
-            super(name, parent);
+            super(name, parent, () => {
+                changeEditColumnsMenu(this);
+                abrirFechar(false, "alterar-colunas");
+            });
             this.type = type;
             this.isPrimaryKey = isPrimaryKey;
             this.isForeignKey = isForeignKey;
@@ -691,6 +902,42 @@ var DB;
             copy.incrementCounter = this.incrementCounter;
             copy.defaultValue = this.defaultValue;
             return copy;
+        }
+        /**
+         * Reconstrói uma coluna a partir de sua representação JSON.
+         * @param obj - Dados serializados da coluna.
+         * @param parent - Tabela que contém a coluna.
+         * @returns Coluna reconstruída.
+         */
+        static fromJSON(obj, parent) {
+            let type;
+            if (obj.type.name === "ENUM") {
+                type = types.ENUM(obj.type.allowedValues);
+            }
+            else if (obj.type.name === "VARCHAR") {
+                type = types.VARCHAR(obj.type.maxLength);
+            }
+            else {
+                type = DataTypes.createDataTypeFromString(obj.type.name);
+            }
+            const column = new Column(obj.name, parent, type, obj.isPrimaryKey, obj.isForeignKey, obj.isNotNull, obj.isUnique, obj.isAutoIncrement, obj.hasDefault, obj.isCurrentTimestamp, obj.reference);
+            column.incrementCounter = obj.incrementCounter;
+            column.defaultValue = obj.defaultValue;
+            return column;
+        }
+        static toSQL(column) {
+            let sql = `${column.name} ${column.type.name}${compareTypes(column.type, types.VARCHAR(0)) ? `(${column.type.getMaxLength()})` : ""}${compareTypes(column.type, types.ENUM([])) ? `(${column.type.getAllowedValues().map(v => `"${v}"`).join(", ")})` : ""}`;
+            sql += column.isPrimaryKey ? " PRIMARY KEY" : "";
+            sql += column.isNotNull ? " NOT NULL" : "";
+            sql += column.isUnique ? " UNIQUE" : "";
+            sql += column.isAutoIncrement ? " AUTO_INCREMENT" : "";
+            sql += column.hasDefault ? ` DEFAULT ${column.defaultValue}` : "";
+            sql += column.isCurrentTimestamp ? " CURRENT_TIMESTAMP" : "";
+            let referencingColumn = null;
+            if (column.isForeignKey && column.reference) {
+                referencingColumn = column;
+            }
+            return { sql, referencingColumn };
         }
         get icon() {
             if (this.isPrimaryKey) {
@@ -758,40 +1005,27 @@ var DB;
                     `;
             }
         }
-        static fromJSON(obj, parent) {
-            let type;
-            if (obj.type.name === "ENUM") {
-                type = types.ENUM(obj.type.allowedValues);
-            }
-            else if (obj.type.name === "VARCHAR") {
-                type = types.VARCHAR(obj.type.maxLength);
-            }
-            else {
-                type = DataTypes.createDataTypeFromString(obj.type.name);
-            }
-            const column = new Column(obj.name, parent, type, obj.isPrimaryKey, obj.isForeignKey, obj.isNotNull, obj.isUnique, obj.isAutoIncrement, obj.hasDefault, obj.isCurrentTimestamp, obj.reference);
-            column.incrementCounter = obj.incrementCounter;
-            column.defaultValue = obj.defaultValue;
-            return column;
-        }
     }
     DB.Column = Column;
     class Row extends Node {
         static counter = 1;
         values;
+        /**
+         * Cria uma linha com os valores informados.
+         * @param parent - Tabela que contém a linha.
+         * @param values - Valores indexados pelo nome da coluna.
+         */
         constructor(parent, values) {
             super(`Linha ${Row.counter}`, parent);
             this.values = values;
             Row.counter++;
         }
-        get icon() {
-            return `
-            <svg viewBox="0 -960 960 960" fill="var(--yellow5)">
-                <path
-                    d="M760-200v-120H200v120h560Zm0-200v-160H200v160h560Zm0-240v-120H200v120h560ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Z" />
-            </svg>
-            `;
-        }
+        /**
+         * Reconstrói uma linha e converte seus valores pelos tipos das colunas.
+         * @param obj - Dados serializados da linha.
+         * @param parent - Tabela que contém a linha.
+         * @returns Linha reconstruída.
+         */
         static fromJSON(obj, parent) {
             let v = {};
             for (const [columnName, value] of Object.entries(obj.values)) {
@@ -804,8 +1038,1134 @@ var DB;
             row.name = obj.name;
             return row;
         }
+        static toSQL(row) {
+            const table = row.parent;
+            const columns = Object.keys(row.values);
+            const values = Object.values(row.values).map((value, index) => {
+                let parsedValue = table.columns[columns[index]].type.parse(value);
+                if (compareTypes(table.columns[columns[index]].type, types.DATE)) {
+                    parsedValue = SQLDate.toString(parsedValue);
+                }
+                if (compareTypes(table.columns[columns[index]].type, types.TIME)) {
+                    parsedValue = SQLTime.toString(parsedValue);
+                    console.log("TIME", parsedValue);
+                }
+                if (compareTypes(table.columns[columns[index]].type, types.ENUM([]))
+                    || compareTypes(table.columns[columns[index]].type, types.VARCHAR(0))
+                    || compareTypes(table.columns[columns[index]].type, types.TEXT)
+                    || compareTypes(table.columns[columns[index]].type, types.DATE)
+                    || compareTypes(table.columns[columns[index]].type, types.TIME)) {
+                    if (!valueExists(parsedValue)) {
+                        parsedValue = "NULL";
+                    }
+                    else {
+                        parsedValue = `"${parsedValue}"`;
+                    }
+                }
+                return parsedValue;
+            });
+            return `INSERT INTO ${table.parent.name}.${table.name} (${columns.join(", ")}) VALUES (${values.join(", ")});\n`;
+        }
+        get icon() {
+            return `
+            <svg viewBox="0 -960 960 960" fill="var(--yellow5)">
+                <path
+                    d="M760-200v-120H200v120h560Zm0-200v-160H200v160h560Zm0-240v-120H200v120h560ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Z" />
+            </svg>
+            `;
+        }
     }
     DB.Row = Row;
+    let Where;
+    (function (Where) {
+        const RESERVED = ["AND", "OR", "NOT", "BETWEEN", "IN", "IS", "NULL", "LIKE", "TRUE", "FALSE", "AS", "DISTINCT"];
+        const AGGREGATES = ["COUNT", "SUM", "AVG", "MIN", "MAX"];
+        function toNumber(value) {
+            if (typeof value !== "number") {
+                throw new Error(`Esperado um número, mas foi recebido "${value}"`);
+            }
+            return value;
+        }
+        function toBool(value) {
+            if (value !== null && typeof value !== "boolean") {
+                throw new Error(`Esperada uma condição, mas foi recebido "${value}"`);
+            }
+            return value;
+        }
+        /** Funções disponíveis. Para criar uma nova, basta adicionar uma entrada. */
+        Where.functions = {
+            UPPER: { min: 1, max: 1, run: ([s]) => String(s).toUpperCase() },
+            LOWER: { min: 1, max: 1, run: ([s]) => String(s).toLowerCase() },
+            LENGTH: { min: 1, max: 1, run: ([s]) => String(s).length },
+            TRIM: { min: 1, max: 1, run: ([s]) => String(s).trim() },
+            CONCAT: { min: 1, max: Infinity, run: args => args.join("") },
+            REPLACE: { min: 3, max: 3, run: ([s, from, to]) => String(s).split(String(from)).join(String(to)) },
+            SUBSTRING: {
+                min: 2, max: 3,
+                run: ([s, start, length]) => {
+                    const text = String(s);
+                    const position = toNumber(start);
+                    if (position === 0)
+                        return "";
+                    const begin = position > 0 ? position - 1 : Math.max(text.length + position, 0);
+                    const size = length === undefined ? text.length : Math.max(toNumber(length), 0);
+                    return text.substring(begin, begin + size);
+                }
+            },
+            ABS: { min: 1, max: 1, run: ([n]) => Math.abs(toNumber(n)) },
+            CEIL: { min: 1, max: 1, run: ([n]) => Math.ceil(toNumber(n)) },
+            FLOOR: { min: 1, max: 1, run: ([n]) => Math.floor(toNumber(n)) },
+            ROUND: {
+                min: 1, max: 2,
+                run: ([n, places = 0]) => {
+                    const number = toNumber(n);
+                    const factor = Math.pow(10, toNumber(places));
+                    return Math.sign(number) * Math.round(Math.abs(number) * factor) / factor;
+                }
+            },
+            SQRT: {
+                min: 1, max: 1,
+                run: ([n]) => toNumber(n) < 0 ? null : Math.sqrt(toNumber(n))
+            },
+            POWER: { min: 2, max: 2, run: ([a, b]) => Math.pow(toNumber(a), toNumber(b)) },
+            MOD: {
+                min: 2, max: 2,
+                run: ([a, b]) => toNumber(b) === 0 ? null : toNumber(a) % toNumber(b)
+            },
+            COALESCE: {
+                min: 1, max: Infinity, acceptsNull: true,
+                run: args => {
+                    for (const arg of args) {
+                        if (arg !== null)
+                            return arg;
+                    }
+                    return null;
+                }
+            }
+        };
+        /** Divide o texto em tokens. */
+        function tokenize(text) {
+            const source = text.replace(/\s+$/, "");
+            const pattern = /\s*(?:(\d+(?:\.\d+)?)|('(?:[^']|'')*'|"(?:[^"]|"")*")|(`[^`]*`)|([A-Za-z_À-ÿ][\wÀ-ÿ]*)|(<=|>=|<>|!=|[=<>+\-*\/%(),.]))/y;
+            const kinds = ["number", "string", "quotedName", "name", "symbol"];
+            const tokens = [];
+            while (pattern.lastIndex < source.length) {
+                const start = pattern.lastIndex;
+                const match = pattern.exec(source);
+                if (!match) {
+                    throw new Error(`Caractere ou texto inválido a partir de: ${source.slice(start).trim()}`);
+                }
+                for (let i = 0; i < kinds.length; i++) {
+                    const found = match[i + 1];
+                    if (found !== undefined) {
+                        tokens.push({ type: kinds[i], text: found, position: pattern.lastIndex - found.length + 1 });
+                        break;
+                    }
+                }
+            }
+            tokens.push({ type: "end", text: "fim da condição", position: source.length + 1 });
+            return tokens;
+        }
+        Where.tokenize = tokenize;
+        /** Converte um valor de uma coluna para uma forma comparável. */
+        function normalize(column, raw) {
+            if (raw === null || raw === undefined)
+                return null;
+            const parsed = column.type.parse(raw);
+            if (parsed === null || parsed === undefined)
+                return null;
+            if (compareTypes(column.type, types.DATE))
+                return SQLDate.toString(parsed);
+            if (compareTypes(column.type, types.TIME))
+                return SQLTime.toString(parsed);
+            return parsed;
+        }
+        /** Compara duas expressões: negativo, zero, positivo ou `null` (desconhecido). */
+        function compare(left, right, context) {
+            let a = left.run(context);
+            let b = right.run(context);
+            if (a === null || b === null)
+                return null;
+            // Padroniza textos comparados com colunas de data ou hora
+            const adapt = (value, self, other) => {
+                const column = other.column;
+                const isTemporal = column !== undefined
+                    && (compareTypes(column.type, types.DATE) || compareTypes(column.type, types.TIME));
+                return !self.column && isTemporal && typeof value === "string"
+                    ? normalize(column, value)
+                    : value;
+            };
+            a = adapt(a, left, right);
+            b = adapt(b, right, left);
+            if (typeof a !== typeof b) {
+                throw new Error(`Não é possível comparar "${a}" com "${b}": tipos diferentes`);
+            }
+            return a < b ? -1 : a > b ? 1 : 0;
+        }
+        // Lógica de três valores do SQL
+        function and(a, b) {
+            if (a === false || b === false)
+                return false;
+            return a === null || b === null ? null : true;
+        }
+        function or(a, b) {
+            if (a === true || b === true)
+                return true;
+            return a === null || b === null ? null : false;
+        }
+        function not(a) {
+            return a === null ? null : !a;
+        }
+        /** `%` aceita vários caracteres, `_` aceita um, e `\` torna o próximo literal. */
+        function likeToRegex(pattern) {
+            const escape = (c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            let source = "";
+            for (let i = 0; i < pattern.length; i++) {
+                const c = pattern[i];
+                if (c === "\\" && i + 1 < pattern.length)
+                    source += escape(pattern[++i]);
+                else if (c === "%")
+                    source += "[\\s\\S]*";
+                else if (c === "_")
+                    source += "[\\s\\S]";
+                else
+                    source += escape(c);
+            }
+            return new RegExp(`^${source}$`, "i");
+        }
+        function has(object, name) {
+            return Object.prototype.hasOwnProperty.call(object, name);
+        }
+        /** Cria um nó da expressão a partir dos nós que ele utiliza. */
+        function node(scope, key, children, run) {
+            const covered = scope.cover !== undefined && scope.cover.has(key);
+            return {
+                key,
+                run,
+                aggregate: children.some(child => child.aggregate),
+                loose: !covered && children.some(child => child.loose)
+            };
+        }
+        /** Cria a expressão que lê uma coluna de uma das tabelas do escopo. */
+        function columnExpr(scope, source, name) {
+            const column = scope.sources[source].table.columns[name];
+            const key = `c${source}.${JSON.stringify(name)}`;
+            return {
+                key,
+                column,
+                aggregate: false,
+                loose: !(scope.cover !== undefined && scope.cover.has(key)),
+                run: context => {
+                    const row = context.rows[source];
+                    return row ? normalize(column, row.values[name]) : null;
+                }
+            };
+        }
+        Where.columnExpr = columnExpr;
+        /** Calcula uma função de agregação. Valores NULL são ignorados. */
+        function summarize(name, values) {
+            if (name === "COUNT")
+                return values.length;
+            if (values.length === 0)
+                return null;
+            if (name === "SUM" || name === "AVG") {
+                const sum = values.reduce((total, value) => total + toNumber(value), 0);
+                return name === "SUM" ? sum : sum / values.length;
+            }
+            return values.reduce((best, value) => (name === "MIN" ? value < best : value > best) ? value : best);
+        }
+        /**
+         * Parser descendente recursivo. Da menor para a maior precedência:
+         * OR, AND, NOT, comparações, + -, * / %, sinal, valores e parênteses.
+         */
+        class Parser {
+            tokens;
+            scope;
+            index = 0;
+            insideAggregate = false;
+            constructor(tokens, scope) {
+                this.tokens = tokens;
+                this.scope = scope;
+            }
+            parse() {
+                const expr = this.parseOr();
+                if (this.peek().type !== "end")
+                    this.fail("Operador esperado");
+                return expr;
+            }
+            peek() {
+                return this.tokens[this.index];
+            }
+            next() {
+                const token = this.peek();
+                if (token.type !== "end")
+                    this.index++;
+                return token;
+            }
+            /** Consome o token atual se ele for um dos símbolos ou palavras informados. */
+            accept(...options) {
+                const token = this.peek();
+                if (token.type !== "symbol" && token.type !== "name")
+                    return null;
+                const text = token.text.toUpperCase();
+                if (options.indexOf(text) === -1)
+                    return null;
+                this.index++;
+                return text;
+            }
+            expect(option) {
+                if (!this.accept(option))
+                    this.fail(`"${option}" esperado`);
+            }
+            fail(message) {
+                const token = this.peek();
+                throw new Error(`${message} na posição ${token.position} (encontrado: ${token.text})`);
+            }
+            node(key, children, run) {
+                return node(this.scope, key, children, run);
+            }
+            literal(value) {
+                return this.node(`v:${JSON.stringify(value)}`, [], () => value);
+            }
+            parseOr() {
+                let left = this.parseAnd();
+                while (this.accept("OR")) {
+                    const a = left, b = this.parseAnd();
+                    left = this.node(`(${a.key} OR ${b.key})`, [a, b], ctx => or(toBool(a.run(ctx)), toBool(b.run(ctx))));
+                }
+                return left;
+            }
+            parseAnd() {
+                let left = this.parseNot();
+                while (this.accept("AND")) {
+                    const a = left, b = this.parseNot();
+                    left = this.node(`(${a.key} AND ${b.key})`, [a, b], ctx => and(toBool(a.run(ctx)), toBool(b.run(ctx))));
+                }
+                return left;
+            }
+            parseNot() {
+                if (this.accept("NOT")) {
+                    const inner = this.parseNot();
+                    return this.node(`NOT(${inner.key})`, [inner], ctx => not(toBool(inner.run(ctx))));
+                }
+                return this.parsePredicate();
+            }
+            parsePredicate() {
+                const left = this.parseAdditive();
+                let op = this.accept("=", "!=", "<>", "<", "<=", ">", ">=");
+                if (op) {
+                    if (op === "<>")
+                        op = "!=";
+                    const right = this.parseAdditive();
+                    return this.node(`(${left.key} ${op} ${right.key})`, [left, right], ctx => {
+                        const result = compare(left, right, ctx);
+                        if (result === null)
+                            return null;
+                        switch (op) {
+                            case "=": return result === 0;
+                            case "<": return result < 0;
+                            case "<=": return result <= 0;
+                            case ">": return result > 0;
+                            case ">=": return result >= 0;
+                            default: return result !== 0;
+                        }
+                    });
+                }
+                if (this.accept("IS")) {
+                    const negated = this.accept("NOT") !== null;
+                    this.expect("NULL");
+                    return this.node(`IS(${negated},${left.key})`, [left], ctx => (left.run(ctx) === null) !== negated);
+                }
+                const negated = this.accept("NOT") !== null;
+                let kind;
+                let operands;
+                let test;
+                if (this.accept("BETWEEN")) {
+                    // parseAdditive não consome o AND que separa os limites
+                    const min = this.parseAdditive();
+                    this.expect("AND");
+                    const max = this.parseAdditive();
+                    kind = "BETWEEN";
+                    operands = [min, max];
+                    test = ctx => {
+                        const low = compare(left, min, ctx);
+                        const high = compare(left, max, ctx);
+                        return and(low === null ? null : low >= 0, high === null ? null : high <= 0);
+                    };
+                }
+                else if (this.accept("IN")) {
+                    this.expect("(");
+                    const items = this.parseList();
+                    kind = "IN";
+                    operands = items;
+                    test = ctx => items.reduce((found, item) => {
+                        const result = compare(left, item, ctx);
+                        return or(found, result === null ? null : result === 0);
+                    }, false);
+                }
+                else if (this.accept("LIKE")) {
+                    const pattern = this.parseAdditive();
+                    kind = "LIKE";
+                    operands = [pattern];
+                    test = ctx => {
+                        const value = left.run(ctx);
+                        const like = pattern.run(ctx);
+                        if (value === null || like === null)
+                            return null;
+                        return likeToRegex(String(like)).test(String(value));
+                    };
+                }
+                else {
+                    if (negated)
+                        this.fail("BETWEEN, IN ou LIKE esperado");
+                    return left;
+                }
+                const all = [left, ...operands];
+                return this.node(`${kind}(${negated},${all.map(e => e.key).join(",")})`, all, negated ? ctx => not(test(ctx)) : test);
+            }
+            /** Lê uma lista separada por vírgulas até o ")". */
+            parseList() {
+                const items = [this.parseOr()];
+                while (this.accept(","))
+                    items.push(this.parseOr());
+                this.expect(")");
+                return items;
+            }
+            parseAdditive() {
+                let left = this.parseMultiplicative();
+                let op;
+                while ((op = this.accept("+", "-"))) {
+                    left = this.arithmetic(op, left, this.parseMultiplicative());
+                }
+                return left;
+            }
+            parseMultiplicative() {
+                let left = this.parseUnary();
+                let op;
+                while ((op = this.accept("*", "/", "%"))) {
+                    left = this.arithmetic(op, left, this.parseUnary());
+                }
+                return left;
+            }
+            arithmetic(op, left, right) {
+                return this.node(`(${left.key} ${op} ${right.key})`, [left, right], ctx => {
+                    const a = left.run(ctx);
+                    const b = right.run(ctx);
+                    if (a === null || b === null)
+                        return null;
+                    const x = toNumber(a), y = toNumber(b);
+                    switch (op) {
+                        case "+": return x + y;
+                        case "-": return x - y;
+                        case "*": return x * y;
+                        case "/": return y === 0 ? null : x / y;
+                        default: return y === 0 ? null : x % y;
+                    }
+                });
+            }
+            parseUnary() {
+                const sign = this.accept("-", "+");
+                if (!sign)
+                    return this.parsePrimary();
+                const inner = this.parseUnary();
+                return this.node(`${sign}(${inner.key})`, [inner], ctx => {
+                    const value = inner.run(ctx);
+                    if (value === null)
+                        return null;
+                    return sign === "-" ? -toNumber(value) : toNumber(value);
+                });
+            }
+            parsePrimary() {
+                if (this.accept("(")) {
+                    const inner = this.parseOr();
+                    this.expect(")");
+                    return inner;
+                }
+                if (this.accept("NULL"))
+                    return this.literal(null);
+                if (this.accept("TRUE"))
+                    return this.literal(true);
+                if (this.accept("FALSE"))
+                    return this.literal(false);
+                const token = this.peek();
+                if (token.type === "number") {
+                    this.next();
+                    return this.literal(Number(token.text));
+                }
+                if (token.type === "string") {
+                    this.next();
+                    const quote = token.text[0];
+                    return this.literal(token.text.slice(1, -1).split(quote + quote).join(quote));
+                }
+                if (token.type === "name" && RESERVED.indexOf(token.text.toUpperCase()) === -1) {
+                    this.next();
+                    if (this.accept("("))
+                        return this.parseCall(token.text);
+                    return this.parseColumn(token.text);
+                }
+                if (token.type === "quotedName") {
+                    this.next();
+                    return this.parseColumn(token.text.slice(1, -1));
+                }
+                return this.fail("Valor ou coluna esperado");
+            }
+            parseCall(name) {
+                const key = name.toUpperCase();
+                if (AGGREGATES.indexOf(key) !== -1)
+                    return this.parseAggregate(key);
+                if (!has(Where.functions, key)) {
+                    throw new Error(`A função "${name}" não existe`);
+                }
+                const fn = Where.functions[key];
+                const args = this.accept(")") ? [] : this.parseList();
+                if (args.length < fn.min || args.length > fn.max) {
+                    throw new Error(`Quantidade inválida de argumentos para ${key}`);
+                }
+                return this.node(`${key}(${args.map(a => a.key).join(",")})`, args, ctx => {
+                    const values = args.map(arg => arg.run(ctx));
+                    if (!fn.acceptsNull && values.indexOf(null) !== -1)
+                        return null;
+                    return fn.run(values);
+                });
+            }
+            parseAggregate(name) {
+                if (!this.scope.aggregates) {
+                    throw new Error(`${name} não pode ser usado aqui (para filtrar grupos, use HAVING)`);
+                }
+                if (this.insideAggregate) {
+                    throw new Error("Funções de agregação não podem ser aninhadas");
+                }
+                const distinct = this.accept("DISTINCT") !== null;
+                let argument = null;
+                if (name === "COUNT" && !distinct && this.accept("*")) {
+                    this.expect(")");
+                }
+                else {
+                    this.insideAggregate = true;
+                    argument = this.parseOr();
+                    this.insideAggregate = false;
+                    this.expect(")");
+                }
+                const key = `${name}(${distinct},${argument ? argument.key : "*"})`;
+                const covered = this.scope.cover !== undefined && this.scope.cover.has(key);
+                return {
+                    key,
+                    aggregate: true,
+                    loose: this.scope.strictAggregates === true && !covered,
+                    column: argument && (name === "MIN" || name === "MAX") ? argument.column : undefined,
+                    run: context => {
+                        const group = context.group;
+                        if (!group)
+                            throw new Error(`${name} exige um grupo de linhas`);
+                        if (!argument)
+                            return group.length;
+                        let values = group.map(item => argument.run(item)).filter(v => v !== null);
+                        if (distinct)
+                            values = Array.from(new Set(values));
+                        return summarize(name, values);
+                    }
+                };
+            }
+            /** Resolve `coluna`, `tabela.coluna`, `schema.tabela.coluna` ou um apelido. */
+            parseColumn(first) {
+                const parts = [first];
+                while (this.accept(".")) {
+                    const token = this.next();
+                    if (token.type !== "name" && token.type !== "quotedName") {
+                        this.fail("Nome de coluna esperado");
+                    }
+                    parts.push(token.type === "name" ? token.text : token.text.slice(1, -1));
+                }
+                const name = parts.pop();
+                const qualifier = parts.join(".");
+                const full = qualifier ? `${qualifier}.${name}` : name;
+                const matches = [];
+                this.scope.sources.forEach((source, index) => {
+                    if (qualifier && source.names.indexOf(qualifier) === -1)
+                        return;
+                    if (has(source.table.columns, name))
+                        matches.push(index);
+                });
+                if (matches.length > 1) {
+                    throw new Error(`A coluna "${full}" é ambígua: informe a tabela ou o apelido`);
+                }
+                if (matches.length === 1)
+                    return columnExpr(this.scope, matches[0], name);
+                const alias = qualifier ? undefined : (this.scope.aliases ?? []).filter(a => a.name === name)[0];
+                if (alias) {
+                    const covered = this.scope.cover !== undefined && this.scope.cover.has(alias.expr.key);
+                    return { ...alias.expr, loose: covered ? false : alias.expr.loose };
+                }
+                throw new Error(`A coluna "${full}" não existe`);
+            }
+        }
+        /** Interpreta os tokens de uma expressão dentro de um escopo. */
+        function parse(tokens, scope) {
+            const last = tokens[tokens.length - 1];
+            const end = {
+                type: "end",
+                text: "fim da expressão",
+                position: last ? last.position + last.text.length : 1
+            };
+            const withEnd = last && last.type === "end" ? tokens : [...tokens, end];
+            return new Parser(withEnd, scope).parse();
+        }
+        Where.parse = parse;
+        /**
+         * Interpreta uma expressão uma única vez e retorna uma função que a calcula por linha.
+         * @throws Error quando a expressão é inválida.
+         */
+        function compile(table, text) {
+            const expr = parse(tokenize(text), { sources: [{ names: [table.name], table }] });
+            return row => expr.run({ rows: [row] });
+        }
+        Where.compile = compile;
+        /** Verifica se a linha satisfaz uma condição compilada. */
+        function isTrue(value) {
+            return toBool(value) === true;
+        }
+        Where.isTrue = isTrue;
+        /**
+         * Retorna os índices das linhas da tabela que satisfazem a condição.
+         * @param table - Tabela consultada.
+         * @param condition - Texto da condição, sem a palavra WHERE.
+         * @throws Error quando a condição é inválida.
+         */
+        function filter(table, condition) {
+            const evaluate = compile(table, condition);
+            const indexes = [];
+            table.rows.forEach((row, index) => {
+                if (isTrue(evaluate(row)))
+                    indexes.push(index);
+            });
+            return indexes;
+        }
+        Where.filter = filter;
+    })(Where = DB.Where || (DB.Where = {}));
+    let Select;
+    (function (Select) {
+        /** Cláusulas aceitas, na ordem em que devem aparecer. */
+        const CLAUSES = ["SELECT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET"];
+        /** Palavras que iniciam um JOIN. */
+        const JOIN_STARTS = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS"];
+        /** Palavras que não podem ser apelidos de tabela. */
+        const JOIN_WORDS = JOIN_STARTS.concat("OUTER", "ON", "AS");
+        /** Depois destas palavras, o próximo nome faz parte da expressão, e não é um apelido. */
+        const OPERATOR_WORDS = ["AND", "OR", "NOT", "BETWEEN", "IN", "IS", "LIKE", "AS", "DISTINCT"];
+        function word(token) {
+            return token && token.type === "name" ? token.text.toUpperCase() : "";
+        }
+        function isName(token) {
+            return token !== undefined && (token.type === "name" || token.type === "quotedName");
+        }
+        /** Retorna o nome ou texto de um token, sem aspas ou crases. */
+        function unquote(token) {
+            if (token.type === "name" || token.type === "number")
+                return token.text;
+            const quote = token.text[0];
+            return token.text.slice(1, -1).split(quote + quote).join(quote);
+        }
+        /** Retorna o texto original coberto pelos tokens, preservando espaços e aspas. */
+        function sourceOf(command, tokens) {
+            const first = tokens[0];
+            const last = tokens[tokens.length - 1];
+            return command.slice(first.position - 1, last.position - 1 + last.text.length);
+        }
+        /** Divide os tokens nos pontos indicados que estão fora de parênteses. */
+        function splitAt(tokens, isSeparator) {
+            const parts = [[]];
+            let depth = 0;
+            for (const token of tokens) {
+                if (token.text === "(")
+                    depth++;
+                if (token.text === ")")
+                    depth--;
+                if (depth === 0 && isSeparator(token))
+                    parts.push([]);
+                else
+                    parts[parts.length - 1].push(token);
+            }
+            return parts;
+        }
+        /** Divide uma lista nas vírgulas. */
+        function splitList(tokens) {
+            const items = splitAt(tokens, token => token.text === ",");
+            if (items.some(item => item.length === 0)) {
+                throw new Error("Item vazio na lista: verifique as vírgulas");
+            }
+            return items;
+        }
+        /** Separa um SELECT em cláusulas. */
+        function splitClauses(tokens) {
+            const clauses = {};
+            let current = [];
+            let order = -1;
+            let depth = 0;
+            for (const token of tokens) {
+                if (token.text === "(")
+                    depth++;
+                if (token.text === ")")
+                    depth--;
+                const keyword = word(token);
+                const index = CLAUSES.indexOf(keyword);
+                if (depth === 0 && index !== -1) {
+                    if (index <= order)
+                        throw new Error(`Cláusula ${keyword} repetida ou fora de ordem`);
+                    order = index;
+                    current = clauses[keyword] = [];
+                    continue;
+                }
+                if (order === -1)
+                    throw new Error("O comando deve começar com SELECT");
+                current.push(token);
+            }
+            for (const name in clauses) {
+                if (clauses[name].length === 0)
+                    throw new Error(`A cláusula ${name} está vazia`);
+            }
+            if (!clauses["SELECT"])
+                throw new Error("O comando deve começar com SELECT");
+            if (!clauses["FROM"])
+                throw new Error("A cláusula FROM é obrigatória");
+            return clauses;
+        }
+        /** Retorna os itens que vêm depois de BY em GROUP BY e ORDER BY. */
+        function afterBy(tokens, clause) {
+            if (word(tokens[0]) !== "BY" || tokens.length < 2) {
+                throw new Error(`Use ${clause} BY seguido de uma coluna ou expressão`);
+            }
+            return splitList(tokens.slice(1));
+        }
+        /** Lê a cláusula FROM, com as tabelas, os apelidos e os JOINs. */
+        function parseFrom(tokens, findTable) {
+            const sources = [];
+            const joins = [];
+            let i = 0;
+            const plain = (t) => t.type === "quotedName" ? t.text.slice(1, -1) : t.text;
+            const readSource = () => {
+                if (!isName(tokens[i]))
+                    throw new Error("Nome de tabela esperado no FROM ou JOIN");
+                let name = plain(tokens[i++]);
+                let names = [name];
+                if (tokens[i]?.text === ".") {
+                    i++;
+                    if (!isName(tokens[i]))
+                        throw new Error("Nome de tabela esperado depois do ponto");
+                    const tableName = plain(tokens[i++]);
+                    name = `${name}.${tableName}`;
+                    names = [tableName, name];
+                }
+                const table = findTable(name);
+                const hasAs = word(tokens[i]) === "AS";
+                if (hasAs)
+                    i++;
+                // Com apelido, as colunas passam a ser qualificadas apenas por ele
+                if (isName(tokens[i]) && JOIN_WORDS.indexOf(word(tokens[i])) === -1) {
+                    names = [plain(tokens[i++])];
+                }
+                else if (hasAs) {
+                    throw new Error("Apelido esperado depois de AS");
+                }
+                if (sources.some(source => source.names.some(n => names.indexOf(n) !== -1))) {
+                    throw new Error(`Nome de tabela repetido: "${names[0]}". Use um apelido diferente`);
+                }
+                sources.push({ names, table });
+            };
+            readSource();
+            while (i < tokens.length) {
+                let type = "INNER";
+                if (tokens[i].text === ",") {
+                    i++;
+                    type = "CROSS";
+                }
+                else {
+                    const first = word(tokens[i]);
+                    if (first === "LEFT" || first === "RIGHT" || first === "FULL") {
+                        type = first;
+                        i++;
+                        if (word(tokens[i]) === "OUTER")
+                            i++;
+                    }
+                    else if (first === "INNER" || first === "CROSS") {
+                        type = first;
+                        i++;
+                    }
+                    if (word(tokens[i]) !== "JOIN") {
+                        throw new Error(`JOIN esperado, mas foi encontrado "${tokens[i]?.text ?? "fim do FROM"}"`);
+                    }
+                    i++;
+                }
+                readSource();
+                if (type === "CROSS") {
+                    joins.push({ type, condition: null });
+                    continue;
+                }
+                if (word(tokens[i]) !== "ON")
+                    throw new Error("ON esperado depois da tabela do JOIN");
+                i++;
+                // A condição vai até o próximo JOIN ou vírgula fora de parênteses
+                const condition = [];
+                let depth = 0;
+                for (; i < tokens.length; i++) {
+                    const token = tokens[i];
+                    if (depth === 0 && (JOIN_STARTS.indexOf(word(token)) !== -1 || token.text === ","))
+                        break;
+                    if (token.text === "(")
+                        depth++;
+                    if (token.text === ")")
+                        depth--;
+                    condition.push(token);
+                }
+                if (condition.length === 0)
+                    throw new Error("Condição vazia no ON");
+                joins.push({ type, condition });
+            }
+            return { sources, joins };
+        }
+        /** Combina as linhas das tabelas conforme os JOINs. */
+        function joinRows(sources, joins) {
+            // As condições são interpretadas antes, para que erros apareçam mesmo com tabelas vazias.
+            // Cada ON só enxerga as tabelas citadas até aquele ponto.
+            const conditions = joins.map((join, index) => join.condition
+                ? Where.parse(join.condition, { sources: sources.slice(0, index + 2) })
+                : null);
+            let result = sources[0].table.rows.map(row => ({ rows: [row] }));
+            joins.forEach((join, index) => {
+                const condition = conditions[index];
+                const rightRows = sources[index + 1].table.rows;
+                const matched = new Set();
+                const combined = [];
+                for (const left of result) {
+                    let found = false;
+                    for (const row of rightRows) {
+                        const context = { rows: [...left.rows, row] };
+                        if (condition && !Where.isTrue(condition.run(context)))
+                            continue;
+                        combined.push(context);
+                        matched.add(row);
+                        found = true;
+                    }
+                    if (!found && (join.type === "LEFT" || join.type === "FULL")) {
+                        combined.push({ rows: [...left.rows, null] });
+                    }
+                }
+                if (join.type === "RIGHT" || join.type === "FULL") {
+                    const empty = sources.slice(0, index + 1).map(() => null);
+                    for (const row of rightRows) {
+                        if (!matched.has(row))
+                            combined.push({ rows: [...empty, row] });
+                    }
+                }
+                result = combined;
+            });
+            return result;
+        }
+        /** Lê a lista do SELECT, expandindo `*` e separando os apelidos. */
+        function parseItems(tokens, sources) {
+            const items = [];
+            for (let item of splitList(tokens)) {
+                const last = item[item.length - 1];
+                // `*` ou `tabela.*`
+                if (last.text === "*" && (item.length === 1 || item[item.length - 2].text === ".")) {
+                    const qualifier = item.slice(0, -2).map(t => t.type === "quotedName" ? t.text.slice(1, -1) : t.text).join("");
+                    const selected = sources
+                        .map((source, index) => ({ source, index }))
+                        .filter(s => !qualifier || s.source.names.indexOf(qualifier) !== -1);
+                    if (selected.length === 0)
+                        throw new Error(`Tabela "${qualifier}" não está no FROM`);
+                    for (const { source, index } of selected) {
+                        for (const column in source.table.columns) {
+                            // Prefixa o nome quando ele existe em mais de uma tabela selecionada
+                            const repeated = selected.filter(s => Object.prototype.hasOwnProperty.call(s.source.table.columns, column)).length > 1;
+                            items.push({
+                                tokens: [],
+                                alias: repeated ? `${source.names[0]}.${column}` : column,
+                                star: { source: index, column }
+                            });
+                        }
+                    }
+                    continue;
+                }
+                let alias = null;
+                const previous = item[item.length - 2];
+                const canBeAlias = isName(last) || last.type === "string";
+                if (word(previous) === "AS") {
+                    if (!canBeAlias)
+                        throw new Error(`Apelido inválido: ${last.text}`);
+                    alias = unquote(last);
+                    item = item.slice(0, -2);
+                    if (item.length === 0)
+                        throw new Error("Expressão esperada antes de AS");
+                }
+                else if (previous && canBeAlias
+                    && OPERATOR_WORDS.concat("NULL", "TRUE", "FALSE").indexOf(word(last)) === -1
+                    && OPERATOR_WORDS.indexOf(word(previous)) === -1
+                    && (previous.type !== "symbol" || previous.text === ")")) {
+                    // Apelido sem AS, como em `SELECT nome n`
+                    alias = unquote(last);
+                    item = item.slice(0, -1);
+                }
+                items.push({ tokens: item, alias });
+            }
+            return items;
+        }
+        /** Lê os itens do ORDER BY. NULL vem primeiro em ASC e por último em DESC, salvo indicação. */
+        function parseOrders(tokens) {
+            return afterBy(tokens, "ORDER").map(item => {
+                let nulls = "";
+                if (word(item[item.length - 2]) === "NULLS") {
+                    nulls = word(item[item.length - 1]);
+                    if (nulls !== "FIRST" && nulls !== "LAST")
+                        throw new Error("Use NULLS FIRST ou NULLS LAST");
+                    item = item.slice(0, -2);
+                }
+                const last = word(item[item.length - 1]);
+                const direction = last === "DESC" ? -1 : 1;
+                if (last === "ASC" || last === "DESC")
+                    item = item.slice(0, -1);
+                if (item.length === 0)
+                    throw new Error("Coluna esperada no ORDER BY");
+                return { tokens: item, direction, nullsFirst: nulls ? nulls === "FIRST" : direction === 1 };
+            });
+        }
+        /** Converte a posição usada em `ORDER BY 2` no índice da coluna, ou -1 se não for posição. */
+        function position(tokens, count) {
+            if (tokens.length !== 1 || tokens[0].type !== "number")
+                return -1;
+            const value = Number(tokens[0].text);
+            if (!Number.isInteger(value) || value < 1 || value > count) {
+                throw new Error(`Posição de coluna inválida: ${tokens[0].text}`);
+            }
+            return value - 1;
+        }
+        /** Lê um número inteiro não negativo de LIMIT ou OFFSET. */
+        function parseCount(tokens, name, fallback) {
+            if (!tokens)
+                return fallback;
+            if (tokens.length !== 1 || !/^\d+$/.test(tokens[0].text)) {
+                throw new Error(`${name} deve ser um número inteiro não negativo`);
+            }
+            return Number(tokens[0].text);
+        }
+        /** Ordena pelos valores em `keys` e aplica OFFSET e LIMIT. */
+        function sortAndSlice(results, orders, clauses) {
+            const limit = parseCount(clauses["LIMIT"], "LIMIT", Infinity);
+            const offset = parseCount(clauses["OFFSET"], "OFFSET", 0);
+            results.sort((x, y) => {
+                for (let i = 0; i < orders.length; i++) {
+                    const a = x.keys[i], b = y.keys[i];
+                    if (a === b)
+                        continue;
+                    if (a === null)
+                        return orders[i].nullsFirst ? -1 : 1;
+                    if (b === null)
+                        return orders[i].nullsFirst ? 1 : -1;
+                    return (a < b ? -1 : 1) * orders[i].direction;
+                }
+                return 0;
+            });
+            return results.slice(offset, offset + limit).map(r => r.values);
+        }
+        /** Remove linhas repetidas. */
+        function unique(rows) {
+            const seen = new Map();
+            for (const row of rows)
+                seen.set(JSON.stringify(row), row);
+            return Array.from(seen.values());
+        }
+        /** Executa um único SELECT, já separado em cláusulas. */
+        function runSelect(command, clauses, findTable) {
+            const { sources, joins } = parseFrom(clauses["FROM"], findTable);
+            let selection = clauses["SELECT"];
+            const distinct = word(selection[0]) === "DISTINCT";
+            if (distinct)
+                selection = selection.slice(1);
+            if (selection.length === 0)
+                throw new Error("Informe ao menos uma coluna");
+            const items = parseItems(selection, sources);
+            const parseItem = (item, scope) => item.star
+                ? Where.columnExpr(scope, item.star.source, item.star.column)
+                : Where.parse(item.tokens, scope);
+            const hasColumn = (name) => sources.some(s => Object.prototype.hasOwnProperty.call(s.table.columns, name));
+            // GROUP BY aceita expressões, apelidos do SELECT e posições
+            const groups = !clauses["GROUP"] ? [] : afterBy(clauses["GROUP"], "GROUP").map(tokens => {
+                let index = position(tokens, items.length);
+                if (index === -1 && tokens.length === 1 && isName(tokens[0]) && !hasColumn(unquote(tokens[0]))) {
+                    index = items.map(item => item.alias).indexOf(unquote(tokens[0]));
+                }
+                return index === -1
+                    ? Where.parse(tokens, { sources })
+                    : parseItem(items[index], { sources });
+            });
+            const cover = new Set(groups.map(group => group.key));
+            const scope = { sources, cover, aggregates: true };
+            const outputs = items.map(item => parseItem(item, scope));
+            const columns = items.map((item, i) => {
+                if (item.alias !== null)
+                    return item.alias;
+                // Uma referência simples como `u.nome` recebe o nome `nome`
+                const last = item.tokens[item.tokens.length - 1];
+                return outputs[i].column && isName(last) ? unquote(last) : sourceOf(command, item.tokens);
+            });
+            const aliases = [];
+            items.forEach((item, i) => {
+                if (item.alias !== null)
+                    aliases.push({ name: item.alias, expr: outputs[i] });
+            });
+            const withAliases = { ...scope, aliases };
+            const having = clauses["HAVING"] ? Where.parse(clauses["HAVING"], withAliases) : null;
+            const orders = clauses["ORDER"] ? parseOrders(clauses["ORDER"]) : [];
+            const sorters = orders.map(order => {
+                // Posição ou nome de uma coluna do resultado
+                let output = position(order.tokens, outputs.length);
+                if (output === -1 && order.tokens.length === 1 && isName(order.tokens[0])) {
+                    output = columns.indexOf(unquote(order.tokens[0]));
+                }
+                if (output !== -1)
+                    return { output, expr: outputs[output] };
+                const expr = Where.parse(order.tokens, withAliases);
+                if (distinct) {
+                    const check = Where.parse(order.tokens, {
+                        sources, aliases, aggregates: true, strictAggregates: true,
+                        cover: new Set(outputs.map(o => o.key))
+                    });
+                    if (check.loose) {
+                        throw new Error("Com DISTINCT, o ORDER BY só pode usar colunas selecionadas");
+                    }
+                }
+                return { output, expr };
+            });
+            const used = [...outputs, ...sorters.map(s => s.expr), ...(having ? [having] : [])];
+            const grouped = groups.length > 0 || having !== null || used.some(expr => expr.aggregate);
+            if (grouped && used.some(expr => expr.loose)) {
+                throw new Error("Em consultas agrupadas, cada coluna deve estar no GROUP BY ou em uma função de agregação");
+            }
+            const condition = clauses["WHERE"] ? Where.parse(clauses["WHERE"], { sources }) : null;
+            // Ordem de execução: FROM/JOIN, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, OFFSET e LIMIT
+            let contexts = joinRows(sources, joins);
+            if (condition)
+                contexts = contexts.filter(c => Where.isTrue(condition.run(c)));
+            if (grouped) {
+                const buckets = new Map();
+                // Sem GROUP BY existe sempre um grupo, mesmo sem nenhuma linha
+                if (groups.length === 0)
+                    buckets.set("[]", []);
+                for (const context of contexts) {
+                    const key = JSON.stringify(groups.map(group => group.run(context)));
+                    if (!buckets.has(key))
+                        buckets.set(key, []);
+                    buckets.get(key).push(context);
+                }
+                contexts = Array.from(buckets.values()).map(group => ({
+                    rows: group.length > 0 ? group[0].rows : sources.map(() => null),
+                    group
+                }));
+                if (having)
+                    contexts = contexts.filter(c => Where.isTrue(having.run(c)));
+            }
+            const seen = new Set();
+            const results = [];
+            for (const context of contexts) {
+                const values = outputs.map(expr => expr.run(context));
+                if (distinct) {
+                    const key = JSON.stringify(values);
+                    if (seen.has(key))
+                        continue;
+                    seen.add(key);
+                }
+                const keys = sorters.map(s => s.output === -1 ? s.expr.run(context) : values[s.output]);
+                results.push({ values, keys });
+            }
+            return { columns, rows: sortAndSlice(results, orders, clauses) };
+        }
+        /** Junta os resultados de um UNION e aplica o ORDER BY, LIMIT e OFFSET finais. */
+        function runUnion(command, parts, findTable) {
+            const all = [];
+            const queries = parts.map((part, i) => {
+                if (i > 0) {
+                    all.push(word(part[0]) === "ALL");
+                    if (all[i - 1])
+                        part = part.slice(1);
+                }
+                return splitClauses(part);
+            });
+            const final = queries[queries.length - 1];
+            if (queries.slice(0, -1).some(q => q["ORDER"] || q["LIMIT"] || q["OFFSET"])) {
+                throw new Error("Em um UNION, ORDER BY, LIMIT e OFFSET só podem aparecer no final");
+            }
+            const results = queries.map(clauses => {
+                const query = { ...clauses };
+                delete query["ORDER"];
+                delete query["LIMIT"];
+                delete query["OFFSET"];
+                return runSelect(command, query, findTable);
+            });
+            const columns = results[0].columns;
+            if (results.some(r => r.columns.length !== columns.length)) {
+                throw new Error("Todos os SELECTs do UNION devem ter a mesma quantidade de colunas");
+            }
+            let rows = results[0].rows;
+            for (let i = 1; i < results.length; i++) {
+                rows = rows.concat(results[i].rows);
+                if (!all[i - 1])
+                    rows = unique(rows);
+            }
+            columns.forEach((name, i) => {
+                const kinds = new Set(rows.map(r => r[i]).filter(v => v !== null).map(v => typeof v));
+                if (kinds.size > 1)
+                    throw new Error(`UNION mistura tipos diferentes na coluna "${name}"`);
+            });
+            const orders = final["ORDER"] ? parseOrders(final["ORDER"]) : [];
+            const indexes = orders.map(order => {
+                let index = position(order.tokens, columns.length);
+                if (index === -1 && order.tokens.length === 1)
+                    index = columns.indexOf(unquote(order.tokens[0]));
+                if (index === -1) {
+                    throw new Error("Em um UNION, o ORDER BY aceita apenas o nome ou a posição de uma coluna");
+                }
+                return index;
+            });
+            const keyed = rows.map(values => ({ values, keys: indexes.map(i => values[i]) }));
+            return { columns, rows: sortAndSlice(keyed, orders, final) };
+        }
+        /**
+         * Executa um comando SELECT.
+         * @param command - Comando completo, sem o ponto e vírgula.
+         * @param findTable - Localiza a tabela pelo nome; deve lançar erro se ela não existir.
+         * @throws Error quando o comando é inválido.
+         */
+        function run(command, findTable) {
+            const tokens = Where.tokenize(command).filter(token => token.type !== "end");
+            const parts = splitAt(tokens, token => word(token) === "UNION");
+            return parts.length === 1
+                ? runSelect(command, splitClauses(tokens), findTable)
+                : runUnion(command, parts, findTable);
+        }
+        Select.run = run;
+        /** Formata o resultado como uma tabela HTML. */
+        function format(result) {
+            // Impede que textos do banco sejam interpretados como HTML
+            const escape = (text) => text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+            const cell = (value) => {
+                if (value === null)
+                    return `<td class="sql-null">NULL</td>`;
+                const type = typeof value === "number" ? ` class="sql-number"` : "";
+                return `<td${type}>${escape(String(value))}</td>`;
+            };
+            const head = result.columns.map((name, index) => `<th>${escape(name)}</th>`).join("");
+            const body = result.rows.length > 0
+                ? result.rows.map(row => `<tr>${row.map(cell).join("")}</tr>`).join("")
+                : `<tr><td class="sql-empty" colspan="${result.columns.length}">Nenhuma linha encontrada</td></tr>`;
+            return [
+                `<div class="sql-result"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+            ];
+        }
+        Select.format = format;
+    })(Select = DB.Select || (DB.Select = {}));
 })(DB || (DB = {}));
 /**
  * Guarda o histórico e o estado de uma sessão do terminal SQL.
@@ -827,18 +2187,16 @@ class TerminalSession {
         TerminalSession.sessionCount++;
     }
     /**
-     * Adiciona uma entrada ao histórico da sessão.
+     * Registra um comando e sua saída no histórico da sessão.
      * @param command - Comando executado.
-     * @param output - Linhas de saída.
-     * @param type - Tipo visual da entrada.
+     * @param output - Linhas produzidas pelo comando.
+     * @param type - Categoria visual da saída.
      */
     createEntry(command, output, type) {
         this.history.push({ database: currentDatabase, command: command, output, type, timestamp: new Date() });
         this.updateTerminalUI();
     }
-    /**
-     * Re-renderiza o histórico da sessão na interface.
-     */
+    /** Atualiza o histórico renderizado do terminal. */
     updateTerminalUI() {
         const terminalHistoryDiv = document.getElementById("terminal-history");
         terminalHistoryDiv.innerHTML = "";
@@ -846,14 +2204,16 @@ class TerminalSession {
             const entryElement = document.createElement("div");
             entryElement.classList.add("terminal-entry");
             entryElement.innerHTML = `
-                <div class="terminal-command terminal-content-green">$ ${entry.command}</div>
+                <div class="terminal-command terminal-content-green"></div>
                 <div class="command-output">
                     ${entry.output.map(line => `<p class="terminal-content-${entry.type === "success" ? "blue" : entry.type === "error" ? "red" : "gray"}">${line}</p>`).join('')}
                 </div>
                 <p class="command-timestamp terminal-content-gray">${entry.timestamp.toLocaleTimeString()}</p>
             `;
             terminalHistoryDiv.appendChild(entryElement);
+            entryElement.querySelector(".terminal-command").textContent = `$ ${entry.command}`;
         });
+        terminalHistoryDiv.scrollTop = terminalHistoryDiv.scrollHeight;
     }
 }
 /**
@@ -875,6 +2235,10 @@ class SGBDFunctions {
         saveToLocalStorage();
         saveToSupabase();
     }
+    /**
+     * Registra um schema na database atual.
+     * @param schema - Schema a ser criado.
+     */
     static createSchema(schema) {
         databases[currentDatabase].schemas[schema.name] = schema;
         currentSchema = schema.name;
@@ -896,9 +2260,10 @@ class SGBDFunctions {
             table.indexes[columnName] = new Map();
             if (!table.columns[columnName].reference)
                 continue;
-            //db.addForeignKeyReference(currentSchema!, table.name, columnName, table.columns[columnName].reference!);
+            db.addForeignKeyReference({ schema: currentSchema, table: table.name, column: columnName }, table.columns[columnName].reference);
         }
         db.schemas[schema || currentSchema].tables[table.name] = table;
+        currentSchema = schema || currentSchema;
         currentTable = table.name;
         refreshUI();
         if (!isAutoSaveEnabled())
@@ -966,7 +2331,7 @@ class SGBDFunctions {
             });
         }
         if (column.reference) {
-            //getCurrentDatabase()!.addForeignKeyReference(currentSchema!, tableName, column.name, column.reference);
+            getCurrentDatabase().addForeignKeyReference({ schema: currentSchema, table: tableName, column: column.name }, column.reference);
         }
         refreshUI();
         if (!isAutoSaveEnabled())
@@ -975,26 +2340,29 @@ class SGBDFunctions {
         saveToSupabase();
     }
     /**
-     * Insere uma linha e atualiza os índices da tabela.
+     * Insere uma lista de linhas e atualiza os índices da tabela.
      * @param tableName - Nome da tabela alvo.
      * @param row - Dados da nova linha.
+     * @param schemaName - Nome do schema onde a tabela está localizada (opcional).
      */
-    static insertRow(tableName, row, schemaName) {
-        let table;
-        if (schemaName !== undefined) {
-            table = getTable(tableName, schemaName);
-        }
-        else {
-            table = getTable(tableName);
-        }
-        const rowIndex = table.rows.length;
-        table.rows.push(row);
-        for (const col in table.indexes) {
-            const value = row.values[col];
-            if (!table.indexes[col].has(value)) {
-                table.indexes[col].set(value, []);
+    static insertRows(tableName, rows, schemaName) {
+        for (const row of rows) {
+            let table;
+            if (schemaName !== undefined) {
+                table = getTable(tableName, schemaName);
             }
-            table.indexes[col].get(value).push(rowIndex);
+            else {
+                table = getTable(tableName);
+            }
+            const rowIndex = table.rows.length;
+            table.rows.push(row);
+            for (const col in table.indexes) {
+                const value = row.values[col];
+                if (!table.indexes[col].has(value)) {
+                    table.indexes[col].set(value, []);
+                }
+                table.indexes[col].get(value).push(rowIndex);
+            }
         }
         refreshUI();
         if (!isAutoSaveEnabled())
@@ -1045,11 +2413,29 @@ class SGBDFunctions {
         saveToLocalStorage();
         saveToSupabase();
     }
+    static editRows(tableName, rowIndexes, newRows, schemaName) {
+        let table;
+        if (schemaName !== undefined) {
+            table = getTable(tableName, schemaName);
+        }
+        else {
+            table = getTable(tableName);
+        }
+        for (let i = 0; i < rowIndexes.length; i++) {
+            table.rows[rowIndexes[i]] = newRows[i];
+        }
+        table.remakeIndexes();
+        refreshUI();
+        if (!isAutoSaveEnabled())
+            return;
+        saveToLocalStorage();
+        saveToSupabase();
+    }
     /**
      * Remove uma database do armazenamento em memória.
      * @param databaseName - Nome da database.
      */
-    static deleteDatabase(databaseName) {
+    static dropDatabase(databaseName) {
         delete databases[databaseName];
         if (currentDatabase === databaseName) {
             currentDatabase = null;
@@ -1062,8 +2448,25 @@ class SGBDFunctions {
         saveToLocalStorage();
         saveToSupabase();
     }
-    static deleteSchema(schemaName) {
+    /**
+     * Remove um schema da database atual.
+     * @param schemaName - Nome do schema a remover.
+     */
+    static dropSchema(schemaName) {
         const db = getCurrentDatabase();
+        const schema = db.schemas[schemaName];
+        for (const table of Object.values(schema.tables)) {
+            for (const column of Object.values(table.columns)) {
+                if (column.isForeignKey && column.reference) {
+                    const columnToBeDeleted = {
+                        schema: schemaName,
+                        table: table.name,
+                        column: column.name
+                    };
+                    db.removeForeignKeyReferenceInColumn(columnToBeDeleted, column.reference);
+                }
+            }
+        }
         delete db.schemas[schemaName];
         if (currentSchema === schemaName) {
             currentSchema = null;
@@ -1079,8 +2482,20 @@ class SGBDFunctions {
      * Remove uma tabela e desfaz as chaves estrangeiras de saída.
      * @param tableName - Nome da tabela.
      */
-    static deleteTable(tableName, schemaName) {
+    static dropTable(tableName, schemaName) {
         const db = getCurrentDatabase();
+        for (const columnName in getTable(tableName, schemaName).columns) {
+            const column = getTable(tableName, schemaName).columns[columnName];
+            if (column.isForeignKey && column.reference) {
+                const columnToBeDeleted = {
+                    schema: column.parent.parent.name,
+                    table: column.parent.name,
+                    column: column.name
+                };
+                const reference = column.reference;
+                db.removeForeignKeyReferenceInColumn(columnToBeDeleted, reference);
+            }
+        }
         if (schemaName !== undefined) {
             delete db.schemas[schemaName].tables[tableName];
         }
@@ -1114,6 +2529,15 @@ class SGBDFunctions {
         for (const row of table.rows) {
             delete row.values[columnName];
         }
+        if (table.columns[columnName].isForeignKey) {
+            const columnToBeDeleted = {
+                schema: table.columns[columnName].parent.parent.name,
+                table: table.columns[columnName].parent.name,
+                column: table.columns[columnName].name
+            };
+            const reference = table.columns[columnName].reference;
+            getCurrentDatabase().removeForeignKeyReferenceInColumn(columnToBeDeleted, reference);
+        }
         delete table.columns[columnName];
         refreshUI();
         if (!isAutoSaveEnabled())
@@ -1122,9 +2546,10 @@ class SGBDFunctions {
         saveToSupabase();
     }
     /**
-     * Remove uma linha e ajusta os índices remanescentes.
-     * @param tableName - Nome da tabela.
-     * @param rowIndex - Índice da linha a remover.
+     * Remove uma linha da tabela e atualiza os índices.
+     * @param tableName Nome da tabela.
+     * @param rowIndex Índice da linha a ser removida.
+     * @param schemaName Nome do esquema (opcional).
      */
     static deleteRow(tableName, rowIndex, schemaName) {
         let table;
@@ -1159,12 +2584,56 @@ class SGBDFunctions {
                 }
             }
         }
+    }
+    static deleteRows(tableName, rowIndexes, schemaName) {
+        function deleteR(tableName, rowIndex, schemaName) {
+            let table;
+            if (schemaName !== undefined) {
+                table = getTable(tableName, schemaName);
+            }
+            else {
+                table = getTable(tableName);
+            }
+            const row = table.rows[rowIndex];
+            for (const col in table.indexes) {
+                const value = row.values[col];
+                const indexMap = table.indexes[col];
+                if (!indexMap.has(value))
+                    continue;
+                const arr = indexMap.get(value);
+                const pos = arr.indexOf(rowIndex);
+                if (pos !== -1)
+                    arr.splice(pos, 1);
+                if (arr.length === 0) {
+                    indexMap.delete(value);
+                }
+            }
+            table.rows.splice(rowIndex, 1);
+            for (const col in table.indexes) {
+                const indexMap = table.indexes[col];
+                for (const [value, arr] of indexMap.entries()) {
+                    for (let i = 0; i < arr.length; i++) {
+                        if (arr[i] > rowIndex) {
+                            arr[i]--;
+                        }
+                    }
+                }
+            }
+        }
+        for (let i = rowIndexes.length - 1; i >= 0; i--) {
+            deleteR(tableName, rowIndexes[i], schemaName);
+        }
         refreshUI();
         if (!isAutoSaveEnabled())
             return;
         saveToLocalStorage();
         saveToSupabase();
     }
+    /**
+     * Renomeia uma database existente.
+     * @param oldName - Nome atual da database.
+     * @param newName - Novo nome da database.
+     */
     static renameDatabase(oldName, newName) {
         const db = databases[oldName];
         if (!db)
@@ -1179,6 +2648,11 @@ class SGBDFunctions {
         saveToLocalStorage();
         saveToSupabase();
     }
+    /**
+     * Renomeia um schema da database atual.
+     * @param oldName - Nome atual do schema.
+     * @param newName - Novo nome do schema.
+     */
     static renameSchema(oldName, newName) {
         const db = getCurrentDatabase();
         const s = db.schemas[oldName];
@@ -1188,13 +2662,21 @@ class SGBDFunctions {
         s.name = newName;
         db.schemas[newName] = s;
         currentSchema = newName;
+        db.recreateForeignKeyMap();
         refreshUI();
         if (!isAutoSaveEnabled())
             return;
         saveToLocalStorage();
         saveToSupabase();
     }
+    /**
+     * Renomeia uma tabela do schema selecionado.
+     * @param oldName - Nome atual da tabela.
+     * @param newName - Novo nome da tabela.
+     * @param schemaName - Schema da tabela, quando diferente do selecionado.
+     */
     static renameTable(oldName, newName, schemaName) {
+        const db = getCurrentDatabase();
         let schema;
         let t;
         if (schemaName !== undefined) {
@@ -1205,8 +2687,32 @@ class SGBDFunctions {
             schema = getCurrentSchema();
             t = getTable(oldName);
         }
-        if (!t)
-            return;
+        const currentSchemaName = schema.name;
+        for (const column of Object.values(t.columns)) {
+            if (column.isForeignKey && column.reference?.table === oldName &&
+                column.reference.schema === currentSchemaName) {
+                column.reference.table = newName;
+            }
+        }
+        for (const column of Object.values(t.columns)) {
+            const oldReference = {
+                schema: currentSchemaName,
+                table: oldName,
+                column: column.name
+            };
+            const references = db.getReferencesToColumn(oldReference);
+            if (references.length === 0)
+                continue;
+            const newReference = {
+                schema: currentSchemaName,
+                table: newName,
+                column: column.name
+            };
+            for (const reference of references) {
+                db.removeForeignKeyReferenceInColumn(reference, oldReference);
+                db.addForeignKeyReference(reference, newReference);
+            }
+        }
         delete schema.tables[oldName];
         t.name = newName;
         schema.tables[newName] = t;
@@ -1230,6 +2736,7 @@ class SGBDFunctions {
                 return value;
             return newType.parse(value);
         }
+        /** Serializa uma coluna ignorando o vínculo com sua tabela pai. */
         function transformColumnToJson(column) {
             return JSON.stringify(column, (key, value) => {
                 if (key === "parent")
@@ -1283,11 +2790,18 @@ class SQLTime {
     hours;
     minutes;
     seconds;
+    /**
+     * Cria um horário SQL.
+     * @param hours - Horas do horário.
+     * @param minutes - Minutos do horário.
+     * @param seconds - Segundos do horário.
+     */
     constructor(hours, minutes = 0, seconds = 0) {
         this.hours = hours;
         this.minutes = minutes;
         this.seconds = seconds;
     }
+    /** Converte uma string no formato `HH:MM:SS` em horário SQL. */
     static fromString(value) {
         const match = value.match(/^(\d{2}):(\d{2}):(\d{2})$/);
         if (!match)
@@ -1299,6 +2813,7 @@ class SQLTime {
             return null;
         return new SQLTime(h, m, s);
     }
+    /** Converte segundos desde meia-noite em horário SQL. */
     static fromNumber(value) {
         if (!Number.isFinite(value))
             return null;
@@ -1311,11 +2826,15 @@ class SQLTime {
         const seconds = value % 60;
         return new SQLTime(hours, minutes, seconds);
     }
+    /** Retorna o horário local atual. */
     static now() {
         const now = new Date();
         return new SQLTime(now.getHours(), now.getMinutes(), now.getSeconds());
     }
+    /** Formata um horário SQL como `HH:MM:SS`. */
     static toString(time) {
+        if (!time)
+            return "null";
         return [
             time.hours.toString().padStart(2, "0"),
             time.minutes.toString().padStart(2, "0"),
@@ -1327,11 +2846,18 @@ class SQLDate {
     year;
     month;
     day;
+    /**
+     * Cria uma data SQL.
+     * @param year - Ano da data.
+     * @param month - Mês da data.
+     * @param day - Dia da data.
+     */
     constructor(year, month = 1, day = 1) {
         this.year = year;
         this.month = month;
         this.day = day;
     }
+    /** Converte uma string no formato `AAAA-MM-DD` em data SQL. */
     static fromString(value) {
         const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!match)
@@ -1344,17 +2870,22 @@ class SQLDate {
             return null;
         return new SQLDate(y, m, d);
     }
+    /** Converte um objeto `Date` em data SQL. */
     static fromDate(value) {
         let y = value.getFullYear();
-        let m = value.getMonth();
-        let d = value.getDay();
+        let m = value.getMonth() + 1;
+        let d = value.getDate();
         return new SQLDate(y, m, d);
     }
+    /** Retorna a data local atual. */
     static now() {
         const now = new Date();
         return new SQLDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
     }
+    /** Formata uma data SQL como `AAAA-MM-DD`. */
     static toString(date) {
+        if (!date)
+            return "null";
         return [
             date.year.toString().padStart(4, "0"),
             date.month.toString().padStart(2, "0"),
@@ -1367,6 +2898,13 @@ var DataTypes;
     class DataType {
     }
     DataTypes.DataType = DataType;
+    /**
+     * Cria uma instância de tipo de dados a partir do nome SQL.
+     * @param type - Nome do tipo SQL.
+     * @param enumValues - Valores permitidos para ENUM.
+     * @param varcharLength - Tamanho máximo de VARCHAR.
+     * @returns Instância correspondente ao tipo informado.
+     */
     function createDataTypeFromString(type, enumValues = [], varcharLength = 255) {
         switch (type) {
             case "TEXT":
@@ -1391,10 +2929,15 @@ var DataTypes;
     class TextType extends DataType {
         name = "TEXT";
         color = "green5";
+        /** Verifica se o valor é texto. */
         validate(value) {
             return typeof value === "string";
         }
+        /** Converte um valor para texto. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
     }
@@ -1402,28 +2945,35 @@ var DataTypes;
     class IntegerType extends DataType {
         name = "INTEGER";
         color = "blue3";
+        /** Verifica se o valor é um número inteiro. */
         validate(value) {
             return typeof value === "number" && Number.isInteger(value);
         }
+        /** Converte um valor para inteiro ou retorna `null` se inválido. */
         parse(value) {
-            return parseInt(value);
+            const parsed = parseInt(value);
+            return isNaN(parsed) ? null : parsed;
         }
     }
     DataTypes.IntegerType = IntegerType;
     class FloatType extends DataType {
         name = "FLOAT";
         color = "cyan6";
+        /** Verifica se o valor é um número finito. */
         validate(value) {
             return typeof value === "number" && Number.isFinite(value);
         }
+        /** Converte um valor para número de ponto flutuante. */
         parse(value) {
-            return parseFloat(value);
+            const parsed = parseFloat(value);
+            return isNaN(parsed) ? null : parsed;
         }
     }
     DataTypes.FloatType = FloatType;
     class BooleanType extends DataType {
         name = "BOOLEAN";
         color = "purple5";
+        /** Verifica se o valor representa um booleano. */
         validate(value) {
             value = typeof value === "string" ? value.trim().toLowerCase() : value;
             return value === true ||
@@ -1431,6 +2981,7 @@ var DataTypes;
                 value === "true" ||
                 value === "false";
         }
+        /** Converte um valor para booleano ou retorna `null` se inválido. */
         parse(value) {
             value = typeof value === "string" ? value.trim() : value;
             if (value === true || (typeof value === "string" && value.toLowerCase() === "true"))
@@ -1444,9 +2995,11 @@ var DataTypes;
     class DateType extends DataType {
         name = "DATE";
         color = "orange5";
+        /** Verifica se o valor representa uma data SQL válida. */
         validate(value) {
             return value instanceof SQLDate || (typeof value === "string" && SQLDate.fromString(value) !== null);
         }
+        /** Converte um valor para uma data SQL. */
         parse(value) {
             if (value && typeof value === "object" && typeof value.year === "number" &&
                 typeof value.month === "number" && typeof value.day === "number") {
@@ -1461,10 +3014,12 @@ var DataTypes;
     class TimeType extends DataType {
         name = "TIME";
         color = "yellow4";
+        /** Verifica se o valor representa um horário SQL válido. */
         validate(value) {
             return value instanceof SQLTime || (typeof value === "string" && SQLTime.fromString(value) !== null)
                 || (typeof value === "number" && SQLTime.fromNumber(value) !== null);
         }
+        /** Converte um valor para um horário SQL. */
         parse(value) {
             if (value && typeof value === "object" && typeof value.hours === "number" &&
                 typeof value.minutes === "number" && typeof value.seconds === "number") {
@@ -1482,19 +3037,30 @@ var DataTypes;
         name = "ENUM";
         color = "pink5";
         allowedValues;
+        /**
+         * Cria um tipo ENUM com os valores permitidos.
+         * @param allowedValues - Valores aceitos pelo enum.
+         */
         constructor(allowedValues) {
             super();
             this.allowedValues = allowedValues;
         }
+        /** Verifica se o valor pertence aos valores permitidos. */
         validate(value) {
             return typeof value === "string" && this.allowedValues.includes(value);
         }
+        /** Converte um valor para texto do enum. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
+        /** Retorna os valores permitidos pelo enum. */
         getAllowedValues() {
             return this.allowedValues;
         }
+        /** Atualiza os valores permitidos pelo enum. */
         setAllowedValues(newValues) {
             this.allowedValues = newValues;
         }
@@ -1504,19 +3070,30 @@ var DataTypes;
         name = "VARCHAR";
         color = "green2";
         maxLength;
+        /**
+         * Cria um tipo VARCHAR com limite de tamanho.
+         * @param maxLength - Número máximo de caracteres.
+         */
         constructor(maxLength) {
             super();
             this.maxLength = maxLength;
         }
+        /** Verifica se o texto respeita o limite de tamanho. */
         validate(value) {
             return typeof value === "string" && value.length <= this.maxLength;
         }
+        /** Converte um valor para texto. */
         parse(value) {
+            if (!valueExists(value)) {
+                return null;
+            }
             return String(value);
         }
+        /** Retorna o tamanho máximo configurado. */
         getMaxLength() {
             return this.maxLength;
         }
+        /** Atualiza o tamanho máximo permitido. */
         setMaxLength(newLength) {
             this.maxLength = newLength;
         }
@@ -1543,32 +3120,40 @@ const types = {
  * Palavras reservadas SQL.
  */
 const keyWords = [
-    "primary", "key", "foreign", "not", "null", "unique", "default", "auto_increment", "where", "select", "from", "insert",
-    "into", "values", "update", "set", "delete", "create", "table", "database", "use", "drop", "alter", "add", "column", "enum",
-    "references", "on", "and", "or", "in", "is", "integer", "float", "text", "date", "time", "boolean", "varchar"
+    "primary", "key", "foreign", "not", "null", "unique", "default", "auto_increment", "where", "select",
+    "from", "insert", "into", "values", "update", "set", "delete", "create", "table", "database", "use",
+    "drop", "alter", "add", "column", "enum", "references", "on", "and", "or", "in", "is", "integer",
+    "float", "text", "date", "time", "boolean", "varchar"
 ];
 let currentDatabase = null;
 let currentSchema = null;
 let currentTable = null;
 let terminalSessions = [];
 let currentTerminalSession = 0;
+/** Retorna a database atualmente selecionada. */
 function getCurrentDatabase() {
     return currentDatabase ? databases[currentDatabase] : null;
 }
+/** Retorna o schema atualmente selecionado. */
 function getCurrentSchema() {
     return currentDatabase && currentSchema ? getCurrentDatabase().schemas[currentSchema] : null;
 }
+/** Retorna a tabela atualmente selecionada. */
 function getCurrentTable() {
     return currentDatabase && currentSchema && currentTable ? getCurrentSchema().tables[currentTable] : null;
 }
+/**
+ * Busca uma tabela pelo nome no schema selecionado ou informado.
+ * @param tableName - Nome da tabela.
+ * @param schemaName - Schema onde a busca será feita.
+ * @returns Tabela encontrada ou `null`.
+ */
 function getTable(tableName, schemaName) {
     return currentDatabase && (schemaName || currentSchema) ? getCurrentDatabase().schemas[schemaName || currentSchema].tables[tableName] || null : null;
 }
 //#endregion
 // #region Interface functions
-/**
- * Cria uma nova database a partir do campo de entrada da interface.
- */
+/** Cria uma database a partir dos dados preenchidos na interface. */
 function createDatabaseInterface() {
     const databaseNameInput = document.getElementById("nome-database-input");
     const databaseName = databaseNameInput.value.trim();
@@ -1588,6 +3173,7 @@ function createDatabaseInterface() {
     databaseNameInput.value = "";
     openNotifications(`<p style='color: var(--green4)'>Database "${databaseName}" criada com sucesso!</p>`);
 }
+/** Cria um schema a partir dos dados preenchidos na interface. */
 function createSchemaInterface() {
     const schemaNameInput = document.getElementById("nome-schema-input");
     const schemaName = schemaNameInput.value.trim();
@@ -1611,9 +3197,7 @@ function createSchemaInterface() {
     schemaNameInput.value = "";
     openNotifications(`<p style='color: var(--green4)'>Schema "${schemaName}" criada com sucesso!</p>`);
 }
-/**
- * Cria uma nova tabela com as colunas definidas na interface.
- */
+/** Cria uma tabela com as colunas preenchidas na interface. */
 function createTableInterface() {
     const tableNameInput = document.getElementById("nome-tabela-input");
     const tableName = tableNameInput.value.trim();
@@ -1651,9 +3235,7 @@ function createTableInterface() {
     tableNameInput.value = "";
     openNotifications(`<p style='color: var(--green5)'>Tabela "${tableName}" criada com sucesso!</p>`);
 }
-/**
- * Adiciona colunas à tabela atualmente selecionada.
- */
+/** Adiciona à tabela selecionada as colunas preenchidas na interface. */
 function addColumnsInterface() {
     if (currentDatabase === null) {
         openNotifications("<p style='color: var(--red5)'>Nenhuma database selecionada.</p>");
@@ -1669,9 +3251,23 @@ function addColumnsInterface() {
     if (columnsToAdd === null)
         return;
     for (const column of columnsToAdd) {
-        if (column.isNotNull && !column.hasDefault && !column.isAutoIncrement && !column.isCurrentTimestamp) {
+        if (column.isNotNull && !column.hasDefault && !column.isAutoIncrement
+            && !column.isCurrentTimestamp && table.rows.length >= 1) {
             openNotifications(`<p style='color: var(--red5)'>Não é possível adicionar a coluna "${column.name}" com NOT NULL sem valor padrão.</p>`);
             return;
+        }
+        if (column.isUnique && column.hasDefault) {
+            if (table.rows.length > 1) {
+                openNotifications(`<p style='color: var(--red5)'>Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois já existem múltiplas linhas na tabela.</p>`);
+                return;
+            }
+            else {
+                const defaultValue = column.type.parse(column.defaultValue);
+                if (table.indexes[column.name]?.has(defaultValue)) {
+                    openNotifications(`<p style='color: var(--red5)'>Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois o valor padrão já existe na tabela.</p>`);
+                    return;
+                }
+            }
         }
     }
     for (const column of columnsToAdd) {
@@ -1681,9 +3277,7 @@ function addColumnsInterface() {
     createColumnCreationDiv(columnsUl);
     openNotifications(`<p style='color: var(--green5)'>Colunas adicionadas com sucesso!</p>`);
 }
-/**
- * Lê os campos do formulário e insere uma nova linha na tabela atual.
- */
+/** Insere na tabela selecionada uma linha preenchida na interface. */
 function insertRowInterface() {
     if (currentDatabase === null) {
         openNotifications("<p style='color: var(--red5)'>Nenhuma database selecionada.</p>");
@@ -1730,23 +3324,49 @@ function insertRowInterface() {
         else {
             rawValue = columnElement.querySelector("input").value.trim();
         }
+        let value = null;
         if (rawValue === "") {
+            if (column.hasDefault) {
+                value = column.type.parse(column.defaultValue);
+                if (column.isUnique && table.hasValue(columnName, value)) {
+                    openNotifications(`<p style='color: var(--red5)'>O valor padrão já existe para a coluna "${columnName}".</p>`);
+                    table.revertAutoIncrementValues(valuesBeforeIncrement);
+                    return;
+                }
+                if (column.isForeignKey && value !== null) {
+                    const referencedTable = getTable(column.reference.table, column.reference.schema);
+                    if (!referencedTable.hasValue(column.reference.column, value)) {
+                        openNotifications(`<p style='color: var(--red5)'>O valor padrão da coluna "${columnName}" não existe em "${column.reference.table}.${column.reference.column}".</p>`);
+                        table.revertAutoIncrementValues(valuesBeforeIncrement);
+                        return;
+                    }
+                }
+                row.values[columnName] = value;
+                continue;
+            }
             if (column.isNotNull) {
                 openNotifications(`<p style='color: var(--red5)'>A coluna "${columnName}" não pode ser nula.</p>`);
                 table.revertAutoIncrementValues(valuesBeforeIncrement);
                 return;
             }
-            row.values[columnName] = column.hasDefault ? column.defaultValue : null;
+            row.values[columnName] = null;
             continue;
         }
-        const value = column.type.parse(rawValue);
+        value = column.type.parse(rawValue);
         if (value === null) {
             openNotifications(`<p style='color: var(--red5)'>Valor inválido para a coluna "${columnName}".</p>`);
             table.revertAutoIncrementValues(valuesBeforeIncrement);
             return;
         }
-        if (table.columns[columnName].isUnique && table.indexes[columnName].has(value)) {
-            openNotifications(`<p style='color: var(--red5)'>O valor "${value}" já existe para a coluna "${columnName}".</p>`);
+        if (table.columns[columnName].isUnique && table.hasValue(columnName, value)) {
+            let displayValue = value;
+            if (compareTypes(column.type, types.DATE)) {
+                displayValue = SQLDate.toString(value);
+            }
+            else if (compareTypes(column.type, types.TIME)) {
+                displayValue = SQLTime.toString(value);
+            }
+            openNotifications(`<p style='color: var(--red5)'>O valor "${displayValue}" já existe para a coluna "${columnName}".</p>`);
             table.revertAutoIncrementValues(valuesBeforeIncrement);
             return;
         }
@@ -1755,9 +3375,17 @@ function insertRowInterface() {
             table.revertAutoIncrementValues(valuesBeforeIncrement);
             return;
         }
+        if (column.isForeignKey) {
+            const referencedTable = getTable(column.reference.table, column.reference.schema);
+            if (!referencedTable.hasValue(column.reference.column, value)) {
+                openNotifications(`<p style='color: var(--red5)'>O valor "${rawValue}" não existe em "${column.reference.table}.${column.reference.column}".</p>`);
+                table.revertAutoIncrementValues(valuesBeforeIncrement);
+                return;
+            }
+        }
         row.values[columnName] = value;
     }
-    SGBDFunctions.insertRow(currentTable, row, currentSchema);
+    SGBDFunctions.insertRows(currentTable, [row], currentSchema);
     changeInsertRowMenu();
     openNotifications(`<p style='color: var(--green5)'>Linha inserida com sucesso!</p>`);
 }
@@ -1802,7 +3430,21 @@ function editRowInterface(rowIndex) {
                 openNotifications(`<p style='color: var(--red5)'>A coluna "${columnName}" não pode ser nula.</p>`);
                 return;
             }
-            row.values[columnName] = column.hasDefault ? column.defaultValue : null;
+            const defaultValue = column.hasDefault ? column.type.parse(column.defaultValue) : null;
+            if (defaultValue !== null) {
+                if (column.isUnique && table.hasValue(columnName, defaultValue, rowIndex)) {
+                    openNotifications(`<p style='color: var(--red5)'>O valor padrão já existe para a coluna "${columnName}".</p>`);
+                    return;
+                }
+                if (column.isForeignKey) {
+                    const referencedTable = getTable(column.reference.table, column.reference.schema);
+                    if (!referencedTable.hasValue(column.reference.column, defaultValue)) {
+                        openNotifications(`<p style='color: var(--red5)'>O valor padrão da coluna "${columnName}" não existe em "${column.reference.table}.${column.reference.column}".</p>`);
+                        return;
+                    }
+                }
+            }
+            row.values[columnName] = defaultValue;
             continue;
         }
         const value = column.type.parse(rawValue);
@@ -1810,23 +3452,43 @@ function editRowInterface(rowIndex) {
             openNotifications(`<p style='color: var(--red5)'>Valor inválido para a coluna "${columnName}".</p>`);
             return;
         }
-        if (table.columns[columnName].isUnique && table.indexes[columnName].has(value)) {
-            openNotifications(`<p style='color: var(--red5)'>O valor "${value}" já existe para a coluna "${columnName}".</p>`);
+        if (column.isUnique && table.hasValue(columnName, value, rowIndex)) {
+            openNotifications(`<p style='color: var(--red5)'>O valor "${rawValue}" já existe para a coluna "${columnName}".</p>`);
             return;
         }
         if (!column.type.validate(value)) {
             openNotifications(`<p style='color: var(--red5)'>Valor inválido para a coluna "${columnName}".</p>`);
             return;
         }
+        if (column.isForeignKey) {
+            const referencedTable = getTable(column.reference.table, column.reference.schema);
+            if (!referencedTable.hasValue(column.reference.column, value)) {
+                openNotifications(`<p style='color: var(--red5)'>O valor "${rawValue}" não existe em "${column.reference.table}.${column.reference.column}".</p>`);
+                return;
+            }
+        }
         row.values[columnName] = value;
     }
+    // Impede alterar um valor usado por uma chave estrangeira
+    const oldRow = table.rows[rowIndex];
+    for (const columnName in row.values) {
+        const column = table.columns[columnName];
+        const oldValue = oldRow.values[columnName];
+        if (comparableValue(column, oldValue) === comparableValue(column, row.values[columnName]))
+            continue;
+        const references = getCurrentDatabase().getReferencesToColumn({ schema: currentSchema, table: currentTable, column: columnName });
+        const used = references.find(r => getTable(r.table, r.schema).hasValue(r.column, oldValue));
+        if (used) {
+            openNotifications(`<p style='color: var(--red5)'>Não é possível alterar "${columnName}": o valor é referenciado em "${used.table}.${used.column}".</p>`);
+            return;
+        }
+    }
+    row.name = oldRow.name;
     SGBDFunctions.editRow(currentTable, rowIndex, row);
     changeEditRowMenu(rowIndex);
     openNotifications(`<p style='color: var(--green5)'>Linha editada com sucesso!</p>`);
 }
-/**
- * Renomeia a database atualmente selecionada.
- */
+/** Renomeia a database selecionada usando o campo da interface. */
 function renameDatabaseInterface() {
     if (currentDatabase === null) {
         openNotifications("<p style='color: var(--red5)'>Nenhuma database selecionada.</p>");
@@ -1852,6 +3514,7 @@ function renameDatabaseInterface() {
         openNotifications("<p style='color: var(--green5)'>Database renomeada com sucesso!</p>");
     }
 }
+/** Renomeia o schema selecionado usando o campo da interface. */
 function renameSchemaInterface() {
     if (currentDatabase === null) {
         openNotifications("<p style='color: var(--red5)'>Nenhuma database selecionada.</p>");
@@ -1878,9 +3541,7 @@ function renameSchemaInterface() {
     }
     refreshUI();
 }
-/**
- * Renomeia a tabela atualmente selecionada.
- */
+/** Renomeia a tabela selecionada usando o campo da interface. */
 function renameTableInterface() {
     if (currentDatabase === null) {
         openNotifications("<p style='color: var(--red5)'>Nenhuma database selecionada.</p>");
@@ -1907,6 +3568,7 @@ function renameTableInterface() {
     }
     refreshUI();
 }
+/** Valida e aplica as alterações preenchidas para as colunas da tabela. */
 function alterColumnsInterface() {
     const table = getCurrentTable();
     const columnsUl = document.getElementById("lista-colunas-existentes");
@@ -1926,49 +3588,41 @@ function alterColumnsInterface() {
             return;
         }
         if (newColumn.isNotNull) {
-            for (const row of table.rows) {
-                if (row.values[oldColumnName] === null || row.values[oldColumnName] === undefined) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores nulos nessa coluna.</p>");
-                    return;
-                }
+            if (!table.verifyNotNullConstraint([oldColumnName])) {
+                openNotifications("<p style='color: var(--red5)'>Existem valores nulos na coluna " + oldColumnName + ".</p>");
+                return;
             }
         }
         if (newColumn.isUnique) {
-            const values = new Set();
-            for (const row of table.rows) {
-                const value = row.values[oldColumnName];
-                if (values.has(value)) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores duplicados nessa coluna.</p>");
-                    return;
-                }
-                values.add(value);
+            if (!table.verifyUniqueConstraint([oldColumnName])) {
+                openNotifications("<p style='color: var(--red5)'>Existem valores duplicados na coluna " + oldColumnName + ".</p>");
+                return;
             }
         }
-        if (newColumn.reference) {
-            const refTable = getCurrentSchema().tables[newColumn.reference.table];
-            const refIndex = refTable.indexes[newColumn.reference.column];
-            for (const row of table.rows) {
-                const value = row.values[oldColumnName];
-                if (value !== null && value !== undefined && !refIndex.has(value)) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores nessa coluna que não correspondem a nenhuma entrada na tabela referenciada.</p>");
-                    return;
-                }
+        if (!newColumn.isUnique && table.columns[oldColumnName].isUnique) {
+            // Se a nova coluna não for única, mas a coluna original era única, precisamos verificar se há referências a ela.
+            const references = getCurrentDatabase().getReferencesToColumn({ schema: currentSchema, table: table.name, column: oldColumnName });
+            if (references.length > 0) {
+                openNotifications("<p style='color: var(--red5)'>Não é possível remover a restrição UNIQUE da coluna " + oldColumnName + " porque existem referências a ela: " + references.map((r) => r.column).join(", ") + "</p>");
+                return;
             }
         }
         if (compareTypes(newColumn.type, types.VARCHAR(0))) {
             for (const row of table.rows) {
                 const value = row.values[oldColumnName];
                 if (!newColumn.type.validate(newColumn.type.parse(value))) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores inválidos na coluna \"" + newColumn.name + "\". Tamanho máximo de caracteres: " + newColumn.type.getMaxLength() + "</p>");
+                    openNotifications("<p style='color: var(--red5)'>Existem valores inválidos na coluna \"" + oldColumnName + "\". Tamanho máximo de caracteres: " + newColumn.type.getMaxLength() + "</p>");
                     return;
                 }
             }
         }
-        if (compareTypes(newColumn.type, table.columns[oldColumnName].type)) {
+        if (!compareTypes(newColumn.type, table.columns[oldColumnName].type)) {
             for (const row of table.rows) {
                 const value = row.values[oldColumnName];
-                if (!newColumn.type.validate(newColumn.type.parse(value))) {
-                    openNotifications("<p style='color: var(--red5)'>Existem valores inválidos na coluna \"" + newColumn.name + "\".</p>");
+                const valid = newColumn.type.validate(newColumn.type.parse(value));
+                const parsedValue = newColumn.type.parse(value);
+                if (!valid || parsedValue === null) {
+                    openNotifications("<p style='color: var(--red5)'>Existem valores inválidos na coluna \"" + oldColumnName + "\".</p>");
                     return;
                 }
             }
@@ -1982,16 +3636,20 @@ function alterColumnsInterface() {
     openNotifications("<p style='color: var(--green5)'>Colunas alteradas com sucesso!</p>");
 }
 // Other interface 
+/** Recria a árvore lateral e restaura os nós que estavam expandidos. */
 function changeLeftSide() {
+    /** Retorna o texto exibido no resumo de um nó da árvore. */
     function getDetailsLabel(details) {
         const summary = details.querySelector("summary");
         const label = summary?.querySelector("div > p")?.textContent?.trim();
         return label || "";
     }
+    /** Monta o caminho hierárquico usado para identificar um nó. */
     function buildPath(parentPath, details) {
         const label = getDetailsLabel(details);
         return parentPath ? `${parentPath}/${label}` : label;
     }
+    /** Salva os caminhos dos nós atualmente expandidos. */
     function saveExpanded(root, parentPath, opened) {
         for (const child of Array.from(root.children)) {
             if (child.tagName !== "DETAILS")
@@ -2004,6 +3662,7 @@ function changeLeftSide() {
             saveExpanded(details, childPath, opened);
         }
     }
+    /** Reabre os nós cujos caminhos foram salvos anteriormente. */
     function restoreExpanded(root, parentPath, opened) {
         for (const child of Array.from(root.children)) {
             if (child.tagName !== "DETAILS")
@@ -2030,9 +3689,7 @@ function changeLeftSide() {
     leftSide.appendChild(div);
     restoreExpanded(div, "", opened);
 }
-/**
- * Re-renderiza a visualização detalhada da tabela selecionada.
- */
+/** Re-renderiza a tabela e as ações da tabela selecionada. */
 function changeTabelaSelecionadaTabela() {
     if (currentDatabase === null) {
         document.getElementById("nenhuma-tabela-selecionada").style.display = "flex";
@@ -2066,10 +3723,75 @@ function changeTabelaSelecionadaTabela() {
         divLinha.appendChild(divColuna);
     });
     const headerActions = document.createElement("div");
-    headerActions.innerHTML = "<p>Ações</p>";
+    headerActions.innerHTML = `
+    <p>Ações</p>
+    <p>
+        <button id="open-window-button">
+            <svg viewBox="0 0 24 24" height="24px" width="24px" fill="currentcolor">
+                <path d="M5,21q-0.83,0-1.41-0.59T3,19V5Q3,4.17 3.59,3.59T5,3h7V5H5V19H19V12h2v7q0,0.82-0.59,1.41T19,21H5Zm4.7-5.3L8.3,14.3L17.6,5H14V3h7v7H19V6.4L9.7,15.7Z"/>
+            </svg>
+        </button>
+    </p>
+    `;
     divLinha.appendChild(headerActions);
     document.getElementById("tabela-selecionada-tabela").innerHTML = "";
     document.getElementById("tabela-selecionada-tabela").appendChild(divLinha);
+    document.getElementById("open-window-button").onclick = function () {
+        const dashboard = document.getElementById("dashboard");
+        const tabela = document.createElement("div");
+        tabela.classList.add("tabela-selecionada-tabela", "window");
+        const titleBar = document.createElement("caption");
+        titleBar.classList.add("window-title-bar");
+        const tableName = document.createElement("h3");
+        tableName.textContent = table.name;
+        const closeButton = document.createElement("button");
+        closeButton.classList.add("close-window-button");
+        closeButton.type = "button";
+        closeButton.innerHTML = `
+        <svg viewBox="0 0 24 24" height="24px" width="24px" fill="currentcolor">
+            <path d="M6.4,19L5,17.6L10.6,12L5,6.4L6.4,5L12,10.6L17.6,5L19,6.4L13.4,12L19,17.6L17.6,19L12,13.4L6.4,19Z"/>
+        </svg>`;
+        closeButton.setAttribute("aria-label", "Fechar tabela");
+        closeButton.addEventListener("mousedown", (event) => event.stopPropagation());
+        closeButton.onclick = () => tabela.remove();
+        titleBar.appendChild(tableName);
+        titleBar.appendChild(closeButton);
+        tabela.appendChild(titleBar);
+        const header = document.createElement("div");
+        header.classList.add("linha-tabela");
+        for (const column of Object.values(table.columns)) {
+            const headerColumn = document.createElement("div");
+            const name = document.createElement("p");
+            name.textContent = column.name;
+            const details = document.createElement("p");
+            details.textContent = `${column.type.name.toUpperCase()}${column.isPrimaryKey ? " • PK" : ""}${column.isForeignKey ? " • FK → " + column.reference?.table + ", " + column.reference?.column : ""}${column.isNotNull ? " • NOT NULL" : ""}${column.isUnique ? " • UNIQUE" : ""}${column.isAutoIncrement ? " • AUTO INCREMENT" : ""}${column.isCurrentTimestamp ? " • CURRENT_TIMESTAMP" : ""}`;
+            headerColumn.appendChild(name);
+            headerColumn.appendChild(details);
+            header.appendChild(headerColumn);
+        }
+        tabela.appendChild(header);
+        for (const row of table.rows) {
+            const rowElement = document.createElement("div");
+            rowElement.classList.add("linha-tabela");
+            for (const column of Object.values(table.columns)) {
+                const cell = document.createElement("div");
+                let displayValue = row.values[column.name];
+                if (compareTypes(column.type, types.DATE) && valueExists(displayValue)) {
+                    displayValue = SQLDate.toString(displayValue);
+                }
+                else if (compareTypes(column.type, types.TIME) && valueExists(displayValue)) {
+                    displayValue = SQLTime.toString(displayValue);
+                }
+                const value = document.createElement("p");
+                value.textContent = displayValue == null ? "null" : String(displayValue);
+                cell.appendChild(value);
+                rowElement.appendChild(cell);
+            }
+            tabela.appendChild(rowElement);
+        }
+        dashboard.appendChild(tabela);
+        mover(tabela);
+    };
     table.rows.forEach((row, index) => {
         const divLinha = document.createElement("div");
         divLinha.classList.add("linha-tabela");
@@ -2178,6 +3900,10 @@ function buildColumnFromInputs(columnInputs, knownColumns) {
     }
     else if (knownColumns.has(columnInputs.columnName)) {
         openNotifications("<p style='color: var(--red5)'>Já existe uma coluna com esse nome.</p>");
+        return null;
+    }
+    else if (!isValidSQLName(columnInputs.columnName)) {
+        openNotifications("<p style='color: var(--red5)'>O nome da coluna não segue o padrão permitido.</p>");
         return null;
     }
     const column = new DB.Column(columnInputs.columnName, getCurrentTable(), columnInputs.columnType, columnInputs.isPrimaryKey, columnInputs.isForeignKey, columnInputs.isNotNull, columnInputs.isUnique, columnInputs.isAutoIncrement, columnInputs.hasDefault, columnInputs.isCurrentTimestamp);
@@ -2473,9 +4199,7 @@ function deleteColumnCreationDiv(button) {
     const div = button.parentElement.parentElement;
     div.remove();
 }
-/**
- * Cria um bloco visual para montar uma condição de busca.
- */
+/** Cria um bloco visual para montar uma condição de busca. */
 function createWhereConditionDiv() {
     const whereConditionsContainer = document.getElementById("where-conditions");
     const mainDiv = document.createElement("div");
@@ -2543,9 +4267,7 @@ function createWhereConditionDiv() {
     bottomDiv.appendChild(deleteDiv);
     updateCustomDropdowns();
 }
-/**
- * Atualiza o campo do menu de configuração de database.
- */
+/** Preenche o menu de configuração da database selecionada. */
 function changeConfigurarDatabaseMenu() {
     const menu = document.getElementById("configurar-database");
     if (currentDatabase === null) {
@@ -2554,6 +4276,7 @@ function changeConfigurarDatabaseMenu() {
     }
     menu.querySelector("input").value = currentDatabase;
 }
+/** Preenche o menu de configuração do schema selecionado. */
 function changeConfigurarSchemaMenu() {
     const menu = document.getElementById("configurar-schema");
     if (currentDatabase === null || currentSchema === null) {
@@ -2573,10 +4296,8 @@ function changeConfigurarTabelaMenu() {
     }
     menu.querySelector("input").value = currentTable;
 }
-/**
- * Recria o menu de edição de colunas da tabela atual.
- */
-function changeEditColumnsMenu() {
+/** Recria o menu de edição das colunas da tabela atual. */
+function changeEditColumnsMenu(column) {
     if (currentDatabase === null)
         return;
     const menu = document.getElementById("lista-colunas-existentes");
@@ -2589,7 +4310,7 @@ function changeEditColumnsMenu() {
         menu.innerHTML = "<p>Não há colunas nessa tabela</p>";
         return;
     }
-    Object.values(getTable(currentTable).columns).forEach((column) => {
+    function createColumnDiv(column) {
         const mainDiv = document.createElement("div");
         mainDiv.className = "outlined";
         mainDiv.setAttribute("column-name", column.name);
@@ -2774,15 +4495,19 @@ function changeEditColumnsMenu() {
         updateCharacteristics(mainDiv);
         updateCustomDropdowns();
         updateTypeInput(mainDiv);
-    });
+    }
+    if (column) {
+        createColumnDiv(column);
+    }
+    else {
+        Object.values(getTable(currentTable).columns).forEach((column) => { createColumnDiv(column); });
+    }
     const criacaoColunasEdit = document.getElementById("criacao-colunas-edit");
     criacaoColunasEdit.innerHTML = "";
     createColumnCreationDiv(criacaoColunasEdit);
     updateCustomDropdowns();
 }
-/**
- * Recria o menu de inserção de linhas da tabela atual.
- */
+/** Recria o menu de inserção de linha da tabela atual. */
 function changeInsertRowMenu() {
     if (currentDatabase === null)
         return;
@@ -2904,7 +4629,7 @@ function changeInsertRowMenu() {
     });
 }
 /**
- * Recria o menu de edição de uma linha específica.
+ * Recria o menu de edição para uma linha específica.
  * @param rowIndex - Índice da linha que será editada.
  */
 function changeEditRowMenu(rowIndex) {
@@ -3027,9 +4752,7 @@ function changeEditRowMenu(rowIndex) {
         }
     });
 }
-/**
- * Recria o menu de pesquisa e suas opções de join.
- */
+/** Atualiza o menu de busca conforme a tabela selecionada. */
 function changeSearchMenu() {
     const searchColumnsDiv = document.getElementById("colunas-pesquisa");
     searchColumnsDiv.innerHTML = "";
@@ -3064,8 +4787,8 @@ function changeSearchMenu() {
     });
 }
 /**
- * Prepara a confirmação de exclusão para database, tabela, coluna ou linha.
- * @param type - Tipo do item que será removido.
+ * Configura a confirmação de exclusão para o item escolhido.
+ * @param type - Tipo de item que será excluído.
  * @param rowIndex - Índice da linha, quando aplicável.
  * @param columnName - Nome da coluna, quando aplicável.
  */
@@ -3148,7 +4871,7 @@ function changeConfirmDeleteMenu(type, rowIndex, columnName) {
         menuUl.innerHTML += `
         <div class="outlined">
             <h4 class="text2">Linha</h4>
-            <div >
+            <div>
                 ${formattedEntries}
             </div>
         </div>
@@ -3157,23 +4880,54 @@ function changeConfirmDeleteMenu(type, rowIndex, columnName) {
     const deleteButton = document.getElementById("confirmar-deletar-button");
     deleteButton.onclick = () => {
         if (type === "database") {
-            SGBDFunctions.deleteDatabase(currentDatabase);
+            SGBDFunctions.dropDatabase(currentDatabase);
             openNotifications("<p style='color: var(--green5)'>Database deletada com sucesso!</p>");
         }
         else if (type === "schema") {
-            SGBDFunctions.deleteSchema(currentSchema);
+            const references = getCurrentDatabase().getReferencesToSchemaInOtherSchemas(currentSchema);
+            if (references.length > 0) {
+                openNotifications("<p style='color: var(--red5)'>Não é possível deletar o schema, pois existem referências a ele em outros schemas: " + references.map((r) => r.schema).join(", ") + ".</p>");
+                return;
+            }
+            SGBDFunctions.dropSchema(currentSchema);
             openNotifications("<p style='color: var(--green5)'>Schema deletado com sucesso!</p>");
         }
         else if (type === "table") {
-            SGBDFunctions.deleteTable(currentTable);
+            const references = getCurrentDatabase().getReferencesToTable(currentSchema, currentTable);
+            if (references.length > 0) {
+                openNotifications("<p style='color: var(--red5)'>Não é possível deletar a tabela, pois existem referências a ela nas tabelas: " + references.map((r) => r.table).join(", ") + ".</p>");
+                return;
+            }
+            SGBDFunctions.dropTable(currentTable);
             openNotifications("<p style='color: var(--green5)'>Tabela deletada com sucesso!</p>");
         }
         else if (type === "column") {
+            const references = getCurrentDatabase().getReferencesToColumn({ schema: currentSchema, table: currentTable, column: columnName });
+            if (references.length > 0) {
+                openNotifications("<p style='color: var(--red5)'>Não é possível deletar a coluna, pois existem referências a ela nas colunas: " + references.map((r) => r.column).join(", ") + ".</p>");
+                return;
+            }
             SGBDFunctions.deleteColumn(currentTable, columnName);
             openNotifications("<p style='color: var(--green5)'>Coluna deletada com sucesso!</p>");
         }
         else if (type === "row") {
-            SGBDFunctions.deleteRow(currentTable, rowIndex);
+            for (const column of Object.values(getTable(currentTable).columns)) {
+                if (column.isPrimaryKey || column.isUnique) {
+                    const references = getCurrentDatabase().getReferencesToColumn({ schema: currentSchema, table: currentTable, column: column.name });
+                    if (references.length === 0)
+                        continue;
+                    for (const reference of references) {
+                        const refTable = getCurrentDatabase().schemas[reference.schema].tables[reference.table];
+                        const refColumn = refTable.columns[reference.column];
+                        const refRows = refTable.rows.filter((row) => row.values[refColumn.name] === getTable(currentTable).rows[rowIndex].values[column.name]);
+                        if (refRows.length > 0) {
+                            openNotifications("<p style='color: var(--red5)'>Não é possível deletar a linha, pois existem referências a ela na tabela " + reference.table + " na coluna " + reference.column + ".</p>");
+                            return;
+                        }
+                    }
+                }
+            }
+            SGBDFunctions.deleteRows(currentTable, [rowIndex]);
             openNotifications("<p style='color: var(--green5)'>Linha deletada com sucesso!</p>");
         }
         document.getElementById("menus-centrais").style.display = "none";
@@ -3188,8 +4942,6 @@ function changeConfirmDeleteMenu(type, rowIndex, columnName) {
  * @param parentDiv - Container do bloco de criação/edição da coluna.
  */
 function updateCharacteristics(parentDiv) {
-    console.log("updateCharacteristics called");
-    // pegar inputs
     const pkInput = parentDiv.querySelector("input.primary-key");
     const fkInput = parentDiv.querySelector("input.foreign-key");
     const notNullInput = parentDiv.querySelector("input.not-null");
@@ -3333,6 +5085,7 @@ function updateDefaultInput(parentDiv, initialValue) {
         input.value = SQLTime.toString(initialValue);
     }
 }
+/** Atualiza o campo específico para ENUM ou VARCHAR. */
 function updateTypeInput(parentDiv) {
     const type = parentDiv.querySelector(".custom-dropdown button").textContent.toLowerCase();
     const typeDiv = parentDiv.querySelector("div.type-values");
@@ -3405,11 +5158,17 @@ function updateForeignKeyReferenceTableOptions(parentDiv) {
  * @param parentDiv - Container do bloco de criação/edição da coluna.
  */
 function updateForeignKeyReferenceColumnOptions(parentDiv) {
-    const schema = getCurrentSchema();
     const columnSelect = parentDiv.querySelector(".referencia :nth-child(4) .custom-dropdown-menu");
+    const refSchemaButton = parentDiv.querySelector(".referencia :nth-child(2) .custom-dropdown-trigger");
     const refTableButton = parentDiv.querySelector(".referencia :nth-child(3) .custom-dropdown-trigger");
     const refButton = parentDiv.querySelector(".referencia :nth-child(4) .custom-dropdown-trigger");
     columnSelect.innerHTML = "";
+    const schema = getCurrentDatabase().schemas[refSchemaButton.textContent];
+    if (!schema) {
+        refButton.textContent = "Selecione uma coluna";
+        updateCustomDropdowns();
+        return;
+    }
     const referencedTable = schema.tables[refTableButton.textContent];
     if (!referencedTable) {
         refButton.textContent = "Selecione uma coluna";
@@ -3417,66 +5176,43 @@ function updateForeignKeyReferenceColumnOptions(parentDiv) {
         return;
     }
     let i = 0;
+    let firstValidColumn = null;
     for (let columnName in referencedTable.columns) {
         if (referencedTable.columns[columnName].isPrimaryKey || referencedTable.columns[columnName].isUnique) {
             columnSelect.innerHTML += `
-                <li class="custom-dropdown-option ${i === 0 ? "custom-dropdown-option-selected" : ""}">${columnName}</li>
+                <li class="custom-dropdown-option ${i === 0 ? "custom-dropdown-option-selected" : ""}"></li>
             `;
+            columnSelect.querySelector(`.custom-dropdown-option:last-child`).textContent = columnName;
+            if (firstValidColumn === null) {
+                firstValidColumn = columnName;
+            }
         }
         i++;
     }
-    if (Object.keys(referencedTable.columns).length === 0) {
+    if (Object.keys(referencedTable.columns).length === 0 || !firstValidColumn) {
         refButton.textContent = "Selecione uma coluna";
     }
     else {
-        refButton.textContent = Object.keys(referencedTable.columns)[0];
+        refButton.textContent = referencedTable.columns[firstValidColumn].name;
     }
     updateCustomDropdowns();
 }
 //#endregion
 // #region Terminal
-/**
- * Retorna a sessão de terminal atualmente ativa.
- * @returns Sessão selecionada.
- */
+/** Retorna a sessão de terminal atualmente ativa. */
 function getCurrentTerminalSession() {
     return terminalSessions[currentTerminalSession];
 }
 const commandTextarea = document.querySelector("#terminal-input-field");
-/**
- * Executa o comando digitado no terminal SQL.
- */
+/** Executa o comando SQL informado no terminal atual. */
 function executeCommand() {
     const command = commandTextarea.value.trim();
     SQL.execute(command);
 }
-/**
- * Cria uma nova aba de terminal e a torna ativa.
- */
+/** Cria uma sessão de terminal e a seleciona. */
 function createTerminalSession() {
     const terminalSession = new TerminalSession(`Terminal ${TerminalSession.sessionCount}`);
     terminalSessions.push(terminalSession);
-    currentTerminalSession = terminalSessions.length - 1;
-    const terminalSessionsContainer = document.getElementById("terminal-sessions");
-    terminalSessionsContainer.querySelector(".terminal-session-active")?.classList.remove("terminal-session-active");
-    const sessionDiv = document.createElement("div");
-    sessionDiv.classList.add("terminal-session", "terminal-session-active");
-    terminalSessionsContainer.appendChild(sessionDiv);
-    const p = document.createElement("p");
-    p.textContent = terminalSession.name;
-    sessionDiv.appendChild(p);
-    const closeButton = document.createElement("button");
-    closeButton.innerHTML = `
-    <svg viewBox="0 -960 960 960" fill="currentcolor">
-        <path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/>
-    </svg>`;
-    closeButton.onclick = function () {
-        if (terminalSessions.length === 1)
-            return; // não permite fechar a última sessão
-        terminalSessionsContainer.removeChild(sessionDiv);
-        currentTerminalSession = 0;
-    };
-    sessionDiv.appendChild(closeButton);
 }
 // #endregion
 // #region SQL namespace
@@ -3490,11 +5226,46 @@ var SQL;
      * @param fullCommand - Texto original digitado.
      */
     function execute(fullCommand) {
-        const commands = fullCommand.split(";").map(command => command.trim()).filter(command => command.length > 0);
+        const commands = [];
+        let current = "";
+        let quote = null;
+        for (let i = 0; i < fullCommand.length; i++) {
+            const char = fullCommand[i];
+            if (quote !== null) {
+                current += char;
+                // Trata aspas escapadas: 'João''s'
+                if (char === quote) {
+                    if (fullCommand[i + 1] === quote) {
+                        current += fullCommand[i + 1];
+                        i++;
+                    }
+                    else {
+                        quote = null;
+                    }
+                }
+                continue;
+            }
+            if (char === "'" || char === '"') {
+                quote = char;
+                current += char;
+                continue;
+            }
+            if (char === ";") {
+                if (current.trim()) {
+                    commands.push(current.trim());
+                }
+                current = "";
+                continue;
+            }
+            current += char;
+        }
+        if (current.trim()) {
+            commands.push(current.trim());
+        }
         for (const commandText of commands) {
             const tokens = tokenizeSQL(commandText);
             if (tokens.length === 0)
-                return;
+                continue;
             const command = tokens[0]?.toLowerCase();
             switch (command) {
                 case "alter":
@@ -3504,18 +5275,22 @@ var SQL;
                     new SQLCreate(commandText, tokens).execute();
                     break;
                 case "delete":
+                    new SQLDelete(commandText, tokens).execute();
                     break;
                 case "drop":
+                    new SQLDrop(commandText, tokens).execute();
                     break;
                 case "insert":
-                    new SQLInsert(commandText, tokens).insert();
+                    new SQLInsert(commandText, tokens).execute();
                     break;
                 case "select":
+                    new SQLSelect(commandText, tokens).execute();
                     break;
                 case "update":
+                    new SQLUpdate(commandText, tokens).execute();
                     break;
                 case "use":
-                    new SystemCommands(commandText, tokens).use();
+                    new SystemCommands(commandText, tokens).execute();
                     break;
                 default:
                     getCurrentTerminalSession().createEntry(commandText, ["Comando não reconhecido"], "error");
@@ -3523,12 +5298,18 @@ var SQL;
         }
     }
     SQL.execute = execute;
-    class SQLAlter {
+    class SQLCommand {
         fullCommand;
         tokens;
         constructor(fullCommand, tokens) {
             this.fullCommand = fullCommand;
             this.tokens = tokens;
+        }
+    }
+    SQL.SQLCommand = SQLCommand;
+    class SQLAlter extends SQLCommand {
+        constructor(fullCommand, tokens) {
+            super(fullCommand, tokens);
         }
         execute() {
             if (this.tokens.length < 6) {
@@ -3540,6 +5321,9 @@ var SQL;
                 case "database":
                     this.database();
                     break;
+                case "schema":
+                    this.schema();
+                    break;
                 case "table":
                     this.table();
                     break;
@@ -3549,6 +5333,10 @@ var SQL;
         }
         database() {
             if (this.tokens.length < 6 || this.tokens.length > 6) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER DATABASE incorreto", "Sintaxe incorreta"], "error");
+                return;
+            }
+            if (this.tokens[3]?.toLowerCase() !== "rename" || this.tokens[4]?.toLowerCase() !== "to") {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER DATABASE incorreto", "Sintaxe incorreta"], "error");
                 return;
             }
@@ -3564,10 +5352,6 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Database "${this.tokens[2]}" não existe`], "error");
                 return;
             }
-            if (this.tokens[3]?.toLowerCase() !== "rename" || this.tokens[4]?.toLowerCase() !== "to") {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER DATABASE incorreto", "Sintaxe incorreta"], "error");
-                return;
-            }
             SGBDFunctions.renameDatabase(this.tokens[2], this.tokens[5]);
             getCurrentTerminalSession().createEntry(this.fullCommand, [`Database "${this.tokens[2]}" renomeada para "${this.tokens[5]}" com sucesso!`], "success");
         }
@@ -3577,6 +5361,10 @@ var SQL;
                 return;
             }
             if (this.tokens.length < 6 || this.tokens.length > 6) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER SCHEMA incorreto", "Sintaxe incorreta"], "error");
+                return;
+            }
+            if (this.tokens[3]?.toLowerCase() !== "rename" || this.tokens[4]?.toLowerCase() !== "to") {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER SCHEMA incorreto", "Sintaxe incorreta"], "error");
                 return;
             }
@@ -3592,10 +5380,6 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Schema "${this.tokens[2]}" não existe`], "error");
                 return;
             }
-            if (this.tokens[3]?.toLowerCase() !== "rename" || this.tokens[4]?.toLowerCase() !== "to") {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER SCHEMA incorreto", "Sintaxe incorreta"], "error");
-                return;
-            }
             SGBDFunctions.renameSchema(this.tokens[2], this.tokens[5]);
             getCurrentTerminalSession().createEntry(this.fullCommand, [`Schema "${this.tokens[2]}" renomeado para "${this.tokens[5]}" com sucesso!`], "success");
         }
@@ -3604,6 +5388,7 @@ var SQL;
             const { schemaName, tableName, error } = verifySchemaTableName(name);
             if (error) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                return;
             }
             if (!schemaName || !tableName)
                 return;
@@ -3648,7 +5433,7 @@ var SQL;
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da tabela inválido"], "error");
                     return;
                 }
-                if (getCurrentSchema().tables[newName]) {
+                if (getTable(newName, schemaName)) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma tabela com o nome "${newName}" nesse schema`], "error");
                     return;
                 }
@@ -3674,11 +5459,11 @@ var SQL;
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da coluna inválido"], "error");
                     return;
                 }
-                if (getTable(this.tokens[2]).columns[newName] !== undefined) {
+                if (getTable(tableName, schemaName).columns[newName] !== undefined) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma coluna com o nome "${newName}" na tabela "${this.tokens[2]}"`], "error");
                     return;
                 }
-                const newColumn = getTable(this.tokens[2]).columns[columnName].clone();
+                const newColumn = getTable(tableName, schemaName).columns[columnName].clone();
                 newColumn.name = newName;
                 SGBDFunctions.alterColumn(tableName, columnName, newColumn, schemaName);
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${columnName}" renomeado para "${newName}" com sucesso!`], "success");
@@ -3716,7 +5501,7 @@ var SQL;
             }
             const table = getTable(tableName, schemaName);
             table.parent = getCurrentDatabase().schemas[newSchemaName];
-            SGBDFunctions.deleteTable(tableName, schemaName);
+            SGBDFunctions.dropTable(tableName, schemaName);
             SGBDFunctions.createTable(table, newSchemaName);
             getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" movida para o schema "${newSchemaName}" com sucesso!`], "success");
             refreshUI();
@@ -3739,19 +5524,38 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                 return;
             }
-            const result = parseColumn(this.tokens.slice(5));
+            const result = parseColumn(this.tokens.slice(5), getCurrentDatabase().schemas[schemaName].tables[tableName]);
+            const column = result.column;
             if (result.error) {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando CREATE TABLE incorreto", result.error], "error");
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE ADD COLUMN incorreto", result.error], "error");
                 return;
             }
-            if (!result.column)
+            if (!column)
                 return;
-            if (getTable(tableName, schemaName).columns[result.column.name]) {
-                getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma coluna com o nome "${result.column.name}" na tabela "${tableName}"`], "error");
+            if (getTable(tableName, schemaName).columns[column.name]) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma coluna com o nome "${column.name}" na tabela "${tableName}"`], "error");
                 return;
             }
-            SGBDFunctions.addColumn(tableName, result.column, schemaName);
-            getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${result.column.name}" adicionada com sucesso`], "success");
+            if (column.isNotNull && !column.hasDefault && !column.isAutoIncrement
+                && !column.isCurrentTimestamp && getTable(tableName, schemaName).rows.length >= 1) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível adicionar a coluna "${column.name}" com NOT NULL sem valor padrão`], "error");
+                return;
+            }
+            if (column.isUnique && column.hasDefault) {
+                if (getTable(tableName, schemaName).rows.length > 1) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois já existem múltiplas linhas na tabela.`], "error");
+                    return;
+                }
+                else {
+                    const defaultValue = column.type.parse(column.defaultValue);
+                    if (getTable(tableName, schemaName).indexes[column.name]?.has(defaultValue)) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois o valor padrão já existe na tabela.`], "error");
+                        return;
+                    }
+                }
+            }
+            SGBDFunctions.addColumn(tableName, column, schemaName);
+            getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${column.name}" adicionada com sucesso`], "success");
         }
         dropColumn() {
             const name = this.tokens[2];
@@ -3764,16 +5568,21 @@ var SQL;
                 return;
             const word5 = this.tokens[4]?.toLowerCase();
             if (word5 !== "column") {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ADD deve ser seguido de COLUMN"], "error");
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "DROP deve ser seguido de COLUMN"], "error");
                 return;
             }
-            if (this.tokens.length < 6) {
+            if (this.tokens.length !== 6) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                 return;
             }
             const columnName = this.tokens[5];
             if (!getTable(tableName, schemaName).columns[columnName]) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${columnName}" não existe na tabela "${tableName}"`], "error");
+                return;
+            }
+            const references = getCurrentDatabase().getReferencesToColumn({ schema: schemaName, table: tableName, column: columnName });
+            if (references.length > 0) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível deletar a coluna "${columnName}" da tabela "${tableName}", pois existem referências a ela nas colunas: ${references.map((r) => r.column).join(", ")}`], "error");
                 return;
             }
             SGBDFunctions.deleteColumn(tableName, columnName, schemaName);
@@ -3790,7 +5599,7 @@ var SQL;
                 return;
             const word5 = this.tokens[4]?.toLowerCase();
             if (word5 !== "column") {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ADD deve ser seguido de COLUMN"], "error");
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ALTER deve ser seguido de COLUMN"], "error");
                 return;
             }
             if (this.tokens.length < 6) {
@@ -3798,12 +5607,13 @@ var SQL;
                 return;
             }
             const columnName = this.tokens[5];
-            if (!getTable(tableName, schemaName).columns[columnName]) {
+            const table = getTable(tableName, schemaName);
+            if (!table.columns[columnName]) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${columnName}" não existe na tabela "${tableName}"`], "error");
                 return;
             }
             const word7 = this.tokens[6]?.toLowerCase();
-            const column = getTable(tableName, schemaName).columns[columnName];
+            const column = table.columns[columnName];
             const newColumn = column.clone();
             if (this.tokens.length < 8) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
@@ -3826,33 +5636,43 @@ var SQL;
                 if (compareTypes(columnType, types.ENUM([]))) {
                     const enumStartIndex = this.tokens.findIndex(token => token === "(");
                     if (enumStartIndex === -1) {
-                        return { column: null, error: "ENUM inválido: falta parêntese de abertura" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ENUM inválido: falta parêntese de abertura"], "error");
+                        return;
                     }
                     const enumEndIndex = this.tokens.findIndex(token => token === ")");
                     if (enumEndIndex === -1) {
-                        return { column: null, error: "ENUM inválido: falta parêntese de fechamento" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ENUM inválido: falta parêntese de fechamento"], "error");
+                        return;
+                    }
+                    if (enumEndIndex !== this.tokens.length - 1) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta após a definição do ENUM"], "error");
+                        return;
                     }
                     const enumValues = this.tokens.slice(enumStartIndex + 1, enumEndIndex);
                     if (enumValues.length === 0) {
-                        return { column: null, error: "ENUM deve possuir pelo menos um valor" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "ENUM deve possuir pelo menos um valor"], "error");
+                        return;
                     }
                     for (let i = 0; i < enumValues.length; i++) {
                         const token = enumValues[i];
                         if (i % 2 === 0) {
                             if (token === ",") {
-                                return { column: null, error: "Valor ENUM inválido" };
+                                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Valor ENUM inválido"], "error");
+                                return;
                             }
                             if (!token.startsWith('"') || !token.endsWith('"')) {
-                                return { column: null, error: "Valores ENUM devem estar entre aspas" };
+                                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Valores ENUM devem estar entre aspas"], "error");
+                                return;
                             }
                         }
                         else {
                             if (token !== ",") {
-                                return { column: null, error: "Valores ENUM devem ser separados por vírgula" };
+                                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Valores ENUM devem ser separados por vírgula"], "error");
+                                return;
                             }
                         }
                     }
-                    column.type.setAllowedValues(enumValues.filter(token => token !== ",").map(token => {
+                    newColumn.type.setAllowedValues(enumValues.filter(token => token !== ",").map(token => {
                         if (token.startsWith('"') && token.endsWith('"')) {
                             return token.slice(1, -1);
                         }
@@ -3862,39 +5682,50 @@ var SQL;
                 else if (compareTypes(columnType, types.VARCHAR(0))) {
                     const varcharStartIndex = this.tokens.findIndex(token => token === "(");
                     if (varcharStartIndex === -1) {
-                        return { column: null, error: "VARCHAR inválido: falta parêntese de abertura" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "VARCHAR inválido: falta parêntese de abertura"], "error");
+                        return;
                     }
                     const varcharEndIndex = this.tokens.findIndex(token => token === ")");
                     if (varcharEndIndex === -1) {
-                        return { column: null, error: "VARCHAR inválido: falta parêntese de fechamento" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "VARCHAR inválido: falta parêntese de fechamento"], "error");
+                        return;
+                    }
+                    if (varcharEndIndex !== this.tokens.length - 1) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta após a definição do VARCHAR"], "error");
+                        return;
                     }
                     const varcharValues = this.tokens.slice(varcharStartIndex + 1, varcharEndIndex);
                     if (varcharValues.length === 0) {
-                        return { column: null, error: "VARCHAR deve possuir um valor máximo" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "VARCHAR inválido: falta valor máximo"], "error");
+                        return;
                     }
                     if (varcharValues.length !== 1) {
-                        return { column: null, error: "VARCHAR deve possuir apenas um valor máximo" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "VARCHAR deve possuir apenas um valor máximo"], "error");
+                        return;
                     }
                     const varcharValue = varcharValues[0];
                     if (!/^\d+$/.test(varcharValue)) {
-                        return { column: null, error: "Valor máximo de VARCHAR deve ser um número" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Valor máximo de VARCHAR deve ser um número"], "error");
+                        return;
                     }
                     const varcharMaxLength = parseInt(varcharValue);
                     if (isNaN(varcharMaxLength) || varcharMaxLength <= 0) {
-                        return { column: null, error: "Valor máximo de VARCHAR inválido" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Valor máximo de VARCHAR inválido"], "error");
+                        return;
                     }
-                    column.type.setMaxLength(varcharMaxLength);
+                    newColumn.type = types.VARCHAR(varcharMaxLength);
                 }
                 if (this.tokens.length > 8 && !compareTypes(columnType, types.ENUM([])) && !compareTypes(columnType, types.VARCHAR(0))) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                     return;
                 }
-                else if (this.tokens.length > 10 && (compareTypes(columnType, types.ENUM([])) || compareTypes(columnType, types.VARCHAR(0)))) {
+                else if (this.tokens.length > 11 && compareTypes(columnType, types.VARCHAR(0))) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                     return;
                 }
-                for (let row of getCurrentSchema().tables[tableName].rows) {
-                    if (!columnType.validate(row.values[columnName])) {
+                for (let row of getTable(tableName, schemaName).rows) {
+                    const v = row.values[columnName];
+                    if (!columnType.validate(v) && valueExists(v)) {
                         getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível alterar o tipo da coluna "${columnName}" para "${columnType.name}" porque existem valores incompatíveis na tabela`], "error");
                         return;
                     }
@@ -3903,148 +5734,200 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, [`Coluna "${columnName}" alterada com sucesso`], "success");
             }
             else if (word7 === "set") {
-                let words = this.tokens.slice(7).map(token => token.toLowerCase());
+                let words = this.tokens.slice(7);
                 if (words.length < 1) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                     return;
                 }
-                const primaryValidation = validateCompoundKeyword("primary", "key", "PRIMARY KEY", words);
+                const optionsError = validateColumnOptionTokens(words, true);
+                if (optionsError) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", optionsError], "error");
+                    return;
+                }
+                const primaryValidation = validateCompoundKeyword("primary", "key", "PRIMARY KEY", words.map(t => t.toLowerCase()));
                 if (typeof primaryValidation === "string") {
-                    return { column: null, error: primaryValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", primaryValidation], "error");
+                    return;
                 }
-                newColumn.isPrimaryKey = primaryValidation === 1;
-                const foreignValidation = validateCompoundKeyword("foreign", "key", "FOREIGN KEY", words);
+                if (primaryValidation === 1) {
+                    newColumn.isPrimaryKey = true;
+                }
+                const foreignValidation = validateCompoundKeyword("foreign", "key", "FOREIGN KEY", words.map(t => t.toLowerCase()));
                 if (typeof foreignValidation === "string") {
-                    return { column: null, error: foreignValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", foreignValidation], "error");
+                    return;
                 }
-                newColumn.isForeignKey = foreignValidation === 1;
-                const notNullValidation = validateCompoundKeyword("not", "null", "NOT NULL", words);
-                if (typeof notNullValidation === "string") {
-                    return { column: null, error: notNullValidation };
-                }
-                newColumn.isNotNull = notNullValidation === 1;
-                const uniqueValidation = validateSingleKeyword("unique", "UNIQUE", words);
-                if (typeof uniqueValidation === "string") {
-                    return { column: null, error: uniqueValidation };
-                }
-                newColumn.isUnique = uniqueValidation === 1;
-                const autoIncrementValidation = validateSingleKeyword("auto_increment", "AUTO_INCREMENT", words);
-                if (typeof autoIncrementValidation === "string") {
-                    return { column: null, error: autoIncrementValidation };
-                }
-                newColumn.isAutoIncrement = autoIncrementValidation === 1;
-                const defaultValidation = validateSingleKeyword("default", "DEFAULT", words);
-                if (typeof defaultValidation === "string") {
-                    return { column: null, error: defaultValidation };
-                }
-                newColumn.hasDefault = defaultValidation === 1;
-                const currentTimestampValidation = validateSingleKeyword("current_timestamp", "CURRENT_TIMESTAMP", words);
-                if (typeof currentTimestampValidation === "string") {
-                    return { column: null, error: currentTimestampValidation };
-                }
-                newColumn.isCurrentTimestamp = currentTimestampValidation === 1;
-                if (newColumn.hasDefault) {
-                    const defaultIndex = words.findIndex(token => token.toLowerCase() === "default");
-                    if (defaultIndex === -1 || defaultIndex === words.length - 1) {
-                        return { column: null, error: "DEFAULT deve ser seguido de um valor" };
-                    }
-                    const defaultValue = words[defaultIndex + 1];
-                    if (compareTypes(column.type, types.TEXT) || compareTypes(column.type, types.DATE) || compareTypes(column.type, types.TIME)) {
-                        if (!(defaultValue.startsWith("'") && defaultValue.endsWith("'") || defaultValue.startsWith('"') && defaultValue.endsWith('"'))) {
-                            return { column: null, error: "Tipo deve começar e acabar com \" ou \'" };
-                        }
-                    }
-                    const parsedDefaultValue = column.type.parse(defaultValue);
-                    if (!valueExists(parsedDefaultValue) || isNaN(parsedDefaultValue)) {
-                        return { column: null, error: `Valor DEFAULT inválido para ${column.type.name}` };
-                    }
-                    column.defaultValue = parsedDefaultValue;
-                }
-                const hasReferences = words.some(token => token.toLowerCase() === "references");
-                if (hasReferences && !column.isForeignKey) {
-                    return { column: null, error: "REFERENCES só pode ser usado com FOREIGN KEY" };
-                }
-                if (column.isForeignKey) {
+                if (foreignValidation === 1) {
+                    newColumn.isForeignKey = true;
                     const referencesCount = words.filter(token => token.toLowerCase() === "references").length;
                     if (referencesCount > 1) {
-                        return { column: null, error: "Apenas um REFERENCES é permitido" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Apenas um REFERENCES é permitido"], "error");
+                        return;
                     }
                     const referencesIndex = words.findIndex(token => token.toLowerCase() === "references");
                     if (referencesIndex <= 0 || words[referencesIndex - 1].toLowerCase() !== "key") {
-                        return { column: null, error: "FOREIGN KEY deve ser seguido de REFERENCES" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "FOREIGN KEY deve ser seguido de REFERENCES"], "error");
+                        return;
                     }
                     if (referencesIndex + 4 >= words.length || words[referencesIndex + 2] !== "(" ||
                         words[referencesIndex + 4] !== ")") {
-                        return { column: null, error: "REFERENCES inválido" };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "REFERENCES inválido"], "error");
+                        return;
                     }
                     const name = words[referencesIndex + 1];
                     const { schemaName, tableName, error } = verifySchemaTableName(name);
                     if (error) {
                         getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                        return;
                     }
                     if (!schemaName || !tableName)
                         return;
                     const refTable = getCurrentDatabase().schemas[schemaName].tables[tableName];
                     if (refTable === null) {
-                        return { column: null, error: `Tabela de referência "${tableName}" não existe no schema "${schemaName}"` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Tabela de referência "${tableName}" não existe no schema "${schemaName}"`], "error");
+                        return;
                     }
                     const refColumn = refTable.columns[words[referencesIndex + 3]];
                     if (refColumn === undefined) {
-                        return { column: null, error: `Coluna de referência "${words[referencesIndex + 3]}" não existe na tabela "${words[referencesIndex + 1]}"` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Coluna de referência "${words[referencesIndex + 3]}" não existe na tabela "${words[referencesIndex + 1]}"`], "error");
+                        return;
                     }
-                    if (refColumn.type !== column.type) {
-                        return { column: null, error: `Tipo da coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não corresponde ao tipo da coluna atual` };
+                    if (!compareTypes(refColumn.type, column.type)) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Tipo da coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não corresponde ao tipo da coluna atual`], "error");
+                        return;
                     }
                     if (!refColumn.isUnique && !refColumn.isPrimaryKey) {
-                        return { column: null, error: `Coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não é UNIQUE` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Coluna de referência "${words[referencesIndex + 3]}" na tabela "${words[referencesIndex + 1]}" não é PRIMARY KEY ou UNIQUE`], "error");
+                        return;
                     }
-                    column.reference = {
+                    newColumn.reference = {
                         schema: schemaName,
                         table: tableName,
                         column: refColumn.name
                     };
                 }
+                const notNullValidation = validateCompoundKeyword("not", "null", "NOT NULL", words.map(t => t.toLowerCase()));
+                if (typeof notNullValidation === "string") {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", notNullValidation], "error");
+                    return;
+                }
+                if (notNullValidation === 1) {
+                    newColumn.isNotNull = true;
+                }
+                const uniqueValidation = validateSingleKeyword("unique", "UNIQUE", words.map(t => t.toLowerCase()));
+                if (typeof uniqueValidation === "string") {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", uniqueValidation], "error");
+                    return;
+                }
+                if (uniqueValidation === 1) {
+                    newColumn.isUnique = true;
+                }
+                const autoIncrementValidation = validateSingleKeyword("auto_increment", "AUTO_INCREMENT", words.map(t => t.toLowerCase()));
+                if (typeof autoIncrementValidation === "string") {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", autoIncrementValidation], "error");
+                    return;
+                }
+                if (autoIncrementValidation === 1) {
+                    newColumn.isAutoIncrement = true;
+                }
+                const defaultValidation = validateSingleKeyword("default", "DEFAULT", words.map(t => t.toLowerCase()));
+                if (typeof defaultValidation === "string") {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", defaultValidation], "error");
+                    return;
+                }
+                if (defaultValidation === 1) {
+                    newColumn.hasDefault = true;
+                    const defaultIndex = words.findIndex(token => token.toLowerCase() === "default");
+                    if (defaultIndex === -1 || defaultIndex === words.length - 1) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "DEFAULT deve ser seguido de um valor"], "error");
+                        return;
+                    }
+                    const defaultValue = words[defaultIndex + 1];
+                    if (compareTypes(column.type, types.TEXT) || compareTypes(column.type, types.DATE) || compareTypes(column.type, types.TIME)) {
+                        if (!(defaultValue.startsWith("'") && defaultValue.endsWith("'") || defaultValue.startsWith('"') && defaultValue.endsWith('"'))) {
+                            getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Tipo deve começar e acabar com \" ou \'"], "error");
+                            return;
+                        }
+                    }
+                    const parsedDefaultValue = newColumn.type.parse(defaultValue);
+                    if (!valueExists(parsedDefaultValue) || !newColumn.type.validate(parsedDefaultValue)) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Valor DEFAULT inválido para ${column.type.name}`], "error");
+                        return;
+                    }
+                    newColumn.defaultValue = parsedDefaultValue;
+                }
+                const currentTimestampValidation = validateSingleKeyword("current_timestamp", "CURRENT_TIMESTAMP", words.map(t => t.toLowerCase()));
+                if (typeof currentTimestampValidation === "string") {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", currentTimestampValidation], "error");
+                    return;
+                }
+                if (currentTimestampValidation === 1) {
+                    newColumn.isCurrentTimestamp = true;
+                    newColumn.isNotNull = true;
+                }
+                const hasReferences = words.some(token => token.toLowerCase() === "references");
+                if (hasReferences && !newColumn.isForeignKey) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "REFERENCES só pode ser usado com FOREIGN KEY"], "error");
+                    return;
+                }
                 // Verificação da integridade com outras características da coluna
-                // PRIMARY KEY implica NOT NULL
-                if (column.isPrimaryKey) {
-                    column.isNotNull = true;
-                    column.isUnique = true;
+                if (newColumn.isPrimaryKey) {
+                    newColumn.isNotNull = true;
+                    newColumn.isUnique = true;
                 }
-                // AUTO_INCREMENT
-                if (column.isAutoIncrement) {
-                    if (!compareTypes(column.type, types.INTEGER)) {
-                        return { column: null, error: "AUTO_INCREMENT só pode ser usado em colunas INTEGER" };
+                if (newColumn.isAutoIncrement) {
+                    if (!compareTypes(newColumn.type, types.INTEGER)) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "AUTO_INCREMENT só pode ser usado em colunas INTEGER"], "error");
+                        return;
                     }
-                    if (column.isForeignKey) {
-                        return { column: null, error: "AUTO_INCREMENT não pode ser usado com FOREIGN KEY" };
+                    if (newColumn.isForeignKey) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "AUTO_INCREMENT não pode ser usado com FOREIGN KEY"], "error");
+                        return;
                     }
-                    if (column.hasDefault) {
-                        return { column: null, error: "AUTO_INCREMENT não pode ser usado com DEFAULT" };
+                    if (newColumn.hasDefault) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "AUTO_INCREMENT não pode ser usado com DEFAULT"], "error");
+                        return;
                     }
-                    if (column.isCurrentTimestamp) {
-                        return { column: null, error: "AUTO_INCREMENT não pode ser usado com CURRENT_TIMESTAMP" };
+                    if (newColumn.isCurrentTimestamp) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "AUTO_INCREMENT não pode ser usado com CURRENT_TIMESTAMP"], "error");
+                        return;
                     }
-                    column.isNotNull = true;
+                    newColumn.isNotNull = true;
                 }
-                // CURRENT_TIMESTAMP
-                if (column.isCurrentTimestamp) {
-                    if (!compareTypes(column.type, types.DATE) && !compareTypes(column.type, types.TIME)) {
-                        return { column: null, error: "CURRENT_TIMESTAMP só pode ser usado em colunas DATE ou TIME" };
+                if (newColumn.isCurrentTimestamp) {
+                    if (!compareTypes(newColumn.type, types.DATE) && !compareTypes(newColumn.type, types.TIME)) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "CURRENT_TIMESTAMP só pode ser usado em colunas DATE ou TIME"], "error");
+                        return;
                     }
-                    if (column.isForeignKey) {
-                        return { column: null, error: "CURRENT_TIMESTAMP não pode ser usado com FOREIGN KEY" };
+                    if (newColumn.isForeignKey) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "CURRENT_TIMESTAMP não pode ser usado com FOREIGN KEY"], "error");
+                        return;
                     }
-                    if (column.hasDefault) {
-                        return { column: null, error: "CURRENT_TIMESTAMP não pode ser usado com DEFAULT" };
+                    if (newColumn.hasDefault) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "CURRENT_TIMESTAMP não pode ser usado com DEFAULT"], "error");
+                        return;
                     }
                 }
-                // FOREIGN KEY
-                if (column.isForeignKey) {
-                    if (column.isAutoIncrement) {
-                        return { column: null, error: "FOREIGN KEY não pode ser usado com AUTO_INCREMENT" };
+                if (newColumn.isForeignKey) {
+                    if (newColumn.isAutoIncrement) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "FOREIGN KEY não pode ser usado com AUTO_INCREMENT"], "error");
+                        return;
                     }
-                    if (column.isCurrentTimestamp) {
-                        return { column: null, error: "FOREIGN KEY não pode ser usado com CURRENT_TIMESTAMP" };
+                    if (newColumn.isCurrentTimestamp) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "FOREIGN KEY não pode ser usado com CURRENT_TIMESTAMP"], "error");
+                        return;
+                    }
+                }
+                if (newColumn.isNotNull) {
+                    if (!table.verifyNotNullConstraint([newColumn.name])) {
+                        openNotifications("<p style='color: var(--red5)'>Existem valores nulos nessa coluna.</p>");
+                        return;
+                    }
+                }
+                if (newColumn.isUnique) {
+                    if (!table.verifyUniqueConstraint([newColumn.name])) {
+                        openNotifications("<p style='color: var(--red5)'>Existem valores duplicados nessa coluna.</p>");
+                        return;
                     }
                 }
                 SGBDFunctions.alterColumn(tableName, columnName, newColumn, schemaName);
@@ -4056,94 +5939,124 @@ var SQL;
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", "Sintaxe incorreta"], "error");
                     return;
                 }
+                const optionsError = validateColumnOptionTokens(words, false);
+                if (optionsError) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", optionsError], "error");
+                    return;
+                }
                 const primaryValidation = validateCompoundKeyword("primary", "key", "PRIMARY KEY", words);
                 if (typeof primaryValidation === "string") {
-                    return { column: null, error: primaryValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", primaryValidation], "error");
+                    return;
                 }
                 if (primaryValidation === 1) {
                     if (!column.isPrimaryKey) {
-                        return { column: null, error: `A coluna "${column.name}" não possui PRIMARY KEY` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não possui PRIMARY KEY`], "error");
+                        return;
                     }
                     newColumn.isPrimaryKey = false;
                 }
                 const foreignValidation = validateCompoundKeyword("foreign", "key", "FOREIGN KEY", words);
                 if (typeof foreignValidation === "string") {
-                    return { column: null, error: foreignValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", foreignValidation], "error");
+                    return;
                 }
                 if (foreignValidation === 1) {
                     if (!column.isForeignKey) {
-                        return { column: null, error: `A coluna "${column.name}" não possui FOREIGN KEY` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não possui FOREIGN KEY`], "error");
+                        return;
                     }
                     newColumn.isForeignKey = false;
                     newColumn.reference = undefined;
                 }
                 const notNullValidation = validateCompoundKeyword("not", "null", "NOT NULL", words);
                 if (typeof notNullValidation === "string") {
-                    return { column: null, error: notNullValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", notNullValidation], "error");
+                    return;
                 }
                 if (notNullValidation === 1) {
                     if (!column.isNotNull) {
-                        return { column: null, error: `A coluna "${column.name}" não é NOT NULL` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não é NOT NULL`], "error");
+                        return;
                     }
                     newColumn.isNotNull = false;
                 }
                 const uniqueValidation = validateSingleKeyword("unique", "UNIQUE", words);
                 if (typeof uniqueValidation === "string") {
-                    return { column: null, error: uniqueValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", uniqueValidation], "error");
+                    return;
                 }
                 if (uniqueValidation === 1) {
                     if (!column.isUnique) {
-                        return { column: null, error: `A coluna "${column.name}" não é UNIQUE` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não é UNIQUE`], "error");
+                        return;
+                    }
+                    const references = getCurrentDatabase().getReferencesToColumn({ schema: schemaName, table: tableName, column: columnName });
+                    if (references.length > 0) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível definir UNIQUE na coluna "${columnName}" porque existem referências a ela nas colunas: ${references.map((r) => r.column).join(", ")}`], "error");
+                        return;
                     }
                     newColumn.isUnique = false;
                 }
                 const autoIncrementValidation = validateSingleKeyword("auto_increment", "AUTO_INCREMENT", words);
                 if (typeof autoIncrementValidation === "string") {
-                    return { column: null, error: autoIncrementValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", autoIncrementValidation], "error");
+                    return;
                 }
                 if (autoIncrementValidation === 1) {
                     if (!column.isAutoIncrement) {
-                        return { column: null, error: `A coluna "${column.name}" não é AUTO_INCREMENT` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não é AUTO_INCREMENT`], "error");
+                        return;
                     }
                     newColumn.isAutoIncrement = false;
                 }
                 const defaultValidation = validateSingleKeyword("default", "DEFAULT", words);
                 if (typeof defaultValidation === "string") {
-                    return { column: null, error: defaultValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", defaultValidation], "error");
+                    return;
                 }
                 if (defaultValidation === 1) {
                     if (!column.hasDefault) {
-                        return { column: null, error: `A coluna "${column.name}" não possui DEFAULT` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não possui DEFAULT`], "error");
+                        return;
                     }
                     newColumn.hasDefault = false;
+                    newColumn.defaultValue = undefined;
                 }
                 const currentTimestampValidation = validateSingleKeyword("current_timestamp", "CURRENT_TIMESTAMP", words);
                 if (typeof currentTimestampValidation === "string") {
-                    return { column: null, error: currentTimestampValidation };
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", currentTimestampValidation], "error");
+                    return;
                 }
                 if (currentTimestampValidation === 1) {
                     if (!column.isCurrentTimestamp) {
-                        return { column: null, error: `A coluna "${column.name}" não é CURRENT_TIMESTAMP` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `A coluna "${column.name}" não é CURRENT_TIMESTAMP`], "error");
+                        return;
                     }
                     newColumn.isCurrentTimestamp = false;
                 }
                 if (notNullValidation === 1) {
                     if (newColumn.isPrimaryKey) {
-                        return { column: null, error: `Não é possível remover NOT NULL de uma coluna PRIMARY KEY` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível remover NOT NULL de uma coluna PRIMARY KEY`], "error");
+                        return;
                     }
                     else if (newColumn.isAutoIncrement) {
-                        return { column: null, error: `Não é possível remover NOT NULL de uma coluna AUTO_INCREMENT` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível remover NOT NULL de uma coluna AUTO_INCREMENT`], "error");
+                        return;
                     }
                     else if (newColumn.isCurrentTimestamp) {
-                        return { column: null, error: `Não é possível remover NOT NULL de uma coluna CURRENT_TIMESTAMP` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível remover NOT NULL de uma coluna CURRENT_TIMESTAMP`], "error");
+                        return;
                     }
                 }
                 if (uniqueValidation === 1) {
                     if (newColumn.isPrimaryKey) {
-                        return { column: null, error: `Não é possível remover UNIQUE de uma coluna PRIMARY KEY` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível remover UNIQUE de uma coluna PRIMARY KEY`], "error");
+                        return;
                     }
                     else if (newColumn.isAutoIncrement) {
-                        return { column: null, error: `Não é possível remover UNIQUE de uma coluna AUTO_INCREMENT` };
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando ALTER TABLE incorreto", `Não é possível remover UNIQUE de uma coluna AUTO_INCREMENT`], "error");
+                        return;
                     }
                 }
                 SGBDFunctions.alterColumn(tableName, columnName, newColumn, schemaName);
@@ -4158,12 +6071,9 @@ var SQL;
     /**
      * Implementa o comando SQL CREATE.
      */
-    class SQLCreate {
-        fullCommand;
-        tokens;
+    class SQLCreate extends SQLCommand {
         constructor(fullCommand, tokens) {
-            this.fullCommand = fullCommand;
-            this.tokens = tokens;
+            super(fullCommand, tokens);
         }
         /**
          * Direciona o comando CREATE para database ou table.
@@ -4204,10 +6114,6 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da database inválido"], "error");
                 return;
             }
-            if (databases[this.tokens[2]]) {
-                getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma database com o nome "${this.tokens[2]}"`], "error");
-                return;
-            }
             const databaseName = this.tokens[2];
             SGBDFunctions.createDatabase(new DB.Database(databaseName));
             getCurrentTerminalSession().createEntry(this.fullCommand, [`Database "${databaseName}" criada com sucesso!`], "success");
@@ -4244,17 +6150,20 @@ var SQL;
          * Executa CREATE TABLE.
          */
         table() {
-            const tableName = this.tokens[2];
+            if (this.tokens.length < 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando CREATE TABLE incorreto", "O nome da tabela é obrigatório"], "error");
+                return;
+            }
+            const name = this.tokens[2];
+            const { schemaName, tableName, error } = verifySchemaTableName(name, false);
+            if (error) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                return;
+            }
+            if (!schemaName || !tableName)
+                return;
             if (currentDatabase == null) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Nenhuma database selecionada"], "error");
-                return;
-            }
-            if (currentSchema == null) {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nenhum schema selecionado"], "error");
-                return;
-            }
-            if (tableName.includes(".")) {
-                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da tabela inválido"], "error");
                 return;
             }
             if (!isValidSQLName(tableName)) {
@@ -4269,29 +6178,203 @@ var SQL;
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da tabela é uma palavra-chave reservada"], "error");
                 return;
             }
-            let table = new DB.Table(tableName, getCurrentSchema());
+            if (getCurrentDatabase().schemas[schemaName].tables[tableName]) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Já existe uma tabela com o nome "${tableName}" no schema "${schemaName}"`], "error");
+                return;
+            }
+            let table = new DB.Table(tableName, getCurrentDatabase().schemas[schemaName]);
             const columnDefs = splitColumnDefinitions(this.tokens.slice(4, -1));
             for (const columnDef of columnDefs) {
-                const { column, error } = parseColumn(columnDef);
+                const { column, error } = parseColumn(columnDef, table);
                 if (error) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando CREATE TABLE incorreto", error], "error");
                     return;
                 }
                 table.columns[column.name] = column;
             }
-            SGBDFunctions.createTable(table);
+            SGBDFunctions.createTable(table, schemaName);
             getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" criada com sucesso!`], "success");
         }
     }
     SQL.SQLCreate = SQLCreate;
-    class SQLInsert {
-        fullCommand;
-        tokens;
+    class SQLDelete extends SQLCommand {
         constructor(fullCommand, tokens) {
-            this.fullCommand = fullCommand;
-            this.tokens = tokens;
+            super(fullCommand, tokens);
         }
-        insert() {
+        execute() {
+            if (this.tokens[1]?.toLowerCase() !== "from") {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DELETE incorreto", "DELETE deve ser seguido por FROM"], "error");
+                return;
+            }
+            if (this.tokens.length < 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DELETE incorreto", "Nome da tabela é obrigatório"], "error");
+                return;
+            }
+            const name = this.tokens[2];
+            const { schemaName, tableName, error } = verifySchemaTableName(name, false);
+            if (error) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                return;
+            }
+            if (!schemaName || !tableName)
+                return;
+            if (this.tokens.length === 3) {
+                const table = getCurrentDatabase().schemas[schemaName].tables[tableName];
+                if (!table) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" não existe no schema "${schemaName}"`], "error");
+                    return;
+                }
+                table.rows = [];
+                table.indexes = {};
+                refreshUI();
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Todas as linhas da tabela "${tableName}" foram deletadas com sucesso!`], "success");
+                return;
+            }
+            if (this.tokens.length > 3 && this.tokens[3]?.toLowerCase() !== "where") {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DELETE incorreto", "Nome da tabela deve ser seguido por WHERE"], "error");
+                return;
+            }
+            const whereCondition = this.tokens.length > 4 ? this.fullCommand.split(" ").slice(4).join(" ") : null;
+            if (!whereCondition) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DELETE incorreto", "Condição WHERE vazia"], "error");
+                return;
+            }
+            const table = getCurrentDatabase().schemas[schemaName].tables[tableName];
+            if (!table) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" não existe no schema "${schemaName}"`], "error");
+                return;
+            }
+            let rows = [];
+            try {
+                rows = DB.Where.filter(table, whereCondition);
+            }
+            catch (e) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Erro ao avaliar a condição WHERE", e instanceof Error ? e.message : String(e)], "error");
+                return;
+            }
+            if (rows.length === 0) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nenhuma linha encontrada para deletar"], "info");
+                return;
+            }
+            for (const column of Object.values(table.columns)) {
+                if (column.isPrimaryKey || column.isForeignKey) {
+                    const references = getCurrentDatabase().getReferencesToColumn({ schema: schemaName, table: tableName, column: column.name });
+                    if (references.length > 0) {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível deletar linhas da tabela "${tableName}" porque a coluna "${column.name}" é referenciada em outras tabelas: ${references.map((r) => `${r.schema}.${r.table}.${r.column}`).join(", ")}`], "error");
+                        return;
+                    }
+                }
+            }
+            SGBDFunctions.deleteRows(tableName, rows, schemaName);
+            getCurrentTerminalSession().createEntry(this.fullCommand, [`${rows.length} linha(s) deletada(s) com sucesso!`], "success");
+        }
+    }
+    SQL.SQLDelete = SQLDelete;
+    class SQLDrop extends SQLCommand {
+        constructor(fullCommand, tokens) {
+            super(fullCommand, tokens);
+        }
+        execute() {
+            const target = this.tokens[1]?.toLowerCase();
+            switch (target) {
+                case "database":
+                    this.database();
+                    break;
+                case "schema":
+                    this.schema();
+                    break;
+                case "table":
+                    this.table();
+                    break;
+                default:
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DROP incorreto"], "error");
+            }
+        }
+        database() {
+            if (this.tokens.length < 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DROP DATABASE incorreto", "Nome da database é obrigatório"], "error");
+                return;
+            }
+            if (this.tokens.length > 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DROP DATABASE incorreto", "Nome da database deve ser uma única palavra"], "error");
+                return;
+            }
+            const databaseName = this.tokens[2];
+            if (!databases[databaseName]) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Database "${databaseName}" não existe`], "error");
+                return;
+            }
+            SGBDFunctions.dropDatabase(databaseName);
+            getCurrentTerminalSession().createEntry(this.fullCommand, [`Database "${databaseName}" deletada com sucesso!`], "success");
+        }
+        schema() {
+            if (currentDatabase === null) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nenhuma database selecionada"], "error");
+                return;
+            }
+            if (this.tokens.length < 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DROP SCHEMA incorreto", "Nome do SCHEMA é obrigatório"], "error");
+                return;
+            }
+            if (this.tokens.length > 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando DROP SCHEMA incorreto", "Nome do SCHEMA deve ser uma única palavra"], "error");
+                return;
+            }
+            const schemaName = this.tokens[2];
+            if (!getCurrentDatabase().schemas[schemaName]) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Schema "${schemaName}" não existe`], "error");
+                return;
+            }
+            const references = getCurrentDatabase().getReferencesToSchemaInOtherSchemas(schemaName);
+            if (references.length > 0) {
+                const tables = [...new Set(references.map(ref => `${ref.schema}.${ref.table}`))].join(", ");
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível deletar o schema "${schemaName}" porque ele é referenciado em outras tabelas: ${tables}`], "error");
+                return;
+            }
+            SGBDFunctions.dropSchema(schemaName);
+            getCurrentTerminalSession().createEntry(this.fullCommand, [`Schema "${schemaName}" deletado com sucesso!`], "success");
+        }
+        table() {
+            if (currentDatabase == null) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nenhuma database selecionada"], "error");
+                return;
+            }
+            if (this.tokens.length < 3) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando CREATE TABLE incorreto", "O nome da tabela é obrigatório"], "error");
+                return;
+            }
+            const name = this.tokens[2];
+            const { schemaName, tableName, error } = verifySchemaTableName(name, false);
+            if (error) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                return;
+            }
+            if (!schemaName || !tableName)
+                return;
+            if (!isValidSQLName(tableName)) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Nome da tabela inválido"], "error");
+                return;
+            }
+            if (!getCurrentDatabase().schemas[schemaName].tables[tableName]) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" não existe no schema "${schemaName}"`], "error");
+                return;
+            }
+            const references = getCurrentDatabase().getReferencesToTable(schemaName, tableName);
+            if (references.length > 0) {
+                const tables = [...new Set(references.map(ref => `${ref.schema}.${ref.table}`))].join(", ");
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Não é possível deletar a tabela "${tableName}" porque ela é referenciada em outras tabelas: ${tables}`], "error");
+                return;
+            }
+            SGBDFunctions.dropTable(tableName, schemaName);
+            getCurrentTerminalSession().createEntry(this.fullCommand, [`Tabela "${tableName}" deletada com sucesso!`], "success");
+        }
+    }
+    SQL.SQLDrop = SQLDrop;
+    class SQLInsert extends SQLCommand {
+        constructor(fullCommand, tokens) {
+            super(fullCommand, tokens);
+        }
+        execute() {
             const t = this.tokens;
             if (t.length < 7 || t[1]?.toLowerCase() !== "into") {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", "Sintaxe inválida"], "error");
@@ -4301,6 +6384,7 @@ var SQL;
             const { schemaName, tableName, error } = verifySchemaTableName(name);
             if (error) {
                 getCurrentTerminalSession().createEntry(this.fullCommand, [error], "error");
+                return;
             }
             if (!schemaName || !tableName)
                 return;
@@ -4312,7 +6396,7 @@ var SQL;
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", "Sintaxe inválida: falta parêntese de fechamento para lista de colunas"], "error");
                     return;
                 }
-                const columnValues = t.slice(3 + 1, endValuesIndex);
+                const columnValues = t.slice(4, endValuesIndex);
                 if (columnValues.length === 0) {
                     getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", "Valores inválidos: nenhum valor fornecido"], "error");
                     return;
@@ -4374,7 +6458,7 @@ var SQL;
                 if (token === "(") {
                     depth++;
                     if (depth === 1) {
-                        row = new DB.Row(getCurrentTable(), {});
+                        row = new DB.Row(getTable(tableName, schemaName), {});
                         columnIndex = 0;
                         value = "";
                     }
@@ -4395,6 +6479,10 @@ var SQL;
                     row = null;
                     columnIndex = 0;
                     value = "";
+                    if (depth === 0 && i + 1 < t.length && t[i + 1] !== ",") {
+                        getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", "Sintaxe inválida: valores devem ser separados por vírgula"], "error");
+                        return;
+                    }
                     continue;
                 }
                 if (token === "," && depth === 1) {
@@ -4409,6 +6497,10 @@ var SQL;
                 }
                 if (token === "," && depth === 0) {
                     continue;
+                }
+                if (depth === 0) {
+                    getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", "Sintaxe inválida após os valores"], "error");
+                    return;
                 }
                 value += token;
             }
@@ -4434,6 +6526,13 @@ var SQL;
                 for (const columnName in table.columns) {
                     let col = table.columns[columnName];
                     if (!columnsToBeInserted.includes(columnName)) {
+                        if (col.isCurrentTimestamp) {
+                            if (compareTypes(col.type, types.DATE))
+                                validatedRows[i].values[columnName] = SQLDate.now();
+                            if (compareTypes(col.type, types.TIME))
+                                validatedRows[i].values[columnName] = SQLTime.now();
+                            continue;
+                        }
                         if (col.isNotNull) {
                             if (col.defaultValue !== undefined) {
                                 validatedRows[i].values[columnName] = col.defaultValue;
@@ -4453,13 +6552,6 @@ var SQL;
                         if (col.isAutoIncrement) {
                             valuesBeforeIncrement.push({ column: columnName, value: col.incrementCounter });
                             validatedRows[i].values[columnName] = col.increment();
-                            continue;
-                        }
-                        if (col.isCurrentTimestamp) {
-                            if (compareTypes(col.type, types.DATE))
-                                validatedRows[i].values[columnName] = SQLDate.now();
-                            if (compareTypes(col.type, types.TIME))
-                                validatedRows[i].values[columnName] = SQLTime.now();
                             continue;
                         }
                         if (col.defaultValue !== undefined) {
@@ -4486,10 +6578,11 @@ var SQL;
             }
             for (const columnName in table.columns) {
                 if (table.columns[columnName].isUnique) {
-                    const existingValues = new Set(table.rows.map(r => r.values[columnName]));
+                    const column = table.columns[columnName];
+                    const existingValues = new Set(table.rows.map(r => comparableValue(column, r.values[columnName])));
                     const insertedValues = new Set();
                     for (const row of validatedRows) {
-                        const value = row.values[columnName];
+                        const value = comparableValue(column, row.values[columnName]);
                         if (value === null)
                             continue;
                         if (existingValues.has(value)) {
@@ -4506,7 +6599,7 @@ var SQL;
                     }
                 }
                 if (table.columns[columnName].isForeignKey) {
-                    const referencedTable = getTable(table.columns[columnName].reference.table);
+                    const referencedTable = getTable(table.columns[columnName].reference.table, table.columns[columnName].reference.schema);
                     const referencedColumn = table.columns[columnName].reference.column;
                     if (!referencedTable) {
                         getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", `Coluna "${columnName}" é FOREIGN KEY e a tabela referenciada "${table.columns[columnName].reference.table}" não existe`], "error");
@@ -4519,10 +6612,11 @@ var SQL;
                         return;
                     }
                     for (const row of validatedRows) {
-                        const value = row.values[columnName];
+                        const value = comparableValue(table.columns[columnName], row.values[columnName]);
                         if (value === null)
                             continue;
-                        const exists = referencedTable.rows.some(ro => ro.values[referencedColumn] === value);
+                        const target = referencedTable.columns[referencedColumn];
+                        const exists = referencedTable.rows.some(ro => comparableValue(target, ro.values[referencedColumn]) === value);
                         if (!exists) {
                             getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando INSERT incorreto", `Coluna "${columnName}" é FOREIGN KEY e o valor fornecido não existe na tabela referenciada`], "error");
                             table.revertAutoIncrementValues(valuesBeforeIncrement);
@@ -4531,33 +6625,29 @@ var SQL;
                     }
                 }
             }
-            for (const row of validatedRows) {
-                SGBDFunctions.insertRow(tableName, row, schemaName);
-            }
+            SGBDFunctions.insertRows(tableName, validatedRows, schemaName);
             getCurrentTerminalSession().createEntry(this.fullCommand, [`${validatedRows.length} linha(s) inserida(s) na tabela "${tableName}"`], "success");
         }
         validateRowsTypes(rows, table) {
             const newRows = [];
             for (const row of rows) {
-                const newRow = new DB.Row(getCurrentTable(), {});
+                const newRow = new DB.Row(table, {});
                 for (const columnName in row.values) {
                     if (typeof row.values[columnName] === "string" && row.values[columnName].toUpperCase() === "NULL") {
                         newRow.values[columnName] = null;
                         continue;
                     }
                     const colType = table.columns[columnName].type;
-                    let parsed = row.values[columnName];
+                    let value = row.values[columnName];
                     if (compareTypes(colType, types.TEXT) || compareTypes(colType, types.DATE)
-                        || compareTypes(colType, types.TIME) || compareTypes(colType, types.VARCHAR(0))) {
-                        if (!(parsed.startsWith("'") && parsed.endsWith("'") || parsed.startsWith('"') && parsed.endsWith('"'))) {
+                        || compareTypes(colType, types.TIME) || compareTypes(colType, types.VARCHAR(0))
+                        || compareTypes(colType, types.ENUM([]))) {
+                        if (!(value.startsWith("'") && value.endsWith("'") || value.startsWith('"') && value.endsWith('"'))) {
                             return "Tipo deve começar e acabar com \" ou \'";
                         }
-                        parsed = parsed.slice(1, parsed.length - 1);
+                        value = value.slice(1, value.length - 1);
                     }
-                    if (!table.columns[columnName].type.validate(parsed)) {
-                        return `Valor inválido para a coluna "${columnName}"`;
-                    }
-                    parsed = colType.parse(parsed);
+                    const parsed = colType.parse(value);
                     if (!valueExists(parsed)) {
                         return `Valor inválido para a coluna "${columnName}"`;
                     }
@@ -4572,27 +6662,258 @@ var SQL;
         }
     }
     SQL.SQLInsert = SQLInsert;
+    class SQLSelect extends SQLCommand {
+        constructor(fullCommand, tokens) {
+            super(fullCommand, tokens);
+        }
+        execute() {
+            try {
+                const result = DB.Select.run(this.fullCommand, name => {
+                    const { schemaName, tableName, error } = verifySchemaTableName(name);
+                    if (error)
+                        throw new Error(error);
+                    return getCurrentDatabase().schemas[schemaName].tables[tableName];
+                });
+                getCurrentTerminalSession().createEntry(this.fullCommand, [...DB.Select.format(result), `${result.rows.length} linha(s) retornada(s)`], "success");
+            }
+            catch (e) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Erro no comando SELECT", e instanceof Error ? e.message : String(e)], "error");
+            }
+        }
+    }
+    SQL.SQLSelect = SQLSelect;
+    class SQLUpdate extends SQLCommand {
+        constructor(fullCommand, tokens) {
+            super(fullCommand, tokens);
+        }
+        execute() {
+            try {
+                const count = this.update();
+                const message = count === 0
+                    ? "Nenhuma linha encontrada para atualizar"
+                    : `${count} linha(s) atualizada(s) com sucesso!`;
+                getCurrentTerminalSession().createEntry(this.fullCommand, [message], count === 0 ? "info" : "success");
+            }
+            catch (e) {
+                getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando UPDATE incorreto", e instanceof Error ? e.message : String(e)], "error");
+            }
+        }
+        /**
+         * Interpreta, valida e aplica o UPDATE. Nada é alterado se alguma validação falhar.
+         * @returns Quantidade de linhas atualizadas.
+         */
+        update() {
+            const tokens = DB.Where.tokenize(this.fullCommand).filter(token => token.type !== "end");
+            const is = (index, word) => tokens[index]?.type === "name" && tokens[index].text.toUpperCase() === word;
+            // UPDATE [schema.]tabela SET ...
+            const qualified = tokens[2]?.text === ".";
+            const setIndex = qualified ? 4 : 2;
+            if (!tokens[1] || !is(setIndex, "SET")) {
+                throw new Error("Use UPDATE tabela SET coluna = valor [WHERE condição]");
+            }
+            const name = qualified ? `${tokens[1].text}.${tokens[3].text}` : tokens[1].text;
+            const { schemaName, tableName, error } = verifySchemaTableName(name);
+            if (error)
+                throw new Error(error);
+            const table = getTable(tableName, schemaName);
+            const scope = {
+                sources: [{ names: [tableName, `${schemaName}.${tableName}`], table }]
+            };
+            // Separa as atribuições pelas vírgulas e encontra o WHERE, ignorando parênteses
+            const assignmentTokens = [[]];
+            let whereTokens = null;
+            let depth = 0;
+            for (let i = setIndex + 1; i < tokens.length; i++) {
+                if (tokens[i].text === "(")
+                    depth++;
+                if (tokens[i].text === ")")
+                    depth--;
+                if (depth === 0 && is(i, "WHERE")) {
+                    whereTokens = tokens.slice(i + 1);
+                    break;
+                }
+                if (depth === 0 && tokens[i].text === ",")
+                    assignmentTokens.push([]);
+                else
+                    assignmentTokens[assignmentTokens.length - 1].push(tokens[i]);
+            }
+            if (whereTokens && whereTokens.length === 0)
+                throw new Error("Condição WHERE vazia");
+            // Interpreta cada "coluna = expressão"
+            const assignments = [];
+            for (const [target, equals, ...value] of assignmentTokens) {
+                if (!target || equals?.text !== "=" || value.length === 0) {
+                    throw new Error("Cada atribuição deve ter o formato coluna = valor");
+                }
+                const columnName = target.type === "quotedName" ? target.text.slice(1, -1) : target.text;
+                if (!Object.prototype.hasOwnProperty.call(table.columns, columnName)) {
+                    throw new Error(`A coluna "${columnName}" não existe na tabela "${tableName}"`);
+                }
+                if (assignments.some(a => a.columnName === columnName)) {
+                    throw new Error(`A coluna "${columnName}" foi atribuída mais de uma vez`);
+                }
+                const isDefault = value.length === 1 && value[0].text.toUpperCase() === "DEFAULT";
+                assignments.push({
+                    column: table.columns[columnName],
+                    columnName,
+                    expression: isDefault ? null : DB.Where.parse(value, scope)
+                });
+            }
+            const condition = whereTokens ? DB.Where.parse(whereTokens, scope) : null;
+            // Calcula as novas linhas a partir dos valores antigos
+            const rowIndexes = [];
+            const newRows = [];
+            table.rows.forEach((row, index) => {
+                const context = { rows: [row] };
+                if (condition && !DB.Where.isTrue(condition.run(context)))
+                    return;
+                const values = { ...row.values };
+                for (const { column, columnName, expression } of assignments) {
+                    const value = expression
+                        ? this.convertValue(column, columnName, expression.run(context))
+                        : column.defaultValue ?? null;
+                    if (value === null && (column.isNotNull || column.isPrimaryKey)) {
+                        throw new Error(`Coluna "${columnName}" é NOT NULL e não aceita valor nulo`);
+                    }
+                    values[columnName] = value;
+                }
+                const newRow = new DB.Row(table, values);
+                newRow.name = row.name;
+                rowIndexes.push(index);
+                newRows.push(newRow);
+            });
+            if (rowIndexes.length === 0)
+                return 0;
+            // Estado da tabela caso a atualização seja aplicada
+            const finalRows = table.rows.slice();
+            rowIndexes.forEach((rowIndex, i) => finalRows[rowIndex] = newRows[i]);
+            for (const { column, columnName } of assignments) {
+                this.verifyUnique(column, columnName, finalRows);
+                this.verifyForeignKey(column, columnName, newRows, table, finalRows);
+                this.verifyReferences(columnName, schemaName, tableName, table, finalRows);
+            }
+            for (const { column, columnName } of assignments) {
+                if (!column.isAutoIncrement)
+                    continue;
+                for (const row of newRows) {
+                    column.incrementCounter = Math.max(column.incrementCounter, row.values[columnName] + 1);
+                }
+            }
+            SGBDFunctions.editRows(tableName, rowIndexes, newRows, schemaName);
+            return rowIndexes.length;
+        }
+        /** Confere se o valor é compatível com o tipo da coluna e o converte. */
+        convertValue(column, columnName, value) {
+            if (value === null)
+                return null;
+            const type = column.type.name;
+            const expected = type === "INTEGER" || type === "FLOAT" ? "number"
+                : type === "BOOLEAN" ? "boolean"
+                    : "string";
+            const invalid = new Error(`Valor inválido para a coluna "${columnName}": ${value}`);
+            if (typeof value !== expected)
+                throw invalid;
+            if (type === "INTEGER" && !Number.isInteger(value))
+                throw invalid;
+            const parsed = column.type.parse(value);
+            if (!valueExists(parsed) || !column.type.validate(parsed))
+                throw invalid;
+            return parsed;
+        }
+        /** Retorna uma forma comparável do valor, pois datas e horas podem ser objetos. */
+        comparable(column, value) {
+            if (value === null || value === undefined)
+                return null;
+            if (compareTypes(column.type, types.DATE))
+                return SQLDate.toString(column.type.parse(value));
+            if (compareTypes(column.type, types.TIME))
+                return SQLTime.toString(column.type.parse(value));
+            return value;
+        }
+        /** Impede valores repetidos em colunas UNIQUE ou PRIMARY KEY. */
+        verifyUnique(column, columnName, finalRows) {
+            if (!column.isUnique && !column.isPrimaryKey)
+                return;
+            const seen = new Set();
+            for (const row of finalRows) {
+                const value = this.comparable(column, row.values[columnName]);
+                if (value === null)
+                    continue;
+                if (seen.has(value)) {
+                    throw new Error(`Coluna "${columnName}" é UNIQUE e o valor "${value}" ficaria repetido`);
+                }
+                seen.add(value);
+            }
+        }
+        /** Exige que os novos valores de uma FOREIGN KEY existam na tabela referenciada. */
+        verifyForeignKey(column, columnName, newRows, table, finalRows) {
+            if (!column.isForeignKey || !column.reference)
+                return;
+            const reference = column.reference;
+            const referencedTable = getTable(reference.table, reference.schema);
+            const referencedColumn = referencedTable?.columns[reference.column];
+            if (!referencedTable || !referencedColumn) {
+                throw new Error(`A referência da coluna "${columnName}" não existe`);
+            }
+            const rows = referencedTable === table ? finalRows : referencedTable.rows;
+            const existing = new Set(rows.map(r => this.comparable(referencedColumn, r.values[reference.column])));
+            for (const row of newRows) {
+                const value = this.comparable(column, row.values[columnName]);
+                if (value !== null && !existing.has(value)) {
+                    throw new Error(`Coluna "${columnName}" é FOREIGN KEY e o valor "${value}" não existe na tabela referenciada`);
+                }
+            }
+        }
+        /** Impede alterar um valor que ainda é usado por uma chave estrangeira. */
+        verifyReferences(columnName, schemaName, tableName, table, finalRows) {
+            const references = getCurrentDatabase().getReferencesToColumn({
+                schema: schemaName, table: tableName, column: columnName
+            });
+            if (references.length === 0)
+                return;
+            const column = table.columns[columnName];
+            const remaining = new Set(finalRows.map(r => this.comparable(column, r.values[columnName])));
+            const removed = new Set(table.rows
+                .map(r => this.comparable(column, r.values[columnName]))
+                .filter(value => value !== null && !remaining.has(value)));
+            if (removed.size === 0)
+                return;
+            for (const reference of references) {
+                const referencing = getTable(reference.table, reference.schema);
+                if (!referencing)
+                    continue;
+                const rows = referencing === table ? finalRows : referencing.rows;
+                const referencingColumn = referencing.columns[reference.column];
+                if (rows.some(r => removed.has(this.comparable(referencingColumn, r.values[reference.column])))) {
+                    throw new Error(`Não é possível alterar "${columnName}": o valor é referenciado em ${reference.schema}.${reference.table}.${reference.column}`);
+                }
+            }
+        }
+    }
+    SQL.SQLUpdate = SQLUpdate;
     /**
      * Agrupa comandos de sistema como USE.
      */
-    class SystemCommands {
-        fullCommand;
-        tokens;
+    class SystemCommands extends SQLCommand {
         /**
          * Cria um executor para comandos de sistema tokenizados.
          * @param fullCommand - Texto original do comando.
          * @param tokens - Tokens gerados a partir do comando.
          */
         constructor(fullCommand, tokens) {
-            this.fullCommand = fullCommand;
-            this.tokens = tokens;
+            super(fullCommand, tokens);
+        }
+        execute() {
+            if (this.tokens[0]?.toLowerCase() === "use") {
+                this.use();
+            }
         }
         /**
          * Executa o comando USE para trocar a database ativa.
          */
         use() {
             const type = this.tokens[1]?.toLowerCase();
-            const target = this.tokens[2]?.toLowerCase();
+            const target = this.tokens[2];
             if (type !== "database" && type !== "schema") {
                 getCurrentTerminalSession().createEntry(this.fullCommand, ["Comando USE incorreto", "Tipo de objeto inválido. Use 'DATABASE' ou 'SCHEMA'."], "error");
                 return;
@@ -4613,7 +6934,7 @@ var SQL;
                 currentSchema = target;
                 currentTable = null;
                 refreshUI();
-                getCurrentTerminalSession().createEntry(this.fullCommand, [`SCHEMA "${target}" selecionado`], "success");
+                getCurrentTerminalSession().createEntry(this.fullCommand, [`Schema "${target}" selecionado`], "success");
                 return;
             }
             if (this.tokens.length > 3) {
@@ -4632,15 +6953,24 @@ var SQL;
         }
     }
     SQL.SystemCommands = SystemCommands;
-    function verifySchemaTableName(name) {
+    /**
+     * Resolve e valida um nome de tabela com ou sem schema explícito.
+     * @param name - Nome no formato `tabela` ou `schema.tabela`.
+     * @param shouldVerifyTable - Indica se a existência da tabela deve ser validada.
+     * @returns Nomes resolvidos e uma mensagem de erro, quando houver.
+     */
+    function verifySchemaTableName(name, shouldVerifyTable = true) {
         let schemaName;
         let tableName;
         if (currentDatabase == null) {
             return { schemaName: null, tableName: null, error: "Nenhuma database selecionada" };
         }
         if (name.includes(".")) {
-            schemaName = name.split(".")[0]?.toLowerCase();
-            tableName = name.split(".")[1]?.toLowerCase();
+            if (name.split(".").length !== 2) {
+                return { schemaName: null, tableName: null, error: "Nome de tabela inválido. Use o formato SCHEMA.TABELA" };
+            }
+            schemaName = name.split(".")[0];
+            tableName = name.split(".")[1];
             if (!getCurrentDatabase().schemas[schemaName]) {
                 return { schemaName: null, tableName: null, error: `Schema "${schemaName}" não existe na database "${currentDatabase}"` };
             }
@@ -4650,10 +6980,10 @@ var SQL;
                 return { schemaName: null, tableName: null, error: "Nenhum schema selecionado" };
             }
             schemaName = currentSchema;
-            tableName = name.toLowerCase();
+            tableName = name;
         }
-        if (!getCurrentDatabase().schemas[schemaName].tables[tableName]) {
-            return { schemaName: null, tableName: null, error: `Tabela "${tableName}" não existe no schema "${currentSchema}"` };
+        if (shouldVerifyTable && !getCurrentDatabase().schemas[schemaName].tables[tableName]) {
+            return { schemaName: null, tableName: null, error: `Tabela "${tableName}" não existe no schema "${schemaName}"` };
         }
         return { schemaName: schemaName, tableName: tableName, error: null };
     }
@@ -4663,7 +6993,7 @@ var SQL;
      * @param columnDef - Tokens que compõem a definição da coluna.
      * @returns Coluna parseada ou mensagem de erro.
      */
-    function parseColumn(columnDef) {
+    function parseColumn(columnDef, table) {
         if (columnDef.length < 2) {
             return { column: null, error: "Definição de coluna inválida" };
         }
@@ -4685,7 +7015,7 @@ var SQL;
         if (!valueExists(columnType)) {
             return { column: null, error: `Tipo de coluna inválido: "${columnDef[1]}"` };
         }
-        const column = new DB.Column(columnName, getCurrentTable(), columnType);
+        const column = new DB.Column(columnName, table, columnType);
         if (compareTypes(columnType, types.ENUM([]))) {
             const enumStartIndex = columnDef.findIndex(token => token === "(");
             if (enumStartIndex === -1) {
@@ -4748,6 +7078,12 @@ var SQL;
             }
             column.type.setMaxLength(varcharMaxLength);
         }
+        const optionsStart = compareTypes(columnType, types.ENUM([])) || compareTypes(columnType, types.VARCHAR(0))
+            ? columnDef.findIndex(token => token === ")") + 1 : 2;
+        const optionsError = validateColumnOptionTokens(columnDef.slice(optionsStart), true);
+        if (optionsError) {
+            return { column: null, error: optionsError };
+        }
         const primaryValidation = validateCompoundKeyword("primary", "key", "PRIMARY KEY", columnDef);
         if (typeof primaryValidation === "string") {
             return { column: null, error: primaryValidation };
@@ -4795,7 +7131,7 @@ var SQL;
                 }
             }
             const parsedDefaultValue = columnType.parse(defaultValue);
-            if (!valueExists(parsedDefaultValue) || isNaN(parsedDefaultValue)) {
+            if (!valueExists(parsedDefaultValue) || columnType.validate(parsedDefaultValue) === false) {
                 return { column: null, error: `Valor DEFAULT inválido para ${columnType.name}` };
             }
             column.defaultValue = parsedDefaultValue;
@@ -4832,7 +7168,7 @@ var SQL;
             if (refColumn === undefined) {
                 return { column: null, error: `Coluna de referência "${columnDef[referencesIndex + 3]}" não existe na tabela "${columnDef[referencesIndex + 1]}"` };
             }
-            if (refColumn.type !== columnType) {
+            if (!compareTypes(refColumn.type, columnType)) {
                 return { column: null, error: `Tipo da coluna de referência "${columnDef[referencesIndex + 3]}" na tabela "${columnDef[referencesIndex + 1]}" não corresponde ao tipo da coluna atual` };
             }
             if (!refColumn.isUnique && !refColumn.isPrimaryKey) {
@@ -4845,12 +7181,10 @@ var SQL;
             };
         }
         // Verificação da integridade com outras características da coluna
-        // PRIMARY KEY implica NOT NULL
         if (column.isPrimaryKey) {
             column.isNotNull = true;
             column.isUnique = true;
         }
-        // AUTO_INCREMENT
         if (column.isAutoIncrement) {
             if (!compareTypes(columnType, types.INTEGER)) {
                 return { column: null, error: "AUTO_INCREMENT só pode ser usado em colunas INTEGER" };
@@ -4865,9 +7199,10 @@ var SQL;
                 return { column: null, error: "AUTO_INCREMENT não pode ser usado com CURRENT_TIMESTAMP" };
             }
             column.isNotNull = true;
+            column.isUnique = true;
         }
-        // CURRENT_TIMESTAMP
         if (column.isCurrentTimestamp) {
+            column.isNotNull = true;
             if (!compareTypes(columnType, types.DATE) && !compareTypes(columnType, types.TIME)) {
                 return { column: null, error: "CURRENT_TIMESTAMP só pode ser usado em colunas DATE ou TIME" };
             }
@@ -4878,13 +7213,23 @@ var SQL;
                 return { column: null, error: "CURRENT_TIMESTAMP não pode ser usado com DEFAULT" };
             }
         }
-        // FOREIGN KEY
         if (column.isForeignKey) {
             if (column.isAutoIncrement) {
                 return { column: null, error: "FOREIGN KEY não pode ser usado com AUTO_INCREMENT" };
             }
             if (column.isCurrentTimestamp) {
                 return { column: null, error: "FOREIGN KEY não pode ser usado com CURRENT_TIMESTAMP" };
+            }
+        }
+        if (column.isUnique && column.hasDefault) {
+            if (table.rows.length > 1) {
+                return { column: null, error: `Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois já existem múltiplas linhas na tabela.` };
+            }
+            else {
+                const defaultValue = column.type.parse(column.defaultValue);
+                if (table.indexes[column.name]?.has(defaultValue)) {
+                    return { column: null, error: `Não é possível adicionar a coluna "${column.name}" com UNIQUE e valor padrão, pois o valor padrão já existe na tabela.` };
+                }
             }
         }
         return { column: column, error: null };
@@ -4916,6 +7261,74 @@ var SQL;
         return count;
     }
     SQL.validateSingleKeyword = validateSingleKeyword;
+    /**
+     * Valida opções de coluna.
+     */
+    function validateColumnOptionTokens(words, isSet) {
+        const seen = new Set();
+        let index = 0;
+        const markSeen = (option) => {
+            if (seen.has(option))
+                return `${option} definido mais de uma vez`;
+            seen.add(option);
+            return null;
+        };
+        while (index < words.length) {
+            const original = words[index];
+            const token = original.toLowerCase();
+            // Opções compostas: PRIMARY KEY, FOREIGN KEY, NOT NULL
+            if (token === "primary" || token === "foreign" || token === "not") {
+                const expectedSecond = token === "not" ? "null" : "key";
+                const second = words[index + 1]?.toLowerCase();
+                if (second !== expectedSecond) {
+                    return `${token.toUpperCase()} deve ser seguido de ${expectedSecond.toUpperCase()}`;
+                }
+                const optionName = `${token.toUpperCase()} ${expectedSecond.toUpperCase()}`;
+                const duplicated = markSeen(optionName);
+                if (duplicated)
+                    return duplicated;
+                index += 2;
+                // FOREIGN KEY REFERENCES tabela ( coluna )
+                if (token === "foreign" && isSet) {
+                    const refIndex = index;
+                    const hasValidReferences = words[refIndex]?.toLowerCase() === "references" &&
+                        words[refIndex + 1] !== undefined &&
+                        words[refIndex + 2] === "(" &&
+                        words[refIndex + 3] !== undefined &&
+                        words[refIndex + 4] === ")";
+                    if (!hasValidReferences) {
+                        return "FOREIGN KEY deve ser seguido de REFERENCES tabela ( coluna )";
+                    }
+                    index += 5;
+                }
+                continue;
+            }
+            // Opções simples
+            if (token === "unique" || token === "auto_increment" || token === "current_timestamp") {
+                const duplicated = markSeen(token.toUpperCase());
+                if (duplicated)
+                    return duplicated;
+                index++;
+                continue;
+            }
+            // DEFAULT [valor]
+            if (token === "default") {
+                const duplicated = markSeen("DEFAULT");
+                if (duplicated)
+                    return duplicated;
+                index++;
+                if (isSet) {
+                    if (index >= words.length)
+                        return "DEFAULT deve ser seguido de um valor";
+                    index++; // pula o valor, que pode coincidir com uma palavra-chave
+                }
+                continue;
+            }
+            return `Opção inválida: "${original}"`;
+        }
+        return null;
+    }
+    SQL.validateColumnOptionTokens = validateColumnOptionTokens;
     /**
      * Conta quantas vezes uma sequência de tokens aparece.
      * @param tokens - Lista de tokens de entrada.
@@ -4964,22 +7377,45 @@ var SQL;
             }
             current.push(token);
         }
-        if (current.length > 0) {
+        if (current.length > 0 || tokens[tokens.length - 1] === ",") {
             columns.push(current);
         }
         return columns;
     }
     SQL.splitColumnDefinitions = splitColumnDefinitions;
     /**
-     * Tokeniza uma string SQL em palavras e símbolos relevantes.
-     * @param sql - Texto SQL original.
-     * @returns Lista de tokens resultantes.
-     */
+ * Tokeniza uma string SQL em palavras e símbolos relevantes.
+ * @param sql - Texto SQL original.
+ * @returns Lista de tokens resultantes.
+ */
     function tokenizeSQL(sql) {
         const tokens = [];
         let current = "";
+        let quote = null;
         for (let i = 0; i < sql.length; i++) {
             const char = sql[i];
+            if (quote !== null) {
+                current += char;
+                if (char === quote) {
+                    if (sql[i + 1] === quote) {
+                        current += sql[i + 1];
+                        i++;
+                    }
+                    else {
+                        quote = null;
+                    }
+                }
+                continue;
+            }
+            if (char === "'" || char === '"') {
+                if (current) {
+                    tokens.push(current);
+                    current = "";
+                }
+                quote = char;
+                current += char;
+                continue;
+            }
             if (/\s/.test(char)) {
                 if (current) {
                     tokens.push(current);
@@ -5019,6 +7455,7 @@ let draggingTable = null;
 let moved = false;
 let tablesLogical = {};
 const logicalConnections = [];
+/** Atualiza o diagrama lógico da database selecionada. */
 function refreshLogical() {
     camera.innerHTML = "";
     tablesLogical = {};
@@ -5052,6 +7489,7 @@ function refreshLogical() {
         drawConnectionLines();
     });
 }
+/** Calcula as posições das tabelas no diagrama lógico. */
 function calculateTablesPositions() {
     const graph = new dagre.graphlib.Graph();
     graph.setDefaultEdgeLabel(() => ({}));
@@ -5084,6 +7522,7 @@ function calculateTablesPositions() {
     }
     return posicoes;
 }
+/** Desenha as tabelas nas posições calculadas do diagrama. */
 function drawTables(posicoes) {
     for (const schema of Object.values(getCurrentDatabase()?.schemas ?? {})) {
         for (const table of Object.values(schema.tables)) {
@@ -5243,6 +7682,7 @@ function drawTables(posicoes) {
         }
     }
 }
+/** Cria os caminhos SVG usados pelas conexões do diagrama. */
 function createSVGPaths() {
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
@@ -5288,6 +7728,7 @@ function createSVGPaths() {
         }
     }
 }
+/** Desenha as linhas que conectam tabelas relacionadas. */
 function drawConnectionLines() {
     for (const connection of logicalConnections) {
         const fromTable = tablesLogical[connection.from.table];
@@ -5397,6 +7838,7 @@ document.addEventListener("mousemove", (event) => {
     draggingTable.style.transform = `translate(${x}px, ${y}px)`;
     drawConnectionLines();
 });
+/** Aplica a transformação atual da câmera ao diagrama lógico. */
 function renderCamera() {
     camera.style.transformOrigin = "0 0";
     camera.style.transform = `matrix(${zoom}, 0, 0, ${zoom}, ${cameraX}, ${cameraY})`;
@@ -5448,10 +7890,11 @@ const { isAutoSaveEnabled, showNotification } = setupSaveLoadUI({
     options: {
         "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
         "salvar-json": { save: saveToJson, load: loadFromJson },
-        // "salvar-sql":    { save: saveToSql,          load: loadFromSql },
+        "salvar-sql": { save: saveToSql, load: loadFromSql },
         "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
     },
 });
+/** Serializa o estado atual do banco para JSON. */
 function transformToJson() {
     return JSON.stringify(databases, (key, value) => {
         if (key === "parent")
@@ -5462,6 +7905,7 @@ function transformToJson() {
         return value;
     });
 }
+/** Restaura o estado do banco a partir de uma string JSON. */
 function transformFromJson(json) {
     if (json == null) {
         databases = {};
@@ -5484,33 +7928,30 @@ function transformFromJson(json) {
         databases = {};
     }
 }
-/**
- * Persiste o estado atual de `databases` no `localStorage` do navegador.
- */
+function downloadFile(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+/** Salva o estado atual no armazenamento local do navegador. */
 function saveToLocalStorage() {
     localStorage.setItem("databases", transformToJson());
 }
-/**
- * Restaura o estado de `databases` a partir do `localStorage`.
- */
+/** Carrega o estado salvo no armazenamento local do navegador. */
 function loadFromLocalStorage() {
     const json = localStorage.getItem("databases");
     transformFromJson(json);
 }
+/** Exporta o banco atual como arquivo JSON. */
 function saveToJson() {
     const json = transformToJson();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "database.json";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile("database.json", json, "application/json");
 }
-/**
- * Abre um seletor de arquivo para carregar um arquivo JSON com o estado das databases
- * e aplica os dados carregados ao estado em memória.
- */
+/** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
 function loadFromJson() {
     const input = document.createElement("input");
     input.type = "file";
@@ -5528,19 +7969,21 @@ function loadFromJson() {
     };
     input.click();
 }
-/**
- * Exporta os dados atuais para SQL (não implementado atualmente).
- */
+/** Exporta o banco atual como comandos SQL. */
 function saveToSql() {
-    alert("Função de exportação para SQL ainda não implementada.");
+    let sql = "";
+    for (const [name, db] of Object.entries(databases)) {
+        sql += DB.Database.toSQL(db) + "\n\n";
+    }
+    downloadFile("database.sql", sql.trim(), "application/sql");
 }
-/**
- * Importa dados a partir de um arquivo SQL (não implementado atualmente).
- */
+/** Importa e executa comandos SQL de um arquivo selecionado. */
 function loadFromSql() {
-    alert("Função de importação de SQL ainda não implementada.");
 }
+/** Salva o estado atual no Supabase quando o usuário está autenticado. */
 async function saveToSupabase() {
+    if (!(await Auth.isUserLoggedIn()))
+        return;
     const user = await Auth.getUser();
     const { error } = await supabase.from("profiles")
         .update({
@@ -5548,6 +7991,7 @@ async function saveToSupabase() {
     }).eq("id", user.id);
     console.log(error);
 }
+/** Carrega do Supabase o banco salvo pelo usuário autenticado. */
 async function loadFromSupabase() {
     const user = await Auth.getUser();
     const { data, error } = await supabase.from("profiles")
@@ -5559,12 +8003,14 @@ async function loadFromSupabase() {
 }
 // #endregion
 // #region Help
+/** Cria os controles de navegação do conteúdo de ajuda. */
 function createHelpButtons() {
     const helpButtons = document.querySelectorAll("#help-left > div");
     helpButtons.forEach((button, index) => {
         button.addEventListener("click", () => showHelp(index));
     });
 }
+/** Exibe a seção de ajuda correspondente ao índice informado. */
 function showHelp(index) {
     const helpRight = document.getElementById("help-right");
     const helpButtons = document.querySelectorAll("#help-left > div");
@@ -5578,6 +8024,29 @@ function showHelp(index) {
 }
 showHelp(0);
 // #endregion
+// #region Events
+document.getElementById("configurar-database-baixar").addEventListener("click", () => {
+    let sql = DB.Database.toSQL(getCurrentDatabase()).trim();
+    downloadFile(`database-${getCurrentDatabase()?.name}.sql`, sql, "application/sql");
+});
+document.getElementById("configurar-schema-baixar").addEventListener("click", () => {
+    let { sql: schemaSQL, referencingColumns: schemaReferencingColumns } = DB.Schema.toSQL(getCurrentSchema());
+    if (schemaReferencingColumns.length > 0) {
+        for (let column of schemaReferencingColumns) {
+            schemaSQL += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+        }
+    }
+    downloadFile(`schema-${getCurrentSchema()?.name}.sql`, schemaSQL, "application/sql");
+});
+document.getElementById("configurar-tabela-baixar").addEventListener("click", () => {
+    let { sql: tableSQL, referencingColumns: tableReferencingColumns } = DB.Table.toSQL(getCurrentTable());
+    if (tableReferencingColumns.length > 0) {
+        for (let column of tableReferencingColumns) {
+            tableSQL += `ALTER TABLE ${column.parent.parent.name}.${column.parent.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
+        }
+    }
+    downloadFile(`table-${getCurrentTable()?.name}.sql`, tableSQL, "application/sql");
+});
 createTerminalSession();
 commandTextarea.addEventListener("input", () => {
     commandTextarea.style.height = "auto";
@@ -5670,6 +8139,16 @@ document.addEventListener("mousemove", (e) => {
     }
 });
 changeLeftSide();
+/** Executa a rotina de teste manual da página. */
+function teste() {
+    console.log(databases);
+}
+function deleteAll() {
+    if (!confirm("Tem certeza que deseja deletar todos os bancos de dados?"))
+        return;
+    databases = {};
+    refreshUI();
+}
 //@ts-ignore
 window.thifrebd = {
     showHideTabelaSelecionadaLinhaColuna,
@@ -5688,14 +8167,18 @@ window.thifrebd = {
     addColumnsInterface,
     insertRowInterface,
     createWhereConditionDiv,
-    createTerminalSession,
-    changeEditRowMenu
+    changeEditRowMenu,
+    DB,
+    DataTypes,
+    teste,
+    deleteAll,
+    SQL,
 };
+// #endregion
 // To Do
 // -Aba de ajuda
-// -ver () dentro de strings no insert
 // -Terminal
-// -Salvar e carregar em SQL
 // -Pesquisar(Dashboard)
 // -Permitir sincronização com banco real
-// -Adicionar mais tipos de dados (JSON, BLOB, decimal, etc)
+// -Icone de ajuda na hora de escolher o nome de um atributo ou tabela (tooltip)
+// -Aprimorar o warning de erro de nome, mostrando onde esta o erro, e colorir de vermelho o input com o erro

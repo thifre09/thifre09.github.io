@@ -19,6 +19,6 @@ export async function getUser() {
     return user;
 }
 export async function isUserLoggedIn() {
-    const user = await supabase.auth.getSession();
-    return !!user;
+    const user = await supabase.auth.getUser();
+    return !user.error;
 }

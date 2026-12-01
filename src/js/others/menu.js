@@ -1,7 +1,7 @@
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
 import { mover } from "../others/global.js";
-// carega o menu lateral e a barra de navegação
+// carrega o menu lateral e a barra de navegação
 document.addEventListener('DOMContentLoaded', async () => {
     fetch('/src/global/menu.html')
         .then(response => response.text())
@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let visor = document.getElementById("visor"); // Adiciona a variável visor para a calculadora
         // Personaliza o título do menu
         const pageTitle = document.body.getAttribute('data-title');
-        const titleElement = document.querySelector('nav h6 a');
+        const titleElement = document.querySelector('#pagina-atual');
         if (titleElement && pageTitle) {
             titleElement.textContent = pageTitle;
         }
@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         mover(document.getElementById('configuracoes'));
         mover(document.getElementById('conta'));
         criarNotasAtualizacao();
+        document.getElementById('form-login').addEventListener('submit', (event) => {
+            event.preventDefault();
+            loginConta();
+        });
     })
         .catch(error => console.error('Erro ao carregar o menu:', error)); // Exibe um erro no console caso haja algum problema ao carregar o menu
     const { data: { session } } = await supabase.auth.getSession();
@@ -210,7 +214,7 @@ const atualizacoes = [
     ]),
     new Atualizacao("Beta 1.0", "??/??/2024", [
         new NotaAtualizacao("Pequenas mudanças no layout", "Algumas páginas tiveram seu layout ajustado para melhorar a experiência do usuário.", tipoNota.ATUALIZACAO, relacionado.PAGINA_INICIAL),
-        new NotaAtualizacao("Continuação do curso de Python", "Adicionado mais seções ao curso de Python. Tabém foi adicionado uma mesagem no final", tipoNota.ATUALIZACAO, relacionado.PYTHON),
+        new NotaAtualizacao("Continuação do curso de Python", "Adicionado mais seções ao curso de Python. Também foi adicionado uma mensagem no final", tipoNota.ATUALIZACAO, relacionado.PYTHON),
         new NotaAtualizacao("Atualizado a seção de Review de jogos", "Adicionada mais reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
         new NotaAtualizacao("Correção de bugs menores", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
     ]),
@@ -679,13 +683,11 @@ let bannerAtivo = true;
 function toggleBanner() {
     if (bannerAtivo) {
         document.getElementById("barra-main").style.display = "none";
-        document.getElementById("title").style.display = "none";
         document.getElementById("botao-menu-lateral-reserva").style.display = "block";
         bannerAtivo = false;
     }
     else {
         document.getElementById("barra-main").style.display = "flex";
-        document.getElementById("title").style.display = "block";
         document.getElementById("botao-menu-lateral-reserva").style.display = "none";
         bannerAtivo = true;
     }
@@ -724,25 +726,32 @@ async function cadastrarConta() {
         return;
     }
     mostrarUsuario();
+    location.reload();
 }
 async function loginConta() {
+    const submitButton = document.querySelector("#form-login button");
+    submitButton.setAttribute("disabled", "true");
     try {
         const email = document.getElementById("email-login").value;
         const senha = document.getElementById("senha-login").value;
         if (!email || !senha) {
+            submitButton.removeAttribute("disabled");
             alert("Por favor, preencha todos os campos.");
             return;
         }
         const { data, error } = await Auth.signIn(email, senha);
         if (error) {
             alert(error.message);
+            submitButton.removeAttribute("disabled");
             return;
         }
         mostrarUsuario();
+        location.reload();
     }
     catch (error) {
         console.error("Erro ao fazer login:", error);
     }
+    submitButton.removeAttribute("disabled");
 }
 async function logoutConta() {
     try {
@@ -752,6 +761,7 @@ async function logoutConta() {
             return;
         }
         irParaTelaConta("usuario-nao-logado");
+        location.reload();
     }
     catch (error) {
         console.error("Erro ao fazer logout:", error);

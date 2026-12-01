@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // Personaliza o título do menu
             const pageTitle = document.body.getAttribute('data-title');
-            const titleElement = document.querySelector('nav h6 a');
+            const titleElement = document.querySelector('#pagina-atual');
             if (titleElement && pageTitle) {
                 titleElement.textContent = pageTitle;
             }
@@ -29,6 +29,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             mover(document.getElementById('conta')!);
 
             criarNotasAtualizacao();
+
+            document.getElementById('form-login')!.addEventListener('submit', (event) => {
+                event.preventDefault();
+                loginConta();
+            });
         })
         .catch(error => console.error('Erro ao carregar o menu:', error)); // Exibe um erro no console caso haja algum problema ao carregar o menu
 
@@ -123,6 +128,10 @@ class Atualizacao {
 }
 
 const atualizacoes = [
+    new Atualizacao("Beta 4.1", "01/12/2026", [
+        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
+        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionadas 4 novas reviews de jogos.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
+    ]),
     new Atualizacao("Beta 4.0", "25/10/2026", [
         new NotaAtualizacao("Criação da página Editor HTML", "Foi criada a página Editor HTML, que permite criar páginas HTML simples e ver o resultado em tempo real.", tipoNota.NOVO_RECURSO, relacionado.EDITOR_HTML),
         new NotaAtualizacao("Criação da página Não vá a falência", "Foi criada a página Não vá a falência, que é um jogo de simulação de negócios inspirado no livro A Falência.", tipoNota.NOVO_RECURSO, relacionado.NAO_VA_A_FALENCIA),
@@ -745,12 +754,10 @@ let bannerAtivo = true;
 function toggleBanner() {
     if (bannerAtivo) {
         document.getElementById("barra-main")!.style.display = "none";
-        document.getElementById("title")!.style.display = "none";
         document.getElementById("botao-menu-lateral-reserva")!.style.display = "block";
         bannerAtivo = false;
     } else {
         document.getElementById("barra-main")!.style.display = "flex";
-        document.getElementById("title")!.style.display = "block";
         document.getElementById("botao-menu-lateral-reserva")!.style.display = "none";
         bannerAtivo = true;
     }
@@ -797,13 +804,18 @@ async function cadastrarConta() {
     }
 
     mostrarUsuario();
+    location.reload();
 }
 
 async function loginConta() {
+    const submitButton = document.querySelector("#form-login button")!;
+    submitButton.setAttribute("disabled", "true");
+
     try {
         const email = (document.getElementById("email-login") as HTMLInputElement).value;
         const senha = (document.getElementById("senha-login") as HTMLInputElement).value;
         if (!email || !senha) {
+            submitButton.removeAttribute("disabled");
             alert("Por favor, preencha todos os campos.");
             return;
         }
@@ -811,14 +823,16 @@ async function loginConta() {
 
         if (error) {
             alert(error.message);
+            submitButton.removeAttribute("disabled");
             return;
         }
 
         mostrarUsuario();
+        location.reload();
     } catch (error) {
         console.error("Erro ao fazer login:", error);
     }
-
+    submitButton.removeAttribute("disabled");
 }
 
 async function logoutConta() {
@@ -831,6 +845,7 @@ async function logoutConta() {
         }
 
         irParaTelaConta("usuario-nao-logado");
+        location.reload();
     } catch (error) {
         console.error("Erro ao fazer logout:", error);
     }

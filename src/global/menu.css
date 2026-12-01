@@ -49,15 +49,15 @@ div#title-div {
             text-decoration: none;
             text-align: center;
         }
-    }
 
-    h1#title:hover {
-        transform: scale(1.1);
+        &:hover {
+            transform: scale(1.1);
+        }
     }
 }
 
 nav#barra-main {
-    background: linear-gradient(to right, red, orange, yellow, green, blue, indigo, violet, red);
+    background: linear-gradient(to right, red, orange, yellow, rgb(8, 161, 8), rgb(49, 49, 255), rgb(111, 13, 182), violet, red);
     background-size: 300% 100%;
     animation: rainbow 10s linear infinite;
     min-height: auto;
@@ -79,12 +79,19 @@ nav#barra-main {
         text-align: center;
         display: flex;
         justify-content: center;
-        align-items: center;
 
-        >a {
+        >* {
             text-decoration: none;
             text-align: center;
             color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            svg {
+                width: 40px;
+                aspect-ratio: 1 / 1;
+            }
         }
     }
 }
@@ -878,6 +885,7 @@ section#bloco-notas-container {
             }
 
             button {
+                width: 100%;
                 font-size: var(--fs5);
                 margin: var(--p5) 0;
                 padding: var(--p5) 0;
@@ -887,6 +895,11 @@ section#bloco-notas-container {
                 color: var(--white);
                 transition: var(--transition-time1);
                 cursor: pointer;
+
+                &[disabled] {
+                    background-color: var(--blue8);
+                    cursor: not-allowed;
+                }
 
                 &:hover {
                     background-color: var(--blue4);
