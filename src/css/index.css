@@ -10,31 +10,34 @@ div#principal {
 
 div#central {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
-    gap: 0.5%;
+    grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 10px;
     width: 100%;
     padding: 10px;
     box-sizing: border-box;
 
     a {
-        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
         text-decoration: none;
+        border: 2px solid var(--black);
+        border-radius: 10px;
+        color: var(--black);
+        animation-name: texto, var(--bg-animation-name, none);
+        animation-duration: 10s, 40s;
+        animation-iteration-count: infinite, infinite;
+        animation-timing-function: linear, linear;
+        text-decoration: none;
+        transition: var(--transition-time1);
+        font-size: var(--fs1);
+        text-align: center;
+        padding: 3rem 0;
+        cursor: pointer;
 
-        .links {
-            border: 2px solid var(--black);
-            border-radius: 10px;
-            color: var(--black);
-            animation-name: texto, var(--bg-animation-name, none);
-            animation-duration: 10s, 40s;
-            animation-iteration-count: infinite, infinite;
-            animation-timing-function: linear, linear;
-            text-decoration: none;
-            transition: var(--transition-time1);
-            font-size: var(--fs1);
-            text-align: center;
-            padding: 4rem 0;
-            margin-bottom: 10px;
-            cursor: pointer;
+        &:hover {
+            transform: scale(1.04);
         }
     }
 }
@@ -104,10 +107,6 @@ div#central {
     --bg-animation-name: mudarThifreBD;
 }
 
-.links:hover {
-    background: #81C784;
-    transform: scale(1.05);
-}
 
 @keyframes texto {
     0% {

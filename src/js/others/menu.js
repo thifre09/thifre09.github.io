@@ -117,6 +117,10 @@ class Atualizacao {
     }
 }
 const atualizacoes = [
+    new Atualizacao("Beta 4.1", "01/12/2026", [
+        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
+        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionadas 4 novas reviews de jogos.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
+    ]),
     new Atualizacao("Beta 4.0", "25/10/2026", [
         new NotaAtualizacao("Criação da página Editor HTML", "Foi criada a página Editor HTML, que permite criar páginas HTML simples e ver o resultado em tempo real.", tipoNota.NOVO_RECURSO, relacionado.EDITOR_HTML),
         new NotaAtualizacao("Criação da página Não vá a falência", "Foi criada a página Não vá a falência, que é um jogo de simulação de negócios inspirado no livro A Falência.", tipoNota.NOVO_RECURSO, relacionado.NAO_VA_A_FALENCIA),
