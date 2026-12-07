@@ -520,7 +520,8 @@ body {
                                 font-size: 0.7rem;
                                 font-weight: 700;
 
-                                input {
+                                input,
+                                select {
                                     box-sizing: border-box;
                                     width: 76px;
                                     height: 30px;
@@ -538,7 +539,8 @@ body {
                                     }
                                 }
 
-                                &.is-wide input {
+                                &.is-wide input,
+                                &.is-wide select {
                                     width: 112px;
                                 }
                             }
@@ -823,6 +825,195 @@ body {
                                 width: min(340px, 100%);
                             }
 
+                            /* ===== Grafos, árvores, listas encadeadas e tabuleiro ===== */
+
+                            .viz-graph {
+                                display: block;
+                                width: 100%;
+                                max-width: 380px;
+                                margin: 0 auto;
+                            }
+
+                            .viz-edge {
+                                stroke: #9fb4d9;
+                                stroke-width: 2;
+                                transition: stroke 160ms ease;
+
+                                &.is-new {
+                                    stroke: #2f9e5a;
+                                    stroke-width: 3.5;
+                                }
+                            }
+
+                            .viz-vertex {
+                                circle {
+                                    fill: #fff;
+                                    stroke: #6a9cff;
+                                    stroke-width: 2;
+                                    transition: fill 160ms ease, stroke 160ms ease;
+                                }
+
+                                text {
+                                    fill: var(--library-blue-dark, #1250a8);
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                }
+
+                                &.is-active circle {
+                                    fill: #fff3c4;
+                                    stroke: #d9a400;
+                                }
+
+                                &.is-queued circle {
+                                    fill: #e8f0ff;
+                                    stroke: #3b6fd6;
+                                    stroke-dasharray: 4 3;
+                                }
+
+                                &.is-found circle {
+                                    fill: #d8f3e2;
+                                    stroke: #2f9e5a;
+                                }
+                            }
+
+                            .viz-adjacency {
+                                display: grid;
+                                gap: 2px;
+                                justify-content: center;
+                                padding-top: 6px;
+                                color: var(--library-ink);
+                                font-family: Consolas, "Courier New", monospace;
+                                font-size: 0.78rem;
+                            }
+
+                            .viz-order {
+                                margin: 6px 0 0;
+                                color: var(--library-ink);
+                                font-size: 0.8rem;
+                                font-weight: 700;
+                                text-align: center;
+                            }
+
+                            .viz-list {
+                                display: flex;
+                                flex-wrap: wrap;
+                                align-items: flex-end;
+                                justify-content: center;
+                                gap: 4px;
+                                row-gap: 12px;
+
+                                .viz-list-head,
+                                .viz-null {
+                                    margin-bottom: 8px;
+                                    color: var(--library-muted);
+                                    font-size: 0.76rem;
+                                    font-weight: 700;
+                                }
+
+                                .viz-null {
+                                    font-family: Consolas, "Courier New", monospace;
+                                }
+
+                                .viz-arrow {
+                                    margin-bottom: 7px;
+                                    color: var(--library-muted);
+                                    font-weight: 700;
+                                }
+
+                                .viz-lcolumn {
+                                    display: grid;
+                                    justify-items: center;
+                                    gap: 3px;
+                                }
+
+                                .viz-lnode {
+                                    display: grid;
+                                    grid-template-columns: auto auto;
+                                    min-height: 36px;
+                                    overflow: hidden;
+                                    border: 1px solid #6a9cff;
+                                    border-radius: 6px;
+                                    background: #fff;
+                                    transition: background-color 160ms ease, border-color 160ms ease;
+
+                                    .viz-lnode-value {
+                                        display: grid;
+                                        min-width: 30px;
+                                        padding: 0 10px;
+                                        place-items: center;
+                                        color: var(--library-blue-dark, #1250a8);
+                                        font-size: 0.88rem;
+                                        font-weight: 700;
+                                    }
+
+                                    .viz-lnode-ptr {
+                                        display: grid;
+                                        width: 24px;
+                                        place-items: center;
+                                        border-left: 1px solid #6a9cff;
+                                        background: #e8f0ff;
+                                        color: #3b6fd6;
+                                    }
+
+                                    &.is-new {
+                                        border-color: #2f9e5a;
+                                        background: #e3f6e9;
+                                        animation: viz-pop 360ms ease;
+                                    }
+
+                                    &.is-active {
+                                        border-color: #d9a400;
+                                        background: #fff3c4;
+                                    }
+
+                                    &.is-found {
+                                        border-color: #2f9e5a;
+                                        background: #d8f3e2;
+                                    }
+                                }
+                            }
+
+                            .viz-board {
+                                display: grid;
+                                justify-content: center;
+                                gap: 2px;
+
+                                .viz-square {
+                                    box-sizing: border-box;
+                                    display: grid;
+                                    width: 40px;
+                                    height: 40px;
+                                    padding: 0;
+                                    place-items: center;
+                                    border: 0;
+                                    border-radius: 4px;
+                                    background: #e8f0ff;
+                                    color: #1d2739;
+                                    font-size: 1.4rem;
+                                    line-height: 1;
+                                    cursor: pointer;
+
+                                    &.is-dark {
+                                        background: #a9c2f5;
+                                    }
+
+                                    &.is-conflict {
+                                        background: #f6c9c4;
+                                        color: #a5281b;
+                                    }
+
+                                    &.is-active {
+                                        outline: 3px solid #d9a400;
+                                        outline-offset: -3px;
+                                    }
+
+                                    &:focus-visible {
+                                        outline: 2px solid var(--library-blue, #1250a8);
+                                        outline-offset: 1px;
+                                    }
+                                }
+                            }
+
                             .viz-bars {
                                 display: flex;
                                 align-items: flex-end;
@@ -924,6 +1115,41 @@ body {
                                 font-size: 0.72rem;
                                 font-weight: 700;
                                 cursor: pointer;
+                            }
+                        }
+
+                        .code-tabs {
+                            display: flex;
+                            gap: 2px;
+                            padding: 6px 10px 0;
+                            overflow-x: auto;
+                            background: #2b3850;
+
+                            .code-tab {
+                                padding: 6px 12px;
+                                border: 0;
+                                border-radius: 6px 6px 0 0;
+                                background: transparent;
+                                color: #aebbd6;
+                                font: inherit;
+                                font-size: 0.76rem;
+                                font-weight: 700;
+                                white-space: nowrap;
+                                cursor: pointer;
+
+                                &:hover {
+                                    color: #fff;
+                                }
+
+                                &:focus-visible {
+                                    outline: 2px solid #6a9cff;
+                                    outline-offset: -2px;
+                                }
+
+                                &[aria-selected="true"] {
+                                    background: #1d2739;
+                                    color: #fff;
+                                }
                             }
                         }
 
