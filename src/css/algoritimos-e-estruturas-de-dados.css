@@ -1014,6 +1014,141 @@ body {
                                 }
                             }
 
+                            /* ===== Árvores de consulta, grafos ponderados, KMP e bitmask ===== */
+
+                            .viz-cells.is-compact {
+                                gap: 3px;
+
+                                .viz-cell {
+                                    min-width: 28px;
+                                    min-height: 30px;
+                                    padding: 4px 6px;
+                                    font-size: 0.8rem;
+                                }
+
+                                .viz-cell-top,
+                                .viz-cell-bottom {
+                                    font-size: 0.62rem;
+                                }
+                            }
+
+                            .viz-cells.is-nowrap {
+                                flex-wrap: nowrap;
+                                justify-content: flex-start;
+                                width: max-content;
+
+                                .viz-cell-column {
+                                    width: 30px;
+                                }
+
+                                .viz-cell {
+                                    box-sizing: border-box;
+                                    width: 100%;
+                                    min-width: 0;
+                                    padding: 4px 0;
+                                }
+                            }
+
+                            .viz-cell {
+                                &.is-blank {
+                                    visibility: hidden;
+                                }
+
+                                &.is-conflict {
+                                    border-color: #c0392b;
+                                    background: #f6c9c4;
+                                    color: #a5281b;
+                                }
+                            }
+
+                            .viz-edge {
+                                &.is-active {
+                                    stroke: #d9a400;
+                                    stroke-width: 3.5;
+                                }
+
+                                &.is-conflict {
+                                    stroke: #c0392b;
+                                    stroke-width: 3.5;
+                                }
+
+                                &.is-dim {
+                                    stroke-dasharray: 4 4;
+                                    stroke-opacity: 0.35;
+                                }
+                            }
+
+                            .viz-edge-label {
+                                fill: #1d2739;
+                                font-size: 11px;
+                                font-weight: 700;
+                                paint-order: stroke;
+                                stroke: #f0f3f9;
+                                stroke-width: 4px;
+                                stroke-linejoin: round;
+                            }
+
+                            .viz-vertex-note {
+                                fill: var(--library-muted, #586a8c);
+                                font-size: 10px;
+                                font-weight: 700;
+                                paint-order: stroke;
+                                stroke: #f0f3f9;
+                                stroke-width: 3px;
+                                stroke-linejoin: round;
+                            }
+
+                            .viz-arrow-head {
+                                fill: #7d95c4;
+                            }
+
+                            .viz-sparse,
+                            .viz-costs {
+                                display: grid;
+                                align-items: center;
+                                justify-content: center;
+                                justify-items: center;
+                                gap: 3px;
+
+                                .viz-matrix-row-label {
+                                    padding-right: 4px;
+                                    color: var(--library-muted);
+                                    font-size: 0.72rem;
+                                    font-weight: 700;
+                                }
+                            }
+
+                            .viz-sparse .viz-cell {
+                                width: 100%;
+                                min-width: 0;
+                                min-height: 30px;
+                                padding: 4px 2px;
+                                font-size: 0.8rem;
+                            }
+
+                            .viz-costs {
+                                margin-bottom: 12px;
+
+                                .viz-cost-input {
+                                    box-sizing: border-box;
+                                    width: 56px;
+                                    height: 30px;
+                                    border: 1px solid var(--library-line);
+                                    border-radius: 5px;
+                                    background: #fff;
+                                    color: var(--library-ink);
+                                    font: inherit;
+                                    font-size: 0.85rem;
+                                    font-weight: 700;
+                                    text-align: center;
+
+                                    &:focus-visible {
+                                        outline: 2px solid var(--library-blue, #1250a8);
+                                        outline-offset: 1px;
+                                    }
+                                }
+                            }
+
                             .viz-bars {
                                 display: flex;
                                 align-items: flex-end;

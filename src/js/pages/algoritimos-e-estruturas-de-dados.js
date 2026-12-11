@@ -2596,6 +2596,1553 @@ static int MinMoedas(int[] moedas, int valor)
     return dp[valor] == Inf ? -1 : dp[valor];
 }`,
     },
+    "dsu": {
+        typescript: `class DSU {
+    private pai: number[];
+    private tamanho: number[];
+
+    constructor(n: number) {
+        this.pai = Array.from({ length: n }, (_, i) => i); // cada elemento é a própria raiz
+        this.tamanho = new Array<number>(n).fill(1);
+    }
+
+    // Raiz do conjunto, com compressão de caminho
+    find(x: number): number {
+        if (this.pai[x] !== x) this.pai[x] = this.find(this.pai[x]);
+        return this.pai[x];
+    }
+
+    // Une os conjuntos de a e b (a menor árvore vai para baixo da maior)
+    union(a: number, b: number): boolean {
+        let raizA = this.find(a);
+        let raizB = this.find(b);
+        if (raizA === raizB) return false; // já estavam juntos
+
+        if (this.tamanho[raizA] < this.tamanho[raizB]) [raizA, raizB] = [raizB, raizA];
+        this.pai[raizB] = raizA;
+        this.tamanho[raizA] += this.tamanho[raizB];
+        return true;
+    }
+
+    conectados(a: number, b: number): boolean {
+        return this.find(a) === this.find(b);
+    }
+}
+
+const dsu = new DSU(6);
+dsu.union(0, 1);
+dsu.union(1, 2);
+dsu.union(3, 4);
+console.log(dsu.conectados(0, 2)); // true
+console.log(dsu.conectados(0, 3)); // false
+dsu.union(2, 3);
+console.log(dsu.conectados(0, 4)); // true`,
+        python: `class DSU:
+    def __init__(self, n):
+        self.pai = list(range(n))  # cada elemento é a própria raiz
+        self.tamanho = [1] * n
+
+    # Raiz do conjunto, com compressão de caminho
+    def find(self, x):
+        if self.pai[x] != x:
+            self.pai[x] = self.find(self.pai[x])
+        return self.pai[x]
+
+    # Une os conjuntos de a e b (a menor árvore vai para baixo da maior)
+    def union(self, a, b):
+        raiz_a, raiz_b = self.find(a), self.find(b)
+        if raiz_a == raiz_b:
+            return False  # já estavam juntos
+
+        if self.tamanho[raiz_a] < self.tamanho[raiz_b]:
+            raiz_a, raiz_b = raiz_b, raiz_a
+        self.pai[raiz_b] = raiz_a
+        self.tamanho[raiz_a] += self.tamanho[raiz_b]
+        return True
+
+    def conectados(self, a, b):
+        return self.find(a) == self.find(b)
+
+
+dsu = DSU(6)
+dsu.union(0, 1)
+dsu.union(1, 2)
+dsu.union(3, 4)
+print(dsu.conectados(0, 2))  # True
+print(dsu.conectados(0, 3))  # False
+dsu.union(2, 3)
+print(dsu.conectados(0, 4))  # True`,
+        cpp: `#include <iostream>
+#include <numeric>
+#include <utility>
+#include <vector>
+using namespace std;
+
+class DSU {
+    vector<int> pai, tamanho;
+
+public:
+    explicit DSU(int n) : pai(n), tamanho(n, 1) {
+        iota(pai.begin(), pai.end(), 0); // cada elemento é a própria raiz
+    }
+
+    // Raiz do conjunto, com compressão de caminho
+    int find(int x) {
+        if (pai[x] != x) pai[x] = find(pai[x]);
+        return pai[x];
+    }
+
+    // Une os conjuntos de a e b (a menor árvore vai para baixo da maior)
+    // ("union" é palavra reservada em C++, por isso o nome unite)
+    bool unite(int a, int b) {
+        int raizA = find(a), raizB = find(b);
+        if (raizA == raizB) return false; // já estavam juntos
+
+        if (tamanho[raizA] < tamanho[raizB]) swap(raizA, raizB);
+        pai[raizB] = raizA;
+        tamanho[raizA] += tamanho[raizB];
+        return true;
+    }
+
+    bool conectados(int a, int b) { return find(a) == find(b); }
+};
+
+int main() {
+    DSU dsu(6);
+    dsu.unite(0, 1);
+    dsu.unite(1, 2);
+    dsu.unite(3, 4);
+    cout << dsu.conectados(0, 2) << endl; // 1 (true)
+    cout << dsu.conectados(0, 3) << endl; // 0 (false)
+    dsu.unite(2, 3);
+    cout << dsu.conectados(0, 4) << endl; // 1 (true)
+}`,
+        csharp: `using System;
+
+var dsu = new DSU(6);
+dsu.Union(0, 1);
+dsu.Union(1, 2);
+dsu.Union(3, 4);
+Console.WriteLine(dsu.Conectados(0, 2)); // True
+Console.WriteLine(dsu.Conectados(0, 3)); // False
+dsu.Union(2, 3);
+Console.WriteLine(dsu.Conectados(0, 4)); // True
+
+class DSU
+{
+    private readonly int[] _pai;
+    private readonly int[] _tamanho;
+
+    public DSU(int n)
+    {
+        _pai = new int[n];
+        _tamanho = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            _pai[i] = i; // cada elemento é a própria raiz
+            _tamanho[i] = 1;
+        }
+    }
+
+    // Raiz do conjunto, com compressão de caminho
+    public int Find(int x)
+    {
+        if (_pai[x] != x) _pai[x] = Find(_pai[x]);
+        return _pai[x];
+    }
+
+    // Une os conjuntos de a e b (a menor árvore vai para baixo da maior)
+    public bool Union(int a, int b)
+    {
+        int raizA = Find(a), raizB = Find(b);
+        if (raizA == raizB) return false; // já estavam juntos
+
+        if (_tamanho[raizA] < _tamanho[raizB]) (raizA, raizB) = (raizB, raizA);
+        _pai[raizB] = raizA;
+        _tamanho[raizA] += _tamanho[raizB];
+        return true;
+    }
+
+    public bool Conectados(int a, int b) => Find(a) == Find(b);
+}`,
+    },
+    "segment-tree": {
+        typescript: `class SegmentTree {
+    private arvore: number[];
+    private n: number;
+
+    constructor(dados: number[]) {
+        this.n = dados.length;
+        this.arvore = new Array<number>(4 * this.n).fill(0);
+        this.construir(dados, 1, 0, this.n - 1);
+    }
+
+    private construir(dados: number[], no: number, ini: number, fim: number): void {
+        if (ini === fim) {
+            this.arvore[no] = dados[ini];
+            return;
+        }
+        const meio = Math.floor((ini + fim) / 2);
+        this.construir(dados, 2 * no, ini, meio);
+        this.construir(dados, 2 * no + 1, meio + 1, fim);
+        this.arvore[no] = this.arvore[2 * no] + this.arvore[2 * no + 1];
+    }
+
+    // Soma do intervalo [l, r]: O(log n)
+    consultar(l: number, r: number, no = 1, ini = 0, fim = this.n - 1): number {
+        if (r < ini || fim < l) return 0;                  // fora da consulta
+        if (l <= ini && fim <= r) return this.arvore[no];  // totalmente dentro
+        const meio = Math.floor((ini + fim) / 2);
+        return this.consultar(l, r, 2 * no, ini, meio) + this.consultar(l, r, 2 * no + 1, meio + 1, fim);
+    }
+
+    // Troca dados[i] por valor: O(log n)
+    atualizar(i: number, valor: number, no = 1, ini = 0, fim = this.n - 1): void {
+        if (ini === fim) {
+            this.arvore[no] = valor;
+            return;
+        }
+        const meio = Math.floor((ini + fim) / 2);
+        if (i <= meio) this.atualizar(i, valor, 2 * no, ini, meio);
+        else this.atualizar(i, valor, 2 * no + 1, meio + 1, fim);
+        this.arvore[no] = this.arvore[2 * no] + this.arvore[2 * no + 1];
+    }
+}
+
+const st = new SegmentTree([2, 1, 5, 3, 4, 2]);
+console.log(st.consultar(1, 4)); // 13  (1 + 5 + 3 + 4)
+st.atualizar(2, 10);
+console.log(st.consultar(1, 4)); // 18`,
+        python: `class SegmentTree:
+    def __init__(self, dados):
+        self.n = len(dados)
+        self.arvore = [0] * (4 * self.n)
+        self._construir(dados, 1, 0, self.n - 1)
+
+    def _construir(self, dados, no, ini, fim):
+        if ini == fim:
+            self.arvore[no] = dados[ini]
+            return
+        meio = (ini + fim) // 2
+        self._construir(dados, 2 * no, ini, meio)
+        self._construir(dados, 2 * no + 1, meio + 1, fim)
+        self.arvore[no] = self.arvore[2 * no] + self.arvore[2 * no + 1]
+
+    # Soma do intervalo [l, r]: O(log n)
+    def consultar(self, l, r, no=1, ini=0, fim=None):
+        if fim is None:
+            fim = self.n - 1
+        if r < ini or fim < l:
+            return 0                # fora da consulta
+        if l <= ini and fim <= r:
+            return self.arvore[no]  # totalmente dentro
+        meio = (ini + fim) // 2
+        return (self.consultar(l, r, 2 * no, ini, meio)
+                + self.consultar(l, r, 2 * no + 1, meio + 1, fim))
+
+    # Troca dados[i] por valor: O(log n)
+    def atualizar(self, i, valor, no=1, ini=0, fim=None):
+        if fim is None:
+            fim = self.n - 1
+        if ini == fim:
+            self.arvore[no] = valor
+            return
+        meio = (ini + fim) // 2
+        if i <= meio:
+            self.atualizar(i, valor, 2 * no, ini, meio)
+        else:
+            self.atualizar(i, valor, 2 * no + 1, meio + 1, fim)
+        self.arvore[no] = self.arvore[2 * no] + self.arvore[2 * no + 1]
+
+
+st = SegmentTree([2, 1, 5, 3, 4, 2])
+print(st.consultar(1, 4))  # 13  (1 + 5 + 3 + 4)
+st.atualizar(2, 10)
+print(st.consultar(1, 4))  # 18`,
+        cpp: `#include <iostream>
+#include <vector>
+using namespace std;
+
+class SegmentTree {
+    int n;
+    vector<int> arvore;
+
+    void construir(const vector<int>& dados, int no, int ini, int fim) {
+        if (ini == fim) {
+            arvore[no] = dados[ini];
+            return;
+        }
+        int meio = (ini + fim) / 2;
+        construir(dados, 2 * no, ini, meio);
+        construir(dados, 2 * no + 1, meio + 1, fim);
+        arvore[no] = arvore[2 * no] + arvore[2 * no + 1];
+    }
+
+    int consultar(int l, int r, int no, int ini, int fim) const {
+        if (r < ini || fim < l) return 0;            // fora da consulta
+        if (l <= ini && fim <= r) return arvore[no]; // totalmente dentro
+        int meio = (ini + fim) / 2;
+        return consultar(l, r, 2 * no, ini, meio) + consultar(l, r, 2 * no + 1, meio + 1, fim);
+    }
+
+    void atualizar(int i, int valor, int no, int ini, int fim) {
+        if (ini == fim) {
+            arvore[no] = valor;
+            return;
+        }
+        int meio = (ini + fim) / 2;
+        if (i <= meio) atualizar(i, valor, 2 * no, ini, meio);
+        else atualizar(i, valor, 2 * no + 1, meio + 1, fim);
+        arvore[no] = arvore[2 * no] + arvore[2 * no + 1];
+    }
+
+public:
+    explicit SegmentTree(const vector<int>& dados)
+        : n(static_cast<int>(dados.size())), arvore(4 * dados.size(), 0) {
+        construir(dados, 1, 0, n - 1);
+    }
+
+    // Soma do intervalo [l, r]: O(log n)
+    int consultar(int l, int r) const { return consultar(l, r, 1, 0, n - 1); }
+
+    // Troca dados[i] por valor: O(log n)
+    void atualizar(int i, int valor) { atualizar(i, valor, 1, 0, n - 1); }
+};
+
+int main() {
+    SegmentTree st({2, 1, 5, 3, 4, 2});
+    cout << st.consultar(1, 4) << endl; // 13  (1 + 5 + 3 + 4)
+    st.atualizar(2, 10);
+    cout << st.consultar(1, 4) << endl; // 18
+}`,
+        csharp: `using System;
+
+var st = new SegmentTree(new[] { 2, 1, 5, 3, 4, 2 });
+Console.WriteLine(st.Consultar(1, 4)); // 13  (1 + 5 + 3 + 4)
+st.Atualizar(2, 10);
+Console.WriteLine(st.Consultar(1, 4)); // 18
+
+class SegmentTree
+{
+    private readonly int _n;
+    private readonly int[] _arvore;
+
+    public SegmentTree(int[] dados)
+    {
+        _n = dados.Length;
+        _arvore = new int[4 * _n];
+        Construir(dados, 1, 0, _n - 1);
+    }
+
+    private void Construir(int[] dados, int no, int ini, int fim)
+    {
+        if (ini == fim)
+        {
+            _arvore[no] = dados[ini];
+            return;
+        }
+        int meio = (ini + fim) / 2;
+        Construir(dados, 2 * no, ini, meio);
+        Construir(dados, 2 * no + 1, meio + 1, fim);
+        _arvore[no] = _arvore[2 * no] + _arvore[2 * no + 1];
+    }
+
+    // Soma do intervalo [l, r]: O(log n)
+    public int Consultar(int l, int r) => Consultar(l, r, 1, 0, _n - 1);
+
+    private int Consultar(int l, int r, int no, int ini, int fim)
+    {
+        if (r < ini || fim < l) return 0;            // fora da consulta
+        if (l <= ini && fim <= r) return _arvore[no]; // totalmente dentro
+        int meio = (ini + fim) / 2;
+        return Consultar(l, r, 2 * no, ini, meio) + Consultar(l, r, 2 * no + 1, meio + 1, fim);
+    }
+
+    // Troca dados[i] por valor: O(log n)
+    public void Atualizar(int i, int valor) => Atualizar(i, valor, 1, 0, _n - 1);
+
+    private void Atualizar(int i, int valor, int no, int ini, int fim)
+    {
+        if (ini == fim)
+        {
+            _arvore[no] = valor;
+            return;
+        }
+        int meio = (ini + fim) / 2;
+        if (i <= meio) Atualizar(i, valor, 2 * no, ini, meio);
+        else Atualizar(i, valor, 2 * no + 1, meio + 1, fim);
+        _arvore[no] = _arvore[2 * no] + _arvore[2 * no + 1];
+    }
+}`,
+    },
+    "fenwick-tree": {
+        typescript: `class Fenwick {
+    private arvore: number[];
+
+    constructor(private n: number) {
+        this.arvore = new Array<number>(n + 1).fill(0); // índices de 1 a n
+    }
+
+    // Soma v na posição i (1-indexada): O(log n)
+    atualizar(i: number, v: number): void {
+        for (; i <= this.n; i += i & -i) this.arvore[i] += v;
+    }
+
+    // Soma dos elementos de 1 até i: O(log n)
+    prefixo(i: number): number {
+        let soma = 0;
+        for (; i > 0; i -= i & -i) soma += this.arvore[i];
+        return soma;
+    }
+
+    // Soma do intervalo [l, r]
+    intervalo(l: number, r: number): number {
+        return this.prefixo(r) - this.prefixo(l - 1);
+    }
+}
+
+const dados = [3, 2, 5, 1, 4, 6];
+const bit = new Fenwick(dados.length);
+dados.forEach((valor, i) => bit.atualizar(i + 1, valor));
+
+console.log(bit.prefixo(4));      // 11  (3 + 2 + 5 + 1)
+console.log(bit.intervalo(2, 5)); // 12  (2 + 5 + 1 + 4)
+bit.atualizar(3, 10);             // soma 10 na posição 3
+console.log(bit.intervalo(2, 5)); // 22`,
+        python: `class Fenwick:
+    def __init__(self, n):
+        self.n = n
+        self.arvore = [0] * (n + 1)  # índices de 1 a n
+
+    # Soma v na posição i (1-indexada): O(log n)
+    def atualizar(self, i, v):
+        while i <= self.n:
+            self.arvore[i] += v
+            i += i & -i
+
+    # Soma dos elementos de 1 até i: O(log n)
+    def prefixo(self, i):
+        soma = 0
+        while i > 0:
+            soma += self.arvore[i]
+            i -= i & -i
+        return soma
+
+    # Soma do intervalo [l, r]
+    def intervalo(self, l, r):
+        return self.prefixo(r) - self.prefixo(l - 1)
+
+
+dados = [3, 2, 5, 1, 4, 6]
+bit = Fenwick(len(dados))
+for i, valor in enumerate(dados):
+    bit.atualizar(i + 1, valor)
+
+print(bit.prefixo(4))       # 11  (3 + 2 + 5 + 1)
+print(bit.intervalo(2, 5))  # 12  (2 + 5 + 1 + 4)
+bit.atualizar(3, 10)        # soma 10 na posição 3
+print(bit.intervalo(2, 5))  # 22`,
+        cpp: `#include <iostream>
+#include <vector>
+using namespace std;
+
+class Fenwick {
+    int n;
+    vector<int> arvore;
+
+public:
+    explicit Fenwick(int n) : n(n), arvore(n + 1, 0) {} // índices de 1 a n
+
+    // Soma v na posição i (1-indexada): O(log n)
+    void atualizar(int i, int v) {
+        for (; i <= n; i += i & -i) arvore[i] += v;
+    }
+
+    // Soma dos elementos de 1 até i: O(log n)
+    int prefixo(int i) const {
+        int soma = 0;
+        for (; i > 0; i -= i & -i) soma += arvore[i];
+        return soma;
+    }
+
+    // Soma do intervalo [l, r]
+    int intervalo(int l, int r) const { return prefixo(r) - prefixo(l - 1); }
+};
+
+int main() {
+    vector<int> dados = {3, 2, 5, 1, 4, 6};
+    Fenwick bit(static_cast<int>(dados.size()));
+    for (size_t i = 0; i < dados.size(); i++) bit.atualizar(static_cast<int>(i) + 1, dados[i]);
+
+    cout << bit.prefixo(4) << endl;      // 11  (3 + 2 + 5 + 1)
+    cout << bit.intervalo(2, 5) << endl; // 12  (2 + 5 + 1 + 4)
+    bit.atualizar(3, 10);                // soma 10 na posição 3
+    cout << bit.intervalo(2, 5) << endl; // 22
+}`,
+        csharp: `using System;
+
+var dados = new[] { 3, 2, 5, 1, 4, 6 };
+var bit = new Fenwick(dados.Length);
+for (int i = 0; i < dados.Length; i++) bit.Atualizar(i + 1, dados[i]);
+
+Console.WriteLine(bit.Prefixo(4));      // 11  (3 + 2 + 5 + 1)
+Console.WriteLine(bit.Intervalo(2, 5)); // 12  (2 + 5 + 1 + 4)
+bit.Atualizar(3, 10);                   // soma 10 na posição 3
+Console.WriteLine(bit.Intervalo(2, 5)); // 22
+
+class Fenwick
+{
+    private readonly int _n;
+    private readonly int[] _arvore;
+
+    public Fenwick(int n)
+    {
+        _n = n;
+        _arvore = new int[n + 1]; // índices de 1 a n
+    }
+
+    // Soma v na posição i (1-indexada): O(log n)
+    public void Atualizar(int i, int v)
+    {
+        for (; i <= _n; i += i & -i) _arvore[i] += v;
+    }
+
+    // Soma dos elementos de 1 até i: O(log n)
+    public int Prefixo(int i)
+    {
+        int soma = 0;
+        for (; i > 0; i -= i & -i) soma += _arvore[i];
+        return soma;
+    }
+
+    // Soma do intervalo [l, r]
+    public int Intervalo(int l, int r) => Prefixo(r) - Prefixo(l - 1);
+}`,
+    },
+    "sparse-table": {
+        typescript: `class SparseTable {
+    private tabela: number[][];
+    private log: number[];
+
+    constructor(dados: number[]) {
+        const n = dados.length;
+        this.log = new Array<number>(n + 1).fill(0);
+        for (let i = 2; i <= n; i++) this.log[i] = this.log[Math.floor(i / 2)] + 1;
+
+        this.tabela = [dados.slice()]; // nível 0: blocos de tamanho 1
+        for (let k = 1; (1 << k) <= n; k++) {
+            const anterior = this.tabela[k - 1];
+            const nivel: number[] = [];
+            for (let i = 0; i + (1 << k) <= n; i++) {
+                nivel.push(Math.min(anterior[i], anterior[i + (1 << (k - 1))]));
+            }
+            this.tabela.push(nivel);
+        }
+    }
+
+    // Menor valor em [l, r] em O(1): dois blocos que se sobrepõem
+    minimo(l: number, r: number): number {
+        const k = this.log[r - l + 1];
+        return Math.min(this.tabela[k][l], this.tabela[k][r - (1 << k) + 1]);
+    }
+}
+
+const tabela = new SparseTable([5, 2, 4, 7, 1, 3, 6, 2]);
+console.log(tabela.minimo(0, 3)); // 2
+console.log(tabela.minimo(2, 6)); // 1
+console.log(tabela.minimo(5, 7)); // 2`,
+        python: `class SparseTable:
+    def __init__(self, dados):
+        n = len(dados)
+        self.log = [0] * (n + 1)
+        for i in range(2, n + 1):
+            self.log[i] = self.log[i // 2] + 1
+
+        self.tabela = [list(dados)]  # nível 0: blocos de tamanho 1
+        k = 1
+        while (1 << k) <= n:
+            anterior = self.tabela[k - 1]
+            nivel = [min(anterior[i], anterior[i + (1 << (k - 1))])
+                     for i in range(n - (1 << k) + 1)]
+            self.tabela.append(nivel)
+            k += 1
+
+    # Menor valor em [l, r] em O(1): dois blocos que se sobrepõem
+    def minimo(self, l, r):
+        k = self.log[r - l + 1]
+        return min(self.tabela[k][l], self.tabela[k][r - (1 << k) + 1])
+
+
+tabela = SparseTable([5, 2, 4, 7, 1, 3, 6, 2])
+print(tabela.minimo(0, 3))  # 2
+print(tabela.minimo(2, 6))  # 1
+print(tabela.minimo(5, 7))  # 2`,
+        cpp: `#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+class SparseTable {
+    vector<vector<int>> tabela;
+    vector<int> lg;
+
+public:
+    explicit SparseTable(const vector<int>& dados) {
+        int n = static_cast<int>(dados.size());
+        lg.assign(n + 1, 0);
+        for (int i = 2; i <= n; i++) lg[i] = lg[i / 2] + 1;
+
+        tabela.push_back(dados); // nível 0: blocos de tamanho 1
+        for (int k = 1; (1 << k) <= n; k++) {
+            vector<int> nivel;
+            for (int i = 0; i + (1 << k) <= n; i++) {
+                nivel.push_back(min(tabela[k - 1][i], tabela[k - 1][i + (1 << (k - 1))]));
+            }
+            tabela.push_back(nivel);
+        }
+    }
+
+    // Menor valor em [l, r] em O(1): dois blocos que se sobrepõem
+    int minimo(int l, int r) const {
+        int k = lg[r - l + 1];
+        return min(tabela[k][l], tabela[k][r - (1 << k) + 1]);
+    }
+};
+
+int main() {
+    SparseTable tabela({5, 2, 4, 7, 1, 3, 6, 2});
+    cout << tabela.minimo(0, 3) << endl; // 2
+    cout << tabela.minimo(2, 6) << endl; // 1
+    cout << tabela.minimo(5, 7) << endl; // 2
+}`,
+        csharp: `using System;
+using System.Collections.Generic;
+
+var tabela = new SparseTable(new[] { 5, 2, 4, 7, 1, 3, 6, 2 });
+Console.WriteLine(tabela.Minimo(0, 3)); // 2
+Console.WriteLine(tabela.Minimo(2, 6)); // 1
+Console.WriteLine(tabela.Minimo(5, 7)); // 2
+
+class SparseTable
+{
+    private readonly List<int[]> _tabela = new();
+    private readonly int[] _log;
+
+    public SparseTable(int[] dados)
+    {
+        int n = dados.Length;
+        _log = new int[n + 1];
+        for (int i = 2; i <= n; i++) _log[i] = _log[i / 2] + 1;
+
+        _tabela.Add((int[])dados.Clone()); // nível 0: blocos de tamanho 1
+        for (int k = 1; (1 << k) <= n; k++)
+        {
+            var anterior = _tabela[k - 1];
+            var nivel = new int[n - (1 << k) + 1];
+            for (int i = 0; i < nivel.Length; i++)
+            {
+                nivel[i] = Math.Min(anterior[i], anterior[i + (1 << (k - 1))]);
+            }
+            _tabela.Add(nivel);
+        }
+    }
+
+    // Menor valor em [l, r] em O(1): dois blocos que se sobrepõem
+    public int Minimo(int l, int r)
+    {
+        int k = _log[r - l + 1];
+        return Math.Min(_tabela[k][l], _tabela[k][r - (1 << k) + 1]);
+    }
+}`,
+    },
+    "dijkstra": {
+        typescript: `type Grafo = Map<string, [string, number][]>; // vizinho e peso
+
+function dijkstra(grafo: Grafo, origem: string): Map<string, number> {
+    const dist = new Map<string, number>();
+    for (const v of grafo.keys()) dist.set(v, Infinity);
+    dist.set(origem, 0);
+
+    const pendentes = new Set(grafo.keys());
+    while (pendentes.size > 0) {
+        // Escolhe o pendente com a menor distância (com um heap isso custa O(log V))
+        let atual = "";
+        let melhor = Infinity;
+        for (const v of pendentes) {
+            if (dist.get(v)! <= melhor) {
+                melhor = dist.get(v)!;
+                atual = v;
+            }
+        }
+        if (melhor === Infinity) break; // o resto é inalcançável
+        pendentes.delete(atual);
+
+        for (const [vizinho, peso] of grafo.get(atual)!) {
+            if (melhor + peso < dist.get(vizinho)!) {
+                dist.set(vizinho, melhor + peso); // relaxamento
+            }
+        }
+    }
+    return dist;
+}
+
+const grafo: Grafo = new Map();
+const ligar = (a: string, b: string, peso: number) => {
+    if (!grafo.has(a)) grafo.set(a, []);
+    if (!grafo.has(b)) grafo.set(b, []);
+    grafo.get(a)!.push([b, peso]);
+    grafo.get(b)!.push([a, peso]);
+};
+ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14);
+ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11);
+ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9);
+
+const dist = dijkstra(grafo, "A");
+console.log("ABCDEF".split("").map((v) => \`\${v}=\${dist.get(v)}\`).join(" ")); // A=0 B=7 C=9 D=20 E=20 F=11`,
+        python: `import heapq
+
+
+def dijkstra(grafo, origem):
+    dist = {v: float("inf") for v in grafo}
+    dist[origem] = 0
+    fila = [(0, origem)]  # (distância, vértice)
+
+    while fila:
+        d, atual = heapq.heappop(fila)
+        if d > dist[atual]:
+            continue  # entrada antiga: já achamos um caminho melhor
+
+        for vizinho, peso in grafo[atual]:
+            if d + peso < dist[vizinho]:
+                dist[vizinho] = d + peso  # relaxamento
+                heapq.heappush(fila, (dist[vizinho], vizinho))
+    return dist
+
+
+grafo = {v: [] for v in "ABCDEF"}
+
+
+def ligar(a, b, peso):
+    grafo[a].append((b, peso))
+    grafo[b].append((a, peso))
+
+
+ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14)
+ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11)
+ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9)
+
+dist = dijkstra(grafo, "A")
+print(" ".join(f"{v}={dist[v]}" for v in "ABCDEF"))  # A=0 B=7 C=9 D=20 E=20 F=11`,
+        cpp: `#include <functional>
+#include <iostream>
+#include <limits>
+#include <queue>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+using namespace std;
+
+using Grafo = unordered_map<string, vector<pair<string, int>>>; // vizinho e peso
+
+unordered_map<string, int> dijkstra(const Grafo& grafo, const string& origem) {
+    const int INF = numeric_limits<int>::max();
+    unordered_map<string, int> dist;
+    for (const auto& par : grafo) dist[par.first] = INF;
+    dist[origem] = 0;
+
+    using Par = pair<int, string>; // (distância, vértice)
+    priority_queue<Par, vector<Par>, greater<Par>> fila;
+    fila.push({0, origem});
+
+    while (!fila.empty()) {
+        auto [d, atual] = fila.top();
+        fila.pop();
+        if (d > dist[atual]) continue; // entrada antiga: já achamos um caminho melhor
+
+        for (const auto& [vizinho, peso] : grafo.at(atual)) {
+            if (d + peso < dist[vizinho]) {
+                dist[vizinho] = d + peso; // relaxamento
+                fila.push({dist[vizinho], vizinho});
+            }
+        }
+    }
+    return dist;
+}
+
+int main() {
+    Grafo grafo;
+    auto ligar = [&](const string& a, const string& b, int peso) {
+        grafo[a].push_back({b, peso});
+        grafo[b].push_back({a, peso});
+    };
+    ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14);
+    ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11);
+    ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9);
+
+    auto dist = dijkstra(grafo, "A");
+    for (char v : string("ABCDEF")) cout << v << "=" << dist[string(1, v)] << " ";
+    cout << endl; // A=0 B=7 C=9 D=20 E=20 F=11
+}`,
+        csharp: `using System;
+using System.Collections.Generic;
+using System.Linq;
+
+var grafo = new Dictionary<string, List<(string Vizinho, int Peso)>>();
+void Ligar(string a, string b, int peso)
+{
+    if (!grafo.ContainsKey(a)) grafo[a] = new();
+    if (!grafo.ContainsKey(b)) grafo[b] = new();
+    grafo[a].Add((b, peso));
+    grafo[b].Add((a, peso));
+}
+Ligar("A", "B", 7); Ligar("A", "C", 9); Ligar("A", "F", 14);
+Ligar("B", "C", 10); Ligar("B", "D", 15); Ligar("C", "D", 11);
+Ligar("C", "F", 2); Ligar("D", "E", 6); Ligar("E", "F", 9);
+
+var dist = Dijkstra(grafo, "A");
+Console.WriteLine(string.Join(" ", "ABCDEF".Select(v => $"{v}={dist[v.ToString()]}"))); // A=0 B=7 C=9 D=20 E=20 F=11
+
+static Dictionary<string, int> Dijkstra(Dictionary<string, List<(string Vizinho, int Peso)>> grafo, string origem)
+{
+    var dist = grafo.Keys.ToDictionary(v => v, _ => int.MaxValue);
+    dist[origem] = 0;
+
+    var fila = new PriorityQueue<string, int>();
+    fila.Enqueue(origem, 0);
+
+    while (fila.TryDequeue(out var atual, out var d))
+    {
+        if (d > dist[atual]) continue; // entrada antiga: já achamos um caminho melhor
+
+        foreach (var (vizinho, peso) in grafo[atual])
+        {
+            if (d + peso < dist[vizinho])
+            {
+                dist[vizinho] = d + peso; // relaxamento
+                fila.Enqueue(vizinho, dist[vizinho]);
+            }
+        }
+    }
+    return dist;
+}`,
+    },
+    "kruskal": {
+        typescript: `type Aresta = [string, string, number]; // [a, b, peso]
+
+function kruskal(vertices: string[], arestas: Aresta[]): Aresta[] {
+    const pai = new Map<string, string>(vertices.map((v): [string, string] => [v, v]));
+    const raiz = (x: string): string => {
+        if (pai.get(x) !== x) pai.set(x, raiz(pai.get(x)!)); // compressão de caminho
+        return pai.get(x)!;
+    };
+
+    const arvore: Aresta[] = [];
+    for (const [a, b, peso] of [...arestas].sort((x, y) => x[2] - y[2])) { // menores primeiro
+        const raizA = raiz(a);
+        const raizB = raiz(b);
+        if (raizA !== raizB) { // não forma ciclo
+            pai.set(raizA, raizB);
+            arvore.push([a, b, peso]);
+        }
+    }
+    return arvore;
+}
+
+const arestas: Aresta[] = [
+    ["A", "B", 7], ["A", "C", 9], ["A", "F", 14], ["B", "C", 10], ["B", "D", 15],
+    ["C", "D", 11], ["C", "F", 2], ["D", "E", 6], ["E", "F", 9],
+];
+const arvore = kruskal(["A", "B", "C", "D", "E", "F"], arestas);
+console.log(arvore.map(([a, b]) => a + b).join(" "));      // CF DE AB AC EF
+console.log(arvore.reduce((soma, [, , peso]) => soma + peso, 0)); // 33`,
+        python: `def kruskal(vertices, arestas):
+    pai = {v: v for v in vertices}
+
+    def raiz(x):
+        if pai[x] != x:
+            pai[x] = raiz(pai[x])  # compressão de caminho
+        return pai[x]
+
+    arvore = []
+    for a, b, peso in sorted(arestas, key=lambda e: e[2]):  # menores primeiro
+        raiz_a, raiz_b = raiz(a), raiz(b)
+        if raiz_a != raiz_b:  # não forma ciclo
+            pai[raiz_a] = raiz_b
+            arvore.append((a, b, peso))
+    return arvore
+
+
+arestas = [
+    ("A", "B", 7), ("A", "C", 9), ("A", "F", 14), ("B", "C", 10), ("B", "D", 15),
+    ("C", "D", 11), ("C", "F", 2), ("D", "E", 6), ("E", "F", 9),
+]
+arvore = kruskal("ABCDEF", arestas)
+print(" ".join(a + b for a, b, _ in arvore))  # CF DE AB AC EF
+print(sum(peso for _, _, peso in arvore))     # 33`,
+        cpp: `#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <tuple>
+#include <vector>
+using namespace std;
+
+struct Aresta {
+    int a, b, peso;
+};
+
+int raiz(vector<int>& pai, int x) {
+    if (pai[x] != x) pai[x] = raiz(pai, pai[x]); // compressão de caminho
+    return pai[x];
+}
+
+vector<Aresta> kruskal(int n, vector<Aresta> arestas) {
+    vector<int> pai(n);
+    iota(pai.begin(), pai.end(), 0);
+
+    // menores primeiro (stable_sort mantém a ordem original nos empates)
+    stable_sort(arestas.begin(), arestas.end(),
+                [](const Aresta& x, const Aresta& y) { return x.peso < y.peso; });
+
+    vector<Aresta> arvore;
+    for (const Aresta& e : arestas) {
+        int raizA = raiz(pai, e.a), raizB = raiz(pai, e.b);
+        if (raizA != raizB) { // não forma ciclo
+            pai[raizA] = raizB;
+            arvore.push_back(e);
+        }
+    }
+    return arvore;
+}
+
+int main() {
+    // vértices A..F = 0..5
+    vector<Aresta> arestas = {
+        {0, 1, 7}, {0, 2, 9}, {0, 5, 14}, {1, 2, 10}, {1, 3, 15},
+        {2, 3, 11}, {2, 5, 2}, {3, 4, 6}, {4, 5, 9},
+    };
+    vector<Aresta> arvore = kruskal(6, arestas);
+
+    int total = 0;
+    for (const Aresta& e : arvore) {
+        cout << char('A' + e.a) << char('A' + e.b) << " "; // CF DE AB AC EF
+        total += e.peso;
+    }
+    cout << endl << total << endl; // 33
+}`,
+        csharp: `using System;
+using System.Linq;
+
+// vértices A..F = 0..5
+var arestas = new (int A, int B, int Peso)[]
+{
+    (0, 1, 7), (0, 2, 9), (0, 5, 14), (1, 2, 10), (1, 3, 15),
+    (2, 3, 11), (2, 5, 2), (3, 4, 6), (4, 5, 9),
+};
+var arvore = Kruskal(6, arestas);
+
+Console.WriteLine(string.Join(" ", arvore.Select(e => $"{(char)('A' + e.A)}{(char)('A' + e.B)}"))); // CF DE AB AC EF
+Console.WriteLine(arvore.Sum(e => e.Peso)); // 33
+
+static (int A, int B, int Peso)[] Kruskal(int n, (int A, int B, int Peso)[] arestas)
+{
+    var pai = Enumerable.Range(0, n).ToArray();
+
+    int Raiz(int x)
+    {
+        if (pai[x] != x) pai[x] = Raiz(pai[x]); // compressão de caminho
+        return pai[x];
+    }
+
+    var arvore = new System.Collections.Generic.List<(int A, int B, int Peso)>();
+    foreach (var e in arestas.OrderBy(e => e.Peso)) // menores primeiro (OrderBy é estável)
+    {
+        int raizA = Raiz(e.A), raizB = Raiz(e.B);
+        if (raizA != raizB) // não forma ciclo
+        {
+            pai[raizA] = raizB;
+            arvore.Add(e);
+        }
+    }
+    return arvore.ToArray();
+}`,
+    },
+    "prim": {
+        typescript: `type Grafo = Map<string, [string, number][]>; // vizinho e peso
+type Aresta = [string, string, number];
+
+// Versão simples O(V · E); com uma fila de prioridade (heap) cai para O(E log V)
+function prim(grafo: Grafo, inicio: string): Aresta[] {
+    const naArvore = new Set<string>([inicio]);
+    const arvore: Aresta[] = [];
+
+    while (naArvore.size < grafo.size) {
+        let melhor: Aresta | null = null;
+        for (const a of naArvore) {
+            for (const [b, peso] of grafo.get(a)!) {
+                if (!naArvore.has(b) && (melhor === null || peso < melhor[2])) melhor = [a, b, peso];
+            }
+        }
+        if (melhor === null) break; // grafo desconexo
+        naArvore.add(melhor[1]);
+        arvore.push(melhor);
+    }
+    return arvore;
+}
+
+const grafo: Grafo = new Map();
+const ligar = (a: string, b: string, peso: number) => {
+    if (!grafo.has(a)) grafo.set(a, []);
+    if (!grafo.has(b)) grafo.set(b, []);
+    grafo.get(a)!.push([b, peso]);
+    grafo.get(b)!.push([a, peso]);
+};
+ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14);
+ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11);
+ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9);
+
+const arvore = prim(grafo, "A");
+console.log(arvore.map(([a, b]) => a + b).join(" "));      // AB AC CF FE ED
+console.log(arvore.reduce((soma, [, , peso]) => soma + peso, 0)); // 33`,
+        python: `import heapq
+
+
+def prim(grafo, inicio):
+    na_arvore = {inicio}
+    arvore = []
+    fila = [(peso, inicio, b) for b, peso in grafo[inicio]]  # arestas candidatas
+    heapq.heapify(fila)
+
+    while fila and len(na_arvore) < len(grafo):
+        peso, a, b = heapq.heappop(fila)
+        if b in na_arvore:
+            continue  # essa aresta já não leva a um vértice novo
+        na_arvore.add(b)
+        arvore.append((a, b, peso))
+        for c, p in grafo[b]:
+            if c not in na_arvore:
+                heapq.heappush(fila, (p, b, c))
+    return arvore
+
+
+grafo = {v: [] for v in "ABCDEF"}
+
+
+def ligar(a, b, peso):
+    grafo[a].append((b, peso))
+    grafo[b].append((a, peso))
+
+
+ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14)
+ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11)
+ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9)
+
+arvore = prim(grafo, "A")
+print(" ".join(a + b for a, b, _ in arvore))  # AB AC CF FE ED
+print(sum(peso for _, _, peso in arvore))     # 33`,
+        cpp: `#include <functional>
+#include <iostream>
+#include <queue>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+using namespace std;
+
+using Grafo = unordered_map<string, vector<pair<string, int>>>; // vizinho e peso
+using Aresta = tuple<int, string, string>;                       // (peso, a, b)
+
+vector<Aresta> prim(const Grafo& grafo, const string& inicio) {
+    unordered_set<string> naArvore = {inicio};
+    vector<Aresta> arvore;
+    priority_queue<Aresta, vector<Aresta>, greater<Aresta>> fila; // arestas candidatas
+    for (const auto& [b, peso] : grafo.at(inicio)) fila.push({peso, inicio, b});
+
+    while (!fila.empty() && naArvore.size() < grafo.size()) {
+        auto [peso, a, b] = fila.top();
+        fila.pop();
+        if (naArvore.count(b)) continue; // essa aresta já não leva a um vértice novo
+        naArvore.insert(b);
+        arvore.push_back({peso, a, b});
+        for (const auto& [c, p] : grafo.at(b)) {
+            if (!naArvore.count(c)) fila.push({p, b, c});
+        }
+    }
+    return arvore;
+}
+
+int main() {
+    Grafo grafo;
+    auto ligar = [&](const string& a, const string& b, int peso) {
+        grafo[a].push_back({b, peso});
+        grafo[b].push_back({a, peso});
+    };
+    ligar("A", "B", 7); ligar("A", "C", 9); ligar("A", "F", 14);
+    ligar("B", "C", 10); ligar("B", "D", 15); ligar("C", "D", 11);
+    ligar("C", "F", 2); ligar("D", "E", 6); ligar("E", "F", 9);
+
+    int total = 0;
+    for (const auto& [peso, a, b] : prim(grafo, "A")) {
+        cout << a << b << " "; // AB AC CF FE ED
+        total += peso;
+    }
+    cout << endl << total << endl; // 33
+}`,
+        csharp: `using System;
+using System.Collections.Generic;
+using System.Linq;
+
+var grafo = new Dictionary<string, List<(string Vizinho, int Peso)>>();
+void Ligar(string a, string b, int peso)
+{
+    if (!grafo.ContainsKey(a)) grafo[a] = new();
+    if (!grafo.ContainsKey(b)) grafo[b] = new();
+    grafo[a].Add((b, peso));
+    grafo[b].Add((a, peso));
+}
+Ligar("A", "B", 7); Ligar("A", "C", 9); Ligar("A", "F", 14);
+Ligar("B", "C", 10); Ligar("B", "D", 15); Ligar("C", "D", 11);
+Ligar("C", "F", 2); Ligar("D", "E", 6); Ligar("E", "F", 9);
+
+var arvore = Prim(grafo, "A");
+Console.WriteLine(string.Join(" ", arvore.Select(e => e.A + e.B))); // AB AC CF FE ED
+Console.WriteLine(arvore.Sum(e => e.Peso));                        // 33
+
+static List<(string A, string B, int Peso)> Prim(Dictionary<string, List<(string Vizinho, int Peso)>> grafo, string inicio)
+{
+    var naArvore = new HashSet<string> { inicio };
+    var arvore = new List<(string A, string B, int Peso)>();
+    var fila = new PriorityQueue<(string A, string B, int Peso), int>(); // arestas candidatas
+    foreach (var (b, peso) in grafo[inicio]) fila.Enqueue((inicio, b, peso), peso);
+
+    while (fila.Count > 0 && naArvore.Count < grafo.Count)
+    {
+        var (a, bAtual, pesoAtual) = fila.Dequeue();
+        if (naArvore.Contains(bAtual)) continue; // essa aresta já não leva a um vértice novo
+        naArvore.Add(bAtual);
+        arvore.Add((a, bAtual, pesoAtual));
+        foreach (var (c, p) in grafo[bAtual])
+        {
+            if (!naArvore.Contains(c)) fila.Enqueue((bAtual, c, p), p);
+        }
+    }
+    return arvore;
+}`,
+    },
+    "topological-sort": {
+        typescript: `function ordenacaoTopologica(grafo: Map<string, string[]>): string[] | null {
+    const grauEntrada = new Map<string, number>();
+    for (const v of grafo.keys()) grauEntrada.set(v, 0);
+    for (const destinos of grafo.values()) {
+        for (const d of destinos) grauEntrada.set(d, grauEntrada.get(d)! + 1);
+    }
+
+    // Começa pelos vértices que não dependem de ninguém
+    const fila = [...grauEntrada].filter(([, grau]) => grau === 0).map(([v]) => v);
+    const ordem: string[] = [];
+
+    for (let i = 0; i < fila.length; i++) {
+        const atual = fila[i];
+        ordem.push(atual);
+        for (const destino of grafo.get(atual)!) {
+            grauEntrada.set(destino, grauEntrada.get(destino)! - 1);
+            if (grauEntrada.get(destino) === 0) fila.push(destino);
+        }
+    }
+    return ordem.length === grafo.size ? ordem : null; // null = existe ciclo
+}
+
+const dag = new Map([
+    ["A", ["B", "C"]], ["B", ["D"]], ["C", ["D"]],
+    ["D", ["E"]], ["E", []], ["F", ["C"]],
+]);
+console.log(ordenacaoTopologica(dag)); // ["A", "F", "B", "C", "D", "E"]
+
+const comCiclo = new Map([["A", ["B"]], ["B", ["C"]], ["C", ["A"]]]);
+console.log(ordenacaoTopologica(comCiclo)); // null`,
+        python: `from collections import deque
+
+
+def ordenacao_topologica(grafo):
+    grau_entrada = {v: 0 for v in grafo}
+    for destinos in grafo.values():
+        for d in destinos:
+            grau_entrada[d] += 1
+
+    # Começa pelos vértices que não dependem de ninguém
+    fila = deque(v for v, grau in grau_entrada.items() if grau == 0)
+    ordem = []
+
+    while fila:
+        atual = fila.popleft()
+        ordem.append(atual)
+        for destino in grafo[atual]:
+            grau_entrada[destino] -= 1
+            if grau_entrada[destino] == 0:
+                fila.append(destino)
+    return ordem if len(ordem) == len(grafo) else None  # None = existe ciclo
+
+
+dag = {"A": ["B", "C"], "B": ["D"], "C": ["D"], "D": ["E"], "E": [], "F": ["C"]}
+print(ordenacao_topologica(dag))  # ['A', 'F', 'B', 'C', 'D', 'E']
+
+com_ciclo = {"A": ["B"], "B": ["C"], "C": ["A"]}
+print(ordenacao_topologica(com_ciclo))  # None`,
+        cpp: `#include <iostream>
+#include <map>
+#include <optional>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+using Grafo = map<string, vector<string>>;
+
+optional<vector<string>> ordenacaoTopologica(const Grafo& grafo) {
+    map<string, int> grauEntrada;
+    for (const auto& [v, _] : grafo) grauEntrada[v] = 0;
+    for (const auto& [v, destinos] : grafo) {
+        for (const string& d : destinos) grauEntrada[d]++;
+    }
+
+    // Começa pelos vértices que não dependem de ninguém
+    queue<string> fila;
+    for (const auto& [v, grau] : grauEntrada) {
+        if (grau == 0) fila.push(v);
+    }
+    vector<string> ordem;
+
+    while (!fila.empty()) {
+        string atual = fila.front();
+        fila.pop();
+        ordem.push_back(atual);
+        for (const string& destino : grafo.at(atual)) {
+            if (--grauEntrada[destino] == 0) fila.push(destino);
+        }
+    }
+    if (ordem.size() != grafo.size()) return nullopt; // existe ciclo
+    return ordem;
+}
+
+int main() {
+    Grafo dag = {
+        {"A", {"B", "C"}}, {"B", {"D"}}, {"C", {"D"}},
+        {"D", {"E"}}, {"E", {}}, {"F", {"C"}},
+    };
+    auto ordem = ordenacaoTopologica(dag); // guarda o optional antes de percorrer
+    for (const string& v : *ordem) cout << v << " "; // A F B C D E
+    cout << endl;
+
+    Grafo comCiclo = {{"A", {"B"}}, {"B", {"C"}}, {"C", {"A"}}};
+    cout << ordenacaoTopologica(comCiclo).has_value() << endl; // 0 (existe ciclo)
+}`,
+        csharp: `using System;
+using System.Collections.Generic;
+using System.Linq;
+
+var dag = new Dictionary<string, List<string>>
+{
+    ["A"] = new() { "B", "C" }, ["B"] = new() { "D" }, ["C"] = new() { "D" },
+    ["D"] = new() { "E" }, ["E"] = new(), ["F"] = new() { "C" },
+};
+Console.WriteLine(string.Join(" ", OrdenacaoTopologica(dag)!)); // A F B C D E
+
+var comCiclo = new Dictionary<string, List<string>>
+{
+    ["A"] = new() { "B" }, ["B"] = new() { "C" }, ["C"] = new() { "A" },
+};
+Console.WriteLine(OrdenacaoTopologica(comCiclo) == null); // True (existe ciclo)
+
+static List<string>? OrdenacaoTopologica(Dictionary<string, List<string>> grafo)
+{
+    var grauEntrada = grafo.Keys.ToDictionary(v => v, _ => 0);
+    foreach (var destinos in grafo.Values)
+    {
+        foreach (var d in destinos) grauEntrada[d]++;
+    }
+
+    // Começa pelos vértices que não dependem de ninguém
+    var fila = new Queue<string>(grauEntrada.Where(p => p.Value == 0).Select(p => p.Key));
+    var ordem = new List<string>();
+
+    while (fila.Count > 0)
+    {
+        var atual = fila.Dequeue();
+        ordem.Add(atual);
+        foreach (var destino in grafo[atual])
+        {
+            if (--grauEntrada[destino] == 0) fila.Enqueue(destino);
+        }
+    }
+    return ordem.Count == grafo.Count ? ordem : null; // null = existe ciclo
+}`,
+    },
+    "bitmask-dp": {
+        typescript: `// Menor custo para atribuir cada trabalhador a uma tarefa diferente
+function menorCustoAtribuicao(custo: number[][]): number {
+    const n = custo.length;
+    const dp: number[] = new Array<number>(1 << n).fill(Infinity);
+    dp[0] = 0; // nenhuma tarefa atribuída
+
+    for (let mascara = 1; mascara < (1 << n); mascara++) {
+        const trabalhador = contarBits(mascara) - 1; // quem recebe a última tarefa da máscara
+        for (let tarefa = 0; tarefa < n; tarefa++) {
+            if (mascara & (1 << tarefa)) { // a tarefa está na máscara?
+                const anterior = mascara ^ (1 << tarefa); // desliga o bit dela
+                dp[mascara] = Math.min(dp[mascara], dp[anterior] + custo[trabalhador][tarefa]);
+            }
+        }
+    }
+    return dp[(1 << n) - 1]; // todas as tarefas atribuídas
+}
+
+function contarBits(x: number): number {
+    let total = 0;
+    for (; x > 0; x >>= 1) total += x & 1;
+    return total;
+}
+
+const custo = [
+    [9, 2, 7],
+    [6, 4, 3],
+    [5, 8, 1],
+];
+console.log(menorCustoAtribuicao(custo)); // 9  (2 + 6 + 1)`,
+        python: `# Menor custo para atribuir cada trabalhador a uma tarefa diferente
+def menor_custo_atribuicao(custo):
+    n = len(custo)
+    dp = [float("inf")] * (1 << n)
+    dp[0] = 0  # nenhuma tarefa atribuída
+
+    for mascara in range(1, 1 << n):
+        trabalhador = bin(mascara).count("1") - 1  # quem recebe a última tarefa da máscara
+        for tarefa in range(n):
+            if mascara & (1 << tarefa):             # a tarefa está na máscara?
+                anterior = mascara ^ (1 << tarefa)  # desliga o bit dela
+                dp[mascara] = min(dp[mascara], dp[anterior] + custo[trabalhador][tarefa])
+    return dp[(1 << n) - 1]  # todas as tarefas atribuídas
+
+
+custo = [
+    [9, 2, 7],
+    [6, 4, 3],
+    [5, 8, 1],
+]
+print(menor_custo_atribuicao(custo))  # 9  (2 + 6 + 1)`,
+        cpp: `#include <algorithm>
+#include <bitset>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Menor custo para atribuir cada trabalhador a uma tarefa diferente
+int menorCustoAtribuicao(const vector<vector<int>>& custo) {
+    int n = static_cast<int>(custo.size());
+    const int INF = 1e9;
+    vector<int> dp(1 << n, INF);
+    dp[0] = 0; // nenhuma tarefa atribuída
+
+    for (int mascara = 1; mascara < (1 << n); mascara++) {
+        int trabalhador = static_cast<int>(bitset<16>(mascara).count()) - 1; // quem recebe a última tarefa
+        for (int tarefa = 0; tarefa < n; tarefa++) {
+            if (mascara & (1 << tarefa)) {            // a tarefa está na máscara?
+                int anterior = mascara ^ (1 << tarefa); // desliga o bit dela
+                dp[mascara] = min(dp[mascara], dp[anterior] + custo[trabalhador][tarefa]);
+            }
+        }
+    }
+    return dp[(1 << n) - 1]; // todas as tarefas atribuídas
+}
+
+int main() {
+    vector<vector<int>> custo = {
+        {9, 2, 7},
+        {6, 4, 3},
+        {5, 8, 1},
+    };
+    cout << menorCustoAtribuicao(custo) << endl; // 9  (2 + 6 + 1)
+}`,
+        csharp: `using System;
+using System.Numerics;
+
+int[][] custo =
+{
+    new[] { 9, 2, 7 },
+    new[] { 6, 4, 3 },
+    new[] { 5, 8, 1 },
+};
+Console.WriteLine(MenorCustoAtribuicao(custo)); // 9  (2 + 6 + 1)
+
+// Menor custo para atribuir cada trabalhador a uma tarefa diferente
+static int MenorCustoAtribuicao(int[][] custo)
+{
+    int n = custo.Length;
+    const int Inf = int.MaxValue / 2;
+    var dp = new int[1 << n];
+    Array.Fill(dp, Inf);
+    dp[0] = 0; // nenhuma tarefa atribuída
+
+    for (int mascara = 1; mascara < (1 << n); mascara++)
+    {
+        int trabalhador = BitOperations.PopCount((uint)mascara) - 1; // quem recebe a última tarefa
+        for (int tarefa = 0; tarefa < n; tarefa++)
+        {
+            if ((mascara & (1 << tarefa)) != 0)       // a tarefa está na máscara?
+            {
+                int anterior = mascara ^ (1 << tarefa); // desliga o bit dela
+                dp[mascara] = Math.Min(dp[mascara], dp[anterior] + custo[trabalhador][tarefa]);
+            }
+        }
+    }
+    return dp[(1 << n) - 1]; // todas as tarefas atribuídas
+}`,
+    },
+    "kmp": {
+        typescript: `// lps[i] = tamanho da maior borda (prefixo que também é sufixo) de padrao[0..i]
+function construirLps(padrao: string): number[] {
+    const lps = new Array<number>(padrao.length).fill(0);
+    let j = 0;
+    for (let i = 1; i < padrao.length; i++) {
+        while (j > 0 && padrao[i] !== padrao[j]) j = lps[j - 1];
+        if (padrao[i] === padrao[j]) j++;
+        lps[i] = j;
+    }
+    return lps;
+}
+
+// Posições onde o padrão aparece no texto: O(n + m)
+function kmp(texto: string, padrao: string): number[] {
+    const lps = construirLps(padrao);
+    const posicoes: number[] = [];
+    let j = 0; // quantos caracteres do padrão já casaram
+
+    for (let i = 0; i < texto.length; i++) {
+        while (j > 0 && texto[i] !== padrao[j]) j = lps[j - 1]; // reaproveita o que já casou
+        if (texto[i] === padrao[j]) j++;
+        if (j === padrao.length) {
+            posicoes.push(i - j + 1);
+            j = lps[j - 1]; // permite ocorrências que se sobrepõem
+        }
+    }
+    return posicoes;
+}
+
+console.log(construirLps("aabaa"));     // [0, 1, 0, 1, 2]
+console.log(kmp("aabaabaaa", "aabaa")); // [0, 3]`,
+        python: `# lps[i] = tamanho da maior borda (prefixo que também é sufixo) de padrao[0..i]
+def construir_lps(padrao):
+    lps = [0] * len(padrao)
+    j = 0
+    for i in range(1, len(padrao)):
+        while j > 0 and padrao[i] != padrao[j]:
+            j = lps[j - 1]
+        if padrao[i] == padrao[j]:
+            j += 1
+        lps[i] = j
+    return lps
+
+
+# Posições onde o padrão aparece no texto: O(n + m)
+def kmp(texto, padrao):
+    lps = construir_lps(padrao)
+    posicoes = []
+    j = 0  # quantos caracteres do padrão já casaram
+
+    for i, c in enumerate(texto):
+        while j > 0 and c != padrao[j]:
+            j = lps[j - 1]  # reaproveita o que já casou
+        if c == padrao[j]:
+            j += 1
+        if j == len(padrao):
+            posicoes.append(i - j + 1)
+            j = lps[j - 1]  # permite ocorrências que se sobrepõem
+    return posicoes
+
+
+print(construir_lps("aabaa"))      # [0, 1, 0, 1, 2]
+print(kmp("aabaabaaa", "aabaa"))  # [0, 3]`,
+        cpp: `#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+// lps[i] = tamanho da maior borda (prefixo que também é sufixo) de padrao[0..i]
+vector<int> construirLps(const string& padrao) {
+    vector<int> lps(padrao.size(), 0);
+    int j = 0;
+    for (size_t i = 1; i < padrao.size(); i++) {
+        while (j > 0 && padrao[i] != padrao[j]) j = lps[j - 1];
+        if (padrao[i] == padrao[j]) j++;
+        lps[i] = j;
+    }
+    return lps;
+}
+
+// Posições onde o padrão aparece no texto: O(n + m)
+vector<int> kmp(const string& texto, const string& padrao) {
+    vector<int> lps = construirLps(padrao);
+    vector<int> posicoes;
+    int j = 0; // quantos caracteres do padrão já casaram
+
+    for (size_t i = 0; i < texto.size(); i++) {
+        while (j > 0 && texto[i] != padrao[j]) j = lps[j - 1]; // reaproveita o que já casou
+        if (texto[i] == padrao[j]) j++;
+        if (j == static_cast<int>(padrao.size())) {
+            posicoes.push_back(static_cast<int>(i) - j + 1);
+            j = lps[j - 1]; // permite ocorrências que se sobrepõem
+        }
+    }
+    return posicoes;
+}
+
+int main() {
+    for (int v : construirLps("aabaa")) cout << v << " "; // 0 1 0 1 2
+    cout << endl;
+    for (int p : kmp("aabaabaaa", "aabaa")) cout << p << " "; // 0 3
+    cout << endl;
+}`,
+        csharp: `using System;
+using System.Collections.Generic;
+
+Console.WriteLine(string.Join(", ", ConstruirLps("aabaa")));      // 0, 1, 0, 1, 2
+Console.WriteLine(string.Join(", ", Kmp("aabaabaaa", "aabaa"))); // 0, 3
+
+// lps[i] = tamanho da maior borda (prefixo que também é sufixo) de padrao[0..i]
+static int[] ConstruirLps(string padrao)
+{
+    var lps = new int[padrao.Length];
+    int j = 0;
+    for (int i = 1; i < padrao.Length; i++)
+    {
+        while (j > 0 && padrao[i] != padrao[j]) j = lps[j - 1];
+        if (padrao[i] == padrao[j]) j++;
+        lps[i] = j;
+    }
+    return lps;
+}
+
+// Posições onde o padrão aparece no texto: O(n + m)
+static List<int> Kmp(string texto, string padrao)
+{
+    var lps = ConstruirLps(padrao);
+    var posicoes = new List<int>();
+    int j = 0; // quantos caracteres do padrão já casaram
+
+    for (int i = 0; i < texto.Length; i++)
+    {
+        while (j > 0 && texto[i] != padrao[j]) j = lps[j - 1]; // reaproveita o que já casou
+        if (texto[i] == padrao[j]) j++;
+        if (j == padrao.Length)
+        {
+            posicoes.Add(i - j + 1);
+            j = lps[j - 1]; // permite ocorrências que se sobrepõem
+        }
+    }
+    return posicoes;
+}`,
+    },
 };
 /* ------------------------------------------------------------------ */
 /* Utilitários                                                         */
@@ -2712,7 +4259,7 @@ function runSteps(shell, count, delay, apply, onEnd) {
     tick();
 }
 function drawCells(container, items, options = {}) {
-    const wrap = el("div", "viz-cells");
+    const wrap = el("div", `viz-cells${options.compact ? " is-compact" : ""}${options.nowrap ? " is-nowrap" : ""}`);
     items.forEach((value, index) => {
         const column = el("div", "viz-cell-column");
         column.append(el("span", "viz-cell-top", options.top ? options.top(index) : String(index)), el("span", `viz-cell ${options.state?.(index) ?? ""}`.trim(), value), el("span", "viz-cell-bottom", options.bottom?.(index) ?? ""));
@@ -3955,6 +5502,15 @@ function drawGraph(container, graph, options = {}) {
         return;
     }
     const svg = svgEl("svg", { viewBox: "0 0 320 230", class: "viz-graph", role: "img", "aria-label": "Desenho do grafo" });
+    if (options.directed) {
+        const defs = svgEl("defs");
+        const marker = svgEl("marker", {
+            id: "viz-arrow-head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto",
+        });
+        marker.append(svgEl("path", { d: "M0 0L10 5L0 10z", class: "viz-arrow-head" }));
+        defs.append(marker);
+        svg.append(defs);
+    }
     const position = new Map();
     graph.vertices.forEach((vertex, index) => {
         const angle = -Math.PI / 2 + (2 * Math.PI * index) / graph.vertices.length;
@@ -3965,16 +5521,39 @@ function drawGraph(container, graph, options = {}) {
         const to = position.get(b);
         if (!from || !to)
             continue;
-        svg.append(svgEl("line", {
-            x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const end = options.directed ? { x: to.x - (dx / length) * 20, y: to.y - (dy / length) * 20 } : to;
+        const attributes = {
+            x1: from.x, y1: from.y, x2: end.x, y2: end.y,
             class: `viz-edge ${options.edgeState?.(a, b) ?? ""}`.trim(),
-        }));
+        };
+        if (options.directed)
+            attributes["marker-end"] = "url(#viz-arrow-head)";
+        svg.append(svgEl("line", attributes));
+    }
+    if (options.edgeLabel) {
+        for (const [a, b] of graph.edges) {
+            const from = position.get(a);
+            const to = position.get(b);
+            const label = options.edgeLabel(a, b);
+            if (!from || !to || !label)
+                continue;
+            svg.append(svgEl("text", {
+                x: (from.x + to.x) / 2, y: (from.y + to.y) / 2,
+                class: "viz-edge-label", "text-anchor": "middle", "dominant-baseline": "central",
+            }, label));
+        }
     }
     for (const vertex of graph.vertices) {
         const point = position.get(vertex);
         const group = svgEl("g", { class: `viz-vertex ${options.vertexState?.(vertex) ?? ""}`.trim() });
         group.append(svgEl("circle", { cx: point.x, cy: point.y, r: 17 }), svgEl("text", { x: point.x, y: point.y, "text-anchor": "middle", "dominant-baseline": "central" }, vertex));
         svg.append(group);
+        const note = options.vertexNote?.(vertex);
+        if (note)
+            svg.append(svgEl("text", { x: point.x, y: point.y + 31, class: "viz-vertex-note", "text-anchor": "middle" }, note));
     }
     container.append(svg);
 }
@@ -5090,6 +6669,1472 @@ function slidingWindowViz(initial) {
     draw();
     return shell.root;
 }
+/** Itens com "-" são arestas ("A-B:7"); os demais são vértices. */
+function parseWeighted(items) {
+    const vertices = [];
+    const edges = [];
+    for (const item of items) {
+        if (item.includes("-")) {
+            const [pair, weight] = item.split(":");
+            const [a, b] = pair.split("-");
+            edges.push([a, b, Number(weight)]);
+        }
+        else {
+            vertices.push(item);
+        }
+    }
+    return { vertices, edges };
+}
+const asPlainGraph = (graph) => ({
+    vertices: graph.vertices,
+    edges: graph.edges.map(([a, b]) => [a, b]),
+});
+const edgeWeight = (graph, a, b) => graph.edges.find((edge) => sameEdge([edge[0], edge[1]], a, b))?.[2];
+function weightedNeighbors(graph, vertex) {
+    const result = [];
+    for (const [a, b, weight] of graph.edges) {
+        if (a === vertex)
+            result.push([b, weight]);
+        else if (b === vertex)
+            result.push([a, weight]);
+    }
+    return result.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+}
+const formatDistance = (distance) => (distance === Infinity ? "∞" : String(distance));
+/** Controles para adicionar, alterar e remover arestas com peso. */
+function weightedEdgeControls(shell, graph, onChange) {
+    const from = labeledSelect("De");
+    const to = labeledSelect("Para");
+    const weight = labeledInput("Peso (1 a 99)", { type: "number", min: 1, max: 99, value: "5" });
+    from.setOptions(graph.vertices);
+    to.setOptions(graph.vertices);
+    to.select.selectedIndex = Math.min(1, graph.vertices.length - 1);
+    const add = () => {
+        const a = from.select.value;
+        const b = to.select.value;
+        const w = readInteger(weight.input);
+        if (a === b)
+            return shell.say("Escolha dois vértices diferentes.", "error");
+        if (w === undefined || w < 1 || w > 99)
+            return shell.say("O peso deve ser um inteiro de 1 a 99.", "error");
+        const existing = graph.edges.findIndex(([x, y]) => sameEdge([x, y], a, b));
+        if (existing !== -1) {
+            graph.edges[existing][2] = w;
+            onChange();
+            return shell.say(`Peso da aresta ${a}–${b} alterado para ${w}.`, "success");
+        }
+        graph.edges.push([a, b, w]);
+        onChange();
+        shell.say(`Aresta ${a}–${b} (peso ${w}) adicionada.`, "success");
+    };
+    const remove = () => {
+        const a = from.select.value;
+        const b = to.select.value;
+        if (edgeWeight(graph, a, b) === undefined)
+            return shell.say(`Não existe a aresta ${a}–${b}.`, "error");
+        graph.edges = graph.edges.filter(([x, y]) => !sameEdge([x, y], a, b));
+        onChange();
+        shell.say(`Aresta ${a}–${b} removida.`, "success");
+    };
+    onEnter(weight.input, add);
+    return {
+        elements: [
+            from.wrap,
+            to.wrap,
+            weight.wrap,
+            actionButton("Adicionar / alterar aresta", add),
+            actionButton("Remover aresta", remove, "danger"),
+        ],
+    };
+}
+/* ------------------------------------------------------------------ */
+/* DSU (Union-Find)                                                    */
+/* ------------------------------------------------------------------ */
+function forestLayout(parent) {
+    const children = parent.map(() => []);
+    const roots = [];
+    parent.forEach((p, i) => {
+        if (p === i)
+            roots.push(i);
+        else
+            children[p].push(i);
+    });
+    const x = new Map();
+    const depth = new Map();
+    let slot = 0;
+    let maxDepth = 0;
+    const place = (node, level) => {
+        depth.set(node, level);
+        maxDepth = Math.max(maxDepth, level);
+        if (children[node].length === 0) {
+            x.set(node, slot++);
+            return;
+        }
+        children[node].forEach((child) => place(child, level + 1));
+        const xs = children[node].map((child) => x.get(child));
+        x.set(node, (Math.min(...xs) + Math.max(...xs)) / 2);
+    };
+    roots.forEach((root) => place(root, 0));
+    return { x, depth, slots: slot, maxDepth, roots };
+}
+function dsuViz(initial) {
+    const MAX = 10;
+    const hint = "Cada conjunto é uma árvore. Una conjuntos com union e veja o caminho percorrido em find.";
+    const shell = createShell(hint);
+    const startSize = Number(initial[0]) || 8;
+    let optimized = true;
+    let parent = Array.from({ length: startSize }, (_, i) => i);
+    let marks = new Map();
+    let newLink;
+    const rootOf = (x) => {
+        let current = x;
+        while (parent[current] !== current)
+            current = parent[current];
+        return current;
+    };
+    const sizeOf = (root) => parent.filter((_, i) => rootOf(i) === root).length;
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const layout = forestLayout(parent);
+        const width = Math.max(320, layout.slots * 46 + 20);
+        const height = 40 + (layout.maxDepth + 1) * 54;
+        const offset = (width - layout.slots * 46) / 2 + 23;
+        const point = (node) => ({ x: offset + layout.x.get(node) * 46, y: 34 + layout.depth.get(node) * 54 });
+        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "viz-graph", role: "img", "aria-label": "Floresta de conjuntos" });
+        svg.style.maxWidth = `${Math.round(width * 1.25)}px`;
+        parent.forEach((p, i) => {
+            if (p === i)
+                return;
+            const child = point(i);
+            const up = point(p);
+            svg.append(svgEl("line", { x1: child.x, y1: child.y, x2: up.x, y2: up.y, class: `viz-edge ${newLink === i ? "is-new" : ""}`.trim() }));
+        });
+        parent.forEach((p, i) => {
+            const spot = point(i);
+            const group = svgEl("g", { class: `viz-vertex ${marks.get(i) ?? ""}`.trim() });
+            group.append(svgEl("circle", { cx: spot.x, cy: spot.y, r: 16 }), svgEl("text", { x: spot.x, y: spot.y, "text-anchor": "middle", "dominant-baseline": "central" }, String(i)));
+            svg.append(group);
+            if (p === i)
+                svg.append(svgEl("text", { x: spot.x, y: spot.y - 22, class: "viz-vertex-note", "text-anchor": "middle" }, `tam ${sizeOf(i)}`));
+        });
+        shell.stage.append(svg);
+        const group = captioned("pai[i] (quando pai[i] = i, o elemento é a raiz do conjunto)");
+        drawCells(group, parent.map(String), {
+            compact: true,
+            bottom: (i) => (parent[i] === i ? "raiz" : ""),
+            state: (i) => marks.get(i) ?? "",
+        });
+        shell.stage.append(group);
+    };
+    const a = labeledInput("Elemento a", { type: "number", min: 0, value: "0" });
+    const b = labeledInput("Elemento b", { type: "number", min: 0, value: "1" });
+    const modeSelect = labeledSelect("Modo", true);
+    modeSelect.setOptions(["Com otimizações", "Sem otimizações"]);
+    const readElement = (input) => {
+        const value = readInteger(input);
+        if (value === undefined || value < 0 || value >= parent.length) {
+            shell.say(`Use um elemento de 0 a ${parent.length - 1}.`, "error");
+            return undefined;
+        }
+        return value;
+    };
+    const find = () => {
+        const x = readElement(a.input);
+        if (x === undefined)
+            return;
+        const path = [x];
+        while (parent[path[path.length - 1]] !== path[path.length - 1])
+            path.push(parent[path[path.length - 1]]);
+        const root = path[path.length - 1];
+        const highlight = new Map(path.map((node) => [node, node === root ? "is-found" : "is-active"]));
+        const steps = [
+            { message: `find(${x}): sobe ${path.join(" → ")}. A raiz é ${root}, depois de ${path.length - 1} passo(s).` },
+        ];
+        if (optimized && path.length > 2) {
+            const compressed = [...parent];
+            for (const node of path)
+                compressed[node] = root;
+            steps.push({
+                parent: compressed,
+                message: `Compressão de caminho: ${path.slice(0, -1).join(", ")} passam a apontar direto para ${root}. O próximo find será mais rápido.`,
+            });
+        }
+        newLink = undefined;
+        runSteps(shell, steps.length, 900, (i) => {
+            if (steps[i].parent)
+                parent = steps[i].parent;
+            marks = highlight;
+            draw();
+            shell.say(steps[i].message);
+        }, () => {
+            marks = new Map();
+            draw();
+        });
+    };
+    const union = () => {
+        const x = readElement(a.input);
+        const y = readElement(b.input);
+        if (x === undefined || y === undefined)
+            return;
+        let rootX = rootOf(x);
+        let rootY = rootOf(y);
+        if (rootX === rootY) {
+            marks = new Map([[rootX, "is-found"]]);
+            newLink = undefined;
+            draw();
+            return shell.say(`union(${x}, ${y}): já estão no mesmo conjunto (raiz ${rootX}). Nada muda.`, "error");
+        }
+        let message;
+        if (optimized) {
+            if (sizeOf(rootX) < sizeOf(rootY))
+                [rootX, rootY] = [rootY, rootX];
+            const bigger = sizeOf(rootX);
+            const smaller = sizeOf(rootY);
+            parent[rootY] = rootX;
+            message = `union(${x}, ${y}): a raiz ${rootY} (tamanho ${smaller}) passa a apontar para a raiz ${rootX} (tamanho ${bigger}): a árvore menor, ou igual, vai para baixo. A altura cresce pouco.`;
+            newLink = rootY;
+        }
+        else {
+            parent[rootX] = rootY;
+            message = `union(${x}, ${y}): a raiz ${rootX} aponta para a raiz ${rootY}, sem olhar o tamanho. Repita para formar uma corrente e veja o find ficar lento.`;
+            newLink = rootX;
+        }
+        marks = new Map([[rootX, "is-active"], [rootY, "is-active"]]);
+        draw();
+        shell.say(message, "success");
+    };
+    const addElement = () => {
+        if (parent.length >= MAX)
+            return shell.say(`Limite de ${MAX} elementos nesta demonstração.`, "error");
+        parent.push(parent.length);
+        marks = new Map([[parent.length - 1, "is-new"]]);
+        newLink = undefined;
+        draw();
+        shell.say(`Elemento ${parent.length - 1} criado como um conjunto só dele. (A DSU não remove elementos: use Reiniciar.)`, "success");
+    };
+    const reset = () => {
+        parent = Array.from({ length: startSize }, (_, i) => i);
+        marks = new Map();
+        newLink = undefined;
+        draw();
+        shell.say(hint);
+    };
+    modeSelect.select.addEventListener("change", () => {
+        optimized = modeSelect.select.value === "Com otimizações";
+        reset();
+        shell.say(optimized ? "Com união por tamanho e compressão de caminho: árvores baixas." : "Sem otimizações: a raiz de a aponta para a de b e o find não comprime. Tente unir 0–1, 1–2, 2–3…");
+    });
+    shell.onStop = () => {
+        marks = new Map();
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    shell.controls.append(row(a.wrap, b.wrap, modeSelect.wrap), row(actionButton("union(a, b)", union), actionButton("find(a)", find, "ghost"), actionButton("+ Elemento", addElement), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+function buildSegTree(nums) {
+    let slot = 0;
+    let maxDepth = 0;
+    const build = (l, r, depth) => {
+        maxDepth = Math.max(maxDepth, depth);
+        if (l === r)
+            return { l, r, sum: nums[l], depth, x: slot++ };
+        const mid = Math.floor((l + r) / 2);
+        const left = build(l, mid, depth + 1);
+        const right = build(mid + 1, r, depth + 1);
+        return { l, r, sum: left.sum + right.sum, depth, x: (left.x + right.x) / 2, left, right };
+    };
+    if (nums.length === 0)
+        return { root: undefined, maxDepth: 0, leaves: 0 };
+    const root = build(0, nums.length - 1, 0);
+    return { root, maxDepth, leaves: nums.length };
+}
+const segKey = (node) => `${node.l}-${node.r}`;
+function segmentTreeViz(initial) {
+    const hint = "Cada nó guarda a soma de um intervalo. Faça uma consulta ou uma atualização e veja quais nós são usados.";
+    const shell = createShell(hint);
+    const start = initial.map(Number);
+    let view;
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const nums = view?.nums ?? list.state.nums;
+        const { root, maxDepth, leaves } = buildSegTree(nums);
+        if (!root) {
+            shell.stage.append(el("p", "viz-empty", "Lista vazia"));
+            return;
+        }
+        const width = Math.max(320, leaves * 46 + 20);
+        const height = 60 + maxDepth * 58;
+        const offset = (width - leaves * 46) / 2 + 23;
+        const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "viz-graph", role: "img", "aria-label": "Árvore de segmentos" });
+        svg.style.maxWidth = `${Math.round(width * 1.25)}px`;
+        const point = (node) => ({ x: offset + node.x * 46, y: 26 + node.depth * 58 });
+        const edges = [];
+        const nodes = [];
+        const walk = (node) => {
+            nodes.push(node);
+            for (const child of [node.left, node.right]) {
+                if (!child)
+                    continue;
+                edges.push([node, child]);
+                walk(child);
+            }
+        };
+        walk(root);
+        for (const [parentNode, childNode] of edges) {
+            const p = point(parentNode);
+            const c = point(childNode);
+            svg.append(svgEl("line", { x1: p.x, y1: p.y, x2: c.x, y2: c.y, class: "viz-edge" }));
+        }
+        for (const node of nodes) {
+            const p = point(node);
+            const group = svgEl("g", { class: `viz-vertex ${view?.states.get(segKey(node)) ?? ""}`.trim() });
+            group.append(svgEl("circle", { cx: p.x, cy: p.y, r: 16 }), svgEl("text", { x: p.x, y: p.y, "text-anchor": "middle", "dominant-baseline": "central" }, String(node.sum)));
+            svg.append(group, svgEl("text", { x: p.x, y: p.y + 28, class: "viz-vertex-note", "text-anchor": "middle" }, `${node.l}..${node.r}`));
+        }
+        shell.stage.append(svg);
+        const group = captioned("dados");
+        drawCells(group, nums.map(String), { compact: true });
+        shell.stage.append(group);
+    };
+    const list = numberListControls({
+        shell,
+        initial: start,
+        sorted: false,
+        min: -99,
+        max: 99,
+        limit: 8,
+        onChange: () => {
+            view = undefined;
+            draw();
+        },
+    });
+    const indexField = labeledInput("Posição i", { type: "number", min: 0, value: "2" });
+    const valueField = labeledInput("Novo valor", { type: "number", min: -99, max: 99, value: "10" });
+    const leftField = labeledInput("De l", { type: "number", min: 0, value: "1" });
+    const rightField = labeledInput("Até r", { type: "number", min: 0, value: "4" });
+    const finishView = () => {
+        view = undefined;
+        draw();
+    };
+    const update = () => {
+        const nums = list.state.nums;
+        const i = readInteger(indexField.input);
+        const value = readInteger(valueField.input);
+        if (i === undefined || i < 0 || i >= nums.length)
+            return shell.say(nums.length === 0 ? "A lista está vazia." : `Use uma posição de 0 a ${nums.length - 1}.`, "error");
+        if (value === undefined || value < -99 || value > 99)
+            return shell.say("O novo valor deve ser um inteiro de -99 a 99.", "error");
+        const { root } = buildSegTree(nums);
+        const path = [];
+        let node = root;
+        while (true) {
+            path.push(node);
+            if (node.l === node.r)
+                break;
+            const mid = Math.floor((node.l + node.r) / 2);
+            node = i <= mid ? node.left : node.right;
+        }
+        const updated = [...nums];
+        updated[i] = value;
+        const steps = path.map((_, k) => ({
+            nums,
+            states: new Map(path.slice(0, k + 1).map((n) => [segKey(n), "is-active"])),
+        }));
+        steps.push({ nums: updated, states: new Map(path.map((n) => [segKey(n), "is-found"])) });
+        runSteps(shell, steps.length, 800, (k) => {
+            view = steps[k];
+            draw();
+            shell.say(k < path.length
+                ? `Desce em direção à posição ${i}: nó [${path[k].l}..${path[k].r}].`
+                : `A folha vira ${value} e cada pai da subida é recalculado como soma dos filhos (${path.length} nós): O(log n).`, k < path.length ? "info" : "success");
+        }, () => {
+            list.state.nums = updated;
+            finishView();
+        });
+    };
+    const query = () => {
+        const nums = list.state.nums;
+        const l = readInteger(leftField.input);
+        const r = readInteger(rightField.input);
+        if (l === undefined || r === undefined || l < 0 || r >= nums.length || l > r) {
+            return shell.say(nums.length === 0 ? "A lista está vazia." : `Use 0 ≤ l ≤ r ≤ ${nums.length - 1}.`, "error");
+        }
+        const { root } = buildSegTree(nums);
+        const events = [];
+        const walk = (node) => {
+            if (node.r < l || node.l > r) {
+                events.push({ node, kind: "out" });
+                return;
+            }
+            if (l <= node.l && node.r <= r) {
+                events.push({ node, kind: "in" });
+                return;
+            }
+            events.push({ node, kind: "part" });
+            walk(node.left);
+            walk(node.right);
+        };
+        walk(root);
+        const classes = { out: "is-dim", in: "is-found", part: "is-active" };
+        const steps = [];
+        const states = new Map();
+        let total = 0;
+        let used = 0;
+        for (const { node, kind } of events) {
+            states.set(segKey(node), classes[kind]);
+            if (kind === "in") {
+                total += node.sum;
+                used++;
+            }
+            const range = `[${node.l}..${node.r}]`;
+            const message = kind === "out" ? `${range} está fora da consulta: ignora.`
+                : kind === "in" ? `${range} está totalmente dentro: usa a soma ${node.sum} sem descer. Soma parcial: ${total}.`
+                    : `${range} cobre só uma parte da consulta: desce para os dois filhos.`;
+            steps.push({ view: { nums, states: new Map(states) }, message });
+        }
+        runSteps(shell, steps.length, 800, (k) => {
+            view = steps[k].view;
+            draw();
+            const last = k === steps.length - 1;
+            shell.say(last ? `${steps[k].message} Resultado: soma de [${l}..${r}] = ${total}, usando ${used} nó(s): O(log n).` : steps[k].message, last ? "success" : "info");
+        });
+    };
+    shell.onStop = finishView;
+    const reset = () => {
+        list.state.nums = [...start];
+        finishView();
+        shell.say(hint);
+    };
+    shell.controls.append(row(...list.elements), row(indexField.wrap, valueField.wrap, actionButton("update(i, valor)", update)), row(leftField.wrap, rightField.wrap, actionButton("query(l, r)", query, "ghost"), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+/* ------------------------------------------------------------------ */
+/* Fenwick Tree                                                        */
+/* ------------------------------------------------------------------ */
+function fenwickViz(initial) {
+    const hint = "tree[i] guarda a soma de um bloco que termina em i. Os saltos usam o bit menos significativo (i & -i).";
+    const shell = createShell(hint);
+    const start = initial.map(Number);
+    let view;
+    const buildTree = (nums) => {
+        const tree = new Array(nums.length + 1).fill(0);
+        nums.forEach((value, index) => {
+            for (let i = index + 1; i <= nums.length; i += i & -i)
+                tree[i] += value;
+        });
+        return tree;
+    };
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const nums = view?.nums ?? list.state.nums;
+        const tree = view?.tree ?? buildTree(nums);
+        const dataGroup = captioned("dados (posições de 1 a n)");
+        drawCells(dataGroup, nums.map(String), { compact: true, top: (i) => String(i + 1) });
+        const treeGroup = captioned("tree: cada célula soma o bloco indicado embaixo");
+        drawCells(treeGroup, tree.slice(1).map(String), {
+            compact: true,
+            top: (i) => `t[${i + 1}]`,
+            bottom: (i) => {
+                const k = i + 1;
+                return `${k - (k & -k) + 1}–${k}`;
+            },
+            state: (i) => {
+                const k = i + 1;
+                if (view?.active === k)
+                    return "is-active";
+                if (view?.plus.includes(k))
+                    return "is-found";
+                if (view?.minus.includes(k))
+                    return "is-conflict";
+                return "";
+            },
+        });
+        shell.stage.append(dataGroup, treeGroup);
+    };
+    const list = numberListControls({
+        shell,
+        initial: start,
+        sorted: false,
+        min: -99,
+        max: 99,
+        limit: 12,
+        onChange: () => {
+            view = undefined;
+            draw();
+        },
+    });
+    const positionField = labeledInput("Posição i", { type: "number", min: 1, value: "3" });
+    const deltaField = labeledInput("Somar v", { type: "number", min: -99, max: 99, value: "10" });
+    const leftField = labeledInput("De l", { type: "number", min: 1, value: "2" });
+    const rightField = labeledInput("Até r", { type: "number", min: 1, value: "5" });
+    const finishView = () => {
+        view = undefined;
+        draw();
+    };
+    const update = () => {
+        const nums = list.state.nums;
+        const i = readInteger(positionField.input);
+        const delta = readInteger(deltaField.input);
+        if (i === undefined || i < 1 || i > nums.length)
+            return shell.say(nums.length === 0 ? "A lista está vazia." : `Use uma posição de 1 a ${nums.length}.`, "error");
+        if (delta === undefined || delta < -99 || delta > 99)
+            return shell.say("O valor a somar deve ser um inteiro de -99 a 99.", "error");
+        const n = nums.length;
+        const after = [...nums];
+        after[i - 1] += delta;
+        const tree = buildTree(nums);
+        const steps = [];
+        const touched = [];
+        for (let k = i; k <= n; k += k & -k) {
+            tree[k] += delta;
+            touched.push(k);
+            const low = k & -k;
+            steps.push({
+                view: { nums: after, tree: [...tree], active: k, plus: [...touched], minus: [] },
+                message: `tree[${k}] += ${delta} (cobre ${k - low + 1}–${k}). Próximo salto: ${k} + ${low} = ${k + low}${k + low > n ? ", que passa de n: termina" : ""}.`,
+            });
+        }
+        runSteps(shell, steps.length, 800, (k) => {
+            view = steps[k].view;
+            draw();
+            shell.say(steps[k].message, k === steps.length - 1 ? "success" : "info");
+        }, () => {
+            list.state.nums = after;
+            finishView();
+            shell.say(`Posição ${i} atualizada com ${steps.length} salto(s): O(log n).`, "success");
+        });
+    };
+    const query = () => {
+        const nums = list.state.nums;
+        const l = readInteger(leftField.input);
+        const r = readInteger(rightField.input);
+        if (l === undefined || r === undefined || l < 1 || r > nums.length || l > r) {
+            return shell.say(nums.length === 0 ? "A lista está vazia." : `Use 1 ≤ l ≤ r ≤ ${nums.length}.`, "error");
+        }
+        const tree = buildTree(nums);
+        const steps = [];
+        const plus = [];
+        const minus = [];
+        let upper = 0;
+        let lower = 0;
+        for (let k = r; k > 0; k -= k & -k) {
+            const low = k & -k;
+            upper += tree[k];
+            plus.push(k);
+            steps.push({
+                view: { nums, tree, active: k, plus: [...plus], minus: [...minus] },
+                message: `prefixo(${r}): soma tree[${k}] = ${tree[k]} (cobre ${k - low + 1}–${k}). Próximo salto: ${k} − ${low} = ${k - low}.`,
+            });
+        }
+        for (let k = l - 1; k > 0; k -= k & -k) {
+            const low = k & -k;
+            lower += tree[k];
+            minus.push(k);
+            steps.push({
+                view: { nums, tree, active: k, plus: [...plus], minus: [...minus] },
+                message: `prefixo(${l - 1}): soma tree[${k}] = ${tree[k]} (cobre ${k - low + 1}–${k}) para subtrair depois. Próximo salto: ${k} − ${low} = ${k - low}.`,
+            });
+        }
+        runSteps(shell, steps.length, 800, (k) => {
+            view = steps[k].view;
+            draw();
+            shell.say(steps[k].message);
+        }, () => {
+            view = { nums, tree, plus, minus };
+            draw();
+            shell.say(l === 1
+                ? `soma(1..${r}) = prefixo(${r}) = ${upper}: ${plus.length} salto(s), O(log n).`
+                : `soma(${l}..${r}) = prefixo(${r}) − prefixo(${l - 1}) = ${upper} − ${lower} = ${upper - lower}: O(log n).`, "success");
+        });
+    };
+    shell.onStop = finishView;
+    const reset = () => {
+        list.state.nums = [...start];
+        finishView();
+        shell.say(hint);
+    };
+    shell.controls.append(row(...list.elements), row(positionField.wrap, deltaField.wrap, actionButton("update(i, +v)", update)), row(leftField.wrap, rightField.wrap, actionButton("query(l, r)", query, "ghost"), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+/* ------------------------------------------------------------------ */
+/* Sparse Table                                                        */
+/* ------------------------------------------------------------------ */
+function sparseTableViz(initial) {
+    const hint = "Cada linha k guarda o mínimo de blocos de tamanho 2ᵏ. Uma consulta usa só dois blocos que se sobrepõem.";
+    const shell = createShell(hint);
+    const start = initial.map(Number);
+    let view;
+    const buildSparse = (nums) => {
+        const levels = [[...nums]];
+        for (let k = 1; 2 ** k <= nums.length; k++) {
+            const previous = levels[k - 1];
+            const level = [];
+            for (let i = 0; i + 2 ** k <= nums.length; i++)
+                level.push(Math.min(previous[i], previous[i + 2 ** (k - 1)]));
+            levels.push(level);
+        }
+        return levels;
+    };
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const nums = list.state.nums;
+        if (nums.length === 0) {
+            shell.stage.append(el("p", "viz-empty", "Lista vazia"));
+            return;
+        }
+        const levels = buildSparse(nums);
+        const grid = el("div", "viz-sparse");
+        grid.style.gridTemplateColumns = `auto repeat(${nums.length}, minmax(34px, 44px))`;
+        grid.append(el("span", "viz-matrix-corner"));
+        for (let i = 0; i < nums.length; i++)
+            grid.append(el("span", "viz-cell-top", String(i)));
+        levels.forEach((level, k) => {
+            grid.append(el("span", "viz-matrix-row-label", `k=${k}`));
+            for (let i = 0; i < nums.length; i++) {
+                if (i >= level.length) {
+                    grid.append(el("span"));
+                    continue;
+                }
+                let state = "";
+                if (view) {
+                    const used = (k === view.first[0] && i === view.first[1]) || (k === view.second[0] && i === view.second[1]);
+                    if (used)
+                        state = "is-found";
+                    else if (k === 0 && i >= view.l && i <= view.r)
+                        state = "is-active";
+                }
+                grid.append(el("span", `viz-cell ${state}`.trim(), String(level[i])));
+            }
+        });
+        shell.stage.append(grid);
+    };
+    const list = numberListControls({
+        shell,
+        initial: start,
+        sorted: false,
+        min: 0,
+        max: 99,
+        limit: 10,
+        onChange: () => {
+            view = undefined;
+            draw();
+        },
+    });
+    const leftField = labeledInput("De l", { type: "number", min: 0, value: "2" });
+    const rightField = labeledInput("Até r", { type: "number", min: 0, value: "6" });
+    const query = () => {
+        const nums = list.state.nums;
+        const l = readInteger(leftField.input);
+        const r = readInteger(rightField.input);
+        if (l === undefined || r === undefined || l < 0 || r >= nums.length || l > r) {
+            return shell.say(nums.length === 0 ? "A lista está vazia." : `Use 0 ≤ l ≤ r ≤ ${nums.length - 1}.`, "error");
+        }
+        const levels = buildSparse(nums);
+        const length = r - l + 1;
+        const k = Math.floor(Math.log2(length));
+        const second = r - 2 ** k + 1;
+        view = { l, r, first: [k, l], second: [k, second] };
+        draw();
+        const a = levels[k][l];
+        const b = levels[k][second];
+        shell.say(`query(${l}, ${r}): tamanho ${length} → k = ${k} (blocos de ${2 ** k}). min(tabela[${k}][${l}] = ${a}, tabela[${k}][${second}] = ${b}) = ${Math.min(a, b)}. Dois blocos, sem percorrer o intervalo: O(1).`, "success");
+    };
+    const reset = () => {
+        list.state.nums = [...start];
+        view = undefined;
+        draw();
+        shell.say(hint);
+    };
+    onEnter(leftField.input, query);
+    onEnter(rightField.input, query);
+    shell.controls.append(row(...list.elements), row(leftField.wrap, rightField.wrap, actionButton("query(l, r)", query), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+function dijkstraSteps(graph, source) {
+    const index = (v) => graph.vertices.indexOf(v);
+    const dist = graph.vertices.map((v) => (v === source ? 0 : Infinity));
+    const previous = new Map();
+    const done = [];
+    const steps = [
+        { dist: [...dist], done: [], message: `${source} está a distância 0 dele mesmo. Todos os outros começam em ∞.` },
+    ];
+    while (true) {
+        let current;
+        let best = Infinity;
+        for (const v of graph.vertices) {
+            if (!done.includes(v) && dist[index(v)] < best) {
+                best = dist[index(v)];
+                current = v;
+            }
+        }
+        if (current === undefined)
+            break;
+        done.push(current);
+        steps.push({
+            dist: [...dist],
+            current,
+            done: [...done],
+            message: `Extrai ${current} (distância ${best}): é a menor entre os pendentes, então já é definitiva.`,
+        });
+        for (const [neighbor, weight] of weightedNeighbors(graph, current)) {
+            if (done.includes(neighbor))
+                continue;
+            const candidate = best + weight;
+            const old = dist[index(neighbor)];
+            if (candidate < old) {
+                dist[index(neighbor)] = candidate;
+                previous.set(neighbor, current);
+                steps.push({
+                    dist: [...dist],
+                    current,
+                    done: [...done],
+                    relaxing: [current, neighbor],
+                    message: `Relaxa ${current}–${neighbor} (peso ${weight}): ${best} + ${weight} = ${candidate} < ${formatDistance(old)}. Atualiza ${neighbor}.`,
+                });
+            }
+            else {
+                steps.push({
+                    dist: [...dist],
+                    current,
+                    done: [...done],
+                    relaxing: [current, neighbor],
+                    message: `${current}–${neighbor} (peso ${weight}): ${best} + ${weight} = ${candidate} não é menor que ${formatDistance(old)}. Mantém.`,
+                });
+            }
+        }
+    }
+    const tree = [...previous].map(([child, parent]) => [parent, child]);
+    steps.push({
+        dist: [...dist],
+        done: [...done],
+        tree,
+        message: `Fim: ${graph.vertices.map((v, i) => `${v}=${formatDistance(dist[i])}`).join(" ")}. As arestas em verde formam a árvore dos menores caminhos.`,
+    });
+    return steps;
+}
+function dijkstraViz(initial) {
+    const hint = "Dijkstra extrai sempre o vértice pendente mais próximo e relaxa suas arestas. Edite os pesos e execute.";
+    const shell = createShell(hint);
+    const graph = parseWeighted(initial);
+    let step;
+    const stateOf = (vertex) => {
+        if (!step)
+            return "";
+        if (vertex === step.current)
+            return "is-active";
+        if (step.done.includes(vertex))
+            return "is-found";
+        return step.dist[graph.vertices.indexOf(vertex)] !== Infinity ? "is-queued" : "";
+    };
+    const draw = () => {
+        shell.stage.replaceChildren();
+        drawGraph(shell.stage, asPlainGraph(graph), {
+            vertexState: stateOf,
+            edgeState: (a, b) => {
+                if (!step)
+                    return "";
+                if (step.relaxing && sameEdge(step.relaxing, a, b))
+                    return "is-active";
+                return step.tree?.some((edge) => sameEdge(edge, a, b)) ? "is-new" : "";
+            },
+            edgeLabel: (a, b) => String(edgeWeight(graph, a, b)),
+            vertexNote: (v) => (step ? formatDistance(step.dist[graph.vertices.indexOf(v)]) : ""),
+        });
+        const group = captioned("distância a partir da origem");
+        drawCells(group, graph.vertices.map((v, i) => (step ? formatDistance(step.dist[i]) : "·")), {
+            compact: true,
+            top: (i) => graph.vertices[i],
+            state: (i) => stateOf(graph.vertices[i]),
+        });
+        shell.stage.append(group);
+    };
+    const editor = weightedEdgeControls(shell, graph, () => {
+        step = undefined;
+        draw();
+    });
+    const source = labeledSelect("Origem");
+    source.setOptions(graph.vertices);
+    const run = () => {
+        const steps = dijkstraSteps(graph, source.select.value);
+        runSteps(shell, steps.length, 900, (i) => {
+            step = steps[i];
+            draw();
+            shell.say(`Passo ${i + 1} de ${steps.length}: ${steps[i].message}`, i === steps.length - 1 ? "success" : "info");
+        });
+    };
+    shell.onStop = () => {
+        step = undefined;
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        graph.edges = parseWeighted(initial).edges;
+        step = undefined;
+        draw();
+        shell.say(hint);
+    };
+    shell.controls.append(row(...editor.elements), row(source.wrap, actionButton("Executar Dijkstra", run), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+/* ------------------------------------------------------------------ */
+/* Kruskal                                                             */
+/* ------------------------------------------------------------------ */
+function sortEdges(graph) {
+    return graph.edges
+        .map((edge, index) => ({ edge, index }))
+        .sort((x, y) => x.edge[2] - y.edge[2] || x.index - y.index)
+        .map(({ edge }) => edge);
+}
+function kruskalSteps(graph) {
+    const sorted = sortEdges(graph);
+    const parent = new Map(graph.vertices.map((v) => [v, v]));
+    const root = (x) => {
+        const p = parent.get(x);
+        if (p === x)
+            return x;
+        const r = root(p);
+        parent.set(x, r);
+        return r;
+    };
+    const accepted = [];
+    const rejected = [];
+    let total = 0;
+    const steps = [
+        { index: -1, accepted: [], rejected: [], total: 0, message: "As arestas foram ordenadas do menor para o maior peso. Cada uma só entra se ligar conjuntos diferentes." },
+    ];
+    sorted.forEach(([a, b, weight], i) => {
+        const rootA = root(a);
+        const rootB = root(b);
+        let message;
+        if (rootA !== rootB) {
+            parent.set(rootA, rootB);
+            accepted.push(i);
+            total += weight;
+            message = `${a}–${b} (${weight}): ${a} e ${b} estão em conjuntos diferentes, então a aresta entra na árvore. Total: ${total}.`;
+        }
+        else {
+            rejected.push(i);
+            message = `${a}–${b} (${weight}): ${a} e ${b} já estão conectados; a aresta fecharia um ciclo. Descarta.`;
+        }
+        steps.push({ index: i, accepted: [...accepted], rejected: [...rejected], total, message });
+    });
+    const connected = accepted.length === graph.vertices.length - 1;
+    steps.push({
+        index: -1,
+        accepted: [...accepted],
+        rejected: [...rejected],
+        total,
+        message: `Fim: ${accepted.length} aresta(s) na árvore, peso total ${total}.${connected ? "" : " O grafo é desconexo, então o resultado é uma floresta geradora mínima."}`,
+    });
+    return { sorted, steps };
+}
+function kruskalViz(initial) {
+    const hint = "Kruskal pega as arestas da mais leve para a mais pesada e descarta as que fechariam um ciclo.";
+    const shell = createShell(hint);
+    const graph = parseWeighted(initial);
+    let sorted = sortEdges(graph);
+    let step;
+    const edgeIndex = (a, b) => sorted.findIndex((edge) => sameEdge([edge[0], edge[1]], a, b));
+    const draw = () => {
+        shell.stage.replaceChildren();
+        drawGraph(shell.stage, asPlainGraph(graph), {
+            edgeState: (a, b) => {
+                if (!step)
+                    return "";
+                const i = edgeIndex(a, b);
+                if (i === step.index)
+                    return step.rejected.includes(i) ? "is-conflict" : "is-new";
+                if (step.accepted.includes(i))
+                    return "is-new";
+                return step.rejected.includes(i) ? "is-dim" : "";
+            },
+            edgeLabel: (a, b) => String(edgeWeight(graph, a, b)),
+        });
+        const group = captioned(`arestas por peso${step ? ` (total na árvore: ${step.total})` : ""}`);
+        drawCells(group, sorted.map(([a, b, w]) => `${a}–${b} (${w})`), {
+            compact: true,
+            top: () => "",
+            state: (i) => {
+                if (!step)
+                    return "";
+                if (i === step.index)
+                    return step.rejected.includes(i) ? "is-conflict" : "is-active";
+                if (step.accepted.includes(i))
+                    return "is-found";
+                return step.rejected.includes(i) ? "is-dim" : "";
+            },
+        });
+        shell.stage.append(group);
+    };
+    const editor = weightedEdgeControls(shell, graph, () => {
+        sorted = sortEdges(graph);
+        step = undefined;
+        draw();
+    });
+    const run = () => {
+        const result = kruskalSteps(graph);
+        sorted = result.sorted;
+        runSteps(shell, result.steps.length, 900, (i) => {
+            step = result.steps[i];
+            draw();
+            shell.say(`Passo ${i + 1} de ${result.steps.length}: ${result.steps[i].message}`, i === result.steps.length - 1 ? "success" : "info");
+        });
+    };
+    shell.onStop = () => {
+        step = undefined;
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        graph.edges = parseWeighted(initial).edges;
+        sorted = sortEdges(graph);
+        step = undefined;
+        draw();
+        shell.say(hint);
+    };
+    shell.controls.append(row(...editor.elements), row(actionButton("Executar Kruskal", run), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+function primSteps(graph, start) {
+    const inTree = [start];
+    const tree = [];
+    let total = 0;
+    const crossing = () => graph.edges
+        .filter(([a, b]) => inTree.includes(a) !== inTree.includes(b))
+        .map(([a, b, w]) => (inTree.includes(a) ? [a, b, w] : [b, a, w]));
+    const steps = [
+        {
+            inTree: [...inTree],
+            tree: [],
+            candidates: crossing().map(([a, b]) => [a, b]),
+            total: 0,
+            message: `Começa em ${start}. As arestas em amarelo saem da árvore e são as candidatas.`,
+        },
+    ];
+    while (true) {
+        const candidates = crossing();
+        if (candidates.length === 0)
+            break;
+        let best = candidates[0];
+        for (const candidate of candidates)
+            if (candidate[2] < best[2])
+                best = candidate;
+        const [a, b, weight] = best;
+        inTree.push(b);
+        tree.push([a, b]);
+        total += weight;
+        steps.push({
+            inTree: [...inTree],
+            newest: b,
+            tree: [...tree],
+            candidates: candidates.map(([x, y]) => [x, y]),
+            total,
+            message: `Candidatas: ${candidates.map(([x, y, w]) => `${x}–${y} (${w})`).join(", ")}. A menor é ${a}–${b} (${weight}): ${b} entra na árvore. Total: ${total}.`,
+        });
+    }
+    steps.push({
+        inTree: [...inTree],
+        tree: [...tree],
+        candidates: [],
+        total,
+        message: inTree.length < graph.vertices.length
+            ? `Fim: só ${inTree.length} de ${graph.vertices.length} vértices são alcançáveis a partir de ${start}; o grafo é desconexo. Peso: ${total}.`
+            : `Fim: árvore geradora mínima com peso total ${total}.`,
+    });
+    return steps;
+}
+function primViz(initial) {
+    const hint = "Prim cresce a partir de um vértice, sempre pela aresta mais leve que sai da árvore.";
+    const shell = createShell(hint);
+    const graph = parseWeighted(initial);
+    let step;
+    const draw = () => {
+        shell.stage.replaceChildren();
+        drawGraph(shell.stage, asPlainGraph(graph), {
+            vertexState: (v) => {
+                if (!step)
+                    return "";
+                if (v === step.newest)
+                    return "is-active";
+                return step.inTree.includes(v) ? "is-found" : "";
+            },
+            edgeState: (a, b) => {
+                if (!step)
+                    return "";
+                if (step.tree.some((edge) => sameEdge(edge, a, b)))
+                    return "is-new";
+                return step.candidates.some((edge) => sameEdge(edge, a, b)) ? "is-active" : "";
+            },
+            edgeLabel: (a, b) => String(edgeWeight(graph, a, b)),
+        });
+        const group = captioned(`ordem de entrada na árvore${step ? ` (peso total: ${step.total})` : ""}`);
+        drawCells(group, step?.inTree ?? [], { compact: true, top: (i) => (i === 0 ? "início" : "") });
+        shell.stage.append(group);
+    };
+    const editor = weightedEdgeControls(shell, graph, () => {
+        step = undefined;
+        draw();
+    });
+    const source = labeledSelect("Início");
+    source.setOptions(graph.vertices);
+    const run = () => {
+        const steps = primSteps(graph, source.select.value);
+        runSteps(shell, steps.length, 1000, (i) => {
+            step = steps[i];
+            draw();
+            shell.say(`Passo ${i + 1} de ${steps.length}: ${steps[i].message}`, i === steps.length - 1 ? "success" : "info");
+        });
+    };
+    shell.onStop = () => {
+        step = undefined;
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        graph.edges = parseWeighted(initial).edges;
+        step = undefined;
+        draw();
+        shell.say(hint);
+    };
+    shell.controls.append(row(...editor.elements), row(source.wrap, actionButton("Executar Prim", run), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+function topoSteps(graph) {
+    const index = (v) => graph.vertices.indexOf(v);
+    const indegree = graph.vertices.map(() => 0);
+    for (const [, to] of graph.edges)
+        indegree[index(to)]++;
+    const queue = graph.vertices.filter((v) => indegree[index(v)] === 0);
+    const order = [];
+    const steps = [
+        {
+            indegree: [...indegree],
+            queue: [...queue],
+            order: [],
+            tone: "info",
+            message: queue.length > 0
+                ? `Graus de entrada calculados. Entram na fila os vértices sem dependências: ${queue.join(", ")}.`
+                : "Nenhum vértice tem grau de entrada 0: todos dependem de outro, então existe um ciclo.",
+        },
+    ];
+    while (queue.length > 0) {
+        const current = queue.shift();
+        order.push(current);
+        const targets = graph.edges.filter(([from]) => from === current).map(([, to]) => to).sort();
+        const freed = [];
+        for (const target of targets) {
+            indegree[index(target)]--;
+            if (indegree[index(target)] === 0) {
+                queue.push(target);
+                freed.push(target);
+            }
+        }
+        steps.push({
+            indegree: [...indegree],
+            queue: [...queue],
+            order: [...order],
+            current,
+            tone: "info",
+            message: `${current} sai da fila e vai para a ordem. ${targets.length > 0 ? `Diminui o grau de ${targets.join(", ")}` : "Não tem destinos"}${freed.length > 0 ? `; ${freed.join(", ")} chegou a 0 e entra na fila` : ""}.`,
+        });
+    }
+    const remaining = graph.vertices.filter((v) => !order.includes(v));
+    steps.push({
+        indegree: [...indegree],
+        queue: [],
+        order: [...order],
+        tone: remaining.length === 0 ? "success" : "error",
+        message: remaining.length === 0
+            ? `Ordem topológica: ${order.join(" → ")}.`
+            : `Ciclo detectado: ${remaining.join(", ")} nunca chegaram a grau 0, então não existe ordem topológica.`,
+    });
+    return steps;
+}
+function topologicalSortViz(initial) {
+    const hint = "Cada aresta A → B significa que A vem antes de B. Adicione arestas e crie um ciclo para ver o algoritmo falhar.";
+    const shell = createShell(hint);
+    const graph = parseGraph(initial);
+    let step;
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const indegree = graph.vertices.map(() => 0);
+        for (const [, to] of graph.edges)
+            indegree[graph.vertices.indexOf(to)]++;
+        drawGraph(shell.stage, graph, {
+            directed: true,
+            vertexState: (v) => {
+                if (!step)
+                    return "";
+                if (v === step.current)
+                    return "is-active";
+                if (step.queue.includes(v))
+                    return "is-queued";
+                return step.order.includes(v) ? "is-found" : "";
+            },
+            vertexNote: (v) => `entrada ${(step?.indegree ?? indegree)[graph.vertices.indexOf(v)]}`,
+        });
+        const queueGroup = captioned("fila (grau de entrada 0)");
+        drawCells(queueGroup, step?.queue ?? [], { compact: true, top: () => "" });
+        const orderGroup = captioned("ordem topológica");
+        drawCells(orderGroup, step?.order ?? [], { compact: true, top: () => "", state: () => "is-found" });
+        shell.stage.append(queueGroup, orderGroup);
+    };
+    const from = labeledSelect("De");
+    const to = labeledSelect("Para");
+    from.setOptions(graph.vertices);
+    to.setOptions(graph.vertices);
+    to.select.selectedIndex = Math.min(1, graph.vertices.length - 1);
+    const hasDirected = (a, b) => graph.edges.some(([x, y]) => x === a && y === b);
+    const addEdgeBetween = (a, b) => {
+        if (a === b)
+            return shell.say("Escolha dois vértices diferentes.", "error");
+        if (hasDirected(a, b))
+            return shell.say(`A aresta ${a} → ${b} já existe.`, "error");
+        graph.edges.push([a, b]);
+        step = undefined;
+        draw();
+        shell.say(`Aresta ${a} → ${b} adicionada: ${a} agora precisa vir antes de ${b}.`, "success");
+    };
+    const removeEdge = () => {
+        const a = from.select.value;
+        const b = to.select.value;
+        if (!hasDirected(a, b))
+            return shell.say(`Não existe a aresta ${a} → ${b}.`, "error");
+        graph.edges = graph.edges.filter(([x, y]) => !(x === a && y === b));
+        step = undefined;
+        draw();
+        shell.say(`Aresta ${a} → ${b} removida.`, "success");
+    };
+    const run = () => {
+        const steps = topoSteps(graph);
+        runSteps(shell, steps.length, 1000, (i) => {
+            step = steps[i];
+            draw();
+            shell.say(`Passo ${i + 1} de ${steps.length}: ${steps[i].message}`, steps[i].tone);
+        });
+    };
+    shell.onStop = () => {
+        step = undefined;
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        graph.edges = parseGraph(initial).edges;
+        step = undefined;
+        draw();
+        shell.say(hint);
+    };
+    const closeCycle = () => addEdgeBetween("E", "A");
+    shell.controls.append(row(from.wrap, to.wrap, actionButton("Adicionar aresta", () => addEdgeBetween(from.select.value, to.select.value)), actionButton("Remover aresta", removeEdge, "danger")), row(actionButton("Executar Kahn", run), actionButton("Criar ciclo (E → A)", closeCycle, "ghost"), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
+function bitmaskDpViz(initial) {
+    const MAX = 5;
+    const hint = "Cada máscara é um conjunto de tarefas já atribuídas. Edite os custos e preencha a tabela dp.";
+    const shell = createShell(hint);
+    const parse = () => initial.map((line) => line.trim().split(/\s+/).map(Number));
+    let cost = parse();
+    let view;
+    const matrixBox = el("div", "viz-costs");
+    const dpBox = el("div", "viz-group");
+    shell.stage.append(matrixBox, dpBox);
+    const bin = (mask, n) => mask.toString(2).padStart(n, "0");
+    const popcount = (x) => {
+        let total = 0;
+        for (; x > 0; x >>= 1)
+            total += x & 1;
+        return total;
+    };
+    const drawDp = () => {
+        dpBox.replaceChildren();
+        const n = cost.length;
+        dpBox.append(el("span", "viz-caption", "dp[máscara] = menor custo de atribuir os primeiros trabalhadores às tarefas ligadas (bit i = tarefa i)"));
+        const cells = Array.from({ length: 1 << n }, (_, mask) => (!view || mask > view.upTo ? "·" : formatDistance(view.dp[mask])));
+        drawCells(dpBox, cells, {
+            compact: true,
+            top: (mask) => bin(mask, n),
+            state: (mask) => {
+                if (!view)
+                    return "";
+                if (mask === view.upTo)
+                    return "is-active";
+                return view.from.includes(mask) ? "is-found" : "";
+            },
+        });
+    };
+    const drawMatrix = () => {
+        const n = cost.length;
+        matrixBox.replaceChildren();
+        matrixBox.style.gridTemplateColumns = `auto repeat(${n}, 56px)`;
+        matrixBox.append(el("span", "viz-matrix-corner"));
+        for (let c = 0; c < n; c++)
+            matrixBox.append(el("span", "viz-cell-top", `tarefa ${c}`));
+        for (let r = 0; r < n; r++) {
+            matrixBox.append(el("span", "viz-matrix-row-label", `trab. ${r}`));
+            for (let c = 0; c < n; c++) {
+                const input = el("input", "viz-cost-input");
+                input.type = "number";
+                input.min = "1";
+                input.max = "99";
+                input.value = String(cost[r][c]);
+                input.setAttribute("aria-label", `Custo do trabalhador ${r} na tarefa ${c}`);
+                input.addEventListener("input", () => {
+                    if (shell.busy) {
+                        input.value = String(cost[r][c]);
+                        return;
+                    }
+                    const value = readInteger(input);
+                    if (value === undefined || value < 1 || value > 99)
+                        return;
+                    cost[r][c] = value;
+                    view = undefined;
+                    drawDp();
+                });
+                matrixBox.append(input);
+            }
+        }
+    };
+    const grow = () => {
+        if (cost.length >= MAX)
+            return shell.say(`Limite de ${MAX} trabalhadores e tarefas nesta demonstração.`, "error");
+        cost.forEach((line) => line.push(5));
+        cost.push(new Array(cost.length + 1).fill(5));
+        view = undefined;
+        drawMatrix();
+        drawDp();
+        shell.say(`Agora são ${cost.length} trabalhadores e ${cost.length} tarefas: a tabela dp tem ${1 << cost.length} máscaras (2ⁿ).`, "success");
+    };
+    const shrink = () => {
+        if (cost.length <= 2)
+            return shell.say("Mantenha pelo menos 2 trabalhadores e 2 tarefas.", "error");
+        cost.pop();
+        cost.forEach((line) => line.pop());
+        view = undefined;
+        drawMatrix();
+        drawDp();
+        shell.say(`Agora são ${cost.length} trabalhadores e ${cost.length} tarefas: ${1 << cost.length} máscaras.`, "success");
+    };
+    const run = () => {
+        const n = cost.length;
+        const size = 1 << n;
+        const dp = new Array(size).fill(Infinity);
+        const choice = new Array(size).fill(-1);
+        dp[0] = 0;
+        const steps = [
+            { upTo: 0, from: [], dp: [...dp], message: `dp[${bin(0, n)}] = 0: nenhuma tarefa atribuída custa zero.` },
+        ];
+        for (let mask = 1; mask < size; mask++) {
+            const worker = popcount(mask) - 1;
+            const previous = [];
+            const options = [];
+            for (let task = 0; task < n; task++) {
+                if (!(mask & (1 << task)))
+                    continue;
+                const before = mask ^ (1 << task);
+                const candidate = dp[before] + cost[worker][task];
+                previous.push(before);
+                options.push(`dp[${bin(before, n)}] + c[${worker}][${task}] = ${candidate}`);
+                if (candidate < dp[mask]) {
+                    dp[mask] = candidate;
+                    choice[mask] = task;
+                }
+            }
+            steps.push({
+                upTo: mask,
+                from: previous,
+                dp: [...dp],
+                message: `dp[${bin(mask, n)}]: o trabalhador ${worker} recebe uma das tarefas da máscara. Mínimo de (${options.join("; ")}) = ${dp[mask]}.`,
+            });
+        }
+        runSteps(shell, steps.length, 550, (i) => {
+            view = steps[i];
+            drawDp();
+            shell.say(`Passo ${i + 1} de ${steps.length}: ${steps[i].message}`);
+        }, () => {
+            const assignment = [];
+            for (let mask = size - 1; mask > 0; mask ^= 1 << choice[mask])
+                assignment[popcount(mask) - 1] = choice[mask];
+            shell.say(`Custo mínimo = ${dp[size - 1]}: ${assignment.map((task, worker) => `trabalhador ${worker} → tarefa ${task}`).join(", ")}. Tempo O(2ⁿ · n).`, "success");
+        });
+    };
+    shell.onStop = () => {
+        view = undefined;
+        drawDp();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        cost = parse();
+        view = undefined;
+        drawMatrix();
+        drawDp();
+        shell.say(hint);
+    };
+    shell.controls.append(row(actionButton("+ Trabalhador e tarefa", grow), actionButton("− Trabalhador e tarefa", shrink, "danger"), actionButton("Preencher dp", run), actionButton("Reiniciar", reset, "ghost")));
+    drawMatrix();
+    drawDp();
+    return shell.root;
+}
+/* ------------------------------------------------------------------ */
+/* KMP                                                                 */
+/* ------------------------------------------------------------------ */
+function buildLps(pattern) {
+    const lps = new Array(pattern.length).fill(0);
+    let j = 0;
+    for (let i = 1; i < pattern.length; i++) {
+        while (j > 0 && pattern[i] !== pattern[j])
+            j = lps[j - 1];
+        if (pattern[i] === pattern[j])
+            j++;
+        lps[i] = j;
+    }
+    return lps;
+}
+function kmpSteps(text, pattern) {
+    const lps = buildLps(pattern);
+    const steps = [];
+    const matches = [];
+    let i = 0;
+    let j = 0;
+    while (i < text.length) {
+        if (text[i] === pattern[j]) {
+            steps.push({ i, j, mismatch: false, matches: [...matches], message: `texto[${i}] = "${text[i]}" é igual a padrão[${j}]: casou, avança nos dois.` });
+            i++;
+            j++;
+            if (j === pattern.length) {
+                matches.push(i - j);
+                steps.push({
+                    i,
+                    j,
+                    mismatch: false,
+                    matches: [...matches],
+                    message: `Padrão encontrado na posição ${i - j}! Em vez de recomeçar, j volta para lps[${j - 1}] = ${lps[j - 1]} e o texto não é relido.`,
+                });
+                j = lps[j - 1];
+            }
+        }
+        else if (j > 0) {
+            steps.push({
+                i,
+                j,
+                mismatch: true,
+                matches: [...matches],
+                message: `texto[${i}] = "${text[i]}" ≠ padrão[${j}] = "${pattern[j]}". O texto não volta: j passa de ${j} para lps[${j - 1}] = ${lps[j - 1]}.`,
+            });
+            j = lps[j - 1];
+        }
+        else {
+            steps.push({
+                i,
+                j,
+                mismatch: true,
+                matches: [...matches],
+                message: `texto[${i}] = "${text[i]}" ≠ padrão[0] = "${pattern[0]}". Nada casou ainda: avança no texto.`,
+            });
+            i++;
+        }
+    }
+    steps.push({
+        i,
+        j,
+        mismatch: false,
+        matches: [...matches],
+        message: matches.length > 0 ? `Fim: o padrão aparece nas posições ${matches.join(", ")}. O texto foi percorrido uma única vez: O(n + m).` : "Fim: o padrão não aparece no texto.",
+    });
+    return steps;
+}
+function kmpViz(initial) {
+    const hint = "A tabela lps diz quantos caracteres ainda valem depois de um erro, então o texto nunca é relido.";
+    const shell = createShell(hint);
+    const textField = labeledInput("Texto", { maxLength: 14, value: initial[0] ?? "", wide: true });
+    const patternField = labeledInput("Padrão", { maxLength: 6, value: initial[1] ?? "", wide: true });
+    let view;
+    const draw = () => {
+        shell.stage.replaceChildren();
+        const text = Array.from(textField.input.value);
+        const pattern = Array.from(patternField.input.value);
+        const matches = view?.matches ?? [];
+        const inMatch = (i) => matches.some((start) => i >= start && i < start + pattern.length);
+        const textGroup = captioned("texto");
+        drawCells(textGroup, text, {
+            compact: true,
+            nowrap: true,
+            state: (i) => {
+                if (view && i === view.i)
+                    return view.mismatch ? "is-conflict" : "is-active";
+                if (view && i >= view.i - view.j && i < view.i)
+                    return "is-found";
+                return inMatch(i) ? "is-found" : "";
+            },
+        });
+        const offset = view ? Math.max(view.i - view.j, 0) : 0;
+        const patternGroup = captioned("padrão (deslocado conforme o ponto de comparação)");
+        drawCells(patternGroup, [...Array(offset).fill(""), ...pattern], {
+            compact: true,
+            nowrap: true,
+            top: (col) => (col < offset ? "" : String(col - offset)),
+            state: (col) => {
+                if (col < offset)
+                    return "is-blank";
+                const p = col - offset;
+                if (!view)
+                    return "";
+                if (p < view.j)
+                    return "is-found";
+                if (p === view.j)
+                    return view.mismatch ? "is-conflict" : "is-active";
+                return "";
+            },
+        });
+        const lpsGroup = captioned("tabela lps (maior prefixo que também é sufixo)");
+        drawCells(lpsGroup, buildLps(pattern.join("")).map(String), { compact: true, nowrap: true, top: (i) => pattern[i] });
+        shell.stage.append(textGroup, patternGroup, lpsGroup);
+    };
+    const onEdit = () => {
+        view = undefined;
+        draw();
+        shell.say(hint);
+    };
+    textField.input.addEventListener("input", onEdit);
+    patternField.input.addEventListener("input", onEdit);
+    const run = () => {
+        const text = textField.input.value;
+        const pattern = patternField.input.value;
+        if (!text || !pattern)
+            return shell.say("Preencha o texto e o padrão.", "error");
+        if (pattern.length > text.length)
+            return shell.say("O padrão é maior que o texto.", "error");
+        const steps = kmpSteps(text, pattern);
+        runSteps(shell, steps.length, 650, (index) => {
+            view = steps[index];
+            draw();
+            shell.say(`Passo ${index + 1} de ${steps.length}: ${steps[index].message}`, index === steps.length - 1 ? "success" : "info");
+        });
+    };
+    shell.onStop = () => {
+        view = undefined;
+        draw();
+        shell.say("Execução interrompida.");
+    };
+    const reset = () => {
+        textField.input.value = initial[0] ?? "";
+        patternField.input.value = initial[1] ?? "";
+        onEdit();
+    };
+    onEnter(textField.input, run);
+    onEnter(patternField.input, run);
+    shell.controls.append(row(textField.wrap, patternField.wrap), row(actionButton("Buscar com KMP", run), actionButton("Reiniciar", reset, "ghost")));
+    draw();
+    return shell.root;
+}
 /* ------------------------------------------------------------------ */
 /* Ponto de entrada                                                    */
 /* ------------------------------------------------------------------ */
@@ -5129,6 +8174,16 @@ function createVisualization(kind, items) {
         case "backtracking": return backtrackingViz(items);
         case "sliding-window": return slidingWindowViz(items);
         case "dynamic-programming": return dynamicProgrammingViz(items);
+        case "dsu": return dsuViz(items);
+        case "segment-tree": return segmentTreeViz(items);
+        case "fenwick": return fenwickViz(items);
+        case "sparse-table": return sparseTableViz(items);
+        case "dijkstra": return dijkstraViz(items);
+        case "kruskal": return kruskalViz(items);
+        case "prim": return primViz(items);
+        case "topological-sort": return topologicalSortViz(items);
+        case "bitmask-dp": return bitmaskDpViz(items);
+        case "kmp": return kmpViz(items);
     }
 }
 const learningCategories = {
@@ -5137,6 +8192,7 @@ const learningCategories = {
         "hash-tables": "Tabelas de dispersão",
         heaps: "Heaps e filas de prioridade",
         graphs: "Grafos",
+        advanced: "Estruturas avançadas",
     },
     algoritimos: {
         sorting: "Ordenação",
@@ -5144,6 +8200,7 @@ const learningCategories = {
         techniques: "Técnicas",
         "graph-algorithms": "Algoritmos em grafos",
         paradigms: "Paradigmas de projeto",
+        "string-algorithms": "Algoritmos em strings",
     },
 };
 const learningContents = {
@@ -5572,6 +8629,188 @@ const learningContents = {
                 { operation: "Garante o ótimo?", value: "Sim" },
             ],
             code: codeExamples["dynamic-programming"],
+        },
+    },
+    "dsu": {
+        name: "DSU",
+        section: "estruturas",
+        category: "advanced",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-6 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM11 8.5 7 14.5l1.2.8 4-6L11 8.5Zm2 0 4 6-1.2.8-4-6L13 8.5Z"/></svg>`,
+        description: "Union-Find: junta conjuntos e diz se dois elementos estão no mesmo grupo quase em O(1).",
+        details: {
+            description: "A DSU (Disjoint Set Union, ou Union-Find) mantém uma partição de elementos em conjuntos disjuntos. Cada conjunto é uma árvore em que todo elemento aponta para um pai e a raiz representa o conjunto. find(x) sobe até a raiz; union(a, b) liga as raízes de dois conjuntos. Com união por tamanho e compressão de caminho, cada operação custa O(α(n)), na prática constante. Troque o modo na demonstração para ver a diferença sem otimizações.",
+            visualization: { kind: "dsu", items: ["8"] },
+            complexity: [
+                { operation: "find (com otimizações)", value: "O(α(n)) amortizado" },
+                { operation: "union (com otimizações)", value: "O(α(n)) amortizado" },
+                { operation: "find / union (sem otimizações)", value: "O(n) no pior caso" },
+                { operation: "Espaço", value: "O(n)" },
+            ],
+            code: codeExamples["dsu"],
+        },
+    },
+    "segment-tree": {
+        name: "Segment Tree",
+        section: "estruturas",
+        category: "advanced",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3H4V4Zm0 6h7v3H4v-3Zm9 0h7v3h-7v-3ZM4 16h3v3H4v-3Zm4.5 0h3v3h-3v-3Zm4.5 0h3v3h-3v-3Zm4.5 0H20v3h-2.5v-3Z"/></svg>`,
+        description: "Árvore que guarda resultados de intervalos: consulta e atualização em O(log n).",
+        details: {
+            description: "Uma árvore de segmentos guarda em cada nó o resultado (aqui, a soma) de um intervalo do array: a raiz cobre tudo e cada filho cobre uma metade. Uma consulta de intervalo combina no máximo O(log n) nós, e atualizar uma posição só recalcula os nós do caminho da folha até a raiz. Serve para soma, mínimo, máximo, mdc e outras operações associativas.",
+            visualization: { kind: "segment-tree", items: ["2", "1", "5", "3", "4", "2"] },
+            complexity: [
+                { operation: "Construção", value: "O(n)" },
+                { operation: "Consulta de intervalo", value: "O(log n)" },
+                { operation: "Atualização pontual", value: "O(log n)" },
+                { operation: "Espaço", value: "O(n) (até 4n posições)" },
+            ],
+            code: codeExamples["segment-tree"],
+        },
+    },
+    "fenwick-tree": {
+        name: "Fenwick Tree",
+        section: "estruturas",
+        category: "advanced",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h3v3H3v-3Zm5-5h3v8H8v-8Zm5 2h3v6h-3v-6Zm5-8h3v14h-3V7Z"/></svg>`,
+        description: "Árvore indexada binária: somas de prefixo e atualizações em O(log n) com pouco código.",
+        details: {
+            description: "A Fenwick Tree (Binary Indexed Tree) guarda em tree[i] a soma de um bloco que termina em i e tem tamanho igual ao bit menos significativo de i (i & −i). Para somar um prefixo, vai-se subtraindo esse bit (i −= i & −i); para atualizar, vai-se somando (i += i & −i). É mais curta e rápida que a árvore de segmentos, mas serve só para operações invertíveis, como a soma.",
+            visualization: { kind: "fenwick", items: ["3", "2", "5", "1", "4", "6", "2", "7"] },
+            complexity: [
+                { operation: "Construção", value: "O(n log n)" },
+                { operation: "Soma de prefixo", value: "O(log n)" },
+                { operation: "Soma de intervalo", value: "O(log n)" },
+                { operation: "Atualização pontual", value: "O(log n)" },
+                { operation: "Espaço", value: "O(n)" },
+            ],
+            code: codeExamples["fenwick-tree"],
+        },
+    },
+    "sparse-table": {
+        name: "Sparse Table",
+        section: "estruturas",
+        category: "advanced",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h18v3H3V4Zm0 5h14v3H3V9Zm0 5h10v3H3v-3Zm0 5h6v2H3v-2Z"/></svg>`,
+        description: "Pré-calcula mínimos de blocos de tamanho 2ᵏ para responder consultas de mínimo em O(1).",
+        details: {
+            description: "A Sparse Table guarda, para cada posição i e cada k, o mínimo do bloco de tamanho 2ᵏ que começa em i. Como o mínimo é idempotente (considerar um elemento duas vezes não muda o resultado), uma consulta [l, r] usa dois blocos de tamanho 2ᵏ, com k = ⌊log₂(tamanho)⌋, que podem se sobrepor, e responde em O(1). O preço é a pré-computação O(n log n) e o fato de a tabela ser estática: mudar um valor exige reconstruí-la.",
+            visualization: { kind: "sparse-table", items: ["5", "2", "4", "7", "1", "3", "6", "2"] },
+            complexity: [
+                { operation: "Construção", value: "O(n log n)" },
+                { operation: "Consulta de mínimo", value: "O(1)" },
+                { operation: "Atualização", value: "O(n log n) (reconstruir)" },
+                { operation: "Espaço", value: "O(n log n)" },
+            ],
+            code: codeExamples["sparse-table"],
+        },
+    },
+    "dijkstra": {
+        name: "Dijkstra",
+        section: "algoritimos",
+        category: "graph-algorithms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm14 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM8 5h6a4 4 0 0 1 4 4v3h-2V9a2 2 0 0 0-2-2H8V5Zm8 7h4l-2 3-2-3Z"/></svg>`,
+        description: "Menor caminho a partir de uma origem em grafos com pesos não negativos.",
+        details: {
+            description: "O algoritmo de Dijkstra encontra a menor distância da origem até todos os vértices de um grafo com pesos não negativos. A cada passo ele extrai o vértice pendente de menor distância (com uma fila de prioridade) e relaxa suas arestas: se passar por ele encurta o caminho até um vizinho, a distância é atualizada. Com pesos negativos ele pode errar (use Bellman-Ford).",
+            visualization: { kind: "dijkstra", items: ["A", "B", "C", "D", "E", "F", "A-B:7", "A-C:9", "A-F:14", "B-C:10", "B-D:15", "C-D:11", "C-F:2", "D-E:6", "E-F:9"] },
+            complexity: [
+                { operation: "Com heap (fila de prioridade)", value: "O((V + E) log V)" },
+                { operation: "Com array simples", value: "O(V²)" },
+                { operation: "Espaço", value: "O(V)" },
+                { operation: "Pesos negativos", value: "Não suporta" },
+            ],
+            code: codeExamples["dijkstra"],
+        },
+    },
+    "kruskal": {
+        name: "Kruskal",
+        section: "algoritimos",
+        category: "graph-algorithms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20 10 4h2l6 16h-2.2L11 7.6 6.2 20H4Zm13-9h4v2h-4v-2Z"/></svg>`,
+        description: "Árvore geradora mínima: pega as arestas mais leves que não formam ciclo.",
+        details: {
+            description: "O algoritmo de Kruskal constrói a árvore geradora mínima (MST) ordenando as arestas por peso e adicionando cada uma, da menor para a maior, desde que ela não feche um ciclo. A verificação de ciclo é feita com uma DSU: se os dois extremos já estão no mesmo conjunto, a aresta é descartada. Em um grafo desconexo ele devolve uma floresta geradora mínima.",
+            visualization: { kind: "kruskal", items: ["A", "B", "C", "D", "E", "F", "A-B:7", "A-C:9", "A-F:14", "B-C:10", "B-D:15", "C-D:11", "C-F:2", "D-E:6", "E-F:9"] },
+            complexity: [
+                { operation: "Ordenar as arestas", value: "O(E log E)" },
+                { operation: "Verificações com DSU", value: "O(E α(V))" },
+                { operation: "Total", value: "O(E log E)" },
+                { operation: "Espaço", value: "O(V + E)" },
+            ],
+            code: codeExamples["kruskal"],
+        },
+    },
+    "prim": {
+        name: "Prim",
+        section: "algoritimos",
+        category: "graph-algorithms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3h2v5h-2V3Zm1 5-5.5 5.5 1.4 1.4L12 10.8l4.1 4.1 1.4-1.4L12 8Zm-6 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>`,
+        description: "Árvore geradora mínima: cresce a partir de um vértice, sempre pela aresta mais leve que sai da árvore.",
+        details: {
+            description: "O algoritmo de Prim também constrói a árvore geradora mínima, mas cresce a partir de um vértice inicial: a cada passo adiciona a aresta de menor peso que liga a árvore atual a um vértice de fora. Com uma fila de prioridade guardando as arestas candidatas, ele costuma ser mais eficiente que Kruskal em grafos densos. Só alcança os vértices conectados ao inicial.",
+            visualization: { kind: "prim", items: ["A", "B", "C", "D", "E", "F", "A-B:7", "A-C:9", "A-F:14", "B-C:10", "B-D:15", "C-D:11", "C-F:2", "D-E:6", "E-F:9"] },
+            complexity: [
+                { operation: "Com heap (fila de prioridade)", value: "O(E log V)" },
+                { operation: "Com array simples", value: "O(V²)" },
+                { operation: "Espaço", value: "O(V + E)" },
+                { operation: "Grafo desconexo", value: "Só a componente do início" },
+            ],
+            code: codeExamples["prim"],
+        },
+    },
+    "topological-sort": {
+        name: "Topological Sort",
+        section: "algoritimos",
+        category: "graph-algorithms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h9v3H4V4Zm0 6h9v3H4v-3Zm0 6h9v3H4v-3Zm13-12h3v11h2.5L18.5 21 14.5 15H17V4Z"/></svg>`,
+        description: "Ordena os vértices de um grafo dirigido sem ciclos respeitando as dependências.",
+        details: {
+            description: "A ordenação topológica coloca os vértices de um DAG (grafo dirigido acíclico) em uma ordem em que toda aresta u → v tem u antes de v. No algoritmo de Kahn, repete-se: tira da fila um vértice sem dependências pendentes (grau de entrada 0), coloca-o na ordem e diminui o grau de entrada dos seus destinos. Se sobrarem vértices, há um ciclo e não existe ordem válida.",
+            visualization: { kind: "topological-sort", items: ["A", "B", "C", "D", "E", "F", "A-B", "A-C", "B-D", "C-D", "D-E", "F-C"] },
+            complexity: [
+                { operation: "Tempo", value: "O(V + E)" },
+                { operation: "Espaço", value: "O(V)" },
+                { operation: "Detecta ciclo", value: "Sim (ordem incompleta)" },
+                { operation: "A ordem é única?", value: "Nem sempre" },
+            ],
+            code: codeExamples["topological-sort"],
+        },
+    },
+    "bitmask-dp": {
+        name: "Bitmask DP",
+        section: "algoritimos",
+        category: "paradigms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4 4h6v10H4V4Zm2 2v6h2V6H6Zm8-2h2v10h-2V4Zm-10 13h16v2H4v-2Z"/></svg>`,
+        description: "Usa os bits de um inteiro para representar subconjuntos e fazer programação dinâmica sobre eles.",
+        details: {
+            description: "Na DP com bitmask, um inteiro representa um subconjunto: o bit i ligado significa que o elemento i está no conjunto. Isso permite indexar uma tabela dp[mascara] com os 2ⁿ subconjuntos e testar, ligar ou desligar elementos com operações de bits: mascara & (1 << i), mascara | (1 << i), mascara ^ (1 << i). No problema da atribuição, dp[mascara] é o menor custo de atribuir os primeiros k trabalhadores às tarefas da máscara (k = quantidade de bits ligados).",
+            visualization: { kind: "bitmask-dp", items: ["9 2 7", "6 4 3", "5 8 1"] },
+            complexity: [
+                { operation: "Tempo", value: "O(2ⁿ · n)" },
+                { operation: "Espaço", value: "O(2ⁿ)" },
+                { operation: "Limite prático", value: "n ≲ 20" },
+                { operation: "Testar ou alterar um bit", value: "O(1)" },
+            ],
+            code: codeExamples["bitmask-dp"],
+        },
+    },
+    "kmp": {
+        name: "KMP",
+        section: "algoritimos",
+        category: "string-algorithms",
+        icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>`,
+        description: "Busca de padrão em texto sem reler o texto, usando a tabela de prefixos (lps).",
+        details: {
+            description: "O KMP (Knuth-Morris-Pratt) procura um padrão em um texto em O(n + m) sem nunca recuar no texto. Para isso pré-calcula a tabela lps: lps[i] é o tamanho da maior borda de padrão[0..i], isto é, o maior prefixo que também é sufixo. Quando há um erro depois de j caracteres casados, em vez de recomeçar o padrão do zero ele continua de j = lps[j − 1], reaproveitando o que já casou.",
+            visualization: { kind: "kmp", items: ["aabaabaaa", "aabaa"] },
+            complexity: [
+                { operation: "Construir a tabela lps", value: "O(m)" },
+                { operation: "Busca no texto", value: "O(n)" },
+                { operation: "Total", value: "O(n + m)" },
+                { operation: "Espaço extra", value: "O(m)" },
+                { operation: "Força bruta equivalente", value: "O(n · m)" },
+            ],
+            code: codeExamples["kmp"],
         },
     },
 };
