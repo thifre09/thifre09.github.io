@@ -112,6 +112,11 @@ div#central {
     --bg-animation-name: mudarThifreBD;
 }
 
+#thifreRPG {
+    background: no-repeat center;
+    --bg-animation-name: mudarThifreRPG;
+}
+
 
 @keyframes texto {
     0% {

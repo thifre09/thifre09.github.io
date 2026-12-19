@@ -65,6 +65,10 @@ const imageSequences: ImageSequences = {
     thifreBD: {
         path: 'thifreBD/tbd',
         extensions: ['png', 'jpg', 'jpg', 'png', 'jpg', 'png', 'png', 'jpg']
+    },
+    thifreRPG: {
+        path: 'thifreRPG/rpg',
+        extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
     }
 };
 
