@@ -170,7 +170,7 @@ let reviews: Review[] = [
     new Review("Animal Well", "animal well.jpg", new Notas(9, "Não sei", 8.5, 8, "12h", 4, 9.5, 9), "Eu não entendi nada da história, mas o jogo é muito divertido"),
     new Review("Astro Bot", "astro bot.jpg", new Notas(8.5, 2, 9.5, 9, "Não sei", 3, 8, 8.5), "Eu esperava bem mais... Eu gostei tanto do primeiro, além disso, esse jogo ganhou o Jogo do Ano, mas eu não me diverti tanto quando no primeiro, uma pena..."),
     new Review("Astro's Playroom", "astro playroom.jpeg", new Notas(10, "N/A", 10, 9, "4", 2, 10, 10), "É um jogo que parece simples, mas é extremamente divertido"),
-    new Review("Baldur's Gate 3", "baldurs gate 3.jpg", new Notas(9.5, 8, 9.5, 9.5, "80h+", 5, 9.5, 9.5), "Literalmente D&D, o jogo. Eu posso fazer praticamente o que eu quiser nesse jogo, e isso é simplesmente incrível."),
+    new Review("Baldur's Gate 3", "baldur's gate 3.jpg", new Notas(9.5, 8, 9.5, 9.5, "80h+", 5, 9.5, 9.5), "Literalmente D&D, o jogo. Eu posso fazer praticamente o que eu quiser nesse jogo, e isso é simplesmente incrível."),
     new Review("Beat Saber", "beat saber.jpg", new Notas(10, "N/A", "N/A", 10, "Não sei", "1-10", 10, 10), "O melhor jogo de realidade virtual que existe"),
     new Review("Bloodborne", "bloodborne.jpg", new Notas(8, 4, 6, 8, "40h", 7, 8, 9), "Foi meu primeiro soulslike, e as primeiras 10 horas foram ridiculamente difíceis, mas depois que você aprende os padrões dos inimigos, o jogo se torna muito divertido"),
     new Review("Brawl stars", "brawl stars.jpg", new Notas(9.5, "Não sei", 10, 9.5, "+500h", "4-10", 9, 9), "É possivelmente o melhor jogo mobile"),

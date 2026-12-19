@@ -87,6 +87,7 @@ enum relacionado {
     PAGINA_INICIAL = "Página inicial",
     GERAL = "Geral",
     // Paginas
+    ALGORITMOS_E_ESTRUTURAS_DE_DADOS = "Algoritmos e Estruturas de dados",
     BATATAS = "Batatas",
     CODIFICADOR = "Codificador",
     CORES = "Cores",
@@ -100,7 +101,8 @@ enum relacionado {
     PYTHON = "Python",
     QUADRADO_CLICKER = "Quadrado Clicker",
     REVIEW_DE_JOGOS = "Review de jogos",
-    THIFREBD = "ThifreBD"
+    THIFREBD = "ThifreBD",
+    THIFRERPG = "ThifreRPG"
 };
 
 class NotaAtualizacao {
@@ -128,9 +130,17 @@ class Atualizacao {
 }
 
 const atualizacoes = [
+    new Atualizacao("Beta 5.0", "19/12/2026", [
+        new NotaAtualizacao("Criação da página ThifreRPG", "Foi criada a página ThifreRPG, que é um RPG de mesa baseado em turnos, com sistema de combate, criação de personagens e ataques.", tipoNota.NOVO_RECURSO, relacionado.THIFRERPG),
+        new NotaAtualizacao("Criação da página Algoritmos e Estruturas de dados", "Foi criada a página Algoritmos e Estruturas de dados, que contém uma coleção de algoritmos e estruturas de dados. É possível interagir com eles e ver como cada uma funciona.", tipoNota.NOVO_RECURSO, relacionado.ALGORITMOS_E_ESTRUTURAS_DE_DADOS),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+
+    ]),
     new Atualizacao("Beta 4.1", "01/12/2026", [
-        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
+        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP. Agora é possível salvar com SQL", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
         new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionadas 4 novas reviews de jogos.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
+        new NotaAtualizacao("Substituição do nome do site por um ícone", "O nome do site que aparecia em cima do banner principal foi substituído por um ícone de casa ao lado do botão de olhar sua conta", tipoNota.ATUALIZACAO, relacionado.GERAL),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
     ]),
     new Atualizacao("Beta 4.0", "25/10/2026", [
         new NotaAtualizacao("Criação da página Editor HTML", "Foi criada a página Editor HTML, que permite criar páginas HTML simples e ver o resultado em tempo real.", tipoNota.NOVO_RECURSO, relacionado.EDITOR_HTML),

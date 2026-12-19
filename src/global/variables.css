@@ -37,6 +37,17 @@
     --orange8: #ffd6a7;
     --orange9: #ffedd4;
 
+    /* Amber */
+    --amber1: #78350f;
+    --amber2: #92400e;
+    --amber3: #b45309;
+    --amber4: #d97706;
+    --amber5: #f59e0b;
+    --amber6: #fbbf24;
+    --amber7: #fcd34d;
+    --amber8: #fde68a;
+    --amber9: #fef3c7;
+
     /* Yellow */
     --yellow1: #733e0a;
     --yellow2: #894b00;
@@ -103,6 +114,17 @@
     --pink8: #f6cfff;
     --pink9: #fae8ff;
 
+    /* Slate */
+    --slate1: #0f172a;
+    --slate2: #1e293b;
+    --slate3: #334155;
+    --slate4: #475569;
+    --slate5: #64748b;
+    --slate6: #94a3b8;
+    --slate7: #cbd5e1;
+    --slate8: #e2e8f0;
+    --slate9: #f1f5f9;
+
     /* Base */
     --black: #000000;
     --white: #ffffff;
@@ -123,14 +145,14 @@
 
     /* Font (maior->menor) */
 
-    --fs1: clamp(1.46rem,  1.97vi + 0.97rem, 2.75rem);
-    --fs2: clamp(1.33rem,  1.33vi + 1rem,    2.2rem );
-    --fs3: clamp(1.21rem,  0.84vi + 1rem,    1.76rem);
-    --fs4: clamp(1.1rem,   0.47vi + 0.98rem, 1.41rem);
-    --fs5: clamp(1rem,     0.19vi + 0.95rem, 1.13rem);
-    --fs6: clamp(0.91rem, -0.01vi + 0.91rem, 0.9rem );
+    --fs1: clamp(1.46rem, 1.97vi + 0.97rem, 2.75rem);
+    --fs2: clamp(1.33rem, 1.33vi + 1rem, 2.2rem);
+    --fs3: clamp(1.21rem, 0.84vi + 1rem, 1.76rem);
+    --fs4: clamp(1.1rem, 0.47vi + 0.98rem, 1.41rem);
+    --fs5: clamp(1rem, 0.19vi + 0.95rem, 1.13rem);
+    --fs6: clamp(0.91rem, -0.01vi + 0.91rem, 0.9rem);
     --fs7: clamp(0.83rem, -0.16vi + 0.87rem, 0.72rem);
     --fs8: clamp(0.75rem, -0.27vi + 0.82rem, 0.58rem);
-    
+
     --z-max: calc(10e100000);
 }

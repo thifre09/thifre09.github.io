@@ -10,6 +10,10 @@ interface ImageSequences {
 const pathPrefix = 'src/images/links/';
 
 const imageSequences: ImageSequences = {
+    "algoritmos-e-estruturas-de-dados": {
+        path: 'algoritmos-e-estruturas-de-dados/aed',
+        extensions: ['png', 'png', 'jpg', 'jpg', 'png', 'jpg', 'jpg', 'jpg']
+    },
     batatas: {
         path: 'batatas/batata',
         extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
@@ -61,6 +65,10 @@ const imageSequences: ImageSequences = {
     thifreBD: {
         path: 'thifreBD/tbd',
         extensions: ['png', 'jpg', 'jpg', 'png', 'jpg', 'png', 'png', 'jpg']
+    },
+    thifreRPG: {
+        path: 'thifreRPG/rpg',
+        extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
     }
 };
 
