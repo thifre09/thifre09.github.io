@@ -1,6 +1,10 @@
 "use strict";
 const pathPrefix = 'src/images/links/';
 const imageSequences = {
+    "algoritmos-e-estruturas-de-dados": {
+        path: 'algoritmos-e-estruturas-de-dados/aed',
+        extensions: ['png', 'png', 'jpg', 'jpg', 'png', 'jpg', 'jpg', 'jpg']
+    },
     batatas: {
         path: 'batatas/batata',
         extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']

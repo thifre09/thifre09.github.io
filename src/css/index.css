@@ -42,6 +42,11 @@ div#central {
     }
 }
 
+#algoritmos-e-estruturas-de-dados {
+    background: no-repeat center;
+    --bg-animation-name: mudarAlgoritmosEEstruturasDeDados;
+}
+
 #batatas {
     background: no-repeat center;
     --bg-animation-name: mudarBatatas;
