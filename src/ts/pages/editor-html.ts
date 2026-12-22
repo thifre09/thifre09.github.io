@@ -1,9 +1,9 @@
-import { setupTabNavigation, setupSaveLoadUI } from "../others/global.js";
+import * as G from "../others/global.js";
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
 import * as monaco from "monaco-editor";
 
-setupTabNavigation({
+G.setupTabNavigation({
     menus: ["dashboard", "codigo", "save"],
     initial: "dashboard",
 });
@@ -1369,14 +1369,23 @@ closeCreateTagButton.addEventListener("click", () => {
 // #region Save
 
 const { isAutoSaveEnabled, showNotification } =
-    setupSaveLoadUI({
+    G.setupSaveLoadUI({
         defaultOption: "salvar-local",
         isUserLoggedIn: () => Auth.isUserLoggedIn(),
         options: {
-            "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
-            "salvar-json": { save: saveToJson, load: loadFromJson },
-            // "salvar-sql":    { save: saveToSql,          load: loadFromSql },
-            "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
+            "salvar-local": { 
+                save: () => G.saveToLocalStorage("editor-html", transformToJson), 
+                load: () => G.loadFromLocalStorage("editor-html", transformFromJson) 
+            },
+            "salvar-json": { 
+                save: () => G.saveToJson("editor-html.json", "application/json", transformToJson),
+                load: () => G.loadFromJson("editor-html.json", transformFromJson)
+            },
+            "salvar-online": { 
+                save: () => G.saveToSupabase("editor_html_save", transformToJson), 
+                load: () => G.loadFromSupabase("editor_html_save", transformFromJson), 
+                requiresLogin: true 
+            },
         },
     });
 
@@ -1432,78 +1441,12 @@ function transformFromJson(value: string | null): void {
     }
 }
 
-function saveToLocalStorage() {
-    localStorage.setItem("editor-html", transformToJson());
-}
-
-function loadFromLocalStorage() {
-    const json = localStorage.getItem("editor-html");
-    if (json) {
-        transformFromJson(json);
-    }
-}
-
-function saveToJson() {
-    const json = transformToJson();
-    const blob = new Blob([json], { type: "application/json" });
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "database.json";
-    a.click();
-
-    URL.revokeObjectURL(url);
-}
-
-function loadFromJson() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.onchange = (e) => {
-        const file = (e.target as HTMLInputElement).files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const json = (e.target as FileReader).result as string;
-            transformFromJson(json);
-        };
-        reader.readAsText(file);
-    };
-    input.click();
-}
-
-async function saveToSupabase() {
-    const user = await Auth.getUser();
-    const { error } = await supabase.from("profiles")
-        .update({
-            editor_html_save: JSON.parse(transformToJson())
-        }).eq("id", user.id)
-    console.log(error);
-}
-
-async function loadFromSupabase() {
-    const user = await Auth.getUser();
-    const { data, error } = await supabase.from("profiles")
-        .select("editor_html_save").eq("id", user.id)
-    if (error) return;
-    const json = JSON.stringify(data[0]["editor_html_save"]);
-
-    if (json === "null") {
-        showNotification("Nenhum HTML salvo online");
-        return;
-    }
-
-    transformFromJson(json);
-}
-
 setInterval(async () => {
     if (isAutoSaveEnabled()) {
-        saveToLocalStorage();
+        G.saveToLocalStorage("editor-html", transformToJson);
 
         if (await Auth.isUserLoggedIn()) {
-            saveToSupabase();
+            G.saveToSupabase("editor_html_save", transformToJson);
         }
     }
 }, 60000) // 1 minuto
@@ -1563,11 +1506,7 @@ document.addEventListener("pointermove", (e) => {
 });
 
 async function loadSavedProject() {
-    if (await Auth.isUserLoggedIn()) {
-        loadFromSupabase();
-    } else {
-        loadFromLocalStorage();
-    }
+    G.setupLoadUser("editor_html_save", "editor-html", transformFromJson);
 }
 
 if (document.readyState === "loading") {

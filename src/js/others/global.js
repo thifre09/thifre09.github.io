@@ -1,3 +1,5 @@
+import * as Auth from "../supabase/auth.js";
+import { supabase } from "../supabase/client.js";
 function getElement(id) {
     const el = document.getElementById(id);
     if (!el)
@@ -181,4 +183,98 @@ export function setupSaveLoadUI({ options, defaultAction = "save", defaultOption
     if (defaultOption)
         selectOption(defaultOption);
     return { isAutoSaveEnabled, selectAction, selectOption, confirm, showNotification };
+}
+export function downloadFile(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+/** Salva o estado atual no armazenamento local do navegador. */
+export function saveToLocalStorage(id, jsonFunction) {
+    localStorage.setItem(id, jsonFunction());
+}
+/** Carrega o estado salvo no armazenamento local do navegador. */
+export function loadFromLocalStorage(id, loadCallback) {
+    const json = localStorage.getItem(id);
+    if (json) {
+        loadCallback(json);
+    }
+}
+/** Exporta o banco atual como arquivo JSON. */
+export function saveToJson(downloadName, type, jsonFunction) {
+    const json = jsonFunction();
+    const blob = new Blob([json], { type: type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadName;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+/** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
+export function loadFromJson(inputAccept, loadCallback) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = inputAccept;
+    input.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file)
+            return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const json = e.target.result;
+            loadCallback(json);
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+/** Salva o estado atual no Supabase quando o usuário está autenticado. */
+export async function saveToSupabase(columnName, jsonFunction) {
+    if (!(await Auth.isUserLoggedIn()))
+        return;
+    const user = await Auth.getSelectedUser();
+    if (!user)
+        return;
+    const { error } = await supabase.from("profiles")
+        .update({
+        [columnName]: JSON.parse(jsonFunction())
+    }).eq("id", user.id);
+    console.log(error);
+}
+/** Carrega do Supabase o banco salvo pelo usuário autenticado. */
+export async function loadFromSupabase(columnName, loadCallback) {
+    if (!(await Auth.isUserLoggedIn()))
+        return;
+    const user = await Auth.getSelectedUser();
+    if (!user)
+        return;
+    const { data, error } = await supabase.from("profiles")
+        .select(columnName).eq("id", user.id);
+    if (error)
+        return;
+    const json = JSON.stringify(data[0][columnName]);
+    loadCallback(json);
+}
+export async function setupLoadUser(supabaseColumnName, localStorageKey, transformFromJson) {
+    window.addEventListener("selectedUserChanged", async () => {
+        if (await Auth.isUserLoggedIn()) {
+            await loadFromSupabase(supabaseColumnName, transformFromJson);
+        }
+        else {
+            loadFromLocalStorage(localStorageKey, transformFromJson);
+        }
+    });
+    window.addEventListener("DOMContentLoaded", async () => {
+        if (await Auth.isUserLoggedIn()) {
+            await loadFromSupabase(supabaseColumnName, transformFromJson);
+        }
+        else {
+            loadFromLocalStorage(localStorageKey, transformFromJson);
+        }
+    });
 }
