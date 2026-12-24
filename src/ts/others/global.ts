@@ -1,3 +1,6 @@
+import * as Auth from "../supabase/auth.js";
+import { supabase } from "../supabase/client.js";
+
 export interface TabNavigationOptions<T extends string> {
     /** Nomes dos menus. Cada um precisa de um painel com id igual ao nome. */
     menus: readonly T[];
@@ -170,7 +173,6 @@ export function mover(objeto: HTMLElement) {
     });
 }
 
-
 export interface SaveOption {
     /** Executada ao confirmar com a ação "salvar". */
     save: () => void | Promise<void>;
@@ -295,4 +297,106 @@ export function setupSaveLoadUI<T extends string>({
     if (defaultOption) selectOption(defaultOption);
 
     return { isAutoSaveEnabled, selectAction, selectOption, confirm, showNotification };
+}
+
+export function downloadFile(filename: string, content: string, type: string) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+/** Salva o estado atual no armazenamento local do navegador. */
+export function saveToLocalStorage(id: string, jsonFunction: () => string) {
+    localStorage.setItem(id, jsonFunction());
+}
+
+/** Carrega o estado salvo no armazenamento local do navegador. */
+export function loadFromLocalStorage(id: string, loadCallback: (json: string | null) => void) {
+    const json = localStorage.getItem(id);
+
+    if (json) {
+        loadCallback(json);
+    }
+}
+
+/** Exporta o banco atual como arquivo JSON. */
+export function saveToJson(downloadName: string, type: string, jsonFunction: () => string) {
+    const json = jsonFunction();
+    const blob = new Blob([json], { type: type });
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadName;
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+
+/** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
+export function loadFromJson(inputAccept: string, loadCallback: (json: string) => void) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = inputAccept;
+    input.onchange = (e) => {
+        const file = (e.target as HTMLInputElement).files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const json = (e.target as FileReader).result as string;
+            loadCallback(json);
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+
+/** Salva o estado atual no Supabase quando o usuário está autenticado. */
+export async function saveToSupabase(columnName: string, jsonFunction: () => string) {
+    if (!(await Auth.isUserLoggedIn())) return;
+    const user = await Auth.getSelectedUser();
+    if (!user) return;
+
+    const { error } = await supabase.from("profiles")
+        .update({
+            [columnName]: JSON.parse(jsonFunction())
+        }).eq("id", user.id)
+    console.log(error);
+}
+
+/** Carrega do Supabase o banco salvo pelo usuário autenticado. */
+export async function loadFromSupabase(columnName: string, loadCallback: (json: string | null) => void) {
+    if (!(await Auth.isUserLoggedIn())) return;
+    const user = await Auth.getSelectedUser();
+    if (!user) return;
+
+    const { data, error } = await supabase.from("profiles")
+        .select(columnName).eq("id", user.id)
+    if (error) return;
+    const json = JSON.stringify(data[0][columnName]);
+
+    loadCallback(json);
+}
+
+export async function setupLoadUser(supabaseColumnName: string, localStorageKey: string, transformFromJson: (json: string | null) => void) {
+    window.addEventListener("selectedUserChanged", async () => {
+        if (await Auth.isUserLoggedIn()) {
+            await loadFromSupabase(supabaseColumnName, transformFromJson);
+        } else {
+            loadFromLocalStorage(localStorageKey, transformFromJson);
+        }
+    });
+
+    window.addEventListener("DOMContentLoaded", async () => {
+        if (await Auth.isUserLoggedIn()) {
+            await loadFromSupabase(supabaseColumnName, transformFromJson);
+        } else {
+            loadFromLocalStorage(localStorageKey, transformFromJson);
+        }
+    });
 }

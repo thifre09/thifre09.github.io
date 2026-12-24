@@ -29,9 +29,17 @@
                     d="M234-276q51-39 114-61.5T480-360q69 0 132 22.5T726-276q35-41 54.5-93T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 59 19.5 111t54.5 93Zm146.5-204.5Q340-521 340-580t40.5-99.5Q421-720 480-720t99.5 40.5Q620-639 620-580t-40.5 99.5Q539-440 480-440t-99.5-40.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm100-95.5q47-15.5 86-44.5-39-29-86-44.5T480-280q-53 0-100 15.5T294-220q39 29 86 44.5T480-160q53 0 100-15.5ZM523-537q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm-43-43Zm0 360Z" />
             </svg>
         </div>
+
+        <div id="admin-icon" class="botao-menu-lateral" style="display: none;">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+                <path
+                    d="M9.51,11.99Q8.5,10.98 8.5,9.5q0-1.48 1.01-2.49T12,6t2.49,1.01T15.5,9.5t-1.01,2.49T12,13q-1.47,0-2.49-1.01Zm3.56-1.41Q13.5,10.15 13.5,9.5T13.08,8.42T12,8T10.93,8.42T10.5,9.5t0.43,1.07T12,11t1.08-0.43ZM12,22q-3.47-0.88-5.74-3.99T4,11.1V5l8-3l8,3v6.1q0,3.8-2.26,6.91T12,22Zm0-10Zm0-7.88L6,6.38V11.1q0,1.35 0.38,2.63t1.03,2.4Q8.45,15.6 9.6,15.3T12,15t2.4,0.3t2.2,0.83q0.65-1.13 1.02-2.4T18,11.1V6.38L12,4.13ZM10.25,17.2Q9.4,17.4 8.63,17.75q0.72,0.75 1.58,1.3T12,19.9q0.95-0.3 1.8-0.85t1.57-1.3Q14.6,17.4 13.75,17.2T12,17t-1.75,0.2Z" />
+            </svg>
+        </div>
     </nav>
 
-    <div onclick="menu.abrirMenu(false)" class="botao-menu-lateral" id="botao-menu-lateral-reserva" style="display: none;">
+    <div onclick="menu.abrirMenu(false)" class="botao-menu-lateral" id="botao-menu-lateral-reserva"
+        style="display: none;">
         <svg viewBox="0 -960 960 960" fill="currentcolor">
             <path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z" />
         </svg>
@@ -129,8 +137,9 @@
                 <h2>Minhas notas</h2>
                 <button onclick="menu.novaNota()">
                     <svg viewBox="0 -960 960 960" fill="currentcolor">
-                        <path d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z"/>
-                    </svg> 
+                        <path
+                            d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z" />
+                    </svg>
                     Nova nota
                 </button>
             </div>
@@ -138,13 +147,14 @@
             <div id="topo-criar-nota" style="display: none;">
                 <button onclick="menu.voltarParaNotas()">
                     <svg viewBox="0 -960 960 960" fill="currentcolor">
-                        <path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/>
+                        <path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z" />
                     </svg>
                     Voltar
                 </button>
                 <button onclick="menu.criarNota()">
                     <svg viewBox="0 -960 960 960" fill="currentcolor">
-                        <path d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z"/>
+                        <path
+                            d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z" />
                     </svg>
                     Criar nota
                 </button>
@@ -153,13 +163,14 @@
             <div id="topo-editar-nota" style="display: none;">
                 <button onclick="menu.voltarParaNotas()">
                     <svg viewBox="0 -960 960 960" fill="currentcolor">
-                        <path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/>
+                        <path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z" />
                     </svg>
                     Voltar
                 </button>
                 <button onclick="menu.salvarAlteracoesNota()">
                     <svg viewBox="0 -960 960 960" fill="currentcolor">
-                        <path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/>
+                        <path
+                            d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z" />
                     </svg>
                     Editar Nota
                 </button>
@@ -331,7 +342,7 @@
                 <h2>Bem vindo, <span id="nome-usuario-logado"></span></h2>
                 <p id="email-usuario-logado"></p>
                 <button onclick="menu.logoutConta()">Sair</button>
-                
+
             </div>
             <div id="signUp" style="display: none;">
                 <h2>Cadastro</h2>
@@ -347,17 +358,19 @@
                         Email
                         <input type="email" autocomplete="email" id="email-cadastro" placeholder="Email" required>
                     </label>
-                    
+
                     <br>
 
                     <label for="senha-cadastro">
                         Senha
-                        <input type="password" autocomplete="current-password" id="senha-cadastro" placeholder="Senha" required>
+                        <input type="password" autocomplete="current-password" id="senha-cadastro" placeholder="Senha"
+                            required>
                     </label>
                     <br>
                 </form>
                 <button onclick="menu.cadastrarConta()">Cadastrar</button>
-                <button style="background-color: var(--gray12); color: black;" onclick="menu.irParaTelaConta('usuario-nao-logado')">Voltar</button>
+                <button style="background-color: var(--gray12); color: black;"
+                    onclick="menu.irParaTelaConta('usuario-nao-logado')">Voltar</button>
             </div>
             <div id="signIn" style="display: none;">
                 <h2>Login</h2>
@@ -367,22 +380,56 @@
                         Email
                         <input type="email" autocomplete="email" id="email-login" placeholder="Email" required>
                     </label>
-                    
+
                     <br>
 
                     <label for="senha-login">
                         Senha
-                        <input type="password" autocomplete="current-password" id="senha-login" placeholder="Senha" required>
+                        <input type="password" autocomplete="current-password" id="senha-login" placeholder="Senha"
+                            required>
                     </label>
 
                     <button type="submit" onclick="menu.loginConta()">Entrar</button>
                 </form>
-                
-                <button style="background-color: var(--gray12); color: black;" onclick="menu.irParaTelaConta('usuario-nao-logado')">Voltar</button>
+
+                <button style="background-color: var(--gray12); color: black;"
+                    onclick="menu.irParaTelaConta('usuario-nao-logado')">Voltar</button>
             </div>
         </div>
 
         <div class="resizer"></div>
     </div>
 
+    <div class="aside-window" id="admin" style="display: none;">
+        <header class="aside-window-header">
+            <div class="left-div">
+                <svg class="header-icon" viewBox="0 -960 960 960" fill="currentcolor">
+                    <path
+                        d="M234-276q51-39 114-61.5T480-360q69 0 132 22.5T726-276q35-41 54.5-93T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 59 19.5 111t54.5 93Zm146.5-204.5Q340-521 340-580t40.5-99.5Q421-720 480-720t99.5 40.5Q620-639 620-580t-40.5 99.5Q539-440 480-440t-99.5-40.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm100-95.5q47-15.5 86-44.5-39-29-86-44.5T480-280q-53 0-100 15.5T294-220q39 29 86 44.5T480-160q53 0 100-15.5ZM523-537q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm-43-43Zm0 360Z" />
+                </svg>
+                <div>
+                    <h1>Admin</h1>
+                </div>
+            </div>
+            <div class="button-div">
+                <button onclick="menu.abrir(true, 'admin')">
+                    <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 6 6 18" />
+                        <path d="m6 6 12 12" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+        <div class="aside-scroll">
+            <div>
+                <input type="text" placeholder="Pesquisar usuário...">
+            </div>
+            <div id="lista-usuarios">
+                
+            </div>
+        </div>
+
+        <div class="resizer"></div>
+    </div>
 </body>

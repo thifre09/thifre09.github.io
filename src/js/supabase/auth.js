@@ -1,4 +1,5 @@
 import { supabase } from "./client.js";
+let selectedUser = null;
 export async function signUp(email, password) {
     return await supabase.auth.signUp({
         email,
@@ -21,4 +22,46 @@ export async function getUser() {
 export async function isUserLoggedIn() {
     const user = await supabase.auth.getUser();
     return !user.error;
+}
+export async function isAdmin() {
+    const user = await getUser();
+    if (!user)
+        return false;
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("is_admin")
+        .eq("id", user.id)
+        .single();
+    if (error)
+        return false;
+    return data.is_admin === true;
+}
+export async function setSelectedUser(user) {
+    if (user === null) {
+        selectedUser = null;
+        return true;
+    }
+    if (!(await isAdmin()))
+        return false;
+    selectedUser = user;
+    return true;
+}
+export async function setSelectedUserById(userId) {
+    if (!(await isAdmin()))
+        return false;
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("id, is_admin")
+        .eq("id", userId)
+        .single();
+    if (error || !data)
+        return false;
+    selectedUser = data;
+    return true;
+}
+export async function getSelectedUser() {
+    if (selectedUser !== null)
+        return selectedUser;
+    const user = await getUser();
+    return user ?? null;
 }

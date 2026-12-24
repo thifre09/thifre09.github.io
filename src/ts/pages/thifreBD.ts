@@ -2,9 +2,9 @@
 import dagre from "https://cdn.jsdelivr.net/npm/@dagrejs/dagre/+esm";
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js"
-import { setupTabNavigation, setupSaveLoadUI, mover } from "../others/global.js";
+import * as G from "../others/global.js";
 
-setupTabNavigation({
+G.setupTabNavigation({
     menus: ["dashboard", "terminal", "logical", "save", "help"],
     initial: "dashboard",
     onEnter: {
@@ -2522,8 +2522,8 @@ class SGBDFunctions {
         refreshUI();
 
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2536,8 +2536,8 @@ class SGBDFunctions {
         currentTable = null;
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2559,8 +2559,8 @@ class SGBDFunctions {
         currentTable = table.name;
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2632,8 +2632,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2664,8 +2664,8 @@ class SGBDFunctions {
         }
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2714,8 +2714,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     static editRows(tableName: string, rowIndexes: number[], newRows: DB.Row[], schemaName?: string) {
@@ -2731,8 +2731,8 @@ class SGBDFunctions {
         table.remakeIndexes();
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2748,8 +2748,8 @@ class SGBDFunctions {
         }
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2786,8 +2786,8 @@ class SGBDFunctions {
 
         if (!isAutoSaveEnabled()) return;
 
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2822,8 +2822,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2860,8 +2860,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2957,8 +2957,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2976,8 +2976,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -2997,8 +2997,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     /**
@@ -3058,8 +3058,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 
     static alterColumn(tableName: string, oldColumnName: string, newColumn: DB.Column, schemaName?: string) {
@@ -3131,8 +3131,8 @@ class SGBDFunctions {
 
         refreshUI();
         if (!isAutoSaveEnabled()) return;
-        saveToLocalStorage();
-        saveToSupabase();
+        G.saveToLocalStorage("thifreBD", transformToJson);;
+        G.saveToSupabase("thifreBD_databases", transformToJson);
     }
 }
 
@@ -3710,7 +3710,7 @@ function addColumnsInterface() {
     if (columnsToAdd === null) return;
 
     for (const column of columnsToAdd) {
-        if (column.isNotNull && !column.hasDefault && !column.isAutoIncrement 
+        if (column.isNotNull && !column.hasDefault && !column.isAutoIncrement
             && !column.isCurrentTimestamp && table.rows.length >= 1) {
             openNotifications(`<p style='color: var(--red5)'>Não é possível adicionar a coluna "${column.name}" com NOT NULL sem valor padrão.</p>`);
             return;
@@ -4298,7 +4298,7 @@ function changeTabelaSelecionadaTabela() {
         }
 
         dashboard.appendChild(tabela);
-        mover(tabela);
+        G.mover(tabela);
     }
 
     table.rows.forEach((row, index) => {
@@ -8920,14 +8920,24 @@ document.addEventListener("mouseup", () => {
 // #region Save
 
 const { isAutoSaveEnabled, showNotification } =
-    setupSaveLoadUI({
+    G.setupSaveLoadUI({
         defaultOption: "salvar-local",
         isUserLoggedIn: () => Auth.isUserLoggedIn(),
         options: {
-            "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
-            "salvar-json": { save: saveToJson, load: loadFromJson },
+            "salvar-local": {
+                save: () => G.saveToLocalStorage("thifreBD", transformToJson),
+                load: () => G.loadFromLocalStorage("thifreBD", transformFromJson)
+            },
+            "salvar-json": {
+                save: () => G.saveToJson("thifreBD", "application/json", transformToJson),
+                load: () => G.loadFromJson("thifreBD.json", transformFromJson)
+            },
             "salvar-sql": { save: saveToSql, load: loadFromSql },
-            "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
+            "salvar-online": {
+                save: () => G.saveToSupabase("thifreBD_databases", transformToJson),
+                load: () => G.loadFromSupabase("thifreBD_databases", transformFromJson),
+                requiresLogin: true
+            },
         },
     });
 
@@ -8948,6 +8958,7 @@ function transformToJson() {
 function transformFromJson(json: string | null) {
     if (json == null) {
         databases = {};
+        refreshUI();
         return;
     }
 
@@ -8955,6 +8966,11 @@ function transformFromJson(json: string | null) {
         const data = JSON.parse(json);
 
         databases = {};
+
+        if (data === null) {
+            refreshUI();
+            return;
+        }
 
         for (const [name, db] of Object.entries(data)) {
             const d = DB.Database.fromJSON(db);
@@ -8971,87 +8987,18 @@ function transformFromJson(json: string | null) {
     }
 }
 
-function downloadFile(filename: string, content: string, type: string) {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-}
-
-/** Salva o estado atual no armazenamento local do navegador. */
-function saveToLocalStorage() {
-    localStorage.setItem("databases", transformToJson());
-}
-
-/** Carrega o estado salvo no armazenamento local do navegador. */
-function loadFromLocalStorage() {
-    const json = localStorage.getItem("databases");
-
-    transformFromJson(json);
-}
-
-/** Exporta o banco atual como arquivo JSON. */
-function saveToJson() {
-    const json = transformToJson();
-    downloadFile("database.json", json, "application/json");
-}
-
-/** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
-function loadFromJson() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.onchange = (e) => {
-        const file = (e.target as HTMLInputElement).files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const json = (e.target as FileReader).result as string;
-            transformFromJson(json);
-        };
-        reader.readAsText(file);
-    };
-    input.click();
-}
-
 /** Exporta o banco atual como comandos SQL. */
 function saveToSql() {
     let sql = "";
     for (const [name, db] of Object.entries(databases)) {
         sql += DB.Database.toSQL(db) + "\n\n";
     }
-    downloadFile("database.sql", sql.trim(), "application/sql");
+    G.downloadFile("database.sql", sql.trim(), "application/sql");
 }
 
 /** Importa e executa comandos SQL de um arquivo selecionado. */
 function loadFromSql() {
 
-}
-
-/** Salva o estado atual no Supabase quando o usuário está autenticado. */
-async function saveToSupabase() {
-    if (!(await Auth.isUserLoggedIn())) return;
-    const user = await Auth.getUser();
-    const { error } = await supabase.from("profiles")
-        .update({
-            thifreBD_databases: JSON.parse(transformToJson())
-        }).eq("id", user.id)
-    console.log(error);
-}
-
-/** Carrega do Supabase o banco salvo pelo usuário autenticado. */
-async function loadFromSupabase() {
-    const user = await Auth.getUser();
-    const { data, error } = await supabase.from("profiles")
-        .select("thifreBD_databases").eq("id", user.id)
-    if (error) return;
-    const json = JSON.stringify(data[0]["thifreBD_databases"]);
-
-    transformFromJson(json);
 }
 
 // #endregion
@@ -9087,7 +9034,7 @@ showHelp(0);
 
 document.getElementById("configurar-database-baixar")!.addEventListener("click", () => {
     let sql = DB.Database.toSQL(getCurrentDatabase()!).trim();
-    downloadFile(`database-${getCurrentDatabase()?.name}.sql`, sql, "application/sql");
+    G.downloadFile(`database-${getCurrentDatabase()?.name}.sql`, sql, "application/sql");
 });
 
 document.getElementById("configurar-schema-baixar")!.addEventListener("click", () => {
@@ -9097,7 +9044,7 @@ document.getElementById("configurar-schema-baixar")!.addEventListener("click", (
             schemaSQL += `ALTER TABLE ${column.parent!.parent!.name}.${column.parent!.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
         }
     }
-    downloadFile(`schema-${getCurrentSchema()?.name}.sql`, schemaSQL, "application/sql");
+    G.downloadFile(`schema-${getCurrentSchema()?.name}.sql`, schemaSQL, "application/sql");
 });
 
 document.getElementById("configurar-tabela-baixar")!.addEventListener("click", () => {
@@ -9107,7 +9054,7 @@ document.getElementById("configurar-tabela-baixar")!.addEventListener("click", (
             tableSQL += `ALTER TABLE ${column.parent!.parent!.name}.${column.parent!.name} ALTER COLUMN ${column.name} SET FOREIGN KEY REFERENCES ${column.reference?.schema}.${column.reference?.table}(${column.reference?.column});\n`;
         }
     }
-    downloadFile(`table-${getCurrentTable()?.name}.sql`, tableSQL, "application/sql");
+    G.downloadFile(`table-${getCurrentTable()?.name}.sql`, tableSQL, "application/sql");
 });
 
 createTerminalSession();
@@ -9169,12 +9116,10 @@ document.getElementById("menus-centrais")!.addEventListener("click", (event) => 
     document.getElementById("menus-centrais")!.style.display = "none";
 });
 
-window.addEventListener("DOMContentLoaded", async () => {
-    if (await Auth.isUserLoggedIn()) {
-        loadFromSupabase();
-    } else {
-        loadFromLocalStorage();
-    }
+G.setupLoadUser("thifreBD_databases", "thifreBD", transformFromJson);
+
+window.addEventListener("selectedUserChanged", async () => {
+    await G.loadFromSupabase("thifreBD_databases", transformFromJson);
 });
 
 createColumnCreationDiv(document.querySelector("#criacao-tabela ul")!);
@@ -9252,8 +9197,6 @@ window.thifrebd = {
 
 // To Do
 // -Aba de ajuda
-// -Terminal
 // -Pesquisar(Dashboard)
-// -Permitir sincronização com banco real
 // -Icone de ajuda na hora de escolher o nome de um atributo ou tabela (tooltip)
 // -Aprimorar o warning de erro de nome, mostrando onde esta o erro, e colorir de vermelho o input com o erro

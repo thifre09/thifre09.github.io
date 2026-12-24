@@ -1,7 +1,6 @@
-import { setupTabNavigation, setupSaveLoadUI } from "../others/global.js";
+import * as G from "../others/global.js";
 import * as Auth from "../supabase/auth.js";
-import { supabase } from "../supabase/client.js";
-setupTabNavigation({
+G.setupTabNavigation({
     menus: ["regras", "personagem", "save"],
     initial: "regras"
 });
@@ -345,8 +344,8 @@ function setMessage(elementId, message) {
 function saveBuilderData() {
     if (!isAutoSaveEnabled())
         return;
-    saveToLocalStorage();
-    void saveToSupabase();
+    G.saveToLocalStorage("thifreRPG", transformToJson);
+    void G.saveToSupabase("thifreRPG", transformToJson);
 }
 function makeButton(text, className, label, action) {
     const button = document.createElement("button");
@@ -778,13 +777,23 @@ attackForm.addEventListener("submit", (event) => {
 renderAll();
 updateAttackCost();
 // #region Save
-const { isAutoSaveEnabled, showNotification } = setupSaveLoadUI({
+const { isAutoSaveEnabled, showNotification } = G.setupSaveLoadUI({
     defaultOption: "salvar-local",
     isUserLoggedIn: () => Auth.isUserLoggedIn(),
     options: {
-        "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
-        "salvar-json": { save: saveToJson, load: loadFromJson },
-        "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
+        "salvar-local": {
+            save: () => G.saveToLocalStorage("thifreRPG", transformToJson),
+            load: () => G.loadFromLocalStorage("thifreRPG", transformFromJson)
+        },
+        "salvar-json": {
+            save: () => G.saveToJson("thifreRPG.json", "application/json", transformToJson),
+            load: () => G.loadFromJson("thifreRPG.json", transformFromJson)
+        },
+        "salvar-online": {
+            save: () => G.saveToSupabase("thifreRPG", transformToJson),
+            load: () => G.loadFromSupabase("thifreRPG", transformFromJson),
+            requiresLogin: true
+        },
     },
 });
 /** Serializa o estado atual do banco para JSON. */
@@ -794,8 +803,13 @@ function transformToJson() {
 /** Restaura o estado do banco diretamente em builderData. */
 function transformFromJson(json) {
     try {
-        if (!json)
+        if (!json || json.trim() === "null") {
+            builderData.characters = [];
+            builderData.attacks = [];
+            startNewAttack();
+            renderAll();
             return;
+        }
         const parsed = JSON.parse(json);
         const characters = Array.isArray(parsed.characters) ? parsed.characters : [];
         const attacks = Array.isArray(parsed.attacks) ? parsed.attacks : [];
@@ -841,74 +855,5 @@ function transformFromJson(json) {
         return;
     }
 }
-function downloadFile(filename, content, type) {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-}
-/** Salva o estado atual no armazenamento local do navegador. */
-function saveToLocalStorage() {
-    localStorage.setItem("thifreRPG", transformToJson());
-}
-/** Carrega o estado salvo no armazenamento local do navegador. */
-function loadFromLocalStorage() {
-    const json = localStorage.getItem("thifreRPG");
-    transformFromJson(json);
-}
-/** Exporta o banco atual como arquivo JSON. */
-function saveToJson() {
-    const json = transformToJson();
-    downloadFile("thifreRPG.json", json, "application/json");
-}
-/** Importa um banco a partir de um arquivo JSON escolhido pelo usuário. */
-function loadFromJson() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json,application/json";
-    input.onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file)
-            return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const json = e.target.result;
-            transformFromJson(json);
-        };
-        reader.readAsText(file);
-    };
-    input.click();
-}
-/** Salva o estado atual no Supabase quando o usuário está autenticado. */
-async function saveToSupabase() {
-    if (!(await Auth.isUserLoggedIn()))
-        return;
-    const user = await Auth.getUser();
-    const { error } = await supabase.from("profiles")
-        .update({
-        thifreRPG: JSON.parse(transformToJson())
-    }).eq("id", user.id);
-    console.log(error);
-}
-/** Carrega do Supabase o banco salvo pelo usuário autenticado. */
-async function loadFromSupabase() {
-    const user = await Auth.getUser();
-    const { data, error } = await supabase.from("profiles")
-        .select("thifreRPG").eq("id", user.id);
-    if (error)
-        return;
-    const json = JSON.stringify(data[0]["thifreRPG"]);
-    transformFromJson(json);
-}
-window.addEventListener("DOMContentLoaded", async () => {
-    if (await Auth.isUserLoggedIn()) {
-        loadFromSupabase();
-    }
-    else {
-        loadFromLocalStorage();
-    }
-});
+G.setupLoadUser("thifreRPG", "thifreRPG", transformFromJson);
 // #endregion

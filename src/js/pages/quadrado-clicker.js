@@ -1,8 +1,7 @@
 import * as Auth from "../supabase/auth.js";
-import { supabase } from "../supabase/client.js";
-import { setupSaveLoadUI, setupTabNavigation } from "../others/global.js";
+import * as G from "../others/global.js";
 // #region Change navbar
-const { changeTo } = setupTabNavigation({
+const { changeTo } = G.setupTabNavigation({
     menus: ["game", "others", "save", "help"],
     initial: "game",
     onEnter: {
@@ -1036,9 +1035,9 @@ async function resetarTudo() {
         document.getElementById("confirmarRenascer").style.display = "none";
         updateQuadradosPorSegundoValue();
         updateUI();
-        saveToLocalStorage();
+        G.saveToLocalStorage("quadradoClicker", transformToJson);
         if (await Auth.isUserLoggedIn()) {
-            saveToSupabase();
+            G.saveToSupabase("quadradoClicker", transformToJson);
         }
     }
 }
@@ -1051,14 +1050,25 @@ function cheat() {
 }
 const quadrado = document.getElementById("quadrado");
 quadrado.addEventListener("click", click);
+// #endregion
 // #region save
-const { isAutoSaveEnabled, showNotification } = setupSaveLoadUI({
+const { isAutoSaveEnabled, showNotification } = G.setupSaveLoadUI({
     defaultOption: "salvar-local",
     isUserLoggedIn: () => Auth.isUserLoggedIn(),
     options: {
-        "salvar-local": { save: saveToLocalStorage, load: loadFromLocalStorage },
-        "salvar-json": { save: saveToJson, load: loadFromJson },
-        "salvar-online": { save: saveToSupabase, load: loadFromSupabase, requiresLogin: true },
+        "salvar-local": {
+            save: () => G.saveToLocalStorage("quadradoClicker", transformToJson),
+            load: () => G.loadFromLocalStorage("quadradoClicker", (json) => transformFromJson(json))
+        },
+        "salvar-json": {
+            save: () => G.saveToJson("quadradoClicker.json", "application/json", transformToJson),
+            load: () => G.loadFromJson(".json", (json) => transformFromJson(json))
+        },
+        "salvar-online": {
+            save: () => G.saveToSupabase("quadrado_clicker_save", transformToJson),
+            load: () => G.loadFromSupabase("quadrado_clicker_save", (json) => transformFromJson(json)),
+            requiresLogin: true
+        },
     },
 });
 function transformToJson() {
@@ -1139,60 +1149,6 @@ function transformFromJson(json) {
         showNotification("Erro ao carregar os dados");
     }
 }
-function saveToLocalStorage() {
-    localStorage.setItem("quadradoClicker", transformToJson());
-}
-function loadFromLocalStorage() {
-    const json = localStorage.getItem("quadradoClicker");
-    transformFromJson(json);
-    updateUI();
-}
-function saveToJson() {
-    const json = transformToJson();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "quadradoClicker.json";
-    a.click();
-    URL.revokeObjectURL(url);
-}
-function loadFromJson() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file)
-            return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const json = e.target.result;
-            transformFromJson(json);
-        };
-        reader.readAsText(file);
-    };
-    input.click();
-    updateUI();
-}
-async function saveToSupabase() {
-    const user = await Auth.getUser();
-    const { error } = await supabase.from("profiles")
-        .update({
-        quadrado_clicker_save: JSON.parse(transformToJson())
-    }).eq("id", user.id);
-    console.log(error);
-}
-async function loadFromSupabase() {
-    const user = await Auth.getUser();
-    const { data, error } = await supabase.from("profiles")
-        .select("quadrado_clicker_save").eq("id", user.id);
-    if (error)
-        return;
-    const json = JSON.stringify(data[0]["quadrado_clicker_save"]);
-    transformFromJson(json);
-    updateUI();
-}
 // #endregion
 updateUI();
 setInterval(() => {
@@ -1201,23 +1157,16 @@ setInterval(() => {
 }, 1000);
 setInterval(async () => {
     if (isAutoSaveEnabled()) {
-        saveToLocalStorage();
+        G.saveToLocalStorage("quadradoClicker", transformToJson);
         if (await Auth.isUserLoggedIn()) {
-            saveToSupabase();
+            await G.saveToSupabase("quadrado_clicker_save", transformToJson);
         }
     }
 }, 60000);
 setTimeout(() => {
     changeTo("game");
 }, 1000);
-window.addEventListener("DOMContentLoaded", async () => {
-    if (await Auth.isUserLoggedIn()) {
-        loadFromSupabase();
-    }
-    else {
-        loadFromLocalStorage();
-    }
-});
+G.setupLoadUser("quadrado_clicker_save", "quadradoClicker", transformFromJson);
 //@ts-ignore
 window.mudarMenu = mudarMenu;
 //@ts-ignore

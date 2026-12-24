@@ -1,6 +1,7 @@
 import * as Auth from "../supabase/auth.js";
 import { supabase } from "../supabase/client.js";
 import { mover } from "../others/global.js";
+import { getAllUsers } from "../supabase/database.js";
 // carrega o menu lateral e a barra de navegação
 document.addEventListener('DOMContentLoaded', async () => {
     fetch('/src/global/menu.html')
@@ -15,6 +16,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (titleElement && pageTitle) {
             titleElement.textContent = pageTitle;
         }
+        const adminIcon = document.getElementById("admin-icon");
+        adminIcon?.addEventListener("click", () => {
+            abrir(false, 'admin', () => {
+                setupUserSearch();
+                loadUsers();
+            });
+        });
         // Aplicar a todos os elementos
         mover(document.getElementById('notas-atualizacao'));
         mover(document.getElementById('bloco-notas'));
@@ -22,6 +30,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         //mover(document.getElementById('conquistas-geral'));
         mover(document.getElementById('configuracoes'));
         mover(document.getElementById('conta'));
+        mover(document.getElementById('admin'));
         criarNotasAtualizacao();
         document.getElementById('form-login').addEventListener('submit', (event) => {
             event.preventDefault();
@@ -32,6 +41,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
         mostrarUsuario();
+        showAdminIcon();
     }
 });
 function abrirMenu(estado) {
@@ -54,13 +64,17 @@ function abrirMenu(estado) {
         }
     }
 }
-function abrir(estado, id) {
+function abrir(estado, id, onOpen, onClose) {
     let element = document.getElementById(id);
     if (estado === true) {
         element.style.display = "none";
+        if (onClose)
+            onClose();
     }
     else if (estado === false) {
         element.style.display = "block";
+        if (onOpen)
+            onOpen();
     }
 }
 // #region Notas da atualização
@@ -805,6 +819,76 @@ async function mostrarUsuario() {
     divEmailLogado.textContent = user.email;
 }
 //#endregion
+// #region Admin
+async function showAdminIcon() {
+    let user;
+    try {
+        user = await Auth.getUser();
+    }
+    catch (error) {
+        console.error("Erro ao obter usuário:", error);
+        return;
+    }
+    if (!user) {
+        console.log("Usuário não está logado.");
+        return;
+    }
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+    if (error) {
+        console.error(error);
+        return;
+    }
+    if (await Auth.isAdmin()) {
+        const adminIcon = document.getElementById("admin-icon");
+        adminIcon.style.display = "block";
+    }
+}
+async function loadUsers() {
+    if (!(await Auth.isAdmin()))
+        return;
+    const users = await getAllUsers();
+    const list = document.getElementById("lista-usuarios");
+    if (!list)
+        return;
+    list.innerHTML = "";
+    for (const user of users) {
+        const div = document.createElement("div");
+        div.innerHTML = `
+            <h3>${user.username}</h3>
+            <h4>${user.id}</h4>
+            <h4 class="admin-status admin-status-${user.is_admin ? "yes" : "no"}">
+                Admin: ${user.is_admin ? "Sim" : "Não"}
+            </h4>
+        `;
+        div.addEventListener("click", async () => {
+            const success = await Auth.setSelectedUserById(user.id);
+            if (!success) {
+                console.error("Não foi possível selecionar o usuário.");
+                return;
+            }
+            list.querySelector(".selected")?.classList.remove("selected");
+            div.classList.add("selected");
+            window.dispatchEvent(new Event("selectedUserChanged"));
+            console.log(`Usuário selecionado: ${user.username}`);
+        });
+        list.appendChild(div);
+    }
+}
+function setupUserSearch() {
+    const input = document.querySelector("#admin input");
+    const list = document.getElementById("lista-usuarios");
+    if (!input || !list)
+        return;
+    input.addEventListener("input", () => {
+        const search = input.value.toLowerCase();
+        for (const user of list.children) {
+            user.style.display = user.textContent?.toLowerCase().includes(search)
+                ? ""
+                : "none";
+        }
+    });
+}
+// #endregion
 // #region window global functions
 //@ts-ignore
 window.menu = {
