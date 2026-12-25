@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Mundos</title>
+    <meta name="description" content="Crie mundos com geografia, clima, plantas, animais e civilizações, e veja o que acontece quando o tempo passa.">
+    <link rel="icon" type="image/png" href="/src/images/links/batatas/batata1.jpg">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Space+Grotesk:wght@500..700&display=swap">
+    <!-- o menu.js insere estes três de novo junto com o banner; carregá-los aqui faz o banner já nascer com estilo -->
+    <link rel="stylesheet" href="/src/global/menu.css">
+    <link rel="stylesheet" href="/src/global/variables.css">
+    <link rel="stylesheet" href="/src/global/global.css">
+    <link rel="stylesheet" href="/src/css/simulador-de-mundos.css">
+</head>
+
+<body data-title="Simulador de Mundos">
+    <div id="conteudo" class="sm">
+
+        <!-- Tela 1: os mundos guardados neste navegador -->
+        <section id="sm-lista" class="sm-tela sm-rolagem" aria-labelledby="sm-lista-titulo">
+            <div class="sm-largura">
+                <div class="sm-lista-topo">
+                    <div>
+                        <h1 id="sm-lista-titulo">Simulador de Mundos</h1>
+                        <p class="sm-sub">Crie um mundo com relevo, clima, plantas, animais e povos. Depois solte o tempo: secas, migrações, extinções, cidades, guerras e revoluções acontecem sozinhos, a partir das regras de cada sistema.</p>
+                    </div>
+                    <div class="sm-acoes">
+                        <button id="sm-importar" class="sm-btn" type="button">Importar JSON</button>
+                        <button id="sm-novo" class="sm-btn sm-principal" type="button">Novo mundo</button>
+                    </div>
+                </div>
+                <p id="sm-aviso-bd" class="sm-aviso" hidden></p>
+                <div id="sm-mundos" class="sm-grade"></div>
+                <p class="sm-rodape-lista">Os mundos ficam guardados só neste navegador (IndexedDB), nada vai para a nuvem. Para levar um mundo para outro lugar, use Exportar e depois Importar JSON.</p>
+            </div>
+        </section>
+
+        <!-- Tela 2: criar um mundo -->
+        <section id="sm-novo-tela" class="sm-tela sm-rolagem" aria-labelledby="sm-novo-titulo" hidden>
+            <div class="sm-largura">
+                <div class="sm-lista-topo">
+                    <div>
+                        <h1 id="sm-novo-titulo">Novo mundo</h1>
+                        <p class="sm-sub">A mesma semente com as mesmas opções gera sempre o mesmo mundo.</p>
+                    </div>
+                </div>
+                <div class="sm-novo">
+                    <form id="sm-form" class="sm-form" autocomplete="off">
+                        <fieldset>
+                            <legend>Identidade</legend>
+                            <label class="sm-campo"><span>Nome</span><input name="nome" type="text" maxlength="80" value="Novo mundo" required></label>
+                            <label class="sm-campo"><span>Descrição (opcional)</span><textarea name="descricao" rows="2" maxlength="500"></textarea></label>
+                            <div class="sm-campo">
+                                <label for="sm-semente">Semente</label>
+                                <div class="sm-linha-input">
+                                    <input id="sm-semente" name="semente" type="text" maxlength="60" required>
+                                    <button id="sm-sortear" class="sm-btn" type="button">Sortear</button>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Tamanho</legend>
+                            <label class="sm-campo"><span>Tamanho do mapa</span>
+                                <select name="tamanho">
+                                    <option value="128">Pequeno (128 x 128)</option>
+                                    <option value="192" selected>Médio (192 x 192)</option>
+                                    <option value="256">Grande (256 x 256)</option>
+                                    <option value="384">Enorme (384 x 384)</option>
+                                    <option value="512">Gigante (512 x 512, pede um computador bom)</option>
+                                    <option value="custom">Personalizado</option>
+                                </select>
+                            </label>
+                            <div id="sm-tam-custom" class="sm-duas" hidden>
+                                <label class="sm-campo"><span>Largura (64 a 512)</span><input name="largura" type="number" min="64" max="512" step="1" value="256"></label>
+                                <label class="sm-campo"><span>Altura (64 a 512)</span><input name="altura" type="number" min="64" max="512" step="1" value="160"></label>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Geografia e clima</legend>
+                            <label class="sm-campo"><span>Continentes</span>
+                                <select name="continentes">
+                                    <option value="um">Um continente</option>
+                                    <option value="varios">Vários continentes</option>
+                                    <option value="arquipelago">Arquipélago</option>
+                                </select>
+                            </label>
+                            <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Água (oceano)</span><output for="agua"></output></span><input name="agua" type="range" min="10" max="90" step="1" value="50"></label>
+                            <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Montanhas</span><output for="montanhas"></output></span><input name="montanhas" type="range" min="0" max="100" step="1" value="50"></label>
+                            <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Temperatura média</span><output for="temperatura"></output></span><input name="temperatura" type="range" min="-15" max="35" step="1" value="14"></label>
+                            <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Diferença entre polos e equador</span><output for="variacao"></output></span><input name="variacao" type="range" min="0" max="100" step="1" value="80"></label>
+                            <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Chuva</span><output for="umidade"></output></span><input name="umidade" type="range" min="10" max="200" step="5" value="100"></label>
+                            <p class="sm-opcoes-dica">Os biomas saem da temperatura e da chuva: frio vira tundra e gelo, quente e seco vira deserto, quente e úmido vira floresta tropical.</p>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>Como a vida começa</legend>
+                            <div class="sm-condicoes">
+                                <label class="sm-condicao"><input type="radio" name="inicio" value="sem-vida"><span><strong>Mundo sem vida</strong><small>Só geografia e clima. Você planta e solta os organismos depois.</small></span></label>
+                                <label class="sm-condicao"><input type="radio" name="inicio" value="vegetacao"><span><strong>Só vegetação</strong><small>Plantas espalhadas pelos biomas, sem animais.</small></span></label>
+                                <label class="sm-condicao"><input type="radio" name="inicio" value="ecossistema" checked><span><strong>Ecossistema</strong><small>Plantas, herbívoros e predadores, já equilibrados para o tamanho do mapa.</small></span></label>
+                                <label class="sm-condicao"><input type="radio" name="inicio" value="personalizado"><span><strong>Personalizado</strong><small>Você escolhe as espécies, a quantidade e como cada uma é simulada.</small></span></label>
+                            </div>
+                            <label id="sm-veg-linha" class="sm-desliza"><span class="sm-desliza-rotulo"><span>Vegetação inicial</span><output for="vegetacao"></output></span><input name="vegetacao" type="range" min="0" max="100" step="5" value="70"></label>
+                            <div id="sm-div-linha">
+                                <label class="sm-campo"><span>Diversidade</span>
+                                    <select name="diversidade">
+                                        <option value="baixa">Baixa: coelhos e raposas</option>
+                                        <option value="media" selected>Média: coelhos, cervos e lobos</option>
+                                        <option value="alta">Alta: coelhos, cervos, bisões, lobos e raposas</option>
+                                    </select>
+                                </label>
+                                <p id="sm-div-info" class="sm-opcoes-dica"></p>
+                            </div>
+                            <div id="sm-custom" hidden>
+                                <table class="sm-tabela sm-tabela-custom">
+                                    <thead><tr><th>Espécie</th><th>Quantidade</th><th>Como simular</th></tr></thead>
+                                    <tbody id="sm-especies-custom"></tbody>
+                                </table>
+                                <p class="sm-opcoes-dica">"Um por um": cada animal tem posição, genes e decisões próprias. "População agregada": a espécie vira uma quantidade por região, com genes médios. Os dois modos convivem e interagem.</p>
+                            </div>
+                            <div id="sm-povos-linha">
+                                <label class="sm-desliza"><span class="sm-desliza-rotulo"><span>Povos no começo</span><output for="povos"></output></span><input name="povos" type="range" min="0" max="16" step="1" value="4"></label>
+                                <p class="sm-opcoes-dica">Cada povo começa como uma tribo pequena, com língua, valores e território próprios. Com 0, o mundo fica só com a natureza, e você pode criar povos depois.</p>
+                            </div>
+                        </fieldset>
+
+                        <div class="sm-dlg-botoes">
+                            <button id="sm-cancelar-novo" class="sm-btn" type="button">Voltar</button>
+                            <button class="sm-btn sm-principal" type="submit">Criar mundo</button>
+                        </div>
+                    </form>
+
+                    <aside class="sm-previa" aria-label="Prévia do mapa">
+                        <h2>Prévia (vista de cima)</h2>
+                        <canvas id="sm-previa" width="192" height="192"></canvas>
+                        <p id="sm-previa-status" class="sm-opcoes-dica" aria-live="polite"></p>
+                        <ul id="sm-previa-biomas" class="sm-legenda-lista sm-previa-biomas"></ul>
+                    </aside>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tela 3: o mundo aberto -->
+        <section id="sm-sim" class="sm-tela" aria-label="Simulação" hidden>
+            <header class="sm-barra">
+                <button id="sm-voltar" class="sm-btn sm-btn-barra" type="button" title="Salvar e voltar para a lista de mundos">← Mundos</button>
+                <button id="sm-nome" class="sm-nome" type="button" title="Renomear"></button>
+                <span id="sm-status" class="sm-status" aria-live="polite"></span>
+                <span class="sm-espaco"></span>
+                <button id="sm-salvar" class="sm-btn sm-btn-barra sm-principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
+                <details id="sm-menu" class="sm-menu">
+                    <summary class="sm-btn sm-btn-barra" aria-label="Mais opções">Mais ▾</summary>
+                    <div class="sm-menu-itens">
+                        <button id="sm-m-copia" type="button">Salvar como novo mundo</button>
+                        <button id="sm-m-exportar" type="button">Exportar JSON</button>
+                        <button id="sm-m-renomear" type="button">Renomear e descrição</button>
+                        <button id="sm-m-fechar" type="button">Fechar o mundo</button>
+                    </div>
+                </details>
+            </header>
+
+            <div class="sm-corpo">
+                <nav id="sm-ferramentas" class="sm-ferramentas" aria-label="Ferramentas"></nav>
+
+                <div class="sm-mapa-area">
+                    <canvas id="sm-mapa" data-ferr="selecionar" aria-label="Mapa do mundo"></canvas>
+                    <div id="sm-opcoes" class="sm-flutua sm-opcoes"></div>
+                    <div class="sm-flutua sm-camadas">
+                        <label class="sm-campo"><span>Mapa</span><select id="sm-camada"></select></label>
+                        <div id="sm-legenda"></div>
+                    </div>
+                    <div class="sm-zoom">
+                        <button id="sm-zoom-mais" class="sm-btn" type="button" title="Aproximar (+)" aria-label="Aproximar">+</button>
+                        <button id="sm-zoom-menos" class="sm-btn" type="button" title="Afastar (-)" aria-label="Afastar">−</button>
+                        <button id="sm-enquadrar" class="sm-btn" type="button" title="Ver o mundo inteiro (F)" aria-label="Ver o mundo inteiro">⤢</button>
+                    </div>
+                    <div id="sm-dica" class="sm-dica" hidden></div>
+                    <div id="sm-erro" class="sm-erro" role="alert" hidden></div>
+                    <div id="sm-carregando" class="sm-carregando" hidden></div>
+                </div>
+
+                <aside class="sm-painel" aria-label="Informações">
+                    <div class="sm-abas" role="tablist">
+                        <button class="sm-aba sm-ativo" role="tab" data-aba="info" type="button">Detalhes</button>
+                        <button class="sm-aba" role="tab" data-aba="graficos" type="button">Gráficos</button>
+                        <button class="sm-aba" role="tab" data-aba="historico" type="button">Histórico</button>
+                        <button class="sm-aba" role="tab" data-aba="especies" type="button">Espécies</button>
+                        <button class="sm-aba" role="tab" data-aba="povos" type="button">Povos</button>
+                        <button class="sm-aba" role="tab" data-aba="regras" type="button">Regras</button>
+                        <button class="sm-aba" role="tab" data-aba="ajuda" type="button" title="Ajuda" aria-label="Ajuda">?</button>
+                    </div>
+                    <div id="sm-aba-info" class="sm-aba-conteudo" role="tabpanel"></div>
+                    <div id="sm-aba-graficos" class="sm-aba-conteudo" role="tabpanel" hidden></div>
+                    <div id="sm-aba-historico" class="sm-aba-conteudo" role="tabpanel" hidden></div>
+                    <div id="sm-aba-especies" class="sm-aba-conteudo" role="tabpanel" hidden></div>
+                    <div id="sm-aba-povos" class="sm-aba-conteudo" role="tabpanel" hidden></div>
+                    <div id="sm-aba-regras" class="sm-aba-conteudo" role="tabpanel" hidden></div>
+                    <div id="sm-aba-ajuda" class="sm-aba-conteudo sm-ajuda" role="tabpanel" hidden>
+                        <h2>Como funciona</h2>
+                        <p>O mundo é uma grade de tiles. Cada passo de tempo vale 6 horas (4 passos por dia, meses de 30 dias, anos de 360 dias). A cada passo, os sistemas rodam sempre na mesma ordem:</p>
+                        <ol>
+                            <li><strong>Clima:</strong> estação do ano, variação de um ano para outro e acontecimentos (secas, ondas de calor e frio, chuvas fortes).</li>
+                            <li><strong>Ambiente:</strong> chuva, umidade do solo, neve, rios que secam e enchem, fogo e o crescimento das plantas. Cada região de 32x32 tiles é atualizada uma vez por dia.</li>
+                            <li><strong>Populações agregadas:</strong> comem a vegetação da região, caçam, nascem, morrem (com a causa) e migram.</li>
+                            <li><strong>Indivíduos:</strong> cada animal simulado um por um decide o que fazer conforme a fome, a sede, os predadores, o clima e o habitat.</li>
+                            <li><strong>Civilizações:</strong> as cidades trabalham, comem, constroem e negociam todo dia; os povos pesquisam, mudam de governo, fazem alianças e guerras.</li>
+                        </ol>
+                        <p>Nada é roteirizado. Uma seca diminui a chuva, o solo seca, as plantas crescem menos, os herbívoros passam fome ou vão embora, e os predadores sentem isso depois. No fim de cada ano, o clima dos últimos anos redefine os biomas: um lugar que esquentou pode virar savana; um que esfriou, tundra.</p>
+
+                        <h3>Indivíduos e populações agregadas</h3>
+                        <p>Uma espécie pode ter as duas formas ao mesmo tempo. <strong>Um por um</strong> (bolinhas com contorno): cada animal tem posição, idade, energia, sede, genes e decisões. <strong>Agregada</strong> (pontinhos): a espécie é uma quantidade por região, com genes médios. As duas formas caçam e são caçadas entre si. Na aba Detalhes, você passa animais de uma forma para a outra.</p>
+
+                        <h3>Genes e evolução</h3>
+                        <p>Os animais têm genes de velocidade, tamanho, visão, fertilidade e clima ideal. Os filhotes herdam a mistura dos pais com pequenas mutações (regra Mutação). Quem se dá melhor no ambiente deixa mais filhotes, então as médias mudam com o tempo: populações no frio, por exemplo, tendem a preferir o frio.</p>
+
+                        <h3>Civilizações</h3>
+                        <p>Cada povo tem língua, valores (guerra, comércio, fé, saber e tradição), governo e território. Tudo sai da terra e das pessoas, nada é roteiro:</p>
+                        <ul>
+                            <li><strong>Cidades e economia:</strong> os moradores se dividem entre plantar, caçar, minerar, fabricar e estudar. A colheita depende do solo e do clima, então uma seca vira fome. Os preços sobem quando algo falta, e as rotas levam mercadorias de onde estão baratas para onde estão caras.</li>
+                            <li><strong>Natureza:</strong> plantações tomam o lugar da vegetação e a caça diminui os animais. Secas, epidemias e meteoros também atingem as cidades.</li>
+                            <li><strong>Tecnologia:</strong> são 18, da coleta à pólvora. Aprender fica mais barato quando um vizinho já sabe.</li>
+                            <li><strong>Religiões e idiomas:</strong> religiões nascem, se espalham pelo comércio e se dividem. Povos separados por muito tempo passam a falar idiomas diferentes.</li>
+                            <li><strong>Política e guerra:</strong> a opinião entre os povos muda com o comércio, a religião e a disputa por terra. Guerras têm exércitos que marcham, cercam e conquistam cidades. Um povo instável sofre golpes, revoluções e separações, e pode cair.</li>
+                            <li><strong>Pessoas:</strong> líderes, generais, sacerdotes, sábios e outros têm personalidade e necessidades, que mudam o que fazem. O resto da população é contado por cidade.</li>
+                        </ul>
+                        <p>Clique numa cidade ou numa bandeira (exército) para ver os detalhes. A aba Povos reúne tudo, e o mapa tem as visões Político, Religiões e Idiomas. Você pode mudar cidades, povos e pessoas, ensinar tecnologias e decidir guerras e alianças.</p>
+
+                        <h3>Ferramentas</h3>
+                        <ul>
+                            <li><strong>Selecionar (V):</strong> clique para ver um tile, um animal, uma cidade ou um exército. Arraste para mover a câmera.</li>
+                            <li><strong>Terreno (T):</strong> elevar, rebaixar, aplainar, criar lago, rio ou terra firme. Clique e arraste.</li>
+                            <li><strong>Vegetação (P):</strong> plantar ou derrubar.</li>
+                            <li><strong>Criar organismos (O):</strong> soltar animais de uma espécie, um por um ou como população.</li>
+                            <li><strong>Remover (R):</strong> tirar animais (de uma espécie ou de todas) e, se quiser, a vegetação.</li>
+                            <li><strong>Ambiente (A):</strong> mudar para sempre a temperatura ou a chuva de uma região.</li>
+                            <li><strong>Acontecimentos (E):</strong> começar uma seca, onda de calor ou frio, chuvas fortes, incêndio, epidemia (de animais ou de pessoas) ou meteoro.</li>
+                            <li><strong>Civilização (C):</strong> criar um povo, uma cidade ou um habitante, ou esvaziar uma cidade.</li>
+                        </ul>
+
+                        <h3>Atalhos</h3>
+                        <dl class="sm-dados">
+                            <dt>Espaço</dt><dd>pausar e continuar</dd>
+                            <dt>.</dt><dd>avançar um passo (6 horas)</dd>
+                            <dt>1 a 6</dt><dd>velocidades 1x, 2x, 5x, 10x, 50x e 100x</dd>
+                            <dt>+ e −, roda do mouse</dt><dd>zoom</dd>
+                            <dt>F</dt><dd>ver o mundo inteiro</dd>
+                            <dt>Botão direito ou do meio</dt><dd>mover a câmera com qualquer ferramenta</dd>
+                            <dt>Esc</dt><dd>limpar a seleção</dd>
+                            <dt>Ctrl+S</dt><dd>salvar</dd>
+                        </dl>
+
+                        <h3>Tempo</h3>
+                        <p>Na velocidade 1x passa um dia por segundo. A simulação usa passos fixos, então o resultado não depende do computador: se ele não aguentar a velocidade pedida, ela fica mais lenta (o valor real aparece na barra de baixo), mas o mundo evolui igual. "Avançar" corre o mais rápido possível até a data pedida.</p>
+
+                        <h3>Mesma semente, mesmo mundo</h3>
+                        <p>A semente define o mundo inicial e todos os sorteios da simulação. Duas cópias do mesmo mundo, com as mesmas intervenções nos mesmos momentos, evoluem exatamente igual. Isso deixa você fazer experimentos: salve como novo mundo, mude uma coisa só e compare.</p>
+
+                        <h3>Salvamento</h3>
+                        <p>O mundo é salvo neste navegador quando você clica em Salvar, a cada minuto se algo mudou, e ao voltar para a lista. Nada vai para a nuvem. Exportar JSON baixa um arquivo com o mundo inteiro (o formato tem número de versão, para continuar abrindo depois de atualizações); Importar JSON traz o arquivo de volta.</p>
+                        <p>Se algum sistema falhar, a simulação pausa e o salvamento automático para, para não gravar um mundo com problema por cima do último que deu certo. Você escolhe se continua, se salva como um mundo novo ou se volta ao último salvo.</p>
+                    </div>
+                </aside>
+            </div>
+
+            <footer class="sm-tempo">
+                <div class="sm-data">
+                    <strong id="sm-data"></strong>
+                    <span id="sm-estacao"></span>
+                </div>
+                <div class="sm-controles">
+                    <button id="sm-play" class="sm-btn sm-play" type="button" aria-label="Continuar (espaço)" title="Continuar (espaço)"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="sm-play-icone" d="M7 4l13 8-13 8z"/></svg></button>
+                    <button id="sm-passo" class="sm-btn" type="button" title="Avançar um passo de 6 horas (.)">Passo</button>
+                    <div id="sm-vels" class="sm-vels" role="group" aria-label="Velocidade"></div>
+                </div>
+                <div class="sm-avancar" role="group" aria-label="Avançar">
+                    <span>Avançar</span>
+                    <button class="sm-btn" type="button" data-dias="1">1 dia</button>
+                    <button class="sm-btn" type="button" data-dias="30">1 mês</button>
+                    <button class="sm-btn" type="button" data-dias="360">1 ano</button>
+                    <button id="sm-ate" class="sm-btn" type="button">Até a data…</button>
+                </div>
+                <span id="sm-velreal" class="sm-velreal" aria-live="polite"></span>
+                <div id="sm-pops" class="sm-pops"></div>
+            </footer>
+        </section>
+
+        <dialog id="sm-dialogo" class="sm-dialogo"></dialog>
+        <div id="sm-toasts" class="sm-toasts" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/js/pages/simulador-de-mundos.js"></script>
+    <script type="module" src="/src/js/others/menu.js"></script>
+</body>
+
+</html>
