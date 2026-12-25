@@ -16,6 +16,7 @@ interface NuvemVTT {
     carregar(id: string): Promise<unknown>;
     salvar(id: string, dados: unknown): Promise<void>;
     nomeDaConta(): Promise<string | null>;
+    guardaImagens(): Promise<boolean>;
 }
 
 declare global {
@@ -48,6 +49,13 @@ const nuvem: NuvemVTT = {
         // Se o admin trocou de usuário enquanto a mesa montava o pacote, não grava: os dados de uma conta não vão para a outra.
         if ((await usuario()) !== id) throw new Error("A conta mudou antes de gravar.");
         await G.saveToSupabase(COLUNA, () => JSON.stringify(dados));
+    },
+
+    /** Só contas de admin guardam imagens. Vale a conta que recebe os dados (a escolhida no painel de admin, se houver). */
+    async guardaImagens() {
+        const conta = await Auth.getSelectedUser();
+        if (!conta) return false;
+        return typeof conta.is_admin === "boolean" ? conta.is_admin : await Auth.isAdmin();
     },
 
     async nomeDaConta() {
