@@ -219,8 +219,8 @@ body {
     margin-bottom: 10px;
 }
 
-.sm-campo > span,
-.sm-campo > label {
+.sm-campo>span,
+.sm-campo>label {
     color: var(--sm-suave);
     font-size: 12px;
     font-weight: 600;
@@ -233,8 +233,8 @@ body {
     gap: 10px;
 }
 
-.sm-campo-linha > input,
-.sm-campo-linha > select {
+.sm-campo-linha>input,
+.sm-campo-linha>select {
     width: auto;
     max-width: 55%;
 }
@@ -339,7 +339,7 @@ body {
     opacity: 0.75;
 }
 
-.sm-barra-valor > span:last-child {
+.sm-barra-valor>span:last-child {
     position: relative;
     padding-left: 6px;
     font-size: 12px;
@@ -430,6 +430,89 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
     border: 1px solid #a16207;
     border-radius: 8px;
     background: rgba(161, 98, 7, 0.18);
+}
+
+.sm-comparacao-controles {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--sm-azul);
+    background: var(--sm-azul-fundo);
+}
+
+.sm-cartao-selecao {
+    align-self: flex-start;
+    margin: 0;
+    color: var(--sm-suave) !important;
+}
+
+.sm-comparacao {
+    width: min(900px, calc(100vw - 24px));
+    max-height: min(90vh, 900px);
+    overflow: auto;
+}
+
+.sm-comparacao-cabecalho,
+.sm-comparacao-rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.sm-comparacao-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+}
+
+.sm-comparacao-tabela th,
+.sm-comparacao-tabela td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--sm-linha);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.sm-comparacao-tabela th:first-child {
+    width: 24%;
+    color: var(--sm-suave);
+}
+
+.sm-comparacao-grafico {
+    width: 100%;
+    height: 250px;
+    display: block;
+}
+
+.sm-comparacao-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 0 0 8px;
+}
+
+@media (max-width: 560px) {
+
+    .sm-comparacao-controles,
+    .sm-comparacao-cabecalho,
+    .sm-comparacao-rodape {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .sm-comparacao-tabela th,
+    .sm-comparacao-tabela td {
+        padding: 7px 5px;
+        font-size: 12px;
+    }
+
+    .sm-comparacao-tabela th:first-child {
+        width: 22%;
+    }
 }
 
 .sm-grade {
@@ -1008,7 +1091,7 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
     margin-top: 16px;
 }
 
-.sm-secao > h3 {
+.sm-secao>h3 {
     margin-bottom: 8px !important;
     color: var(--sm-azul-claro);
     font-size: 12px;
@@ -1137,7 +1220,7 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
     font-size: 12px;
 }
 
-.sm-graf-leg > span {
+.sm-graf-leg>span {
     display: inline-flex;
     align-items: center;
 }
@@ -1188,25 +1271,86 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
     letter-spacing: 0.04em;
 }
 
-.sm-tipo-clima { border-left-color: #38bdf8; }
-.sm-tipo-desastre { border-left-color: #f97316; }
-.sm-tipo-doenca { border-left-color: #c084fc; }
-.sm-tipo-populacao { border-left-color: #facc15; }
-.sm-tipo-especie { border-left-color: #4ade80; }
-.sm-tipo-extincao { border-left-color: #f87171; }
-.sm-tipo-bioma { border-left-color: #2dd4bf; }
-.sm-tipo-civilizacao { border-left-color: #f9a8d4; }
-.sm-tipo-cidade { border-left-color: #d6b98c; }
-.sm-tipo-guerra { border-left-color: #ef4444; }
-.sm-tipo-diplomacia { border-left-color: #34d399; }
-.sm-tipo-politica { border-left-color: #fb923c; }
-.sm-tipo-religiao { border-left-color: #a78bfa; }
-.sm-tipo-cultura { border-left-color: #e879f9; }
-.sm-tipo-tecnologia { border-left-color: #22d3ee; }
-.sm-tipo-economia { border-left-color: #fde047; }
-.sm-tipo-pessoa { border-left-color: #cbd5e1; }
-.sm-tipo-intervencao { border-left-color: var(--sm-azul); }
-.sm-tipo-erro { border-left-color: var(--sm-perigo); background: #2a0f14; }
+.sm-tipo-clima {
+    border-left-color: #38bdf8;
+}
+
+.sm-tipo-desastre {
+    border-left-color: #f97316;
+}
+
+.sm-tipo-doenca {
+    border-left-color: #c084fc;
+}
+
+.sm-tipo-populacao {
+    border-left-color: #facc15;
+}
+
+.sm-tipo-especie {
+    border-left-color: #4ade80;
+}
+
+.sm-tipo-extincao {
+    border-left-color: #f87171;
+}
+
+.sm-tipo-bioma {
+    border-left-color: #2dd4bf;
+}
+
+.sm-tipo-civilizacao {
+    border-left-color: #f9a8d4;
+}
+
+.sm-tipo-cidade {
+    border-left-color: #d6b98c;
+}
+
+.sm-tipo-guerra {
+    border-left-color: #ef4444;
+}
+
+.sm-tipo-diplomacia {
+    border-left-color: #34d399;
+}
+
+.sm-tipo-politica {
+    border-left-color: #fb923c;
+}
+
+.sm-tipo-religiao {
+    border-left-color: #a78bfa;
+}
+
+.sm-tipo-cultura {
+    border-left-color: #e879f9;
+}
+
+.sm-tipo-tecnologia {
+    border-left-color: #22d3ee;
+}
+
+.sm-tipo-economia {
+    border-left-color: #fde047;
+}
+
+.sm-tipo-pessoa {
+    border-left-color: #cbd5e1;
+}
+
+.sm-tipo-intervencao {
+    border-left-color: var(--sm-azul);
+}
+
+.sm-tipo-evolucao {
+    border-left-color: #a3e635;
+}
+
+.sm-tipo-erro {
+    border-left-color: var(--sm-perigo);
+    background: #2a0f14;
+}
 
 #sm-hist-mais {
     margin-top: 10px;
@@ -1233,6 +1377,75 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
 
 .sm-esp-n {
     font-size: 16px;
+}
+
+.sm-esp-nome {
+    flex: 1;
+    min-width: 0;
+}
+
+.sm-esp .sm-fichas {
+    margin-bottom: 8px;
+}
+
+.sm-criatura {
+    flex: none;
+    width: 84px;
+    height: 74px;
+    border-radius: 8px;
+    background: var(--sm-caixa);
+}
+
+.sm-criatura svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.sm-criatura-p {
+    width: 34px;
+    height: 30px;
+    border-radius: 5px;
+}
+
+/* Árvore da vida: cada nível de descendentes fica ligado por uma linha à espécie de onde veio. */
+.sm-arvore {
+    overflow-x: auto;
+    padding-bottom: 6px;
+    font-size: 12.5px;
+}
+
+.sm-arvore ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sm-arvore ul ul {
+    margin-left: 12px;
+    padding-left: 8px;
+    border-left: 1px solid var(--sm-linha);
+}
+
+.sm-ramo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+    white-space: nowrap;
+}
+
+.sm-morta > .sm-ramo {
+    opacity: 0.55;
+}
+
+.sm-selo {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #facc15;
+    color: #1c1500;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .sm-esp .sm-dados {
@@ -1402,7 +1615,7 @@ body:has(#botao-menu-lateral-reserva[style*="block"]) .sm-barra {
     gap: 6px;
 }
 
-.sm-avancar > span {
+.sm-avancar>span {
     color: var(--sm-suave);
     font-size: 12.5px;
 }

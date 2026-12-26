@@ -107,6 +107,16 @@ div#central {
     --bg-animation-name: mudarReviewJogos;
 }
 
+#simulador-de-mundos {
+    background: no-repeat center;
+    --bg-animation-name: mudarSimuladorDeMundos;
+}
+
+#super-chess {
+    background: no-repeat center;
+    --bg-animation-name: mudarSuperChess;
+}
+
 #thifreBD {
     background: no-repeat center;
     --bg-animation-name: mudarThifreBD;
@@ -115,6 +125,11 @@ div#central {
 #thifreRPG {
     background: no-repeat center;
     --bg-animation-name: mudarThifreRPG;
+}
+
+#thifreVTT {
+    background: no-repeat center;
+    --bg-animation-name: mudarThifreVTT;
 }
 
 

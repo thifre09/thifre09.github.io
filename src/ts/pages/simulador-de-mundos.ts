@@ -14,6 +14,7 @@
  *   4. Terreno ............ geração do relevo, oceanos, lagos, rios e biomas (Terrain System).
  *   5. Ambiente ........... temperatura, chuva, umidade, neve, estações, fogo e água doce (Environment).
  *   6. Vida ............... espécies, indivíduos, populações agregadas e genes (Life System).
+ *   6e. Evolução .......... partes do corpo, espécies novas, inteligência e fósseis (Evolution System).
  *   7. Simulação .......... o passo de tempo, a ordem dos sistemas, estatísticas e histórico.
  *   8. Edição ............. todos os comandos que o usuário pode dar (Editing System).
  *   9. Salvamento ......... formato versionado, JSON, validação e migração (Persistence System).
@@ -37,6 +38,7 @@
  *   - Bioma novo: acrescente no FIM de BIOMAS (os mundos salvos guardam o número do bioma) e ensine
  *     classificarBioma() quando ele aparece.
  *   - Espécie nova: acrescente em ESPECIES_PADRAO. Ela já aparece na criação de mundos e no editor.
+ *   - Parte do corpo nova: acrescente em PARTES (região 6e), com os efeitos e quando ela costuma aparecer.
  *   - Regra nova: acrescente em Regras e REGRAS_PADRAO e use em algum sistema. Mundos antigos recebem o
  *     valor padrão ao abrir (veja normalizarRegras).
  *   - Acontecimento novo: acrescente em EVENTOS. Se ele mexe no clima, basta informar temp/chuva.
@@ -239,7 +241,7 @@ class Heap {
         const n = --this.n;
         const ck = K[n], cv = V[n];
         let i = 0;
-        for (;;) {
+        for (; ;) {
             let f = 2 * i + 1;
             if (f >= n) break;
             if (f + 1 < n && (K[f + 1] < K[f] || (K[f + 1] === K[f] && V[f + 1] < V[f]))) f++;
@@ -356,46 +358,82 @@ export interface Especie {
     noturno: boolean;
     /** Como os novos membros são simulados: um por um, ou como população agregada. */
     modo: Modo;
+    /** Multiplica a chance de uma caçada dar certo. */
+    ataque: number;
+    /** Divide a chance de ser caçado. */
+    defesa: number;
+    /** Inteligência. Com 100 ou mais (e mãos), a espécie começa a fundar povos. */
+    cerebro: number;
+    /** Partes do corpo (ids de PARTES). Os efeitos delas já estão nos números acima. */
+    partes: string[];
+    /** Id da espécie de onde veio ("" = não descende de nenhuma). */
+    origem: string;
+    /** Passo em que surgiu. */
+    surgiu: number;
+    /** Quantas espécies houve antes dela na linhagem (0 = original). */
+    geracao: number;
+    /** Começo do nome, que as espécies filhas herdam. */
+    raiz: string;
+    /** Passo em que fundou o primeiro povo (-1 = ainda não). */
+    sapiente: number;
 }
 
-export const ESPECIES_PADRAO: Especie[] = [
+/** O que fica na árvore da vida de uma espécie extinta que já saiu do catálogo. */
+export type Fossil = Pick<Especie, "id" | "nome" | "plural" | "cor" | "dieta" | "massa" | "cerebro" | "partes" | "origem" | "surgiu" | "geracao" | "sapiente"> & { extinta: number; pico: number };
+
+type DadosEspecie = Omit<Especie, "ataque" | "defesa" | "origem" | "surgiu" | "geracao" | "sapiente">;
+
+export const ESPECIES_PADRAO: Especie[] = ([
     {
         id: "coelho", nome: "Coelho", plural: "Coelhos", cor: "#e3c79c", dieta: "herbivoro", presas: [], massa: 2,
         vel: 1.1, visao: 4, metabolismo: 0.3, ganhoVeg: 6, vidaMedia: 900, maturidade: 100, intervaloRepro: 45,
         ninhada: 4, tempIdeal: 13, tolerancia: 13, sede: 0.25, densidadeMax: 0.5,
         habitat: [B.CAMPO, B.TUNDRA, B.DESERTO, B.PRAIA, B.SAVANA], noturno: false, modo: "agregado",
+        cerebro: 9, partes: ["orelhas"], raiz: "coel",
     },
     {
         id: "cervo", nome: "Cervo", plural: "Cervos", cor: "#c27a3e", dieta: "herbivoro", presas: [], massa: 70,
         vel: 1.6, visao: 8, metabolismo: 0.1, ganhoVeg: 1, vidaMedia: 4000, maturidade: 480, intervaloRepro: 330,
         ninhada: 1.7, tempIdeal: 9, tolerancia: 14, sede: 0.15, densidadeMax: 0.05,
         habitat: [B.TEMPERADA, B.TAIGA, B.TROPICAL, B.PANTANO], noturno: false, modo: "individual",
+        cerebro: 14, partes: ["chifres", "pernas"], raiz: "cerv",
     },
     {
         id: "bisao", nome: "Bisão", plural: "Bisões", cor: "#7a5236", dieta: "herbivoro", presas: [], massa: 600,
         vel: 1.3, visao: 7, metabolismo: 0.06, ganhoVeg: 0.6, vidaMedia: 5400, maturidade: 760, intervaloRepro: 400,
         ninhada: 1, tempIdeal: 10, tolerancia: 16, sede: 0.2, densidadeMax: 0.02,
         habitat: [B.CAMPO, B.SAVANA, B.TUNDRA], noturno: false, modo: "individual",
+        cerebro: 12, partes: ["chifres", "pelo", "grupo"], raiz: "bis",
     },
     {
         id: "lobo", nome: "Lobo", plural: "Lobos", cor: "#9aa3b5", dieta: "carnivoro", presas: ["cervo", "coelho", "bisao"],
         massa: 40, vel: 2, visao: 10, metabolismo: 0.08, ganhoVeg: 0, vidaMedia: 3600, maturidade: 600,
         intervaloRepro: 360, ninhada: 3, tempIdeal: 6, tolerancia: 16, sede: 0.3, densidadeMax: 0.004,
         habitat: [B.TAIGA, B.TEMPERADA, B.TUNDRA, B.CAMPO], noturno: false, modo: "individual",
+        cerebro: 28, partes: ["dentes", "mandibula", "grupo"], raiz: "lob",
     },
     {
         id: "raposa", nome: "Raposa", plural: "Raposas", cor: "#e8742f", dieta: "onivoro", presas: ["coelho"], massa: 6,
         vel: 1.6, visao: 7, metabolismo: 0.28, ganhoVeg: 1.6, vidaMedia: 1500, maturidade: 300, intervaloRepro: 360,
         ninhada: 4, tempIdeal: 12, tolerancia: 15, sede: 0.25, densidadeMax: 0.05,
         habitat: [B.TEMPERADA, B.CAMPO, B.TAIGA], noturno: true, modo: "agregado",
+        cerebro: 24, partes: ["dentes", "noturno"], raiz: "rap",
     },
-];
+    {
+        id: "primordio", nome: "Primórdio", plural: "Primórdios", cor: "#7dd3a8", dieta: "herbivoro", presas: [], massa: 0.4,
+        vel: 0.7, visao: 2.5, metabolismo: 0.35, ganhoVeg: 10, vidaMedia: 500, maturidade: 60, intervaloRepro: 35,
+        ninhada: 4, tempIdeal: 14, tolerancia: 16, sede: 0.2, densidadeMax: 0.7,
+        habitat: [B.CAMPO, B.PANTANO, B.TEMPERADA, B.TROPICAL, B.SAVANA], noturno: false, modo: "agregado",
+        cerebro: 4, partes: [], raiz: "prim",
+    },
+] as DadosEspecie[]).map((s) => ({ ...s, ataque: 1, defesa: 1, origem: "", surgiu: 0, geracao: 0, sapiente: -1 }));
 
 /** Limites de cada número de uma espécie, usados pelo editor e para validar mundos importados. */
 export const LIMITES_ESPECIE: Record<string, [number, number]> = {
     massa: [0.1, 5000], vel: [0.2, 5], visao: [1, 30], metabolismo: [0.01, 1], ganhoVeg: [0, 20],
     vidaMedia: [30, 20000], maturidade: [5, 5000], intervaloRepro: [5, 2000], ninhada: [0.2, 12],
-    tempIdeal: [-30, 45], tolerancia: [2, 40], sede: [0, 2], densidadeMax: [0.001, 5],
+    tempIdeal: [-30, 45], tolerancia: [2, 40], sede: [0, 2], densidadeMax: [0.001, 5], ataque: [0.2, 5],
+    defesa: [0.2, 5], cerebro: [0, 150],
 };
 
 export interface Regras {
@@ -421,25 +459,30 @@ export interface Regras {
     agressividade: number;
     /** Multiplica a chance de revoluções, golpes e cidades que se separam. */
     revoltas: number;
+    /** Velocidade da evolução: espécies novas, partes do corpo e inteligência (0 = as espécies não mudam). */
+    evolucao: number;
+    /** Quantas espécies vivas o mundo aguenta antes de parar de criar novas. */
+    limiteEspecies: number;
 }
 
 export const REGRAS_PADRAO: Regras = {
     tempGlobal: 0, chuvaGlobal: 1, crescimentoPlantas: 1, reproducao: 1, mortalidade: 1, mutacao: 1,
     migracao: 1, eventosAleatorios: true, frequenciaEventos: 1, incendios: true, doencas: true, limiteIndividuos: 800,
-    ritmoHistoria: 1, agressividade: 1, revoltas: 1,
+    ritmoHistoria: 1, agressividade: 1, revoltas: 1, evolucao: 1, limiteEspecies: 24,
 };
 
 export const LIMITES_REGRAS: Record<string, [number, number]> = {
     tempGlobal: [-20, 20], chuvaGlobal: [0, 3], crescimentoPlantas: [0, 3], reproducao: [0, 3], mortalidade: [0, 3],
     mutacao: [0, 5], migracao: [0, 5], frequenciaEventos: [0, 5], limiteIndividuos: [0, 3000],
-    ritmoHistoria: [0.25, 4], agressividade: [0, 3], revoltas: [0, 3],
+    ritmoHistoria: [0.25, 4], agressividade: [0, 3], revoltas: [0, 3], evolucao: [0, 10], limiteEspecies: [2, 60],
 };
 
-export type TipoInicio = "sem-vida" | "vegetacao" | "ecossistema" | "personalizado";
+export type TipoInicio = "sem-vida" | "vegetacao" | "primordial" | "ecossistema" | "personalizado";
 
 export const CONDICOES: Record<TipoInicio, { nome: string; descricao: string; vegetacao: boolean }> = {
     "sem-vida": { nome: "Mundo sem vida", descricao: "Só geografia e clima. Você planta e solta os organismos depois.", vegetacao: false },
     vegetacao: { nome: "Só vegetação", descricao: "Plantas espalhadas pelos biomas, sem animais.", vegetacao: true },
+    primordial: { nome: "Vida primitiva", descricao: "Um só bicho simples. Todas as outras espécies evoluem a partir dele.", vegetacao: true },
     ecossistema: { nome: "Ecossistema", descricao: "Plantas, herbívoros e predadores. A diversidade escolhe quantas espécies.", vegetacao: true },
     personalizado: { nome: "Personalizado", descricao: "Você escolhe as espécies, a quantidade e como cada uma é simulada.", vegetacao: true },
 };
@@ -576,7 +619,7 @@ export const CULTOS: Record<string, string> = {
 // #region 3. Mundo (estado completo e calendário)
 
 export const FORMATO = "simulador-de-mundos";
-export const VERSAO_FORMATO = 2;
+export const VERSAO_FORMATO = 3;
 /** Lado de um chunk, em tiles. O ambiente e as populações agregadas são processados chunk por chunk. */
 export const CHUNK = 32;
 export const PASSOS_DIA = 4;
@@ -819,6 +862,10 @@ export interface Povo {
     derrotas: number;
     /** Crônica do povo: os acontecimentos mais importantes (os mais antigos saem quando passa de 60). */
     marcos: { p: number; tipo: string; txt: string }[];
+    /** Id da espécie que fundou o povo ("" = humanos), o nome dela e quanto o corpo ajuda nas batalhas. */
+    especie: string;
+    especieNome: string;
+    forca: number;
 }
 
 export interface Cidade {
@@ -976,6 +1023,17 @@ export interface Runtime {
     sujoTerr: boolean;
     /** Rotas de cada cidade (refeitas com as rotas). */
     rotasCid: Map<number, Rota[]>;
+    /** As espécies mudaram: refazer presas, predadores e concorrentes. */
+    sujoEsp: boolean;
+    /** Concorrentes de cada espécie: [índice, semelhança]. */
+    rivais: [number, number][][];
+    /** prato[e * n + q]: quanto a espécie q come das mesmas plantas que a espécie e (0 a 1). */
+    prato: Float32Array;
+    /** Limite de indivíduos por espécie, menor quando há muitas espécies simuladas um por um. */
+    limInd: number;
+    /** Avisos para a tela: o catálogo de espécies mudou, ou os índices do histórico mudaram. */
+    mudouCatalogo: boolean;
+    refazHistorico: boolean;
 }
 
 export interface Mundo {
@@ -1039,6 +1097,7 @@ export interface Mundo {
     proximoEvento: number;
     incendio: { ativo: boolean; area: number; x: number; y: number; queimando: number };
     especies: Especie[];
+    fosseis: Fossil[];
     agentes: Agente[];
     /** pools[e][c]: população agregada da espécie e no chunk c. */
     pools: (Pool | null)[][];
@@ -1162,6 +1221,7 @@ function novoRuntime(m: { W: number; H: number; CW: number; CH: number }): Runti
         indChunk: new Int32Array(0), porId: new Map(), contInd: [], presasIdx: [], predIdx: [],
         povoPorId: new Map(), cidPorId: new Map(), pesPorId: new Map(), tilesCid: new Map(), chunksCid: new Map(),
         fronteiras: new Map(), sujoTerr: true, rotasCid: new Map(),
+        sujoEsp: true, rivais: [], prato: new Float32Array(0), limInd: 0, mudouCatalogo: false, refazHistorico: false,
     };
 }
 
@@ -1172,7 +1232,7 @@ function contagemVazia(n: number): Contagem {
 function mundoVazio(cfg: ConfigMundo, id: string, agora: number): Mundo {
     const W = cfg.largura, H = cfg.altura, N = W * H;
     const CW = Math.ceil(W / CHUNK), CH = Math.ceil(H / CHUNK), NC = CW * CH;
-    const especies = ESPECIES_PADRAO.map((e) => ({ ...e, presas: [...e.presas], habitat: [...e.habitat] }));
+    const especies = ESPECIES_PADRAO.map((e) => ({ ...e, presas: [...e.presas], habitat: [...e.habitat], partes: [...e.partes] }));
     const m: Mundo = {
         formato: FORMATO, versao: VERSAO_FORMATO, id, nome: cfg.nome, descricao: cfg.descricao, criado: agora, modificado: agora,
         config: cfg, W, H, CW, CH, passo: 0, rng: estadoAleatorio(hashTexto(cfg.semente) ^ 0x5eed), proximoId: 1, nivelMar: 0.5,
@@ -1185,7 +1245,7 @@ function mundoVazio(cfg: ConfigMundo, id: string, agora: number): Mundo {
         chuva30: new Float32Array(NC).fill(1), terraChunk: new Uint16Array(NC),
         umidChunk: new Float32Array(NC), domChunk: new Uint8Array(NC),
         clima: { anomalia: 0, inverno: 0 }, eventos: [], proximoEvento: 1, incendio: { ativo: false, area: 0, x: 0, y: 0, queimando: 0 },
-        especies, agentes: [], pools: especies.map(() => new Array(NC).fill(null)), regras: { ...REGRAS_PADRAO },
+        especies, fosseis: [], agentes: [], pools: especies.map(() => new Array(NC).fill(null)), regras: { ...REGRAS_PADRAO },
         historico: [], seq: 0, diario: [], mensal: [], hoje: contagemVazia(especies.length), mes: contagemVazia(especies.length),
         total: contagemVazia(especies.length), extintas: {}, introduzidas: {}, picos: new Array(especies.length).fill(0),
         avisos: {}, comandos: [], erro: null, terr: new Int32Array(N), uso: new Uint8Array(N), povos: [], cidades: [], pessoas: [],
@@ -1983,12 +2043,15 @@ function ganhoPresa(pred: Especie, massaPresa: number) {
 function chanceCaca(pred: Especie, gp: Genes, presa: Especie, gq: Genes) {
     const massa = Math.pow(Math.min(1, (pred.massa * gp.tam * 2) / (presa.massa * gq.tam)), 0.7);
     const vel = clamp((pred.vel * gp.vel) / (presa.vel * gq.vel), 0.5, 1.5);
-    return 0.5 * massa * vel;
+    const corpo = clamp(pred.ataque / presa.defesa, 0.35, 2.2) * (1 + 0.4 * (esperteza(pred) - esperteza(presa)));
+    return Math.min(0.9, 0.5 * massa * vel * corpo);
 }
+
+const RESERVA = BIOMAS.map((b) => 0.15 * b.K);
 
 /** Parte da vegetação que os animais não alcançam (raízes, sementes): 15% do máximo do bioma. */
 export function reservaVeg(b: number) {
-    return 0.15 * BIOMAS[b].K;
+    return RESERVA[b];
 }
 
 /** O habitat da espécie rende mais comida; fora dele, bem menos. */
@@ -2088,6 +2151,16 @@ function montarGrade(m: Mundo) {
     for (let c = 0; c < t.GW * t.GH; c++) t.gradeIni[c + 1] += t.gradeIni[c];
     const pos = t.gradeIni.slice(0, t.GW * t.GH);
     for (let k = 0; k < n; k++) t.gradeLista[pos[cel[k]]++] = k;
+    const umPorUm = m.especies.reduce((s, x, e) => s + (x.modo === "individual" && t.contInd[e] > 0 ? 1 : 0), 0);
+    t.limInd = Math.floor(Math.min(m.regras.limiteIndividuos, (m.regras.limiteIndividuos * 3) / Math.max(1, umPorUm)));
+    if (!t.sujoEsp && t.presasIdx.length === NE) return;
+    t.sujoEsp = false;
+    t.rivais = m.especies.map((s, e) => m.especies.map((q, k): [number, number] => [k, k === e ? 0 : semelhanca(s, q)]).filter(([, v]) => v > 0.05));
+    t.prato = new Float32Array(NE * NE);
+    for (let e = 0; e < NE; e++) for (let q = 0; q < NE; q++) {
+        const s = m.especies[e], o = m.especies[q];
+        t.prato[e * NE + q] = !s.geracao && !o.geracao ? 1 : 0.12 + 1.4 * semelhanca(s, o);
+    }
     t.presasIdx = m.especies.map((s) => s.presas.map((id) => m.especies.findIndex((q) => q.id === id)).filter((q) => q >= 0));
     t.predIdx = m.especies.map((_, e) => m.especies.map((_, q) => q).filter((q) => t.presasIdx[q].includes(e)));
 }
@@ -2116,7 +2189,8 @@ function mover(m: Mundo, a: Agente, dist: number) {
     if (dist <= 0) return;
     const { W, H } = m;
     const b0 = m.bioma[(a.y | 0) * W + (a.x | 0)];
-    dist /= Math.sqrt(BIOMAS[b0].custo >= 99 ? 1 : BIOMAS[b0].custo);
+    const voa = m.especies[a.e].partes.includes("asas");
+    dist /= Math.sqrt(voa || BIOMAS[b0].custo >= 99 ? 1 : BIOMAS[b0].custo);
     const desvios = [0, 0.7, -0.7, 1.5, -1.5, Math.PI];
     for (const dv of desvios) {
         const ang = a.dir + dv;
@@ -2124,7 +2198,7 @@ function mover(m: Mundo, a: Agente, dist: number) {
         if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
         nx = clamp(nx, 0, W - 0.001);
         ny = clamp(ny, 0, H - 0.001);
-        if (bloqueia(m.bioma[(ny | 0) * W + (nx | 0)])) continue;
+        if (!voa && bloqueia(m.bioma[(ny | 0) * W + (nx | 0)])) continue;
         a.x = nx;
         a.y = ny;
         a.dir = ang;
@@ -2415,7 +2489,7 @@ function nascer(m: Mundo, mae: Agente, gPai: Genes, geracao: number, c: number, 
     const pool = esp.modo === "agregado" ? poolDe(m, mae.e, c) : null;
     for (let k = 0; k < filhotes; k++) {
         const g = genesFilho(rng, mae.g, gPai, R.mutacao);
-        if (esp.modo === "individual" && m.t.contInd[mae.e] < R.limiteIndividuos) {
+        if (esp.modo === "individual" && m.t.contInd[mae.e] < m.t.limInd) {
             const f = novoAgente(m, mae.e, clamp(mae.x + rng.entre(-0.5, 0.5), 0, m.W - 0.01), clamp(mae.y + rng.entre(-0.5, 0.5), 0, m.H - 0.01), g, 0, rng);
             f.energia = 0.6;
             f.geracao = geracao + 1;
@@ -2433,7 +2507,7 @@ function nascer(m: Mundo, mae: Agente, gPai: Genes, geracao: number, c: number, 
 function lotado(m: Mundo, a: Agente, esp: Especie, r: number) {
     const limite = Math.max(4, esp.densidadeMax * Math.PI * r * r);
     let n = 0;
-    vizinhos(m, a.x, a.y, r, (b) => { if (b.e === a.e) n++; });
+    vizinhos(m, a.x, a.y, r, (b) => { if (b.e === a.e || m.t.rivais[a.e].some(([q, s]) => q === b.e && s > 0.4)) n++; });
     return n > limite;
 }
 
@@ -2582,7 +2656,7 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
         dem[e] = p.n * (esp.metabolismo / esp.ganhoVeg) * p.g.tam * (esp.dieta === "onivoro" ? 0.5 : 1);
         demanda += dem[e];
     }
-    let saciVeg = 1;
+    const saciPlanta = new Array<number>(NE).fill(1);
     const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
     const x1 = Math.min(m.W, x0 + CHUNK), y1 = Math.min(m.H, y0 + CHUNK);
     const hist = new Array(BIOMAS.length).fill(0);
@@ -2603,9 +2677,23 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             for (let e = 0; e < NE; e++) if (dem[e] > 0) peso[b] += (dem[e] / demanda) * (m.especies[e].habitat.includes(b) ? 1 : 0.1);
             alcance += peso[b] * comivelB[b];
         }
-        const A = alcance * 0.4;
-        const comido = A > 0 ? (A * demanda) / (A + demanda) : 0;
-        saciVeg = comido / demanda;
+        // Raízes e sementes sustentam uns poucos mesmo na pior seca, e a vida recomeça a partir deles
+        const restos = R.evolucao > 0 ? V * 0.02 : 0;
+        const A = alcance * 0.4 + restos;
+        // Quem é parecido disputa as mesmas plantas; tamanhos e modos de vida diferentes comem partes diferentes
+        // (capim, folhas altas, raízes), então várias espécies cabem no mesmo lugar.
+        let comido = 0;
+        for (let e = 0; e < NE; e++) {
+            if (dem[e] <= 0) continue;
+            let disputa = dem[e];
+            for (let q = 0; q < NE; q++) if (q !== e && dem[q] > 0) disputa += dem[q] * m.t.prato[e * NE + q];
+            // Barriga grande aproveita também as plantas duras, que os pequenos deixam
+            const s = m.especies[e], Ae = A * (s.geracao ? clamp(Math.pow(s.massa / 2, 0.25), 0.4, 2.5) : 1);
+            saciPlanta[e] = Ae > 0 ? Ae / (Ae + disputa) : 0;
+            comido += dem[e] * saciPlanta[e];
+        }
+        if (comido > A) for (let e = 0; e < NE; e++) saciPlanta[e] *= A / comido;
+        comido = Math.min(comido, alcance * 0.4);
         if (alcance > 0 && comido > 0) {
             const f = peso.map((w) => Math.max(0, 1 - (comido * w) / alcance));
             for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
@@ -2626,13 +2714,13 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
         const antes = p.n;
         const ind = m.t.indChunk[e * NC + c] || 0;
         // Alimento
-        let saci = esp.dieta === "carnivoro" ? 0 : saciVeg * (0.7 + 0.5 * fracHabitat(esp));
+        let saci = esp.dieta === "carnivoro" ? 0 : saciPlanta[e] * (0.7 + 0.5 * fracHabitat(esp));
         let pressaoPred = 0;
         if (esp.dieta !== "herbivoro") {
             const presas = m.t.presasIdx[e];
             // Holling tipo II com várias presas. O tempo de manuseio vem da fome: uma presa que alimenta por
             // dois dias ocupa o predador por um dia, então ele não mata mais do que o dobro do que precisa.
-            const ataque = 4 * esp.vel * p.g.visao;
+            const ataque = (esp.geracao ? 7 : 4) * esp.vel * p.g.visao;
             const manuseio = presas.map((q) => clamp(ganhoPresa(esp, m.especies[q].massa) / (2 * esp.metabolismo), 0.1, 10));
             let ocupado = 0;
             const dens: number[] = [];
@@ -2648,7 +2736,12 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
                 const pe = m.especies[q];
                 const pq = m.pools[q][c];
                 const tentativas = (p.n * ataque * dens[k]) / (1 + ocupado);
-                const sucesso = chanceCaca(esp, p.g, pe, pq ? pq.g : GENES_BASE);
+                let sucesso = chanceCaca(esp, p.g, pe, pq ? pq.g : GENES_BASE);
+                if (esp.geracao || pe.geracao) {
+                    // As últimas presas da região se escondem bem, e quem já comeu plantas caça com menos vontade
+                    sucesso *= dens[k] / (dens[k] + 0.08 * pe.densidadeMax);
+                    if (esp.dieta === "onivoro") sucesso *= 1 - 0.7 * clamp(saciPlanta[e], 0, 1);
+                }
                 let mortos = tentativas * sucesso;
                 const nPool = pq ? pq.n : 0;
                 const indQ = m.t.indChunk[q * NC + c] || 0;
@@ -2668,29 +2761,36 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
                 energia += mortos * ganhoPresa(esp, pe.massa);
             });
             const sCarne = Math.min(1, energia / Math.max(1e-9, p.n * esp.metabolismo));
-            saci = esp.dieta === "carnivoro" ? sCarne : Math.min(1, saci * 0.6 + sCarne);
+            saci = esp.dieta === "carnivoro" ? sCarne : Math.min(1, saci * (esp.geracao ? 0.75 : 0.6) + sCarne);
         }
         for (const q of m.t.predIdx[e]) {
             const pp = m.pools[q][c];
             pressaoPred += ((pp ? pp.n : 0) + (m.t.indChunk[q * NC + c] || 0)) / terra;
         }
-        saci = clamp(saci, 0, 1);
+        saci = clamp(saci * (1 + 0.25 * esperteza(esp)), 0, 1);
         const apt = aptidaoTemp(esp, p.g, T);
         const w = esp.sede > 0 ? Math.max(aguaC, esp.dieta === "carnivoro" ? Math.min(0.9, saci) : aguaPlantas) : 1;
         void dom;
-        const lot = (p.n + ind) / (terra * esp.densidadeMax);
+        let lot = (p.n + ind) / (terra * esp.densidadeMax);
+        // Espécies parecidas disputam o mesmo lugar
+        for (const [q, s] of m.t.rivais[e]) {
+            const pq = m.pools[q][c];
+            lot += (s * ((pq ? pq.n : 0) + (m.t.indChunk[q * NC + c] || 0))) / (terra * m.especies[q].densidadeMax);
+        }
         // Nascimentos
         const porCabeca = (0.5 * 0.6 * esp.ninhada * p.g.fert * R.reproducao) / esp.intervaloRepro;
         let nasc = p.n * porCabeca * Math.pow(saci, 1.5) * apt * w * temporada * Math.max(0, 1 - lot * 0.5);
         if (p.n < 2) nasc *= p.n / 2;
         nasc = Math.max(0, nasc * (1 + 0.2 * rng.normal()));
+        // Bichos grandes gastam menos por quilo e aguentam mais tempo com fome
+        const folego = clamp(esp.metabolismo / 0.3, 0.2, 1.3);
         // Mortes por causa
         const causas: [number, number][] = [
             [CAUSA.VELHICE, (R.mortalidade / esp.vidaMedia) * (1 + 0.5 * (p.g.fert - 1))],
-            [CAUSA.FOME, 0.05 * (1 - saci) * (1 - saci)],
+            [CAUSA.FOME, 0.05 * folego * (1 - saci) * (1 - saci)],
             [CAUSA.SEDE, 0.03 * Math.max(0, 0.7 - w) ** 2 / 0.49],
             [T < esp.tempIdeal + p.g.temp ? CAUSA.FRIO : CAUSA.CALOR, 0.05 * Math.max(0, 0.6 - apt) ** 2 / 0.36],
-            [CAUSA.LOTACAO, 0.02 * lot * lot],
+            [CAUSA.LOTACAO, 0.02 * folego * lot * lot],
             [CAUSA.DOENCA, p.inf * 0.06],
             [CAUSA.FOGO, fracFogo * 0.5],
         ];
@@ -2710,7 +2810,7 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             const f = Math.min(1, nasc / p.n);
             const ideal = esp.tempIdeal + p.g.temp;
             p.g.temp += clamp(((T - ideal) / esp.tolerancia) * 0.15 * f, -0.2, 0.2) * R.mutacao;
-            p.g.tam += (-0.02 * (1 - saci) + 0.01 * (1 - apt) * (T < ideal ? 1 : -1)) * f * R.mutacao;
+            p.g.tam += (-0.02 * (1 - saci) + 0.01 * (1 - apt) * (T < ideal ? 1 : -1) - (R.evolucao > 0 ? 0.04 * (p.g.tam - 1) : 0)) * f * R.mutacao;
             p.g.vel += (0.03 * Math.min(1, pressaoPred * 5) - 0.005 * (1 - saci)) * f * R.mutacao;
             for (const k of GENES_MULT) p.g[k] *= 1 + rng.normal() * 0.01 * R.mutacao * Math.sqrt(f);
             limitarGenes(p.g);
@@ -2722,7 +2822,7 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             if (p.inf < 0.002) p.inf = 0;
         } else if (R.doencas && p.n > 20 && lot > 0.8 && rng.chance(0.0004 * R.frequenciaEventos * (lot - 0.8))) {
             p.inf = 0.03;
-            avisar(m, "doenca" + e, 90, "doenca", `Uma doença apareceu entre ${esp.plural.toLowerCase()} numa região superlotada.`, c);
+            avisar(m, "doenca" + esp.id, 90, "doenca", `Uma doença apareceu entre ${esp.plural.toLowerCase()} numa região superlotada.`, c);
         }
         if (p.n < 0.5) {
             contarMorte(m, e, maior, p.n);
@@ -2736,7 +2836,7 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             const foi = migrarPool(m, e, c, p, saem, rng, true);
             if (foi > 40 && foi > antes * 0.25) {
                 const motivo = saci < 0.5 ? "falta de comida" : w < 0.5 ? "falta de água" : apt < 0.5 ? (T < esp.tempIdeal ? "frio" : "calor") : "superlotação";
-                avisar(m, "mig" + e, 60, "migracao", `${Math.round(foi)} ${esp.plural.toLowerCase()} deixaram uma região por ${motivo}.`, c);
+                avisar(m, "mig" + esp.id, 60, "migracao", `${Math.round(foi)} ${esp.plural.toLowerCase()} deixaram uma região por ${motivo}.`, c);
             }
         }
     }
@@ -2747,10 +2847,17 @@ function migrarPool(m: Mundo, e: number, c: number, p: Pool, quantos: number, rn
     const esp = m.especies[e];
     const cx = c % m.CW, cy = (c / m.CW) | 0;
     const viz: number[] = [];
-    if (cx > 0) viz.push(c - 1);
-    if (cx < m.CW - 1) viz.push(c + 1);
-    if (cy > 0) viz.push(c - m.CW);
-    if (cy < m.CH - 1) viz.push(c + m.CW);
+    // Quem voa passa por cima da água até a próxima terra (no máximo 5 regiões adiante)
+    const alcance = esp.partes.includes("asas") ? 5 : 1;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        for (let k = 1; k <= alcance; k++) {
+            const x = cx + dx * k, y = cy + dy * k;
+            if (x < 0 || y < 0 || x >= m.CW || y >= m.CH) break;
+            const v = y * m.CW + x;
+            if (k === 1 || m.terraChunk[v]) viz.push(v);
+            if (m.terraChunk[v]) break;
+        }
+    }
     const NC = m.CW * m.CH;
     const pesos = viz.map((v) => {
         const t = m.terraChunk[v];
@@ -3159,7 +3266,7 @@ export function distanciaCultural(a: Cultura, b: Cultura) {
 
 export function novoPovo(
     m: Mundo, rng: Aleatorio,
-    o: { lingua?: Lingua; cultura?: Cultura; origem?: Povo; religiao?: number; tec?: string[]; governo?: Governo; nome?: string } = {},
+    o: { lingua?: Lingua; cultura?: Cultura; origem?: Povo; religiao?: number; tec?: string[]; governo?: Governo; nome?: string; especie?: Especie } = {},
 ): Povo {
     const l = o.lingua ?? novaLingua(m, rng);
     const p: Povo = {
@@ -3169,7 +3276,19 @@ export function novoPovo(
         pesquisa: 0, pesquisando: "", tesouro: 20, estabilidade: 0.7, cansaco: 0, lider: -1, capital: -1, relacoes: {},
         guerras: [], aliados: [], tregua: {}, fundado: m.passo, caiu: -1, causaQueda: "", origem: o.origem ? o.origem.id : -1,
         picoPop: 0, picoCidades: 0, dinastia: "", eleicao: 0, crise: 0, conquistas: 0, derrotas: 0, marcos: [],
+        especie: o.origem?.especie ?? "", especieNome: o.origem?.especieNome ?? "Humanos", forca: o.origem?.forca ?? 1,
     };
+    const s = o.especie;
+    if (s) {
+        // O corpo e o modo de vida da espécie aparecem na cultura e na guerra
+        p.especie = s.id;
+        p.especieNome = s.plural;
+        p.forca = clamp(Math.pow(s.massa / 60, 0.12) * Math.pow(s.ataque * s.defesa, 0.2), 0.7, 1.5);
+        const c = p.cultura;
+        c.guerra = clamp(c.guerra + (s.dieta === "carnivoro" ? 0.2 : s.dieta === "herbivoro" ? -0.15 : 0), 0.02, 0.98);
+        c.comercio = clamp(c.comercio + (s.partes.includes("grupo") ? 0.12 : -0.05), 0.02, 0.98);
+        c.saber = clamp(c.saber + (s.cerebro - CEREBRO_SAPIENTE) / 150, 0.02, 0.98);
+    }
     m.povos.push(p);
     m.t.povoPorId.set(p.id, p);
     return p;
@@ -3219,7 +3338,7 @@ export function minerioDe(m: Mundo, i: number) {
 }
 
 /** Nota de um lugar para fundar uma cidade (zero ou menos = não serve). */
-export function notaLocal(m: Mundo, i: number) {
+export function notaLocal(m: Mundo, i: number, ideal = 17) {
     const b = m.bioma[i];
     if (ehAgua(b) || b === B.GELO || b === B.MONTANHA) return -1;
     let s = fertBase(m, i) * 2 + m.veg[i] * 0.4;
@@ -3233,7 +3352,7 @@ export function notaLocal(m: Mundo, i: number) {
     });
     if (mar) s += 0.5;
     const T = m.tempClima[i];
-    s -= Math.max(0, Math.abs(T - 17) - 9) * 0.08;
+    s -= Math.max(0, Math.abs(T - ideal) - 9) * 0.08;
     return s;
 }
 
@@ -3273,11 +3392,11 @@ export function fundarCidade(m: Mundo, rng: Aleatorio, povo: Povo, i: number, po
     return c;
 }
 
-export function criarTribo(m: Mundo, rng: Aleatorio, i: number, nome?: string, pop?: number) {
-    const p = novoPovo(m, rng, { nome });
+export function criarTribo(m: Mundo, rng: Aleatorio, i: number, nome?: string, pop?: number, especie?: Especie) {
+    const p = novoPovo(m, rng, { nome, especie });
     const c = fundarCidade(m, rng, p, i, pop ?? 120 + rng.int(60));
     escolherLider(m, p, rng);
-    registrarCivil(m, "civilizacao", `Os ${p.nome} vivem em ${c.nome}, uma aldeia de caçadores e coletores.`, c, p.id);
+    registrarCivil(m, "civilizacao", `Os ${p.nome}${especie ? ` (${especie.plural.toLowerCase()})` : ""} vivem em ${c.nome}, uma aldeia de caçadores e coletores.`, c, p.id);
     return p;
 }
 
@@ -3522,8 +3641,10 @@ function cacaHumana(m: Mundo, c: Cidade, coletores: number, pastores: number, rn
     const NE = m.especies.length;
     const q = new Array<number>(NE).fill(0), carne = new Array<number>(NE).fill(0);
     let algum = false;
+    const minha = povoDe(m, c.povo)?.especie;
     for (let e = 0; e < NE; e++) {
         const esp = m.especies[e];
+        if (esp.sapiente >= 0 || esp.id === minha) continue; // gente não é caça
         const pred = esp.dieta === "carnivoro";
         const vul = pred ? 0.35 : esp.massa < 5 ? 0.5 : esp.massa > 300 ? 0.7 : 1;
         const esforco = pred ? coletores * 0.3 + pastores : coletores;
@@ -3725,7 +3846,7 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     // Felicidade, cultura e pesquisa
     const alvoFel = clamp(
         0.45 + Math.min(0.2, (c.bens / Math.max(1, c.pop)) * 0.2) + 0.06 * (ed.templo || 0) + (p.religiao >= 0 && c.religiao === p.religiao ? 0.05 : 0) -
-            c.fome * 0.6 - c.doenca * 1.5 - (guerra ? 0.08 : 0) - (c.pop > mor ? 0.1 : 0) + (c.lealdade - 0.5) * 0.2,
+        c.fome * 0.6 - c.doenca * 1.5 - (guerra ? 0.08 : 0) - (c.pop > mor ? 0.1 : 0) + (c.lealdade - 0.5) * 0.2,
         0, 1,
     );
     c.felicidade += (alvoFel - c.felicidade) * 0.05;
@@ -3854,7 +3975,7 @@ export const nomeCompleto = (x: Pessoa) => `${x.nome} ${x.familia}`;
 
 /** Força de cada soldado, pelas tecnologias. */
 export function forcaTec(p: Povo) {
-    return (temTec(p, "bronze") ? 1.4 : 1) * (temTec(p, "ferro") ? 1.25 : 1) * (temTec(p, "polvora") ? 1.8 : 1) * (temTec(p, "engenharia") ? 1.1 : 1);
+    return (temTec(p, "bronze") ? 1.4 : 1) * (temTec(p, "ferro") ? 1.25 : 1) * (temTec(p, "polvora") ? 1.8 : 1) * (temTec(p, "engenharia") ? 1.1 : 1) * p.forca;
 }
 
 export function poderMilitar(m: Mundo, p: Povo) {
@@ -4348,6 +4469,7 @@ export function removerCidade(m: Mundo, c: Cidade, motivo: string, rng: Aleatori
 /** Colonos saem de uma cidade e fundam outra num bom lugar por perto (atravessam a água com Navegação). */
 export function colonizar(m: Mundo, p: Povo, origem: Cidade, rng: Aleatorio, explorador = false): Cidade | null {
     if (m.cidades.length >= MAX_CIDADES || origem.pop < 220) return null;
+    const ideal = climaDoPovo(especieDoPovo(m, p));
     const mar = temTec(p, "navegacao");
     const alcance = 10 + (temTec(p, "roda") ? 6 : 0) + (explorador ? 8 : 0) + (mar ? 18 : 0);
     let melhor = -1, nota = 0.4;
@@ -4359,7 +4481,7 @@ export function colonizar(m: Mundo, p: Povo, origem: Cidade, rng: Aleatorio, exp
         const dono = m.terr[i];
         if (dono && dono !== origem.id && cidadeDe(m, dono)?.povo !== p.id) continue;
         if (distCidade(m, x, y) < 6) continue;
-        const s = notaLocal(m, i) - d * 0.02;
+        const s = notaLocal(m, i, ideal) - d * 0.02;
         if (s <= nota || !caminhoLivre(m, origem.x, origem.y, x, y, mar)) continue;
         melhor = i;
         nota = s;
@@ -4783,7 +4905,7 @@ function diplomaciaMes(m: Mundo, rng: Aleatorio) {
         if (!rng.chance(chance)) continue;
         const motivo = pressao > 0.4 ? "falta de terras" : fronteira(m, a.id, b.id) > 20 ? "disputa de fronteira"
             : a.religiao >= 0 && b.religiao >= 0 && a.religiao !== b.religiao && a.cultura.fe > 0.6 ? "religião"
-            : lider && lider.tracos.ganancia > 0.6 ? "riquezas" : "expansão";
+                : lider && lider.tracos.ganancia > 0.6 ? "riquezas" : "expansão";
         declararGuerra(m, a, b, motivo, rng);
     }
     // Paz
@@ -5390,7 +5512,7 @@ export function detalheCidade(m: Mundo, c: Cidade) {
     const obra = c.obra ? edificio(c.obra) : undefined;
     const pessoas = m.pessoas.filter((x) => x.vivo && x.cidade === c.id).map((x) => ({ id: x.id, nome: nomeCompleto(x), papel: x.papel === "lider" && p ? tituloLider(p, x) : PAPEIS[x.papel] ?? x.papel }));
     return {
-        tipo: "cidade" as const, id: c.id, nome: c.nome, x: c.x, y: c.y, povo: c.povo, povoNome: p?.nome ?? "?", capital: p?.capital === c.id,
+        tipo: "cidade" as const, id: c.id, nome: c.nome, especie: p?.especieNome ?? "Humanos", x: c.x, y: c.y, povo: c.povo, povoNome: p?.nome ?? "?", capital: p?.capital === c.id,
         fundada: c.fundada, pop: arred(c.pop), moradia: arred(moradia(c)), soldados: arred(c.soldados), comida: arred(c.comida), madeira: arred(c.madeira),
         pedra: arred(c.pedra), metal: arred(c.metal), bens: arred(c.bens), fome: arred1(c.fome * 100), felicidade: arred(c.felicidade * 100),
         doenca: arred1(c.doenca * 100), imune: arred(c.imune * 100), lealdade: arred(c.lealdade * 100), cultura: arred(c.cultura), raio: arred1(c.raio),
@@ -5415,7 +5537,7 @@ export function detalhePovo(m: Mundo, p: Povo) {
     const cs = cidadesDe(m, p.id);
     const l = pessoaDe(m, p.lider);
     return {
-        tipo: "povo" as const, id: p.id, nome: p.nome, adj: p.adj, cor: p.cor, vivo: p.caiu < 0, caiu: p.caiu, causa: p.causaQueda, fundado: p.fundado,
+        tipo: "povo" as const, id: p.id, nome: p.nome, especie: p.especieNome, especieId: p.especie, adj: p.adj, cor: p.cor, vivo: p.caiu < 0, caiu: p.caiu, causa: p.causaQueda, fundado: p.fundado,
         origem: povoDe(m, p.origem)?.nome ?? "", governo: p.governo, governoNome: GOVERNOS[p.governo].nome, era: ERAS[eraDe(p)],
         lider: l && l.vivo ? { id: l.id, nome: nomeCompleto(l), titulo: tituloLider(p, l), idade: idadeAnos(m, l) } : null, dinastia: p.dinastia,
         pop: arred(populacaoPovo(m, p.id)), picoPop: arred(p.picoPop), cidades: cs.map((c) => ({ id: c.id, nome: c.nome, pop: arred(c.pop) })).sort((a, b) => b.pop - a.pop),
@@ -5456,6 +5578,729 @@ export function detalheExercito(m: Mundo, e: Exercito) {
         estado: ["Marchando", "Cercando a cidade", "Voltando para casa"][e.estado], alvo: alvo?.nome ?? "", origem: origem?.nome ?? "",
         general: g && g.vivo ? { id: g.id, nome: nomeCompleto(g) } : null, forca: arred1(p ? forcaTec(p) : 1), x: e.x, y: e.y, dias: e.dias,
     };
+}
+
+// #endregion
+
+// #region 6e. Evolução (partes do corpo, espécies novas, inteligência e árvore da vida)
+
+/*
+ * Uma vez por mês, cada espécie viva pode mudar (Regras > Ritmo da evolução):
+ *   - os genes que já se afastaram muito da média viram o novo normal da espécie (fixarGenes), então ela pode
+ *     continuar mudando sem limite;
+ *   - a inteligência sobe ou desce conforme o modo de vida (tendenciaCerebro);
+ *   - a espécie inteira pode evoluir (evoluirEspecie), ou um grupo dela pode virar uma espécie nova (especiar).
+ * Nos dois últimos casos são sorteadas algumas variantes, e ganha a que combina melhor com o lugar: clima,
+ * comida, concorrentes e predadores. Quem fica inteligente e tem mãos funda tribos (despertar).
+ */
+
+type NumEsp = "massa" | "vel" | "visao" | "metabolismo" | "ganhoVeg" | "vidaMedia" | "maturidade" | "intervaloRepro" | "ninhada" | "tolerancia" | "sede" | "densidadeMax" | "ataque" | "defesa" | "cerebro";
+
+/** Como é o lugar onde um grupo vive. Decide que mudanças ajudam. */
+interface Lugar {
+    /** Temperatura média do ano. */
+    T: number;
+    /** Fração da terra em cada bioma. */
+    hist: number[];
+    terra: number;
+    veg: number;
+    agua: number;
+    /** Indivíduos por tile de cada espécie. */
+    dens: number[];
+    /** 0 a 1: quanto os predadores ameaçam. */
+    perigo: number;
+    /** Há bichos que dariam uma boa presa? */
+    caca: boolean;
+}
+
+export interface Parte {
+    id: string;
+    nome: string;
+    descricao: string;
+    /** Completa o nome da espécie: "Coelho de garras". */
+    epiteto: string;
+    /** Multiplicadores aplicados quando a espécie ganha a parte (e desfeitos quando perde). */
+    ef?: Partial<Record<NumEsp, number>>;
+    /** °C somados à temperatura ideal. */
+    temp?: number;
+    /** Chance relativa de aparecer (0 = não pode). */
+    peso: (e: Especie, l: Lugar) => number;
+}
+
+const umSe = (c: boolean, sim: number, nao = 0) => (c ? sim : nao);
+
+/** Partes do corpo. Para criar uma nova, basta acrescentar aqui (e desenhá-la em desenharCriatura, se quiser). */
+export const PARTES: Parte[] = [
+    { id: "dentes", nome: "Dentes cortantes", descricao: "Passa a comer carne além de plantas.", epiteto: "de dentes afiados", peso: (e, l) => umSe(e.dieta === "herbivoro" && l.caca, l.perigo < 0.1 ? 3 : 1.2) },
+    { id: "mandibula", nome: "Mandíbula forte", descricao: "Vira carnívoro e caça melhor.", epiteto: "caçador", ef: { ataque: 1.5, vel: 1.1 }, peso: (e, l) => umSe(e.dieta === "onivoro" && l.caca, 2) },
+    { id: "moer", nome: "Dentes de moer", descricao: "Volta a comer plantas.", epiteto: "pastador", peso: (e, l) => umSe(e.dieta !== "herbivoro", l.caca ? 0.3 : 2) },
+    { id: "bico", nome: "Bico", descricao: "Aproveita melhor as plantas.", epiteto: "bicudo", ef: { ganhoVeg: 1.25 }, peso: (e) => umSe(e.dieta !== "carnivoro", 0.7) },
+    { id: "garras", nome: "Garras", descricao: "Caça melhor.", epiteto: "de garras", ef: { ataque: 1.25 }, peso: (e) => umSe(e.dieta !== "herbivoro", 1.4, 0.1) },
+    { id: "veneno", nome: "Veneno", descricao: "Ajuda na caça e na defesa.", epiteto: "venenoso", ef: { ataque: 1.15, defesa: 1.2, metabolismo: 1.04 }, peso: (e, l) => umSe(e.massa < 20, 0.4 + l.perigo) },
+    { id: "chifres", nome: "Chifres", descricao: "Defende-se dos predadores.", epiteto: "de chifres", ef: { defesa: 1.25, metabolismo: 1.02 }, peso: (e, l) => umSe(e.massa > 5, 0.3 + 1.5 * l.perigo) },
+    { id: "espinhos", nome: "Espinhos", descricao: "Difícil de morder, um pouco mais lento.", epiteto: "de espinhos", ef: { defesa: 1.35, vel: 0.95, metabolismo: 1.04 }, peso: (e, l) => umSe(e.dieta !== "carnivoro", 0.05 + 1.6 * l.perigo, 0.05) },
+    { id: "carapaca", nome: "Carapaça", descricao: "Muito resistente, mas lento.", epiteto: "de carapaça", ef: { defesa: 1.6, vel: 0.75, metabolismo: 1.03 }, peso: (e, l) => umSe(!e.partes.includes("asas"), 0.05 + 1.3 * l.perigo) },
+    { id: "camuflagem", nome: "Camuflagem", descricao: "Os predadores o encontram menos.", epiteto: "malhado", ef: { defesa: 1.25 }, peso: (_, l) => 0.1 + l.perigo },
+    { id: "pernas", nome: "Pernas longas", descricao: "Anda mais rápido e gasta um pouco mais.", epiteto: "de pernas longas", ef: { vel: 1.25, metabolismo: 1.04 }, peso: (e, l) => 0.5 + l.perigo * 0.5 + umSe(e.dieta === "carnivoro", 0.4) },
+    { id: "asas", nome: "Asas", descricao: "Voa: é rápido e atravessa o mar e os lagos.", epiteto: "de asas", ef: { vel: 1.35, visao: 1.2, metabolismo: 1.12 }, peso: (e, l) => umSe(e.massa < 8 && !e.partes.includes("carapaca"), 0.5 + 0.4 * l.perigo) },
+    { id: "pelo", nome: "Pelo grosso", descricao: "Aguenta melhor o frio.", epiteto: "peludo", ef: { tolerancia: 1.12 }, temp: -5, peso: (e, l) => clamp((e.tempIdeal - l.T) / 4, 0.05, 2.5) },
+    { id: "orelhas", nome: "Orelhas grandes", descricao: "Aguenta melhor o calor e percebe mais coisas.", epiteto: "orelhudo", ef: { visao: 1.1 }, temp: 5, peso: (e, l) => clamp((l.T - e.tempIdeal) / 4, 0.05, 2.5) },
+    { id: "corcova", nome: "Corcova", descricao: "Guarda água e quase não sente sede.", epiteto: "de corcova", ef: { sede: 0.35 }, peso: (e, l) => umSe(e.sede > 0.05, l.agua < 0.4 ? 1.6 : 0.1) },
+    { id: "olhos", nome: "Olhos grandes", descricao: "Enxerga mais longe.", epiteto: "de olhos grandes", ef: { visao: 1.35 }, peso: () => 0.6 },
+    { id: "noturno", nome: "Olhos noturnos", descricao: "Fica ativo à noite.", epiteto: "noturno", ef: { visao: 1.1 }, peso: (e) => umSe(!e.noturno, 0.35) },
+    { id: "grupo", nome: "Vida em bando", descricao: "Caça e se defende junto. Ajuda a inteligência.", epiteto: "de bando", ef: { ataque: 1.15, defesa: 1.15 }, peso: (e, l) => 0.6 + 0.5 * l.perigo + umSe(e.dieta !== "herbivoro", 0.3) },
+    { id: "maos", nome: "Mãos", descricao: "Segura coisas. Sem elas não há ferramentas nem cidades.", epiteto: "de mãos hábeis", ef: { ganhoVeg: 1.1, vel: 0.96 }, peso: (e) => umSe(e.massa > 0.4, 0.4 + clamp(e.cerebro / 35, 0, 2.5)) },
+    { id: "encefalo", nome: "Cérebro grande", descricao: "Mais inteligência, mas gasta mais energia.", epiteto: "de cabeça grande", ef: { cerebro: 1.35, metabolismo: 1.06 }, peso: (e) => umSe(e.cerebro > 18, 0.5 + e.cerebro / 80) },
+];
+
+export const parte = (id: string) => PARTES.find((p) => p.id === id);
+const MAX_PARTES = 8;
+/** Inteligência a partir da qual uma espécie com mãos começa a fundar povos. */
+export const CEREBRO_SAPIENTE = 100;
+
+/** Nome da fase da inteligência, de 0 a 150. */
+export function faseCerebro(e: Especie) {
+    const c = e.cerebro;
+    if (e.sapiente >= 0) return "inteligente";
+    if (c >= CEREBRO_SAPIENTE) return e.partes.includes("maos") ? "prestes a despertar" : "muito esperto, mas sem mãos";
+    return c >= 75 ? "quase consciente" : c >= 40 ? "usa ferramentas simples" : c >= 20 ? "animal esperto" : c >= 8 ? "animal" : "só instinto";
+}
+
+/** De 0 a 1: quanto a inteligência já ajuda a caçar, achar comida e escapar (só acima de 40). */
+export const esperteza = (e: Especie) => clamp((e.cerebro - 40) / 60, 0, 1);
+
+/** Muda o peso e tudo que acompanha o peso: bichos grandes vivem mais, têm menos filhotes e ocupam mais espaço. */
+export function escalarMassa(e: Especie, k: number) {
+    const antes = e.massa;
+    e.massa = clamp(e.massa * k, LIMITES_ESPECIE.massa[0], LIMITES_ESPECIE.massa[1]);
+    k = e.massa / antes;
+    e.metabolismo *= Math.pow(k, -0.27);
+    e.ganhoVeg *= Math.pow(k, -0.42);
+    e.vidaMedia *= Math.pow(k, 0.3);
+    e.maturidade *= Math.pow(k, 0.35);
+    // Abaixo de 1,5 kg, encolher mais não traz mais filhotes nem mais espaço: senão todo bicho viraria inseto
+    const kf = Math.max(1.5, e.massa) / Math.max(1.5, antes);
+    e.intervaloRepro *= Math.pow(kf, 0.35);
+    e.ninhada *= Math.pow(kf, -0.2);
+    e.densidadeMax *= Math.pow(kf, -0.55);
+    e.vel *= Math.pow(k, 0.06);
+    e.visao *= Math.pow(k, 0.08);
+}
+
+function mudarDieta(e: Especie, d: Dieta) {
+    const grau = { herbivoro: 0, onivoro: 1, carnivoro: 2 };
+    const esc = [1, 0.4, 0.1];
+    e.densidadeMax *= esc[grau[d]] / esc[grau[e.dieta]];
+    e.ganhoVeg = d === "carnivoro" ? 0 : e.dieta === "carnivoro" ? 6 * Math.pow(e.massa / 2, -0.42) * 0.6 : e.ganhoVeg * (d === "onivoro" ? 0.6 : 1 / 0.6);
+    e.dieta = d;
+}
+
+function efeitosParte(e: Especie, p: Parte, tirar: boolean) {
+    for (const [k, v] of Object.entries(p.ef ?? {}) as [NumEsp, number][]) e[k] *= tirar ? 1 / v : v;
+    e.tempIdeal += (tirar ? -1 : 1) * (p.temp ?? 0);
+}
+
+export function ganharParte(e: Especie, id: string) {
+    const p = parte(id);
+    if (!p || e.partes.includes(id)) return false;
+    efeitosParte(e, p, false);
+    if (id === "dentes" && e.dieta === "herbivoro") mudarDieta(e, "onivoro");
+    else if (id === "mandibula" && e.dieta !== "carnivoro") mudarDieta(e, "carnivoro");
+    else if (id === "moer") {
+        const eraCarn = e.dieta === "carnivoro";
+        for (const q of eraCarn ? ["mandibula"] : ["mandibula", "dentes"]) perderParte(e, q);
+        if (e.dieta !== "herbivoro") mudarDieta(e, eraCarn ? "onivoro" : "herbivoro");
+        return true; // é uma volta atrás, não ocupa lugar no corpo
+    } else if (id === "noturno") e.noturno = true;
+    e.partes.push(id);
+    return true;
+}
+
+export function perderParte(e: Especie, id: string) {
+    const p = parte(id);
+    if (!p || !e.partes.includes(id)) return false;
+    efeitosParte(e, p, true);
+    if (id === "noturno") e.noturno = false;
+    e.partes = e.partes.filter((q) => q !== id);
+    return true;
+}
+
+/** De 0 a 0.6: quanto duas espécies disputam o mesmo espaço (mesma comida, mesmo tamanho, mesmos biomas). */
+export function semelhanca(a: Especie, b: Especie): number {
+    // As espécies do começo já vêm equilibradas entre si
+    if (!a.geracao && !b.geracao) return 0;
+    const dieta = a.dieta === b.dieta ? 1 : a.dieta === "onivoro" || b.dieta === "onivoro" ? 0.4 : 0;
+    if (!dieta) return 0;
+    const r = Math.log(a.massa / b.massa);
+    let comum = 0;
+    for (const h of a.habitat) if (b.habitat.includes(h)) comum++;
+    const uniao = a.habitat.length + b.habitat.length - comum;
+    return 0.6 * dieta * Math.exp(-(r * r) / 0.72) * (uniao ? comum / uniao : 1);
+}
+
+/** O predador consegue viver desta presa? Nem pequena demais, nem grande ou protegida demais. */
+function serve(pred: Especie, presa: Especie) {
+    const r = presa.massa / pred.massa;
+    return r >= 0.01 && r <= (pred.partes.includes("grupo") ? 12 : 4) && chanceCaca(pred, GENES_BASE, presa, GENES_BASE) >= 0.12;
+}
+
+const existe = (m: Mundo, e: number) => m.agentes.some((a) => a.e === e && a.saude > 0) || m.pools[e].some((p) => p && p.n >= 0.5);
+
+/** Refaz o que a espécie caça e quem caça a espécie, entre as que estão vivas. */
+function ligarCadeia(m: Mundo, e: number, vivas: number[], refazerPredadores = true) {
+    const esp = m.especies[e];
+    esp.presas = [];
+    for (const q of vivas) {
+        const o = m.especies[q];
+        if (q === e) continue;
+        if (esp.dieta !== "herbivoro" && serve(esp, o)) esp.presas.push(o.id);
+        if (!refazerPredadores || o.dieta === "herbivoro") continue;
+        const tem = o.presas.includes(esp.id), pode = serve(o, esp);
+        if (pode && !tem) o.presas.push(esp.id);
+        else if (!pode && tem && esp.geracao > 0) o.presas = o.presas.filter((id) => id !== esp.id);
+    }
+    m.t.sujoEsp = true;
+}
+
+/** Contagem do mês: quantos de cada espécie há em cada chunk, e a soma dos genes. */
+interface Censo { n: Float64Array; total: number[]; g: Genes[][] }
+
+function censo(m: Mundo): Censo {
+    const NC = m.CW * m.CH, NE = m.especies.length;
+    const n = new Float64Array(NE * NC), total = new Array<number>(NE).fill(0);
+    const g: Genes[][] = Array.from({ length: NE }, () => []);
+    const soma = (e: number, c: number, q: number, x: Genes) => {
+        n[e * NC + c] += q;
+        total[e] += q;
+        const s = (g[e][c] ??= { vel: 0, tam: 0, visao: 0, fert: 0, temp: 0 });
+        for (const k of Object.keys(s) as (keyof Genes)[]) s[k] += x[k] * q;
+    };
+    for (let e = 0; e < NE; e++) for (let c = 0; c < NC; c++) {
+        const p = m.pools[e][c];
+        if (p && p.n > 0) soma(e, c, p.n, p.g);
+    }
+    for (const a of m.agentes) if (a.saude > 0) soma(a.e, chunkDe(m, a.x | 0, a.y | 0), 1, a.g);
+    return { n, total, g };
+}
+
+function genesMedios(cen: Censo, e: number, chunks: number[], NC: number): Genes {
+    const s = { vel: 0, tam: 0, visao: 0, fert: 0, temp: 0 };
+    let n = 0;
+    for (const c of chunks) {
+        const g = cen.g[e][c];
+        if (!g) continue;
+        n += cen.n[e * NC + c];
+        for (const k of Object.keys(s) as (keyof Genes)[]) s[k] += g[k];
+    }
+    if (n <= 0) return { ...GENES_BASE };
+    for (const k of Object.keys(s) as (keyof Genes)[]) s[k] /= n;
+    return s;
+}
+
+/** Os genes médios viram o corpo normal da espécie. */
+function absorverGenes(e: Especie, g: Genes) {
+    if (g.tam > 1) escalarMassa(e, g.tam); // ficar menor por fome é magreza passageira, não um corpo novo
+    e.vel *= g.vel;
+    e.visao *= g.visao;
+    e.ninhada *= g.fert;
+    e.tempIdeal += g.temp;
+}
+
+function descontarGenes(g: Genes, media: Genes) {
+    for (const k of GENES_MULT) g[k] /= media[k];
+    g.temp -= media.temp;
+    limitarGenes(g);
+}
+
+function fixarGenes(m: Mundo, e: number, media: Genes) {
+    absorverGenes(m.especies[e], media);
+    m.especies[e] = normalizarEspecie(m.especies[e], m.especies, m.especies[e]);
+    for (const p of m.pools[e]) if (p) descontarGenes(p.g, media);
+    for (const a of m.agentes) if (a.e === e) descontarGenes(a.g, media);
+    m.t.sujoEsp = true;
+}
+
+function lugarDe(m: Mundo, e: number, chunks: number[], cen: Censo, vivas: number[]): Lugar {
+    const NC = m.CW * m.CH;
+    const hist = new Array<number>(BIOMAS.length).fill(0);
+    const dens = new Array<number>(m.especies.length).fill(0);
+    let T = 0, terra = 0, veg = 0, agua = 0, nt = 0;
+    for (const c of chunks) {
+        const t = m.terraChunk[c];
+        if (!t) continue;
+        const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
+        for (let y = y0 + 1; y < Math.min(m.H, y0 + CHUNK); y += 3) for (let x = x0 + 1; x < Math.min(m.W, x0 + CHUNK); x += 3) {
+            const i = y * m.W + x;
+            if (ehAgua(m.bioma[i])) continue;
+            hist[m.bioma[i]]++;
+            T += m.tempClima[i];
+            nt++;
+        }
+        terra += t;
+        veg += m.vegChunk[c];
+        agua += Math.max(m.aguaChunk[c], suave(0.12, 0.45, m.umidChunk[c])) * t;
+        for (const q of vivas) dens[q] += cen.n[q * NC + c];
+    }
+    terra = Math.max(1, terra);
+    for (const q of vivas) dens[q] /= terra;
+    for (let b = 0; b < hist.length; b++) hist[b] /= Math.max(1, nt);
+    const esp = m.especies[e];
+    let perigo = 0, caca = false;
+    for (const q of vivas) {
+        const o = m.especies[q];
+        if (q === e) continue;
+        if (o.presas.includes(esp.id)) perigo += dens[q] / o.densidadeMax;
+        const r = o.massa / esp.massa;
+        if (dens[q] > 0 && r > 0.03 && r < 4) caca = true;
+    }
+    return { T: nt ? T / nt : esp.tempIdeal, hist, terra, veg: veg / terra, agua: agua / terra, dens, perigo: clamp(perigo * 1.5, 0, 1), caca };
+}
+
+/** Nota de uma variante no lugar onde ela vai viver: clima, habitat, comida, concorrentes e predadores. */
+function aptidaoNoLugar(m: Mundo, f: Especie, pai: number, l: Lugar, vivas: number[]) {
+    const clima = Math.exp(-((l.T - f.tempIdeal) ** 2) / (2 * f.tolerancia * f.tolerancia));
+    const hab = 0.4 + 0.6 * f.habitat.reduce((s, b) => s + l.hist[b], 0);
+    let carne = 0, disputa = 0, perigo = 0;
+    for (const q of vivas) {
+        const o = m.especies[q], d = l.dens[q];
+        if (d <= 0) continue;
+        if (f.dieta !== "herbivoro" && q !== pai && serve(f, o)) carne += (d * ganhoPresa(f, o.massa) * chanceCaca(f, GENES_BASE, o, GENES_BASE) * 3) / o.vidaMedia;
+        disputa += semelhanca({ ...f, geracao: 1 }, o) * Math.min(2, d / o.densidadeMax);
+        if (o.dieta !== "herbivoro" && serve(o, f)) perigo += Math.min(1, d / o.densidadeMax) * chanceCaca(o, GENES_BASE, f, GENES_BASE);
+    }
+    carne = Math.min(1.2, carne / (0.5 * f.densidadeMax * f.metabolismo));
+    const planta = Math.min(1, l.veg / 0.3);
+    const comida = f.dieta === "herbivoro" ? planta : f.dieta === "carnivoro" ? 1.5 * carne : 0.75 * planta + 0.6 * carne;
+    const sede = 1 - 0.5 * clamp(f.sede * 3, 0, 1) * (1 - Math.min(1, l.agua));
+    return ((clima * hab * (0.05 + comida) * sede) / (1 + disputa)) * (1 - 0.6 * Math.min(1, perigo)) * (1 - 0.015 * f.partes.length);
+}
+
+function sortearPeso<T>(rng: Aleatorio, l: T[], peso: (x: T) => number): T | undefined {
+    const ps = l.map((x) => Math.max(0, peso(x)));
+    let r = rng.proximo() * ps.reduce((s, v) => s + v, 0);
+    for (let k = 0; k < l.length; k++) if (ps[k] > 0 && (r -= ps[k]) <= 0) return l[k];
+    return undefined;
+}
+
+interface Variante { esp: Especie; nova: string; perdeu: string; tam: number }
+
+/** Uma versão um pouco diferente da espécie: outro tamanho, outro clima ideal, uma parte a mais ou a menos. */
+function variante(m: Mundo, base: Especie, l: Lugar, forca: number, rng: Aleatorio): Variante {
+    const f: Especie = { ...base, partes: [...base.partes], presas: [...base.presas], habitat: [...base.habitat] };
+    const v = (s: number) => Math.exp(rng.normal() * s * forca);
+    escalarMassa(f, clamp(1.12 * v(0.6), 0.35, 4));
+    f.tempIdeal += (l.T - f.tempIdeal) * rng.entre(0.2, 0.9) * Math.min(1, forca);
+    f.tolerancia *= v(0.08);
+    f.vel *= v(0.1);
+    f.visao *= v(0.1);
+    const cria = v(0.12);
+    f.ninhada *= cria;
+    f.vidaMedia /= cria;
+    f.cerebro *= v(0.15);
+    let nova = "", perdeu = "";
+    if (f.partes.length && rng.chance(f.partes.length >= MAX_PARTES ? 0.8 : 0.18)) {
+        const solta = f.partes.filter((p) => p !== "dentes" && p !== "mandibula" && (p !== "maos" || f.cerebro < 40));
+        if (solta.length) perderParte(f, (perdeu = solta[rng.int(solta.length)]));
+    }
+    if (f.partes.length < MAX_PARTES && rng.chance(0.85)) {
+        const p = sortearPeso(rng, PARTES, (q) => (q.id === perdeu || f.partes.includes(q.id) ? 0 : q.peso(f, l)));
+        if (p && ganharParte(f, p.id)) nova = p.id;
+    }
+    // Vive nos biomas mais comuns do lugar
+    const hs = l.hist.map((h, b) => ({ h, b })).filter((x) => x.h > 0.12).sort((a, b) => b.h - a.h).slice(0, 3).map((x) => x.b);
+    for (const b of base.habitat) if (hs.length < 4 && !hs.includes(b) && rng.chance(0.4)) hs.push(b);
+    if (hs.length) f.habitat = hs;
+    return { esp: normalizarEspecie(f, m.especies, base), nova, perdeu, tam: f.massa / base.massa };
+}
+
+function melhorVariante(m: Mundo, e: number, base: Especie, l: Lugar, vivas: number[], forca: number, quantas: number, rng: Aleatorio) {
+    let melhor: Variante | null = null, nota = -1;
+    for (let k = 0; k < quantas; k++) {
+        const v = variante(m, base, l, forca, rng);
+        const s = aptidaoNoLugar(m, v.esp, e, l, vivas) * Math.exp(rng.normal() * 0.25);
+        if (s > nota) { nota = s; melhor = v; }
+    }
+    return melhor!;
+}
+
+/** Menor população que consegue virar uma espécie: poucos bichos grandes, muitos pequenos. */
+const minimoGrupo = (e: Especie) => clamp(30 / Math.pow(e.massa, 0.4), 5, 30);
+
+/**
+ * Escolhe o grupo que vai se separar. Um grupo isolado (ilha, vale) sai inteiro; sem isolamento, sai parte dos
+ * que vivem na região mais diferente do que a espécie gosta.
+ */
+function grupoQueSepara(m: Mundo, e: number, cen: Censo, rng: Aleatorio): { chunks: number[]; frac: number; isolado: boolean } | null {
+    const NC = m.CW * m.CH, esp = m.especies[e], min = minimoGrupo(esp);
+    const n = (c: number) => cen.n[e * NC + c];
+    const viz = (c: number) => {
+        const x = c % m.CW, v: number[] = [];
+        if (x > 0) v.push(c - 1);
+        if (x < m.CW - 1) v.push(c + 1);
+        if (c >= m.CW) v.push(c - m.CW);
+        if (c + m.CW < NC) v.push(c + m.CW);
+        return v;
+    };
+    const visto = new Uint8Array(NC), ilhas: { cs: number[]; n: number }[] = [];
+    for (let c = 0; c < NC; c++) {
+        if (visto[c] || n(c) < 0.5) continue;
+        const cs = [c];
+        let soma = 0;
+        visto[c] = 1;
+        for (let k = 0; k < cs.length; k++) {
+            soma += n(cs[k]);
+            for (const v of viz(cs[k])) if (!visto[v] && n(v) >= 0.5) { visto[v] = 1; cs.push(v); }
+        }
+        ilhas.push({ cs, n: soma });
+    }
+    if (!ilhas.length) return null;
+    ilhas.sort((a, b) => b.n - a.n);
+    const isoladas = ilhas.slice(1).filter((i) => i.n >= min);
+    if (isoladas.length) return { chunks: isoladas[rng.int(isoladas.length)].cs, frac: 1, isolado: true };
+    const { cs, n: total } = ilhas[0];
+    if (total < min * 2) return null;
+    let semente = cs[0], nota = -1;
+    for (const c of cs) {
+        const s = Math.abs(m.tempChunk[c] - esp.tempIdeal) / esp.tolerancia + umSe(!esp.habitat.includes(m.domChunk[c]), 0.6) + rng.proximo();
+        if (s > nota) { nota = s; semente = c; }
+    }
+    const regiao = [semente];
+    let soma = n(semente);
+    for (let k = 0; k < regiao.length && soma < total * 0.35; k++) {
+        for (const v of viz(regiao[k])) if (cs.includes(v) && !regiao.includes(v) && soma < total * 0.35) { regiao.push(v); soma += n(v); }
+    }
+    const frac = Math.min(0.85, (total * 0.5) / soma);
+    return soma * frac >= min ? { chunks: regiao, frac, isolado: false } : null;
+}
+
+const EPITETO_BIOMA: Record<number, string> = {
+    [B.PRAIA]: "da praia", [B.DESERTO]: "do deserto", [B.SAVANA]: "da savana", [B.TROPICAL]: "da selva", [B.CAMPO]: "do campo", [B.TEMPERADA]: "do bosque",
+    [B.TAIGA]: "da taiga", [B.TUNDRA]: "da tundra", [B.GELO]: "do gelo", [B.MONTANHA]: "da montanha", [B.PANTANO]: "do pântano",
+};
+const FINS_ESPECIE = ["uro", "ino", "ante", "odo", "elo", "ico", "ardo", "ondo", "eco", "ax", "uste", "ilo", "ergo", "umbo"];
+
+/** A raiz do nome passa de mãe para filha e vai mudando, como as línguas. */
+function raizFilha(raiz: string, rng: Aleatorio) {
+    let r = raiz.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "").slice(0, 5).replace(/[aeiou]+$/, "") || "bic";
+    if (rng.chance(0.45)) {
+        const c = sortear(rng, ["b", "d", "f", "g", "l", "m", "n", "r", "t", "v", "z", "br", "gr", "dr", "tr"]);
+        const v = sortear(rng, ["a", "e", "i", "o", "u"]);
+        const i = r.search(/[aeiou]/);
+        if (rng.chance(0.5) && i >= 0) r = c + r.slice(i);
+        else r = r.slice(0, Math.max(1, i)) + v + sortear(rng, ["l", "m", "n", "r", "rn", "lm", "z", "v", "rd", "g"]);
+    }
+    return r.slice(0, 6);
+}
+
+/** "de garras" não muda; "peludo" vira "peludos". */
+function pluralEpiteto(t: string) {
+    return /^(de|da|do) /.test(t) ? t : /r$/.test(t) ? t + "es" : t + "s";
+}
+
+function batizar(m: Mundo, pai: Especie, v: Variante, l: Lugar, rng: Aleatorio): { nome: string; plural: string; raiz: string } {
+    const usado = (n: string) => m.especies.some((s) => s.nome.toLowerCase() === n.toLowerCase()) || m.fosseis.some((s) => s.nome.toLowerCase() === n.toLowerCase());
+    const raiz = raizFilha(pai.raiz || pai.nome, rng);
+    // Filhas diretas das espécies conhecidas ganham um nome descritivo: "Lobo de asas"
+    if (!pai.geracao && pai.id !== "primordio" && pai.nome.length < 22) {
+        const dom = l.hist.indexOf(Math.max(...l.hist));
+        const ops = [v.nova ? parte(v.nova)!.epiteto : "", v.tam > 1.6 ? "gigante" : v.tam < 0.62 ? "pequeno" : "", EPITETO_BIOMA[dom] ?? ""];
+        for (const o of ops) if (o && !usado(`${pai.nome} ${o}`)) return { nome: `${pai.nome} ${o}`, plural: `${pai.plural} ${pluralEpiteto(o)}`, raiz };
+    }
+    for (let k = 0; k < 60; k++) {
+        const fim = v.esp.partes.includes("asas") && rng.chance(0.4) ? "óptero" : sortear(rng, FINS_ESPECIE);
+        const nome = maiuscula((k > 20 ? raizFilha(raiz, rng) + sortear(rng, ["al", "or", "en", "im"]) : raiz) + fim);
+        if (usado(nome) || NOME_RUIM.test(nome)) continue;
+        return { nome, plural: nome + (/x$/.test(nome) ? "es" : "s"), raiz };
+    }
+    return { nome: `Criatura ${m.proximoId}`, plural: `Criaturas ${m.proximoId}`, raiz };
+}
+
+/** Cor da filha: a da mãe com o tom um pouco girado. */
+function corFilha(cor: string, rng: Aleatorio) {
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(cor.slice(k, k + 2), 16) / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    const tom = d < 0.02 ? rng.proximo() * 360 : (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    const c = corHsl((tom + rng.entre(25, 75) * (rng.chance(0.5) ? 1 : -1) + 360) % 360, rng.entre(0.45, 0.8), rng.entre(0.5, 0.72));
+    return "#" + c.map((x) => clamp(x, 0, 255).toString(16).padStart(2, "0")).join("");
+}
+
+/** Põe uma espécie no catálogo e abre espaço para ela em todas as contagens. Devolve o índice. */
+function acrescentarEspecie(m: Mundo, esp: Especie): number {
+    m.especies.push(esp);
+    m.pools.push(new Array(m.CW * m.CH).fill(null));
+    for (const ct of [m.hoje, m.mes, m.total]) {
+        ct.nasc.push(0);
+        ct.mort.push(0);
+        ct.causas.push(new Array(CAUSAS.length).fill(0));
+    }
+    m.picos.push(0);
+    m.t.sujoEsp = true;
+    m.t.mudouCatalogo = true;
+    return m.especies.length - 1;
+}
+
+const centroChunk = (m: Mundo, c: number): [number, number] => [(c % m.CW) * CHUNK + CHUNK / 2, ((c / m.CW) | 0) * CHUNK + CHUNK / 2];
+export const pesoTexto = (kg: number) => (kg >= 10 ? `${Math.round(kg)} kg` : kg >= 1 ? `${kg.toFixed(1).replace(".", ",")} kg` : `${Math.round(kg * 1000)} g`);
+const NOME_DIETA: Record<Dieta, string> = { herbivoro: "herbívoro", onivoro: "onívoro", carnivoro: "carnívoro" };
+
+/** Um grupo da espécie e vira uma espécie nova. Devolve o índice dela, ou -1 se não há um grupo que baste. */
+export function especiar(m: Mundo, e: number, cen: Censo, vivas: number[], rng: Aleatorio): number {
+    const grupo = grupoQueSepara(m, e, cen, rng);
+    if (!grupo) return -1;
+    const NC = m.CW * m.CH, pai = m.especies[e];
+    const lugar = lugarDe(m, e, grupo.chunks, cen, vivas);
+    const media = genesMedios(cen, e, grupo.chunks, NC);
+    const base: Especie = { ...pai, partes: [...pai.partes], presas: [...pai.presas], habitat: [...pai.habitat] };
+    absorverGenes(base, media);
+    const v = melhorVariante(m, e, base, lugar, vivas, Math.min(1.5, 0.6 + 0.4 * m.regras.mutacao), 5, rng);
+    const nomes = batizar(m, pai, v, lugar, rng);
+    const f = v.esp;
+    f.id = "evo-" + m.proximoId++;
+    Object.assign(f, nomes, { cor: corFilha(pai.cor, rng), origem: pai.id, surgiu: m.passo, geracao: pai.geracao + 1, sapiente: -1 });
+    // Espécies raras precisam ser simuladas uma por uma; as numerosas ficam mais leves como população agregada
+    f.modo = f.densidadeMax * CHUNK * CHUNK < 25 ? "individual" : "agregado";
+    const ne = acrescentarEspecie(m, f);
+    let n = 0;
+    for (const c of grupo.chunks) {
+        const p = m.pools[e][c];
+        if (!p || p.n <= 0) continue;
+        const q = p.n * grupo.frac;
+        const g = { ...p.g };
+        descontarGenes(g, media);
+        m.pools[ne][c] = { n: q, g, inf: p.inf };
+        n += q;
+        p.n -= q;
+        if (p.n < 0.5) m.pools[e][c] = null;
+    }
+    const dentro = new Set(grupo.chunks);
+    for (const a of m.agentes) {
+        if (a.e !== e || a.saude <= 0) continue;
+        const c = chunkDe(m, a.x | 0, a.y | 0);
+        if (!dentro.has(c) || !rng.chance(grupo.frac)) continue;
+        a.e = ne;
+        descontarGenes(a.g, media);
+        n++;
+        if (f.modo === "agregado") {
+            juntarNoPool(poolDe(m, ne, c)!, 1, a.g, a.doenca > 0 ? 1 : 0);
+            sumir(m, a);
+        }
+    }
+    m.agentes = m.agentes.filter((a) => a.saude > 0);
+    if (f.modo === "individual") {
+        let vagas = Math.floor(m.regras.limiteIndividuos / 2);
+        for (const c of grupo.chunks) {
+            const p = m.pools[ne][c];
+            if (p) vagas -= individualizar(m, ne, c, Math.min(vagas, p.n), rng);
+        }
+    }
+    m.picos[ne] = n;
+    m.introduzidas[f.id] = m.passo;
+    ligarCadeia(m, ne, [...vivas, ne]);
+    const dom = lugar.hist.indexOf(Math.max(...lugar.hist));
+    const motivo = grupo.isolado ? "que ficaram isolados" : `que se adaptaram a outra região (${BIOMAS[dom].nome.toLowerCase()})`;
+    const [x, y] = centroChunk(m, grupo.chunks[0]);
+    registrar(m, "evolucao", `Uma nova espécie surgiu: ${f.nome} (${NOME_DIETA[f.dieta]}, ${pesoTexto(f.massa)}). Descende de ${pai.plural.toLowerCase()} ${motivo}.${v.nova ? ` Novidade no corpo: ${parte(v.nova)!.nome.toLowerCase()}.` : ""}`, x, y);
+    return ne;
+}
+
+/** A espécie inteira muda um pouco, se a mudança ajudar. Devolve se mudou. */
+export function evoluirEspecie(m: Mundo, e: number, cen: Censo, vivas: number[], rng: Aleatorio): boolean {
+    const NC = m.CW * m.CH, esp = m.especies[e];
+    const chunks: number[] = [];
+    for (let c = 0; c < NC; c++) if (cen.n[e * NC + c] >= 0.5) chunks.push(c);
+    if (!chunks.length) return false;
+    const lugar = lugarDe(m, e, chunks, cen, vivas);
+    const v = melhorVariante(m, e, esp, lugar, vivas, 0.4, 4, rng);
+    if (aptidaoNoLugar(m, v.esp, e, lugar, vivas) < aptidaoNoLugar(m, esp, e, lugar, vivas) * 0.95) return false;
+    const dieta = esp.dieta;
+    v.esp.modo = esp.modo;
+    m.especies[e] = v.esp;
+    m.t.mudouCatalogo = true;
+    if (v.esp.dieta !== dieta) ligarCadeia(m, e, vivas);
+    m.t.sujoEsp = true;
+    const partes = [v.nova && v.nova !== "moer" ? `ganharam ${parte(v.nova)!.nome.toLowerCase()}` : "", v.perdeu ? `perderam ${parte(v.perdeu)!.nome.toLowerCase()}` : "", v.esp.dieta !== dieta ? `agora são ${NOME_DIETA[v.esp.dieta]}s` : ""].filter(Boolean);
+    if (partes.length) registrar(m, "evolucao", `${esp.plural} evoluíram: ${partes.join(" e ")}.`, ...centroChunk(m, chunks[0]));
+    return true;
+}
+
+/** Positivo = o modo de vida favorece cérebros maiores; negativo = o cérebro custa mais do que ajuda. */
+export function tendenciaCerebro(e: Especie) {
+    const tem = (p: string) => umSe(e.partes.includes(p), 1);
+    return -0.55 + (e.dieta === "onivoro" ? 0.45 : e.dieta === "carnivoro" ? 0.3 : -0.2) + 0.45 * tem("grupo") + 0.6 * tem("maos") + 0.15 * tem("encefalo") + 0.1 * tem("olhos")
+        - 0.4 * tem("carapaca") - 0.25 * tem("asas") - 0.15 * tem("espinhos") + umSe(e.cerebro > 40, 0.25) + (e.massa < 0.5 ? -0.4 : e.massa > 5 && e.massa < 400 ? 0.15 : 0);
+}
+
+/** Uma espécie inteligente funda uma tribo no melhor lugar perto de onde vive. */
+export function despertar(m: Mundo, e: number, cen: Censo, rng: Aleatorio): Povo | null {
+    const NC = m.CW * m.CH, esp = m.especies[e];
+    if (m.cidades.length >= MAX_CIDADES) return null;
+    const onde = Array.from({ length: NC }, (_, c) => c).filter((c) => cen.n[e * NC + c] >= 1).sort((a, b) => cen.n[e * NC + b] - cen.n[e * NC + a]).slice(0, 8);
+    let melhor = -1, nota = 0;
+    for (const c of onde) for (let k = 0; k < 40; k++) {
+        const x = (c % m.CW) * CHUNK + rng.int(CHUNK), y = ((c / m.CW) | 0) * CHUNK + rng.int(CHUNK);
+        if (x >= m.W || y >= m.H) continue;
+        const i = y * m.W + x;
+        if (m.terr[i]) continue;
+        const s = notaLocal(m, i, climaDoPovo(esp));
+        if (s > nota && distCidade(m, x, y) >= 6) { nota = s; melhor = i; }
+    }
+    if (melhor < 0) return null;
+    // Parte dos que viviam soltos na região vai morar na aldeia
+    const c = chunkDe(m, melhor % m.W, (melhor / m.W) | 0);
+    let vieram = 0;
+    const p = m.pools[e][c];
+    if (p) {
+        vieram = Math.min(120, p.n * 0.5);
+        p.n -= vieram;
+        if (p.n < 0.5) m.pools[e][c] = null;
+    }
+    for (const a of m.agentes) if (a.e === e && a.saude > 0 && vieram < 120 && chunkDe(m, a.x | 0, a.y | 0) === c && rng.chance(0.5)) { sumir(m, a); vieram++; }
+    m.agentes = m.agentes.filter((a) => a.saude > 0);
+    const primeira = esp.sapiente < 0;
+    if (primeira) {
+        esp.sapiente = m.passo;
+        m.t.mudouCatalogo = true;
+        registrar(m, "evolucao", `${esp.plural} ficaram inteligentes! Eles fazem ferramentas, falam e começaram a viver em aldeias.`, melhor % m.W, (melhor / m.W) | 0);
+    }
+    const povo = criarTribo(m, rng, melhor, undefined, Math.round(80 + vieram), esp);
+    recalcularTerritorio(m);
+    for (const cid of cidadesDe(m, povo.id)) usoDaTerra(m, cid);
+    calcularRotas(m);
+    return povo;
+}
+
+/** Temperatura em que uma espécie inteligente gosta de morar (17 °C para os humanos). */
+export const climaDoPovo = (esp: Especie | undefined) => (esp ? clamp(esp.tempIdeal, 2, 30) : 17);
+export const especieDoPovo = (m: Mundo, p: Povo) => (p.especie ? m.especies.find((s) => s.id === p.especie) : undefined);
+
+function vivasDe(m: Mundo, cen: Censo) {
+    return m.especies.map((_, e) => e).filter((e) => cen.total[e] >= 0.5);
+}
+
+/** Um mês de evolução. */
+export function evolucaoMes(m: Mundo, rng: Aleatorio) {
+    const R = m.regras;
+    if (R.evolucao > 0) {
+        let cen = censo(m), vivas = vivasDe(m, cen);
+        const ritmo = R.evolucao / 12, NC = m.CW * m.CH;
+        const todos = Array.from({ length: NC }, (_, c) => c);
+        const janeiro = dataDe(m.passo).mes === 0;
+        for (const e of vivas.slice()) {
+            if (cen.total[e] < 3) {
+                // Dois ou três perdidos no mapa não formam família: a linhagem acaba em poucos meses
+                if (m.especies[e].geracao > 0 && rng.chance(0.25)) {
+                    for (const a of m.agentes) if (a.e === e) morrer(m, a, CAUSA.VELHICE);
+                    m.agentes = m.agentes.filter((a) => a.saude > 0);
+                    m.pools[e].forEach((p, c) => {
+                        if (p) contarMorte(m, e, CAUSA.VELHICE, p.n);
+                        m.pools[e][c] = null;
+                    });
+                }
+                continue;
+            }
+            const g = genesMedios(cen, e, todos, NC);
+            if (GENES_MULT.some((k) => (k !== "tam" || g.tam > 1) && Math.abs(Math.log(g[k])) > 0.15) || Math.abs(g.temp) > 3) {
+                fixarGenes(m, e, g);
+                cen = censo(m);
+            }
+            const esp = m.especies[e];
+            const t = tendenciaCerebro(esp) + rng.normal() * 0.8;
+            esp.cerebro = clamp(esp.cerebro * Math.exp((t > 0 ? 0.07 : 0.03) * t * ritmo * Math.min(2, R.mutacao)), Math.min(3, esp.cerebro), 150);
+            // Predador que ficou sem nenhuma presa conhecida aprende a caçar o que houver
+            if (janeiro && esp.dieta !== "herbivoro" && !esp.presas.some((id) => vivas.some((q) => m.especies[q].id === id))) ligarCadeia(m, e, vivas, false);
+            const mut = Math.min(2, R.mutacao) * ritmo;
+            const lotacao = vivas.length / R.limiteEspecies;
+            // Com poucas espécies há muitos lugares vazios na natureza, e a vida se divide mais depressa
+            const chance = lotacao >= 1 ? 0 : 0.14 * mut * (1 - lotacao * lotacao) * (1 + 2.5 * Math.exp(-vivas.length / 4)) * umSe(esp.sapiente >= 0, 0.3, 1);
+            const mudou = rng.chance(chance) ? especiar(m, e, cen, vivas, rng) >= 0 : rng.chance(0.15 * mut) && evoluirEspecie(m, e, cen, vivas, rng);
+            if (mudou) {
+                cen = censo(m);
+                vivas = vivasDe(m, cen);
+            }
+            const s = m.especies[e];
+            if (s.cerebro >= CEREBRO_SAPIENTE && s.partes.includes("maos") && cen.total[e] >= 8) {
+                const vivos = povosVivos(m), povos = vivos.filter((p) => p.especie === s.id).length;
+                // Num mundo já cheio de povos sobra pouco espaço para outro começar do zero
+                const espaco = 1 / (1 + (vivos.length / 6) ** 2);
+                if (rng.chance(espaco * (povos === 0 ? 0.35 : povos < 3 && cen.total[e] > 40 ? 0.02 : 0)) && despertar(m, e, cen, rng)) cen = censo(m);
+            }
+        }
+    }
+    limparCatalogo(m);
+    if (m.t.sujoEsp) montarGrade(m);
+}
+
+const MAX_FOSSEIS = 1500;
+
+/**
+ * As espécies extintas saem do catálogo quando ele fica grande demais, senão cada conta do motor ficaria mais
+ * lenta com o tempo. Elas continuam na árvore da vida como fósseis.
+ */
+export function limparCatalogo(m: Mundo) {
+    const max = m.regras.limiteEspecies + 20;
+    if (m.especies.length <= max) return;
+    const fora = m.especies.map((s, e) => ({ s, e }))
+        .filter(({ s, e }) => s.geracao > 0 && m.extintas[s.id] !== undefined && !existe(m, e) && !m.povos.some((p) => p.caiu < 0 && p.especie === s.id))
+        .sort((a, b) => m.extintas[a.s.id] - m.extintas[b.s.id]).slice(0, m.especies.length - max + 10);
+    if (!fora.length) return;
+    for (const { s, e } of fora) {
+        m.fosseis.push({
+            id: s.id, nome: s.nome, plural: s.plural, cor: s.cor, dieta: s.dieta, massa: s.massa, cerebro: s.cerebro, partes: s.partes, origem: s.origem,
+            surgiu: s.surgiu, geracao: s.geracao, sapiente: s.sapiente, extinta: m.extintas[s.id], pico: Math.round(m.picos[e]),
+        });
+        delete m.extintas[s.id];
+        delete m.introduzidas[s.id];
+    }
+    if (m.fosseis.length > MAX_FOSSEIS) m.fosseis.splice(0, m.fosseis.length - MAX_FOSSEIS);
+    const sai = new Set(fora.map((f) => f.e)), ids = new Set(fora.map((f) => f.s.id));
+    const novo = new Map<number, number>();
+    m.especies.forEach((_, e) => { if (!sai.has(e)) novo.set(e, novo.size); });
+    const f = <T>(l: T[]) => l.filter((_, k) => !sai.has(k));
+    m.especies = f(m.especies);
+    for (const s of m.especies) s.presas = s.presas.filter((id) => !ids.has(id));
+    m.pools = f(m.pools);
+    m.picos = f(m.picos);
+    for (const ct of [m.hoje, m.mes, m.total]) {
+        ct.nasc = f(ct.nasc);
+        ct.mort = f(ct.mort);
+        ct.causas = f(ct.causas);
+    }
+    for (const a of [...m.diario, ...m.mensal]) {
+        a.pop = f(a.pop);
+        a.ind = f(a.ind);
+        a.nasc = f(a.nasc);
+        a.mort = f(a.mort);
+    }
+    for (const a of m.agentes) a.e = novo.get(a.e)!;
+    m.t.sujoEsp = true;
+    m.t.mudouCatalogo = true;
+    m.t.refazHistorico = true;
+}
+
+/** Comandos do usuário: fazer uma espécie se dividir, mudar ou ficar inteligente agora. */
+function cmdEvoluir(m: Mundo, e: number, modo: string, rng: Aleatorio): Resultado {
+    const esp = m.especies[e], cen = censo(m), vivas = vivasDe(m, cen);
+    if (cen.total[e] < 1) return { ok: false, msg: `Não há ${esp.plural.toLowerCase()} vivos na natureza.` };
+    let msg = "";
+    if (modo === "ramo") {
+        const ne = especiar(m, e, cen, vivas, rng);
+        if (ne < 0) return { ok: false, msg: `Há poucos ${esp.plural.toLowerCase()} para formar uma espécie nova.` };
+        msg = `Surgiu uma nova espécie: ${m.especies[ne].nome}.`;
+    } else if (modo === "mudar") {
+        let mudou = false;
+        for (let k = 0; k < 6 && !mudou; k++) mudou = evoluirEspecie(m, e, cen, vivas, rng);
+        if (!mudou) return { ok: false, msg: `${esp.plural} já estão bem adaptados: nenhuma mudança ajudaria agora.` };
+        msg = `${esp.plural} evoluíram.`;
+    } else {
+        esp.cerebro = Math.max(esp.cerebro, CEREBRO_SAPIENTE);
+        ganharParte(esp, "maos");
+        Object.assign(esp, normalizarEspecie(esp, m.especies, esp));
+        m.t.sujoEsp = m.t.mudouCatalogo = true;
+        const p = despertar(m, e, cen, rng);
+        msg = p ? `${esp.plural} ficaram inteligentes e formaram os ${p.nome}.` : `${esp.plural} ficaram inteligentes, mas ainda não há um bom lugar livre para uma aldeia. Eles vão continuar tentando.`;
+    }
+    montarGrade(m);
+    return { ok: true, msg };
 }
 
 // #endregion
@@ -5519,6 +6364,7 @@ export function passo(m: Mundo): void {
     if (fase === PASSOS_DIA - 1) {
         if (m.t.sujoAgua) sistema("Água doce", () => recalcularAgua(m));
         sistema("Estatísticas", () => fimDoDia(m));
+        if (dataDe(m.passo).diaMes === DIAS_MES) sistema("Evolução", () => evolucaoMes(m, rng));
     }
     m.passo++;
 }
@@ -5570,6 +6416,8 @@ function fimDoDia(m: Mundo) {
         const esp = m.especies[e];
         if (pop[e] > m.picos[e]) m.picos[e] = pop[e];
         if (pop[e] < 0.5 && m.picos[e] > 0 && m.extintas[esp.id] === undefined) {
+            // Não sobrou nenhum solto na natureza, mas a espécie continua viva nas cidades
+            if (esp.sapiente >= 0 && m.povos.some((p) => p.caiu < 0 && p.especie === esp.id)) continue;
             m.extintas[esp.id] = m.passo;
             const causas = m.mes.causas[e].map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
             const principal = causas[0][0] > 0 ? ` A principal causa de morte no último mês foi ${CAUSAS[causas[0][1]]}.` : "";
@@ -5586,15 +6434,15 @@ function fimDoMes(m: Mundo) {
     const dias = m.diario.slice(-DIAS_MES);
     const media = (f: (a: Amostra) => number) => dias.reduce((s, a) => s + f(a), 0) / (dias.length || 1);
     const ult = dias[dias.length - 1];
-    const amostra: Amostra & { causas?: number[][] } = {
+    const r1 = (v: number) => Math.round(v * 10) / 10; // as amostras ficam para sempre: menos casas, menos espaço
+    const amostra: Amostra = {
         p: m.passo,
-        pop: Array.from({ length: NE }, (_, e) => media((a) => a.pop[e] ?? 0)),
-        ind: Array.from({ length: NE }, (_, e) => media((a) => a.ind[e] ?? 0)),
-        nasc: m.mes.nasc.slice(),
-        mort: m.mes.mort.slice(),
+        pop: Array.from({ length: NE }, (_, e) => r1(media((a) => a.pop[e] ?? 0))),
+        ind: Array.from({ length: NE }, (_, e) => r1(media((a) => a.ind[e] ?? 0))),
+        nasc: m.mes.nasc.map(r1),
+        mort: m.mes.mort.map(r1),
         veg: media((a) => a.veg), temp: media((a) => a.temp), umid: media((a) => a.umid), chuva: media((a) => a.chuva),
         fogo: ult ? ult.fogo : 0,
-        causas: m.mes.causas.map((l) => l.slice()),
         ...(m.povos.length ? { hum: media((a) => a.hum ?? 0), hnasc: m.humMes[0], hmort: m.humMes[1], povos: ult?.povos ?? [] } : {}),
     };
     m.humMes[0] = 0;
@@ -5605,9 +6453,9 @@ function fimDoMes(m: Mundo) {
         for (let e = 0; e < NE; e++) {
             const esp = m.especies[e], agora = amostra.pop[e], era = antes.pop[e] ?? 0;
             if (era > 30 && agora < era * 0.4 && agora > 0.5) {
-                avisar(m, "queda" + e, 90, "populacao", `A população de ${esp.plural.toLowerCase()} caiu ${Math.round((1 - agora / era) * 100)}% em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
+                avisar(m, "queda" + esp.id, 90, "populacao", `A população de ${esp.plural.toLowerCase()} caiu ${Math.round((1 - agora / era) * 100)}% em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
             } else if (era > 5 && agora > 60 && agora > era * 2.5) {
-                avisar(m, "explosao" + e, 90, "populacao", `A população de ${esp.plural.toLowerCase()} explodiu em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
+                avisar(m, "explosao" + esp.id, 90, "populacao", `A população de ${esp.plural.toLowerCase()} explodiu em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
             }
         }
     }
@@ -5671,6 +6519,7 @@ export type Comando =
     | { t: "agente"; id: number; energia?: number; saude?: number; sede?: number; g?: Partial<Genes>; curar?: boolean }
     | { t: "remover-agente"; id: number }
     | { t: "especie"; esp: string; mudar: Partial<Especie> }
+    | { t: "evoluir"; esp: string; modo: "ramo" | "mudar" | "despertar" }
     | { t: "nova-especie"; base: string; nome: string; cor: string }
     | { t: "renomear"; nome: string; descricao: string }
     | { t: "novo-povo"; x: number; y: number; nome?: string; pop?: number }
@@ -5877,16 +6726,27 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
             if (e < 0) return falha("Espécie desconhecida.");
             const esp = m.especies[e];
             const mudou: string[] = [];
-            const novo = normalizarEspecie({ ...esp, ...c.mudar, id: esp.id }, m.especies, esp);
+            const { partes, ...numeros } = c.mudar;
+            const novo = normalizarEspecie({ ...esp, partes: [...esp.partes], ...numeros, id: esp.id }, m.especies, esp);
+            if (Array.isArray(partes)) {
+                for (const p of esp.partes) if (!partes.includes(p)) perderParte(novo, p);
+                for (const p of partes) ganharParte(novo, p);
+                Object.assign(novo, normalizarEspecie(novo, m.especies, esp));
+            }
             for (const k of Object.keys(novo) as (keyof Especie)[]) {
                 const a = JSON.stringify(esp[k]), b = JSON.stringify(novo[k]);
                 if (a !== b) mudou.push(NOMES_ESPECIE[k] ?? k);
             }
             if (!mudou.length) return ok();
             m.especies[e] = novo;
+            m.t.sujoEsp = m.t.mudouCatalogo = true;
             montarGrade(m);
             registrar(m, "especie", `Você mudou ${novo.nome.toLowerCase()}: ${mudou.join(", ")}.`);
             return ok();
+        }
+        case "evoluir": {
+            const e = espIndice(m, c.esp);
+            return e < 0 ? falha("Espécie desconhecida.") : cmdEvoluir(m, e, c.modo, rng);
         }
         case "nova-especie": {
             const base = m.especies.find((s) => s.id === c.base);
@@ -5897,14 +6757,8 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
             const raiz = id;
             for (let k = 2; m.especies.some((s) => s.id === id); k++) id = `${raiz}-${k}`;
             const nova = normalizarEspecie({ ...base, id, nome, plural: nome.endsWith("s") ? nome : nome + "s", cor: c.cor }, m.especies, base);
-            m.especies.push(nova);
-            m.pools.push(new Array(m.CW * m.CH).fill(null));
-            for (const ct of [m.hoje, m.mes, m.total]) {
-                ct.nasc.push(0);
-                ct.mort.push(0);
-                ct.causas.push(new Array(CAUSAS.length).fill(0));
-            }
-            m.picos.push(0);
+            Object.assign(nova, { origem: "", surgiu: m.passo, geracao: 0, raiz: nome.slice(0, 4), sapiente: -1 });
+            acrescentarEspecie(m, nova);
             montarGrade(m);
             registrar(m, "especie", `Você criou a espécie ${nome} (a partir de ${base.nome.toLowerCase()}).`);
             return ok(`Espécie ${nome} criada. Use a ferramenta Organismos para soltá-la.`);
@@ -5935,6 +6789,7 @@ export const NOMES_REGRAS: Record<string, string> = {
     eventosAleatorios: "Acontecimentos naturais", frequenciaEventos: "Frequência dos acontecimentos",
     incendios: "Incêndios", doencas: "Doenças", limiteIndividuos: "Limite de indivíduos por espécie",
     ritmoHistoria: "Ritmo da história", agressividade: "Agressividade dos povos", revoltas: "Revoltas",
+    evolucao: "Ritmo da evolução", limiteEspecies: "Limite de espécies vivas",
 };
 
 export const NOMES_ESPECIE: Record<string, string> = {
@@ -5942,7 +6797,7 @@ export const NOMES_ESPECIE: Record<string, string> = {
     visao: "visão", metabolismo: "metabolismo", ganhoVeg: "aproveitamento das plantas", vidaMedia: "vida média",
     maturidade: "maturidade", intervaloRepro: "intervalo entre ninhadas", ninhada: "filhotes por ninhada",
     tempIdeal: "temperatura ideal", tolerancia: "tolerância ao clima", sede: "sede", densidadeMax: "lotação máxima",
-    habitat: "habitat", noturno: "hábito noturno", modo: "modo de simulação",
+    habitat: "habitat", noturno: "hábito noturno", modo: "modo de simulação", ataque: "ataque", defesa: "defesa", cerebro: "inteligência", partes: "partes do corpo",
 };
 
 /** Corrige uma espécie vinda do editor ou de um arquivo: números dentro dos limites e listas válidas. */
@@ -5959,6 +6814,12 @@ export function normalizarEspecie(s: Partial<Especie>, todas: Especie[], base?: 
     }
     out.presas = out.dieta === "herbivoro" ? [] : (Array.isArray(out.presas) ? out.presas : []).filter((id) => typeof id === "string" && id !== out.id && todas.some((e) => e.id === id));
     out.habitat = (Array.isArray(out.habitat) ? out.habitat : []).filter((b) => Number.isInteger(b) && b >= 0 && b < BIOMAS.length && !ehAgua(b));
+    out.partes = [...new Set((Array.isArray(out.partes) ? out.partes : []).filter((p) => PARTES.some((q) => q.id === p)))];
+    out.origem = typeof out.origem === "string" ? out.origem : "";
+    out.raiz = String(out.raiz || out.nome).slice(0, 8);
+    out.surgiu = num(out.surgiu, 0, 1e12, 0);
+    out.geracao = Math.floor(num(out.geracao, 0, 1e6, 0));
+    out.sapiente = num(out.sapiente, -1, 1e12, -1);
     out.noturno = !!out.noturno;
     out.modo = out.modo === "individual" ? "individual" : "agregado";
     if (out.dieta !== "carnivoro" && out.ganhoVeg <= 0) out.ganhoVeg = 1;
@@ -6088,7 +6949,7 @@ const CAMPOS_CHUNK: [keyof Mundo, string][] = [
     ["vegChunk", "Float32Array"], ["tempChunk", "Float32Array"], ["aguaChunk", "Float32Array"], ["chuva30", "Float32Array"],
     ["terraChunk", "Uint16Array"], ["umidChunk", "Float32Array"], ["domChunk", "Uint8Array"],
 ];
-const TIPOS: Record<string, { new (b: ArrayBuffer): ArrayBufferView; BYTES_PER_ELEMENT: number }> = {
+const TIPOS: Record<string, { new(b: ArrayBuffer): ArrayBufferView; BYTES_PER_ELEMENT: number }> = {
     Float32Array, Uint8Array, Uint16Array, Int32Array,
 };
 
@@ -6098,7 +6959,7 @@ export function serializar(m: Mundo): EstadoSalvo {
     return resto;
 }
 
-export class ErroArquivo extends Error {}
+export class ErroArquivo extends Error { }
 
 /** Exporta em JSON. Os vetores grandes viram base64 para o arquivo não ficar enorme. */
 export function paraJSON(e: EstadoSalvo): string {
@@ -6146,6 +7007,8 @@ export function migrar(obj: { versao: number; mundo: Record<string, unknown> }) 
     obj.mundo.versao = obj.versao;
     // Versão 1 → 2: chegaram as civilizações. O mundo antigo começa sem nenhum povo (validar() cria os campos).
     if (obj.versao === 1) obj.versao = 2;
+    // Versão 2 → 3: chegou a evolução. normalizarEspecie() e validar() completam os campos que faltam.
+    if (obj.versao === 2) obj.versao = 3;
     obj.mundo.versao = VERSAO_FORMATO;
     return obj;
 }
@@ -6190,6 +7053,13 @@ export function validar(bruto: unknown, avisos: string[] = []): EstadoSalvo {
         especies.push(s as Especie);
     }
     e.especies = especies.map((s) => normalizarEspecie(s, especies));
+    e.fosseis = (Array.isArray(e.fosseis) ? (e.fosseis as Fossil[]) : []).filter((f) => f && typeof f.id === "string" && Number.isFinite(f.extinta)).slice(-MAX_FOSSEIS).map((f) => {
+        const s = normalizarEspecie({ ...f, presas: [], habitat: [] } as Partial<Especie>, especies);
+        return {
+            id: s.id, nome: s.nome, plural: s.plural, cor: s.cor, dieta: s.dieta, massa: s.massa, cerebro: s.cerebro, partes: s.partes, origem: s.origem,
+            surgiu: s.surgiu, geracao: s.geracao, sapiente: s.sapiente, extinta: f.extinta, pico: num(f.pico, 0, 1e12, 0),
+        };
+    });
     const NE = especies.length;
     if (!Array.isArray(e.pools) || e.pools.length !== NE) throw new ErroArquivo("As populações agregadas não batem com as espécies.");
     e.pools = (e.pools as unknown[]).map((lista) => {
@@ -6197,7 +7067,7 @@ export function validar(bruto: unknown, avisos: string[] = []): EstadoSalvo {
         return lista.map((p) => {
             if (!p) return null;
             const q = p as Pool;
-            if (!isFinite(q.n) || q.n < 0.5 || !q.g) return null;
+            if (!isFinite(q.n) || q.n <= 0 || !q.g) return null; // grupos com menos de 0,5 ainda podem crescer com quem chega
             return { n: q.n, g: limitarGenes({ ...GENES_BASE, ...q.g }), inf: num(q.inf, 0, 1, 0) };
         });
     });
@@ -6299,6 +7169,7 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
             origem: Number.isInteger(p.origem) ? p.origem : -1, picoPop: num(p.picoPop, 0, 1e12, 0), picoCidades: num(p.picoCidades, 0, 1e6, 0), dinastia: texto(p.dinastia, ""),
             eleicao: num(p.eleicao, 0, 1e12, 0), crise: num(p.crise, 0, 1e6, 0), conquistas: num(p.conquistas, 0, 1e6, 0), derrotas: num(p.derrotas, 0, 1e6, 0),
             marcos: Array.isArray(p.marcos) ? p.marcos.filter((x) => x && Number.isFinite(x.p) && typeof x.txt === "string").slice(-60).map((x) => ({ p: x.p, tipo: String(x.tipo || ""), txt: x.txt.slice(0, 300) })) : [],
+            especie: typeof p.especie === "string" ? p.especie : "", especieNome: texto(p.especieNome, "Humanos"), forca: num(p.forca, 0.5, 2, 1),
         });
     }
     if (!povos.some((p) => p.tec.includes("coleta"))) for (const p of povos) if (!p.tec.length) p.tec.push("coleta");
@@ -6399,7 +7270,7 @@ export function hashMundo(m: Mundo | EstadoSalvo): number {
         h = hashBytes(h, new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
     }
     const resto = JSON.stringify([
-        m.passo, m.rng, m.agentes, m.pools, m.especies, m.regras, m.clima, m.eventos, m.diario.slice(-5), m.povos, m.cidades, m.pessoas, m.exercitos,
+        m.passo, m.rng, m.agentes, m.pools, m.especies, m.fosseis, m.regras, m.clima, m.eventos, m.diario.slice(-5), m.povos, m.cidades, m.pessoas, m.exercitos,
         m.linguas, m.religioes, m.rotas, m.humHoje, m.proximoCivil,
     ]);
     return hashBytes(h, new TextEncoder().encode(resto));
@@ -6558,12 +7429,13 @@ export class Servidor {
         this.enviadoSeq = m.seq;
         this.enviadoDia = m.diario.length ? m.diario[m.diario.length - 1].p : -1;
         this.enviadoMes = m.mensal.length;
+        m.t.mudouCatalogo = m.t.refazHistorico = false;
         m.t.sujoTerreno.clear();
         m.t.sujoTerr = m.povos.length > 0;
         this.enviar({
             t: "mundo", id: m.id, nome: m.nome, descricao: m.descricao, criado: m.criado, config: m.config, W: m.W, H: m.H,
             CW: m.CW, CH: m.CH, nivelMar: m.nivelMar, elev: Float32Array.from(m.elev), bioma: Uint8Array.from(m.bioma),
-            especies: m.especies, regras: m.regras, historico: m.historico, diario: m.diario, mensal: m.mensal, passo: m.passo,
+            especies: m.especies, fosseis: m.fosseis, regras: m.regras, historico: m.historico, diario: m.diario, mensal: m.mensal, passo: m.passo,
             avisos, erro: m.erro,
         });
         this.quadro(true);
@@ -6689,8 +7561,16 @@ export class Servidor {
             m.t.sujoTerreno.clear();
         }
         if (this.sel) q.insp = this.inspecionar();
-        if (forcarCampos || agora - this.ultimoResumo > 500) {
+        if (forcarCampos || m.t.mudouCatalogo || agora - this.ultimoResumo > 500) {
+            // Os índices das espécies do quadro têm que bater com a lista da tela: se ela mudou, vai junto
             this.ultimoResumo = agora;
+            if (m.t.refazHistorico) {
+                q.fosseis = m.fosseis;
+                q.refazer = true;
+                this.enviadoDia = -1;
+                this.enviadoMes = 0;
+            }
+            m.t.mudouCatalogo = m.t.refazHistorico = false;
             q.especies = m.especies;
             q.resumo = this.resumoEspecies();
         }
@@ -6759,9 +7639,11 @@ export class Servidor {
                 agr += p.n;
                 for (const k of Object.keys(g) as (keyof Genes)[]) g[k] += p.g[k] * p.n;
             }
+            const povos = m.povos.filter((p) => p.caiu < 0 && p.especie === esp.id);
             const tot = ind + agr;
             if (tot > 0) for (const k of Object.keys(g) as (keyof Genes)[]) g[k] /= tot;
             return {
+                povos: povos.length, pessoas: Math.round(povos.reduce((s, p) => s + populacaoPovo(m, p.id), 0)),
                 ind, agr, g: tot > 0 ? g : null, extinta: m.extintas[esp.id] ?? null, introduzida: m.introduzidas[esp.id] ?? null,
                 pico: m.picos[e] ?? 0, mes: m.mes.causas[e], nascMes: m.mes.nasc[e], mortMes: m.mes.mort[e],
                 total: { nasc: m.total.nasc[e], mort: m.total.mort[e], causas: m.total.causas[e] },
@@ -7171,6 +8053,9 @@ interface Campos {
 }
 
 interface ResumoEsp {
+    /** Povos fundados pela espécie e quantas pessoas eles têm. */
+    povos: number;
+    pessoas: number;
     ind: number;
     agr: number;
     g: Genes | null;
@@ -7200,6 +8085,7 @@ const ui = {
     pools: new Float32Array(0) as Float32Array<ArrayBufferLike>,
     campos: null as Campos | null,
     especies: [] as Especie[],
+    fosseis: [] as Fossil[],
     resumo: [] as ResumoEsp[],
     historico: [] as Registro[],
     diario: [] as Amostra[],
@@ -7222,6 +8108,8 @@ const ui = {
     salvoNoBanco: false,
     bdOk: true,
 };
+
+const mundosComparacao = new Set<string>();
 
 // ---------- Tela 1: lista de mundos ----------
 
@@ -7250,6 +8138,9 @@ async function abrirLista() {
             "). Você ainda pode criar mundos e usar Exportar JSON para guardar um arquivo.";
     }
     grade.replaceChildren();
+    const ids = new Set(lista.map((m) => m.id));
+    for (const id of mundosComparacao) if (!ids.has(id)) mundosComparacao.delete(id);
+    atualizarSelecaoComparacao();
     if (!lista.length) {
         grade.append(h("div", { class: "sm-vazio" },
             h("p", { class: "sm-vazio-titulo", text: "Nenhum mundo ainda" }),
@@ -7269,6 +8160,22 @@ function cartaoMundo(m: MetaMundo) {
         h("button", { class: "sm-cartao-img", title: "Abrir", onclick: abrir }, mini),
         h("div", { class: "sm-cartao-info" },
             h("h3", { text: m.nome }),
+            h("label", { class: "sm-check sm-cartao-selecao" },
+                h("input", {
+                    type: "checkbox",
+                    checked: mundosComparacao.has(m.id),
+                    "aria-label": `Selecionar ${m.nome} para comparar`,
+                    onchange: (e: Event) => {
+                        const caixa = e.currentTarget as HTMLInputElement;
+                        if (caixa.checked && mundosComparacao.size >= 2) {
+                            caixa.checked = false;
+                            return avisoRapido("Compare dois mundos por vez.");
+                        }
+                        if (caixa.checked) mundosComparacao.add(m.id);
+                        else mundosComparacao.delete(m.id);
+                        atualizarSelecaoComparacao();
+                    },
+                }), "Comparar este mundo"),
             m.descricao ? h("p", { class: "sm-cartao-desc", text: m.descricao }) : null,
             h("dl", { class: "sm-dados" },
                 h("dt", { text: "Data no mundo" }), h("dd", { text: textoData(m.passo) }),
@@ -7283,6 +8190,125 @@ function cartaoMundo(m: MetaMundo) {
                 h("button", { class: "sm-btn", text: "Duplicar", onclick: () => duplicarDaLista(m) }),
                 h("button", { class: "sm-btn", text: "Exportar", onclick: () => exportarDaLista(m) }),
                 h("button", { class: "sm-btn sm-perigo", text: "Excluir", onclick: () => excluirDaLista(m) }))));
+}
+
+function atualizarSelecaoComparacao() {
+    const barra = $<HTMLDivElement>("#sm-comparacao-controles");
+    const botao = $<HTMLButtonElement>("#sm-comparar");
+    const selecionados = mundosComparacao.size;
+    barra.hidden = selecionados === 0;
+    $("#sm-comparacao-selecao").textContent = selecionados === 2
+        ? "Dois mundos selecionados."
+        : `${selecionados} de 2 mundos selecionados.`;
+    botao.disabled = selecionados !== 2;
+}
+
+async function compararMundos() {
+    if (mundosComparacao.size !== 2) return;
+    try {
+        const ids = [...mundosComparacao];
+        const estados = await Promise.all(ids.map((id) => bdEstado(id)));
+        if (estados.some((e) => !e)) throw new Error("Um dos estados salvos não foi encontrado.");
+        mostrarComparacao(estados as EstadoSalvo[]);
+    } catch (e) {
+        avisoRapido("Não foi possível comparar: " + (e instanceof Error ? e.message : String(e)), "erro");
+    }
+}
+
+function mostrarComparacao(estados: EstadoSalvo[]) {
+    const dlg = $("#sm-comparacao") as HTMLDialogElement;
+    const [a, b] = estados;
+    const populacao = (e: EstadoSalvo) => e.mensal.length
+        ? e.mensal[e.mensal.length - 1].pop.reduce((s, n) => s + n, 0)
+        : e.agentes.length + e.pools.reduce((s, ps) => s + ps.reduce((t, p) => t + (p?.n ?? 0), 0), 0);
+    const tempMedia = (e: EstadoSalvo) => e.tempBase.reduce((s, n) => s + n, 0) / Math.max(1, e.tempBase.length);
+    const chuvaMedia = (e: EstadoSalvo) => e.chuvaBase.reduce((s, n) => s + n, 0) / Math.max(1, e.chuvaBase.length);
+    const inicio = (e: EstadoSalvo) => CONDICOES[e.config.inicio.tipo]?.nome ?? e.config.inicio.tipo;
+    const fmtPop = (e: EstadoSalvo) => nf(Math.round(populacao(e)));
+    const linhas: [string, string, string][] = [
+        ["Data atual", textoData(a.passo), textoData(b.passo)],
+        ["Tempo decorrido", idade(a.passo / PASSOS_DIA), idade(b.passo / PASSOS_DIA)],
+        ["Tamanho", `${a.W} x ${a.H}`, `${b.W} x ${b.H}`],
+        ["Semente", a.config.semente, b.config.semente],
+        ["Condição inicial", inicio(a), inicio(b)],
+        ["Água", pct(a.config.agua), pct(b.config.agua)],
+        ["Montanhas", pct(a.config.montanhas), pct(b.config.montanhas)],
+        ["Temperatura média inicial", `${nf(a.config.temperatura, 1)} °C`, `${nf(b.config.temperatura, 1)} °C`],
+        ["Chuva configurada", `${nf(a.config.umidade * 100)}%`, `${nf(b.config.umidade * 100)}%`],
+        ["População animal atual", fmtPop(a), fmtPop(b)],
+        ["Pessoas", nf(Math.round((a.cidades ?? []).reduce((s, c) => s + c.pop, 0))), nf(Math.round((b.cidades ?? []).reduce((s, c) => s + c.pop, 0)))],
+        ["Espécies catalogadas", nf(a.especies.length), nf(b.especies.length)],
+        ["Temperatura real média", `${nf(tempMedia(a), 1)} °C`, `${nf(tempMedia(b), 1)} °C`],
+        ["Precipitação média", `${nf(chuvaMedia(a) * 3000)} mm/ano`, `${nf(chuvaMedia(b) * 3000)} mm/ano`],
+    ];
+    const tabela = h("table", { class: "sm-comparacao-tabela" },
+        h("thead", null, h("tr", null, h("th", { scope: "col", text: "Indicador" }),
+            h("th", { scope: "col", text: a.nome }), h("th", { scope: "col", text: b.nome }))),
+        h("tbody", null, ...linhas.map(([rotulo, va, vb]) => h("tr", null,
+            h("th", { scope: "row", text: rotulo }), h("td", { text: va }), h("td", { text: vb })))));
+    const cv = h("canvas", { class: "sm-comparacao-grafico", "aria-label": "Gráfico comparativo da população animal ao longo do tempo" });
+    const fechar = h("button", { class: "sm-btn", type: "button", text: "Fechar", onclick: () => dlg.close() });
+    dlg.replaceChildren(
+        h("div", { class: "sm-comparacao-cabecalho" }, h("h2", { id: "sm-comparacao-titulo", text: "Comparação de mundos" }), fechar),
+        h("p", { class: "sm-opcoes-dica", text: "A série usa o histórico mensal salvo em cada mundo; cada linha começa no primeiro mês registrado." }),
+        tabela,
+        h("h3", { text: "População animal ao longo do tempo" }),
+        h("div", { class: "sm-comparacao-legenda" },
+            h("span", null, h("span", { class: "sm-bolinha", style: { background: "#60a5fa" } }), a.nome),
+            h("span", null, h("span", { class: "sm-bolinha", style: { background: "#f59e0b" } }), b.nome)),
+        cv,
+        h("div", { class: "sm-comparacao-rodape" }, h("span", { class: "sm-opcoes-dica", text: "Compare mundos duplicados e altere uma variável para observar seu efeito." }),
+            h("button", { class: "sm-btn", type: "button", text: "Fechar", onclick: () => dlg.close() })));
+    dlg.showModal();
+    requestAnimationFrame(() => desenharComparacao(cv, a, b));
+}
+
+function desenharComparacao(cv: HTMLCanvasElement, a: EstadoSalvo, b: EstadoSalvo) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(280, cv.clientWidth), hh = Math.max(180, cv.clientHeight);
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(hh * dpr);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    const margens = { esq: 58, dir: 12, topo: 12, base: 28 };
+    const pw = w - margens.esq - margens.dir, ph = hh - margens.topo - margens.base;
+    const serie = (e: EstadoSalvo) => e.mensal.map((amostra) => ({ x: amostra.p / (PASSOS_DIA * DIAS_ANO), y: amostra.pop.reduce((s, n) => s + n, 0) }));
+    const series = [serie(a), serie(b)];
+    const maxX = Math.max(1, ...series.flatMap((s) => s.map((v) => v.x)));
+    const maxY = Math.max(1, ...series.flatMap((s) => s.map((v) => v.y)));
+    ctx.font = "11px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#94a3c2";
+    ctx.strokeStyle = "rgba(148,163,194,0.2)";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 4; i++) {
+        const y = margens.topo + ph * i / 4;
+        ctx.beginPath(); ctx.moveTo(margens.esq, y); ctx.lineTo(w - margens.dir, y); ctx.stroke();
+        ctx.fillText(nf(maxY * (1 - i / 4)), margens.esq - 7, y);
+    }
+    for (let i = 0; i <= 4; i++) {
+        const x = margens.esq + pw * i / 4;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(`${nf(maxX * i / 4, 1)} a`, x, hh - margens.base + 6);
+    }
+    ["#60a5fa", "#f59e0b"].forEach((cor, indice) => {
+        ctx.strokeStyle = cor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        series[indice].forEach((p, i) => {
+            const x = margens.esq + p.x / maxX * pw, y = margens.topo + ph - p.y / maxY * ph;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+    });
+    if (series.every((s) => s.length < 2)) {
+        ctx.fillStyle = "#e6edf9";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("O histórico precisa de pelo menos dois meses para desenhar as linhas.", w / 2, hh / 2);
+    }
 }
 
 async function renomearDaLista(m: MetaMundo) {
@@ -7433,6 +8459,8 @@ function lerFormulario(): ConfigMundo {
         especies = (DIVERSIDADE[div] ?? DIVERSIDADE.media).map((s) => ({
             id: s.id, quantidade: Math.max(2, Math.round(s.quantidade * area)), modo: ESPECIES_PADRAO.find((e) => e.id === s.id)!.modo,
         }));
+    } else if (tipo === "primordial") {
+        especies = [{ id: "primordio", quantidade: Math.max(40, Math.round(6000 * area)), modo: "agregado" }];
     } else if (tipo === "personalizado") {
         for (const esp of ESPECIES_PADRAO) {
             const marcado = ($<HTMLInputElement>(`[name="esp-${esp.id}"]`, f)).checked;
@@ -8539,6 +9567,9 @@ function receberMundo(msg: MsgTela) {
     };
     ui.mundo = m;
     ui.especies = msg.especies as Especie[];
+    ui.fosseis = (msg.fosseis as Fossil[]) ?? [];
+    ui.resumo = [];
+    opEsp.chaveArvore = "";
     ui.regras = msg.regras as Regras;
     ui.historico = (msg.historico as Registro[]).slice();
     ui.diario = (msg.diario as Amostra[]).slice();
@@ -8610,8 +9641,15 @@ function receberQuadro(q: MsgTela) {
     } else if (mapa.camada === "populacao" && ui.passo !== passoAntes) mapa.sujoRaster = true;
     if (q.especies || q.civ) ultimoTempo = ""; // as populações da barra de baixo mudaram
     if (q.especies) {
+        const antes = ui.especies;
         ui.especies = q.especies as Especie[];
         ui.resumo = q.resumo as ResumoEsp[];
+        if (q.fosseis) ui.fosseis = q.fosseis as Fossil[];
+        if (q.refazer) {
+            ui.diario = [];
+            ui.mensal = [];
+        }
+        if (antes.length !== ui.especies.length || antes.some((s, e) => s.id !== ui.especies[e].id || s.nome !== ui.especies[e].nome)) catalogoMudou(antes);
     }
     let novosRegistros = false;
     if (q.registros) {
@@ -8630,6 +9668,21 @@ function receberQuadro(q: MsgTela) {
     atualizarCabecalho();
     atualizarTempo();
     painel.vivo(novosRegistros, regrasMudaram);
+}
+
+/** Espécies surgiram ou saíram do catálogo: os índices escolhidos na tela passam a apontar para as mesmas espécies. */
+function catalogoMudou(antes: Especie[]) {
+    const novo = (e: number) => (e < 0 ? e : ui.especies.findIndex((s) => s.id === antes[e]?.id));
+    mapa.camadaEsp = novo(mapa.camadaEsp);
+    opGraf.espNasc = opGraf.espNasc < 0 ? opGraf.espNasc : Math.max(0, novo(opGraf.espNasc));
+    const alvo = ui.especies.find((_, e) => estaViva(e)) ?? ui.especies[0];
+    for (const o of [opc.organismos, opc.eventos]) if (o.esp !== "humanos" && !ui.especies.some((s) => s.id === o.esp)) o.esp = alvo?.id ?? "";
+    if (opc.remover.esp && !ui.especies.some((s) => s.id === opc.remover.esp)) opc.remover.esp = "";
+    const foco = document.activeElement;
+    if (!(foco instanceof HTMLSelectElement || foco instanceof HTMLInputElement)) {
+        montarOpcoes();
+        if (mapa.camada === "populacao") atualizarLegenda();
+    }
 }
 
 function mostrarErro() {
@@ -8842,13 +9895,15 @@ function atualizarTempo() {
     $("#sm-velreal").textContent = real;
     const pops = $("#sm-pops");
     pops.replaceChildren();
-    ui.especies.forEach((esp, e) => {
-        const r = ui.resumo[e];
-        if (!r) return;
-        const n = r.ind + r.agr;
+    // Só as mais numerosas cabem na barra; a aba Espécies mostra todas
+    const naBarra = ordemEsp().filter((e) => popEsp(e) >= 0.5);
+    naBarra.slice(0, 8).forEach((e) => {
+        const esp = ui.especies[e], n = popEsp(e);
         pops.append(h("span", { class: "sm-pop" + (n < 0.5 ? " sm-pop-zero" : ""), title: esp.plural },
             h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { text: `${esp.plural} ${fmt(n)}` })));
     });
+    if (naBarra.length > 8) pops.append(h("button", { type: "button", class: "sm-link", text: `mais ${naBarra.length - 8} espécies`, onclick: () => painel.trocar("especies") }));
+    else if (!naBarra.length) pops.append(h("span", { class: "sm-pop sm-pop-zero", text: "Nenhum animal" }));
     if (ui.civ) pops.append(h("span", { class: "sm-pop" + (ui.civ.humanos < 1 ? " sm-pop-zero" : ""), title: "Pessoas" },
         h("span", { class: "sm-bolinha", style: { background: COR_PESSOAS } }), h("span", { text: `Pessoas ${fmt(ui.civ.humanos)}` })));
 }
@@ -8926,7 +9981,10 @@ function botoesModo(modos: [string, string][], atual: string, mudou: (m: string)
 function selectEspecie(atual: string, comTodas: boolean, mudou: (id: string) => void, comPessoas = false) {
     const s = h("select", { "aria-label": "Espécie" });
     if (comTodas) s.append(h("option", { value: "", text: "Todas as espécies" }));
-    for (const esp of ui.especies) s.append(h("option", { value: esp.id, text: esp.nome, selected: esp.id === atual }));
+    for (const e of ordemEsp()) {
+        const esp = ui.especies[e];
+        s.append(h("option", { value: esp.id, text: esp.nome + (ui.resumo[e] && !estaViva(e) ? " (nenhum vivo)" : ""), selected: esp.id === atual }));
+    }
     if (comPessoas) s.append(h("option", { value: "humanos", text: "Pessoas (cidades por perto)", selected: atual === "humanos" }));
     s.onchange = () => mudou(s.value);
     return s;
@@ -9260,7 +10318,7 @@ function atualizarLegenda() {
     if (mapa.camada === "populacao") {
         const s = h("select", { "aria-label": "Espécie do mapa de população" });
         s.append(h("option", { value: "-1", text: "Todas as espécies" }));
-        ui.especies.forEach((esp, e) => s.append(h("option", { value: String(e), text: esp.nome, selected: e === mapa.camadaEsp })));
+        for (const e of ordemEsp()) if (estaViva(e) || e === mapa.camadaEsp) s.append(h("option", { value: String(e), text: ui.especies[e].nome, selected: e === mapa.camadaEsp }));
         s.onchange = () => {
             mapa.camadaEsp = Number(s.value);
             mapa.sujoRaster = true;
@@ -9456,7 +10514,7 @@ function inspCidade(d: DetCidade): Node[] {
     const alertas = [d.cercada ? "Está cercada por um exército inimigo." : "", d.doenca > 2 ? `Peste: ${nf(d.doenca, 1)}% da população doente.` : "", d.fome > 15 ? "Falta comida." : ""].filter(Boolean);
     if (alertas.length) out.push(h("p", { class: "sm-alerta", text: alertas.join(" ") }));
     const dl = h("dl", { class: "sm-dados" });
-    dl.append(...linhaDado("Pessoas", nf(d.pop)), ...linhaDado("Moradia para", nf(d.moradia)), ...linhaDado("Soldados na cidade", nf(d.soldados)),
+    dl.append(...linhaDado("Pessoas", `${nf(d.pop)} (${d.especie.toLowerCase()})`), ...linhaDado("Moradia para", nf(d.moradia)), ...linhaDado("Soldados na cidade", nf(d.soldados)),
         ...linhaDado("Felicidade", barra(cent(d.felicidade), "#facc15")), ...linhaDado("Lealdade ao povo", barra(cent(d.lealdade), "#60a5fa")),
         ...linhaDado("Religião", d.religiao || "nenhuma"), ...linhaDado("Idioma", d.lingua || "-"));
     out.push(secao("Situação", dl));
@@ -9497,7 +10555,7 @@ function listaPessoas(ps: { id: number; nome: string; papel: string; vivo: boole
 
 function inspPovo(d: DetPovo): Node[] {
     const sub = d.vivo ? `${d.governoNome} · ${d.era} · desde ${textoData(d.fundado)}` : `Caiu em ${textoData(d.caiu)}: ${d.causa}`;
-    const out: Node[] = [topoCivil(d.nome, d.cor, [sub, d.origem ? ` · separou-se dos ${d.origem}` : ""], d.vivo ? () => irParaCidade(d.capital) : undefined)];
+    const out: Node[] = [topoCivil(d.nome, d.cor, [`${d.especie} · `, sub, d.origem ? ` · separou-se dos ${d.origem}` : ""], d.vivo ? () => irParaCidade(d.capital) : undefined)];
     const cultura = h("dl", { class: "sm-dados" }, ...Object.entries(d.cultura).flatMap(([k, v]) => linhaDado(NOMES_CULTURA[k as keyof Cultura] ?? k, barra(cent(Number(v)), "#a78bfa"))));
     if (d.vivo) {
         const dl = h("dl", { class: "sm-dados" });
@@ -9668,10 +10726,12 @@ function renderPovos() {
     const civ = ui.civ;
     if (!civ || !civ.povos.length) {
         trocarFilhos(el, [h("h2", { text: "Nenhum povo ainda" }), h("p", { class: "sm-genes-linha", text: "Crie um com a ferramenta Civilização e clique em terra firme. Ele começa como uma tribo e cresce sozinho: funda cidades, aprende, negocia e briga conforme a terra, o clima e os vizinhos." }),
-            h("button", { class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
+        h("button", {
+            class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
                 opc.civilizacao.modo = "povo";
                 escolherFerramenta("civilizacao");
-            } })]);
+            }
+        })]);
         return;
     }
     const vivos = civ.povos.filter((p) => p.vivo), mortos = civ.povos.filter((p) => !p.vivo).sort((a, b) => b.caiu - a.caiu);
@@ -9706,10 +10766,12 @@ function renderPovos() {
     if (mortos.length) out.push(secao("Povos que caíram", h("ul", { class: "sm-lista-esp" }, ...mortos.slice(0, 40).map((p) => h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)),
         h("span", { class: "sm-valor", text: `máx. ${fmt(p.picoPop)}` }), h("span", { class: "sm-lista-detalhe", text: `${textoData(p.fundado)} a ${textoData(p.caiu)}: ${p.causa}` }))))));
     trocarFilhos(el, [...out, h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Mapa político", onclick: () => trocarCamada("politico") }),
-        h("button", { class: "sm-btn sm-peq", text: "História dos povos", onclick: () => {
-            opHist.tipo = "civ";
-            painel.trocar("historico");
-        } }))]);
+        h("button", {
+            class: "sm-btn sm-peq", text: "História dos povos", onclick: () => {
+                opHist.tipo = "civ";
+                painel.trocar("historico");
+            }
+        }))]);
 }
 
 function trocarCamada(c: Camada) {
@@ -9736,7 +10798,7 @@ function graficoPovos(am: Amostra[]) {
 type Aba = "info" | "graficos" | "historico" | "especies" | "povos" | "regras" | "ajuda";
 
 const NOMES_TIPOS: Record<string, string> = {
-    mundo: "Mundo", clima: "Clima", desastre: "Desastre", doenca: "Doença", populacao: "População", especie: "Espécie",
+    mundo: "Mundo", clima: "Clima", evolucao: "Evolução", desastre: "Desastre", doenca: "Doença", populacao: "População", especie: "Espécie",
     extincao: "Extinção", bioma: "Bioma", migracao: "Migração", intervencao: "Intervenção", erro: "Erro",
     civilizacao: "Civilização", cidade: "Cidade", guerra: "Guerra", diplomacia: "Diplomacia", politica: "Política",
     religiao: "Religião", cultura: "Cultura", tecnologia: "Tecnologia", economia: "Economia", pessoa: "Pessoa",
@@ -9784,7 +10846,10 @@ const painel = {
             this.ultimoGrafico = agora;
             renderGraficos();
         } else if (this.aba === "povos") renderPovos();
-        else if (this.aba === "especies" && !this.editando && !focoDentro("#sm-especies-lista")) renderEspecies();
+        else if (this.aba === "especies" && !this.editando && !focoDentro("#sm-especies-lista") && agora - this.ultimoGrafico > 900) {
+            this.ultimoGrafico = agora;
+            renderEspecies();
+        }
     },
 
     atualizar(forcar: boolean) {
@@ -9843,16 +10908,20 @@ function resumoMundo(): Node[] {
     out.push(h("p", { class: "sm-dica-uso", text: "Use a ferramenta Selecionar (V) e clique num tile, animal, cidade ou exército para ver os dados aqui." }));
     let total = 0;
     const lista = h("ul", { class: "sm-lista-esp" });
-    ui.especies.forEach((esp, e) => {
-        const r = ui.resumo[e];
-        if (!r) return;
+    let vivas = 0;
+    ordemEsp().forEach((e) => {
+        const r = ui.resumo[e], esp = ui.especies[e];
+        if (!r || popEsp(e) < 0.5) return;
         const n = r.ind + r.agr;
         total += n;
-        const situacao = r.extinta !== null && n < 0.5 ? `extinta em ${textoData(r.extinta)}` : `${fmt(r.ind)} um por um · ${fmt(r.agr)} agregados`;
+        if (vivas++ >= 15) return;
+        const situacao = `${nomeDieta(esp.dieta)}, ${pesoTexto(esp.massa)}${esp.sapiente >= 0 ? " · inteligente" : ""}`;
         lista.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }),
             h("span", { class: "sm-lista-nome", text: esp.plural }), h("span", { class: "sm-valor", text: fmt(n) }), h("span", { class: "sm-lista-detalhe", text: situacao })));
     });
-    out.push(secao(`Animais (${fmt(total)})`, lista));
+    if (!vivas) lista.append(h("li", { class: "sm-vazio-peq", text: "Nenhum animal vivo." }));
+    out.push(secao(`Animais (${fmt(total)}, ${nf(vivas)} ${vivas === 1 ? "espécie" : "espécies"})`, lista,
+        h("button", { class: "sm-link", text: vivas > 15 ? `Ver todas as ${nf(vivas)} espécies e a árvore da vida` : "Ver a árvore da vida", onclick: () => painel.trocar("especies") })));
     if (ui.civ?.povos.length) out.push(secao(`Povos (${fmt(ui.civ.humanos)} pessoas)`, listaPovos(ui.civ.povos.filter((p) => p.vivo)),
         h("button", { class: "sm-btn sm-peq", text: "Ver tudo na aba Povos", onclick: () => painel.trocar("povos") })));
     const ult = ui.diario[ui.diario.length - 1];
@@ -9998,7 +11067,7 @@ function inspAgente(): Node[] {
             d.causa !== undefined ? `Este ${esp ? esp.nome.toLowerCase() : "indivíduo"} morreu. Causa: ${CAUSAS[Number(d.causa)]}.` : "Este indivíduo não existe mais.";
         $("#sm-insp-editor").replaceChildren();
         return [h("div", { class: "sm-insp-topo" }, h("h2", { text: `Nº ${s.id}` })), h("p", { text: txt }),
-            h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
+        h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
     }
     const n = (k: string) => Number(d[k]);
     const esp = ui.especies[n("e")];
@@ -10028,10 +11097,12 @@ function montarEditorAgente(id: number) {
     const caixa = $("#sm-insp-editor");
     caixa.replaceChildren();
     const acoes = h("div", { class: "sm-acoes-peq" },
-        h("button", { class: "sm-btn sm-peq", text: ui.seguir ? "Parar de seguir" : "Seguir com a câmera", onclick: (e: Event) => {
-            ui.seguir = !ui.seguir;
-            (e.target as HTMLButtonElement).textContent = ui.seguir ? "Parar de seguir" : "Seguir com a câmera";
-        } }),
+        h("button", {
+            class: "sm-btn sm-peq", text: ui.seguir ? "Parar de seguir" : "Seguir com a câmera", onclick: (e: Event) => {
+                ui.seguir = !ui.seguir;
+                (e.target as HTMLButtonElement).textContent = ui.seguir ? "Parar de seguir" : "Seguir com a câmera";
+            }
+        }),
         h("button", { class: "sm-btn sm-peq", text: "Curar", onclick: () => cmd({ t: "agente", id, curar: true }) }),
         h("button", { class: "sm-btn sm-peq", text: "Alimentar e dar água", onclick: () => cmd({ t: "agente", id, energia: 1, sede: 0 }) }),
         h("button", { class: "sm-btn sm-peq", text: "Juntar à população", title: "Deixa de ser simulado um por um e entra na população agregada da região", onclick: () => cmd({ t: "agregar", ids: [id] }) }),
@@ -10277,10 +11348,14 @@ function renderGraficos() {
     const am = amostras();
     const xs = am.map((a) => a.p);
     const leg = $("#sm-g-pop-leg");
-    leg.replaceChildren(...ui.especies.map((esp) => h("span", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.plural)));
+    // As dez espécies que mais apareceram no período
+    const pico = ui.especies.map((_, e) => am.reduce((s, a) => Math.max(s, a.pop[e] ?? 0), 0));
+    const comVida = pico.map((_, e) => e).filter((e) => pico[e] >= 0.5).sort((a, b) => pico[b] - pico[a]);
+    const noGrafico = comVida.slice(0, 10);
+    leg.replaceChildren(...noGrafico.map((e) => h("span", null, h("span", { class: "sm-bolinha", style: { background: ui.especies[e].cor } }), ui.especies[e].plural)), comVida.length > 10 ? h("span", { text: `(as 10 maiores de ${comVida.length})` }) : "");
     desenharGrafico($<HTMLCanvasElement>("#sm-g-pop"), {
         xs, log: opGraf.log, hover: -1, fmtY: (v) => fmt(v),
-        series: ui.especies.map((esp, e) => ({ nome: esp.plural, cor: esp.cor, v: am.map((a) => a.pop[e] ?? 0) })),
+        series: noGrafico.map((e) => ({ nome: ui.especies[e].plural, cor: ui.especies[e].cor, v: am.map((a) => a.pop[e] ?? 0) })),
     });
     desenharGrafico($<HTMLCanvasElement>("#sm-g-amb"), {
         xs, log: false, hover: -1, fmtY: (v) => pct(v), fmtY2: (v) => `${nf(v, 1)} °C`,
@@ -10293,7 +11368,9 @@ function renderGraficos() {
     $("#sm-g-povos-caixa").hidden = !temCiv;
     if (temCiv) graficoPovos(am);
     const sel = $<HTMLSelectElement>("#sm-g-nasc-esp");
-    if (sel.options.length !== ui.especies.length + (temCiv ? 1 : 0)) {
+    const chaveSel = ui.especies.map((s) => s.id + s.nome).join() + temCiv;
+    if (sel.dataset.chave !== chaveSel && document.activeElement !== sel) {
+        sel.dataset.chave = chaveSel;
         sel.replaceChildren(...ui.especies.map((esp, e) => h("option", { value: String(e), text: esp.nome })));
         if (temCiv) sel.append(h("option", { value: "-1", text: "Pessoas" }));
     }
@@ -10316,12 +11393,12 @@ function renderTabelaEspecies() {
     const t = h("table", { class: "sm-tabela" });
     t.append(h("thead", null, h("tr", null, ...["Espécie", "Agora", "Pico", "Este mês", "Mortes por causa (total)", "Situação"].map((c) => h("th", { text: c })))));
     const tb = h("tbody");
-    ui.especies.forEach((esp, e) => {
-        const r = ui.resumo[e];
-        if (!r) return;
+    ordemEsp().forEach((e) => {
+        const r = ui.resumo[e], esp = ui.especies[e];
+        if (!r || (r.introduzida === null && r.pico < 0.5)) return;
         const n = r.ind + r.agr;
         const causas = r.total.causas.map((v, k) => [k, v] as [number, number]).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        const situ = r.extinta !== null && n < 0.5 ? `Extinta em ${textoData(r.extinta)}` : r.introduzida !== null ? `Introduzida em ${textoData(r.introduzida)}` : "Desde o começo";
+        const situ = r.extinta !== null && n < 0.5 ? `Extinta em ${textoData(r.extinta)}` : esp.geracao > 0 ? `Surgiu em ${textoData(esp.surgiu)}` : r.introduzida ? `Introduzida em ${textoData(r.introduzida)}` : "Desde o começo";
         tb.append(h("tr", null,
             h("td", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.nome),
             h("td", { text: `${fmt(n)} (${fmt(r.ind)} um por um)` }),
@@ -10363,7 +11440,7 @@ function montarComparacao() {
             const txt = rel ? (a > 0.5 ? `${dif >= 0 ? "+" : ""}${pct(dif / a)}` : b > 0.5 ? "surgiu" : "-") : `${dif >= 0 ? "+" : ""}${f(dif)}`;
             tb.append(h("tr", null, h("td", null, nome), h("td", { text: f(a) }), h("td", { text: f(b) }), h("td", { class: dif > 0 ? "sm-sobe" : dif < 0 ? "sm-desce" : "", text: txt })));
         };
-        ui.especies.forEach((esp, e) => linha(h("span", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.plural), A.pop[e] ?? 0, Bm.pop[e] ?? 0, fmt));
+        ui.especies.forEach((esp, e) => ((A.pop[e] ?? 0) >= 0.5 || (Bm.pop[e] ?? 0) >= 0.5) && linha(h("span", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.plural), A.pop[e] ?? 0, Bm.pop[e] ?? 0, fmt));
         if (A.hum || Bm.hum) {
             linha(h("strong", { text: "Pessoas" }), A.hum ?? 0, Bm.hum ?? 0, fmt);
             const pa = new Map(A.povos ?? []), pb = new Map(Bm.povos ?? []);
@@ -10415,10 +11492,12 @@ function renderHistorico() {
             h("p", { text: r.txt }));
         if (r.x !== undefined && r.y !== undefined) {
             const x = r.x, y = r.y;
-            li.append(h("button", { class: "sm-link", text: "ver no mapa", onclick: () => {
-                mapa.centrarEm(x, y);
-                selecionar({ tipo: "tile", x: clamp(Math.round(x), 0, ui.mundo!.W - 1), y: clamp(Math.round(y), 0, ui.mundo!.H - 1) });
-            } }));
+            li.append(h("button", {
+                class: "sm-link", text: "ver no mapa", onclick: () => {
+                    mapa.centrarEm(x, y);
+                    selecionar({ tipo: "tile", x: clamp(Math.round(x), 0, ui.mundo!.W - 1), y: clamp(Math.round(y), 0, ui.mundo!.H - 1) });
+                }
+            }));
         }
         if (r.povo !== undefined && ui.civ?.povos.some((p) => p.id === r.povo)) li.append(" ", linkPovo(r.povo));
         ol.append(li);
@@ -10426,13 +11505,138 @@ function renderHistorico() {
     if (!mostrar.length) ol.append(h("li", { class: "sm-vazio-peq", text: "Nada encontrado." }));
     const mais = $("#sm-hist-mais");
     mais.replaceChildren();
-    if (lista.length > opHist.limite) mais.append(h("button", { class: "sm-btn", text: `Mostrar mais (${nf(lista.length - opHist.limite)} antigos)`, onclick: () => {
-        opHist.limite += 500;
-        renderHistorico();
-    } }));
+    if (lista.length > opHist.limite) mais.append(h("button", {
+        class: "sm-btn", text: `Mostrar mais (${nf(lista.length - opHist.limite)} antigos)`, onclick: () => {
+            opHist.limite += 500;
+            renderHistorico();
+        }
+    }));
+}
+
+// ----- Desenho das criaturas -----
+
+const desenhos = new Map<string, string>();
+
+/** Desenha a criatura a partir do corpo dela: peso, dieta, inteligência e partes. Devolve um SVG em texto. */
+function svgCriatura(e: Pick<Especie, "id" | "cor" | "dieta" | "massa" | "cerebro" | "partes">): string {
+    const chave = `${e.id}|${e.cor}|${e.dieta}|${Math.round(Math.log(e.massa) * 4)}|${Math.round(e.cerebro / 10)}|${e.partes.join()}`;
+    const pronto = desenhos.get(chave);
+    if (pronto) return pronto;
+    const tem = (p: string) => e.partes.includes(p);
+    const n = hashTexto(e.id), f = (k: number) => ((n >>> (k * 5)) & 31) / 31;
+    const cor = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : "#94a3c2";
+    const tom = (v: number) => "#" + [1, 3, 5].map((k) => clamp(Math.round(parseInt(cor.slice(k, k + 2), 16) * v), 0, 255).toString(16).padStart(2, "0")).join("");
+    const esc = tom(0.62), claro = tom(1.25), preto = "#0b1220";
+    const g = clamp((Math.log10(e.massa) + 1) / 4.5, 0, 1); // 0 = bicho miúdo, 1 = gigante
+    const rx = 19 + 9 * g + 3 * f(0), ry = 11 + 6 * g + 3 * f(1);
+    const perna = tem("pernas") ? 24 : 12 + 5 * f(2);
+    const chao = 84, cx = 45, cy = chao - perna - ry * 0.75;
+    const rc = 8.5 + 3 * (1 - g) + clamp(e.cerebro / 100, 0, 1.5) * 4 + (tem("encefalo") ? 2 : 0);
+    const hx = cx + rx + rc * 0.35, hy = cy - ry * (0.55 + 0.5 * f(3));
+    const o: string[] = [];
+    const linha = (d: string, c: string, w: number) => o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    const forma = (d: string, c: string) => o.push(`<path d="${d}" fill="${c}"/>`);
+    const bola = (x: number, y: number, a: number, b: number, c: string) => o.push(`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}"/>`);
+    // Rabo, pernas de trás e asa de trás
+    linha(`M${cx - rx + 3} ${cy}q-${10 + 6 * f(4)} -2 -${11 + 5 * f(5)} -${4 + 12 * f(1)}`, esc, 4 + 2 * g);
+    const pe = (x: number, c: string) => {
+        linha(`M${x} ${cy + ry * 0.5}L${x + 1} ${chao}`, c, 4.5 + 4 * g);
+        if (tem("garras")) linha(`M${x} ${chao}l5 1M${x} ${chao}l3 3`, "#f1f5f9", 1.6);
+    };
+    pe(cx - rx * 0.4, esc);
+    pe(cx + rx * 0.6, esc);
+    if (tem("asas")) forma(`M${cx - 4} ${cy - ry * 0.5}q-6 -30 -28 -30q8 8 6 14q8 2 8 8q8 0 14 8z`, esc);
+    if (tem("espinhos")) for (let k = -3; k <= 3; k++) {
+        const x = cx + (k * rx) / 4, y = cy - ry * Math.sqrt(1 - (k / 4) ** 2);
+        forma(`M${x - 3.5} ${y + 3}L${x - 2 + k} ${y - 9}L${x + 3.5} ${y + 3}z`, claro);
+    }
+    if (tem("corcova")) bola(cx - 3, cy - ry * 0.85, rx * 0.42, ry * 0.75, cor);
+    bola(cx, cy, rx, ry, cor);
+    bola(cx + 1, cy + ry * 0.42, rx * 0.72, ry * 0.45, claro);
+    if (tem("camuflagem")) for (let k = 0; k < 5; k++) bola(cx - rx * 0.6 + k * rx * 0.3, cy - ry * 0.25 + (k % 2) * ry * 0.4, 3, 2.3, esc);
+    if (tem("veneno")) for (let k = 0; k < 3; k++) linha(`M${cx - rx * 0.4 + k * rx * 0.4} ${cy - ry * 0.7}l-3 ${ry * 0.9}`, "#a3e635", 2.6);
+    if (tem("pelo")) for (let k = 0; k < 8; k++) linha(`M${cx - rx * 0.8 + k * rx * 0.23} ${cy + ry * 0.45}l-1.5 7`, esc, 2);
+    if (tem("carapaca")) {
+        forma(`M${cx - rx - 2} ${cy + 2}A${rx + 2} ${ry + 6} 0 0 1 ${cx + rx + 2} ${cy + 2}z`, esc);
+        linha(`M${cx - rx * 0.4} ${cy}l3 -${ry}M${cx + rx * 0.35} ${cy}l-3 -${ry}`, tom(0.42), 1.8);
+    }
+    pe(cx - rx * 0.65, tom(0.82));
+    if (tem("maos")) linha(`M${cx + rx * 0.55} ${cy + 2}l11 7l6 -5M${cx + rx * 0.55 + 17} ${cy + 4}l5 -1M${cx + rx * 0.55 + 17} ${cy + 4}l3 -5M${cx + rx * 0.55 + 17} ${cy + 4}l4 3`, tom(0.82), 3);
+    else pe(cx + rx * 0.38, tom(0.82));
+    if (tem("asas")) forma(`M${cx + 6} ${cy - ry * 0.4}q-2 -30 -24 -36q5 9 2 15q7 3 6 10q6 3 8 12z`, claro);
+    // Pescoço e cabeça
+    linha(`M${cx + rx * 0.7} ${cy - ry * 0.2}L${hx} ${hy}`, cor, rc * 1.1);
+    if (tem("orelhas")) {
+        bola(hx - rc * 0.7, hy - rc * 1.1, rc * 0.38, rc * 0.95, cor);
+        bola(hx - rc * 0.7, hy - rc * 1.05, rc * 0.2, rc * 0.65, "#f0a8a8");
+    }
+    if (tem("chifres")) linha(`M${hx - 1} ${hy - rc + 1}q-1 -9 -8 -12M${hx + 3} ${hy - rc + 1}q1 -9 7 -12`, "#f3e8c8", 3);
+    bola(hx, hy, rc, rc * 0.92, cor);
+    if (tem("bico")) forma(`M${hx + rc * 0.7} ${hy - 2.5}L${hx + rc + 9} ${hy + 2.5}L${hx + rc * 0.6} ${hy + 5.5}z`, "#f59e0b");
+    else {
+        bola(hx + rc * 0.75, hy + 2.5, rc * 0.5, rc * 0.4, tem("mandibula") ? tom(0.82) : claro);
+        if (e.dieta !== "herbivoro") forma(`M${hx + rc * 0.6} ${hy + 4}l1.6 4.5l1.8 -4.5zM${hx + rc * 0.95} ${hy + 4}l1.5 ${tem("mandibula") ? 5.5 : 3.5}l1.6 -4.5z`, "#ffffff");
+    }
+    const ro = tem("olhos") ? 4.6 : 3;
+    bola(hx + rc * 0.25, hy - 2.2, ro, ro, tem("noturno") ? "#fde047" : "#ffffff");
+    bola(hx + rc * 0.25 + ro * 0.3, hy - 2.2, tem("noturno") ? ro * 0.25 : ro * 0.5, ro * (tem("noturno") ? 0.8 : 0.5), preto);
+    if (e.cerebro >= CEREBRO_SAPIENTE && tem("maos")) linha(`M${cx + rx * 0.55 + 21} ${cy + 26}l9 -32`, "#d6b27a", 2.4); // um cajado: a primeira ferramenta
+    const s = `<svg viewBox="-4 -8 112 98" aria-hidden="true" focusable="false">${o.join("")}</svg>`;
+    if (desenhos.size > 600) desenhos.clear();
+    desenhos.set(chave, s);
+    return s;
+}
+
+function criatura(e: Parameters<typeof svgCriatura>[0], classe = "") {
+    const el = h("span", { class: "sm-criatura " + classe });
+    el.innerHTML = svgCriatura(e);
+    return el;
 }
 
 // ----- Aba Espécies -----
+
+const opEsp = { arvoreExtintas: false, chaveArvore: "", ordem: [] as string[] };
+const popEsp = (e: number) => (ui.resumo[e] ? ui.resumo[e].ind + ui.resumo[e].agr : 0);
+/** Está viva: solta na natureza ou morando em cidades. */
+const estaViva = (e: number) => popEsp(e) >= 0.5 || (ui.resumo[e]?.pessoas ?? 0) > 0;
+/** Índices das espécies, das mais numerosas para as menos. */
+const ordemEsp = () => ui.especies.map((_, e) => e).sort((a, b) => popEsp(b) - popEsp(a));
+
+/** Árvore da vida: quem descende de quem, com os galhos que acabaram. */
+function renderArvore() {
+    const caixa = document.getElementById("sm-arvore");
+    if (!caixa) return;
+    const chave = `${opEsp.arvoreExtintas}|${ui.fosseis.length}|` + ui.especies.map((s, e) => `${s.id}${estaViva(e) ? 1 : 0}${s.partes.length}${s.sapiente >= 0 ? "i" : ""}`).join();
+    if (chave === opEsp.chaveArvore && caixa.childElementCount) return;
+    opEsp.chaveArvore = chave;
+    type No = { s: Pick<Especie, "id" | "nome" | "cor" | "dieta" | "massa" | "cerebro" | "partes" | "origem" | "surgiu" | "sapiente">; viva: boolean; fim: number | null; filhos: No[] };
+    const nos = new Map<string, No>();
+    for (const s of ui.fosseis) nos.set(s.id, { s, viva: false, fim: s.extinta, filhos: [] });
+    ui.especies.forEach((s, e) => {
+        if (estaViva(e) || ui.resumo[e]?.introduzida != null) nos.set(s.id, { s, viva: estaViva(e), fim: ui.resumo[e]?.extinta ?? null, filhos: [] });
+    });
+    const raizes: No[] = [];
+    for (const n of nos.values()) (nos.get(n.s.origem)?.filhos ?? raizes).push(n);
+    /** Tira os galhos sem nenhum descendente vivo. */
+    const podar = (n: No): boolean => {
+        n.filhos = n.filhos.filter(podar);
+        return opEsp.arvoreExtintas || n.viva || n.filhos.length > 0;
+    };
+    const total = nos.size;
+    const lista = raizes.filter(podar);
+    let ficaram = 0;
+    const ramo = (l: No[]): HTMLElement => h("ul", null, ...l.sort((a, b) => a.s.surgiu - b.s.surgiu).map((n) => {
+        ficaram++;
+        const datas = n.viva ? `desde o ano ${dataDe(n.s.surgiu).ano}` : `ano ${dataDe(n.s.surgiu).ano}${n.fim !== null ? ` a ${dataDe(n.fim).ano}` : ""}`;
+        return h("li", { class: n.viva ? "" : "sm-morta" },
+            h("div", { class: "sm-ramo", title: n.s.partes.map((p) => parte(p)?.nome).join(", ") }, criatura(n.s, "sm-criatura-p"), h("strong", { text: n.s.nome }), n.s.sapiente >= 0 ? h("span", { class: "sm-selo", text: "inteligente" }) : null,
+                h("span", { class: "sm-lista-detalhe", text: `${nomeDieta(n.s.dieta).toLowerCase()}, ${pesoTexto(n.s.massa)} · ${datas}${n.viva ? "" : " †"}` })),
+            n.filhos.length ? ramo(n.filhos) : null);
+    }));
+    const arv = lista.length ? ramo(lista) : h("p", { class: "sm-vazio-peq", text: "Ainda não há animais." });
+    caixa.replaceChildren(h("div", { class: "sm-arvore" }, arv), ficaram < total ? h("p", { class: "sm-opcoes-dica", text: `${nf(total - ficaram)} espécies de galhos que acabaram estão escondidas.` }) : "");
+}
+
 
 function renderEspecies() {
     const el = $("#sm-aba-especies");
@@ -10457,22 +11661,46 @@ function renderEspecies() {
                 renderEspecies();
             }, 400);
         };
-        el.replaceChildren(h("div", { id: "sm-especies-lista" }), secao("Nova espécie", h("p", { class: "sm-opcoes-dica", text: "A nova espécie começa igual à de base. Depois use Editar para mudar o que quiser, e a ferramenta Criar organismos para soltá-la." }), form));
+        const ext = h("input", { type: "checkbox", checked: opEsp.arvoreExtintas });
+        ext.onchange = () => {
+            opEsp.arvoreExtintas = ext.checked;
+            renderArvore();
+        };
+        opEsp.chaveArvore = "";
+        el.replaceChildren(h("p", { id: "sm-especies-resumo", class: "sm-insp-sub" }), h("div", { id: "sm-especies-lista" }),
+            secao("Árvore da vida", h("label", { class: "sm-check" }, ext, h("span", { text: "Mostrar também os galhos que acabaram" })), h("div", { id: "sm-arvore" })), secao("Nova espécie", h("p", { class: "sm-opcoes-dica", text: "A nova espécie começa igual à de base. Depois use Editar para mudar o que quiser, e a ferramenta Criar organismos para soltá-la." }), form));
     }
     const lista = $("#sm-especies-lista");
     if (painel.editando) return;
-    lista.replaceChildren(...ui.especies.map((esp, e) => cartaoEspecie(esp, e)));
+    const ordem = ordemEsp();
+    // A ordem só muda quando uma espécie surge ou some, para os cartões não trocarem de lugar debaixo do mouse
+    const agora = ordem.filter(estaViva).map((e) => ui.especies[e].id);
+    if (agora.length !== opEsp.ordem.length || agora.some((id) => !opEsp.ordem.includes(id))) opEsp.ordem = agora;
+    const vivas = opEsp.ordem.map((id) => ui.especies.findIndex((s) => s.id === id));
+    const extintas = ui.fosseis.length + ui.especies.filter((_, e) => ui.resumo[e] && !estaViva(e) && ui.resumo[e].extinta !== null).length;
+    const espertas = vivas.filter((e) => ui.especies[e].sapiente >= 0).length;
+    $("#sm-especies-resumo").textContent = `${nf(vivas.length)} ${vivas.length === 1 ? "espécie viva" : "espécies vivas"}, ${nf(extintas)} ${extintas === 1 ? "extinta" : "extintas"}${espertas ? `, ${nf(espertas)} ${espertas === 1 ? "inteligente" : "inteligentes"}` : ""}.${ui.regras.evolucao > 0 ? "" : " A evolução está desligada (aba Regras)."}`;
+    // As que nunca foram soltas ou já sumiram aparecem no fim, para poder editar e soltar
+    lista.replaceChildren(...[...vivas, ...ordem.filter((e) => !estaViva(e) && !ui.especies[e].geracao)].map((e) => cartaoEspecie(ui.especies[e], e)));
+    renderArvore();
 }
+
+const nomeDaEspecie = (id: string) => (ui.especies.find((s) => s.id === id) ?? ui.fosseis.find((s) => s.id === id))?.nome ?? "uma espécie esquecida";
 
 function cartaoEspecie(esp: Especie, e: number) {
     const r = ui.resumo[e];
     const n = r ? r.ind + r.agr : 0;
     const presas = esp.presas.map((id) => ui.especies.find((x) => x.id === id)?.nome.toLowerCase() ?? id);
     const card = h("article", { class: "sm-esp" },
-        h("div", { class: "sm-esp-cab" }, h("span", { class: "sm-bolinha sm-bolinha-g", style: { background: esp.cor } }),
-            h("div", null, h("h3", { text: esp.nome }), h("p", { class: "sm-insp-sub", text: `${nomeDieta(esp.dieta)} · ${nf(esp.massa, esp.massa < 10 ? 1 : 0)} kg · novos membros: ${esp.modo === "individual" ? "um por um" : "agregados"}` })),
+        h("div", { class: "sm-esp-cab" }, criatura(esp),
+            h("div", { class: "sm-esp-nome" }, h("h3", { text: esp.nome }), h("p", { class: "sm-insp-sub", text: `${nomeDieta(esp.dieta)} · ${pesoTexto(esp.massa)} · novos membros: ${esp.modo === "individual" ? "um por um" : "agregados"}` })),
             h("span", { class: "sm-valor sm-esp-n", text: fmt(n) })),
+        esp.partes.length ? h("ul", { class: "sm-fichas" }, ...esp.partes.map((p) => h("li", { title: parte(p)?.descricao, text: parte(p)?.nome }))) : null,
         h("dl", { class: "sm-dados" },
+            ...linhaDado("Inteligência", h("span", null, barra(Math.min(1, esp.cerebro / CEREBRO_SAPIENTE), esp.cerebro >= CEREBRO_SAPIENTE ? "#facc15" : "#60a5fa"), ` ${faseCerebro(esp)}`), "Com 100% e mãos, a espécie começa a fundar povos"),
+            ...(r?.povos ? linhaDado("Povos", `${nf(r.povos)}, com ${fmt(r.pessoas)} pessoas`) : []),
+            ...(esp.geracao ? linhaDado("Origem", `${nomeDaEspecie(esp.origem)}, ${textoData(esp.surgiu)}`) : []),
+            ...linhaDado("Ataque e defesa", `x${nf(esp.ataque, 1)} e x${nf(esp.defesa, 1)}`),
             ...linhaDado("Agora", r ? `${fmt(r.ind)} um por um, ${fmt(r.agr)} agregados` : "-"),
             ...(esp.presas.length ? linhaDado("Caça", presas.join(", ")) : []),
             ...linhaDado("Habitat", esp.habitat.map((b) => BIOMAS[b].nome.toLowerCase()).join(", ") || "nenhum preferido"),
@@ -10481,26 +11709,35 @@ function cartaoEspecie(esp: Especie, e: number) {
             ...(r && r.extinta !== null && n < 0.5 ? linhaDado("Situação", `extinta em ${textoData(r.extinta)}`) : [])),
         h("div", { class: "sm-acoes-peq" },
             h("button", { class: "sm-btn sm-peq", text: "Editar", onclick: () => editarEspecie(esp, card) }),
-            h("button", { class: "sm-btn sm-peq", text: "Soltar no mapa", onclick: () => {
-                opc.organismos.esp = esp.id;
-                opc.organismos.modo = esp.modo;
-                escolherFerramenta("organismos");
-            } }),
+            ...(n >= 1 ? [
+                h("button", { class: "sm-btn sm-peq", text: "Evoluir", title: "A espécie inteira muda um pouco, na direção que ajuda onde ela vive", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "mudar" }) }),
+                h("button", { class: "sm-btn sm-peq", text: "Separar uma nova", title: "Um grupo dela vira uma espécie nova", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "ramo" }) }),
+                esp.sapiente < 0 ? h("button", { class: "sm-btn sm-peq", text: "Tornar inteligente", title: "Ganha mãos e inteligência, e tenta fundar uma aldeia", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "despertar" }) }) : null,
+            ] : []),
+            h("button", {
+                class: "sm-btn sm-peq", text: "Soltar no mapa", onclick: () => {
+                    opc.organismos.esp = esp.id;
+                    opc.organismos.modo = esp.modo;
+                    escolherFerramenta("organismos");
+                }
+            }),
             r && r.ind > 0 ? h("button", { class: "sm-btn sm-peq", text: "Juntar todos os indivíduos", title: "Todos os simulados um por um viram parte das populações agregadas", onclick: () => cmd({ t: "agregar", esp: esp.id }) }) : null,
-            h("button", { class: "sm-btn sm-peq", text: "Ver no mapa de população", onclick: () => {
-                mapa.camada = "populacao";
-                mapa.camadaEsp = e;
-                $<HTMLSelectElement>("#sm-camada").value = "populacao";
-                mapa.sujoRaster = true;
-                atualizarLegenda();
-            } })));
+            h("button", {
+                class: "sm-btn sm-peq", text: "Ver no mapa de população", onclick: () => {
+                    mapa.camada = "populacao";
+                    mapa.camadaEsp = e;
+                    $<HTMLSelectElement>("#sm-camada").value = "populacao";
+                    mapa.sujoRaster = true;
+                    atualizarLegenda();
+                }
+            })));
     return card;
 }
 
 const DICAS_ESPECIE: Record<string, string> = {
     massa: "kg", vel: "tiles por passo", visao: "tiles", metabolismo: "energia por dia", ganhoVeg: "energia por unidade de planta",
     vidaMedia: "dias", maturidade: "dias", intervaloRepro: "dias", ninhada: "filhotes", tempIdeal: "°C", tolerancia: "°C",
-    sede: "por dia (0 = não bebe)", densidadeMax: "por tile",
+    sede: "por dia (0 = não bebe)", densidadeMax: "por tile", ataque: "x", defesa: "x", cerebro: "100 = inteligente",
 };
 
 function editarEspecie(esp: Especie, card: HTMLElement) {
@@ -10523,14 +11760,14 @@ function editarEspecie(esp: Especie, card: HTMLElement) {
     const grade = h("div", { class: "sm-editor-grade" });
     for (const [k, [a, b]] of Object.entries(LIMITES_ESPECIE)) {
         const v = (esp as unknown as Record<string, number>)[k];
-        const inp = h("input", { type: "number", min: a, max: b, step: "any", value: String(v), class: "sm-num" });
+        const inp = h("input", { type: "number", min: a, max: b, step: "any", value: String(Number(v.toPrecision(3))), class: "sm-num" });
         campos[k] = inp;
         grade.append(h("label", { class: "sm-campo" }, h("span", { text: `${NOMES_ESPECIE[k] ?? k} (${DICAS_ESPECIE[k] ?? ""})` }), inp));
     }
     form.append(grade);
     const presas = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Caça (para carnívoros e onívoros)" }));
-    for (const outra of ui.especies) {
-        if (outra.id === esp.id) continue;
+    for (const [e, outra] of ui.especies.entries()) {
+        if (outra.id === esp.id || (!estaViva(e) && !esp.presas.includes(outra.id) && outra.geracao > 0)) continue;
         presas.append(h("label", { class: "sm-check" }, h("input", { type: "checkbox", name: "presa", value: outra.id, checked: esp.presas.includes(outra.id) }), h("span", { text: outra.nome })));
     }
     const habitat = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Habitat (onde come melhor e prefere ficar)" }));
@@ -10538,7 +11775,9 @@ function editarEspecie(esp: Especie, card: HTMLElement) {
         if (bi.agua) return;
         habitat.append(h("label", { class: "sm-check" }, h("input", { type: "checkbox", name: "habitat", value: String(k), checked: esp.habitat.includes(k) }), h("span", { text: bi.nome })));
     });
-    form.append(presas, habitat);
+    const corpo = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Partes do corpo (somam seus efeitos aos números acima)" }));
+    for (const p of PARTES) if (p.id !== "moer") corpo.append(h("label", { class: "sm-check", title: p.descricao }, h("input", { type: "checkbox", value: p.id, checked: esp.partes.includes(p.id) }), h("span", { text: p.nome })));
+    form.append(corpo, presas, habitat);
     const cancelar = h("button", { type: "button", class: "sm-btn", text: "Cancelar" });
     form.append(h("div", { class: "sm-dlg-botoes" }, cancelar, h("button", { type: "submit", class: "sm-btn sm-principal", text: "Salvar alterações" })));
     const fechar = () => {
@@ -10550,12 +11789,14 @@ function editarEspecie(esp: Especie, card: HTMLElement) {
         e.preventDefault();
         const mudar: Record<string, unknown> = {
             nome: nome.value.trim() || esp.nome, plural: plural.value.trim() || esp.plural, cor: cor.value, dieta: dieta.value, modo: modo.value, noturno: noturno.checked,
+            partes: [...corpo.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value),
             presas: [...presas.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value),
             habitat: [...habitat.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => Number(i.value)),
         };
         for (const [k, inp] of Object.entries(campos)) {
             const v = Number(inp.value);
-            if (Number.isFinite(v)) mudar[k] = v;
+            // Só o que foi mexido: o campo mostra o número arredondado
+            if (Number.isFinite(v) && inp.value !== (inp as HTMLInputElement).defaultValue) mudar[k] = v;
         }
         cmd({ t: "especie", esp: esp.id, mudar: mudar as Partial<Especie> });
         avisoRapido(`${esp.nome}: alterações aplicadas.`, "ok");
@@ -10583,6 +11824,8 @@ const TEXTO_REGRAS: Record<string, string> = {
     ritmoHistoria: "Velocidade com que os povos crescem, pesquisam e constroem. Em x4, um povo chega à pólvora em muito menos tempo.",
     agressividade: "Chance de um povo começar uma guerra (0 = ninguém ataca por conta própria).",
     revoltas: "Chance de revoluções, golpes e cidades que se separam (0 = nunca).",
+    evolucao: "Velocidade com que as espécies mudam, se dividem e ficam (ou não) inteligentes. Em 0, as espécies ficam como estão.",
+    limiteEspecies: "Quantas espécies vivas o mundo aguenta. Perto do limite, quase não surgem novas até que alguma se extinga. Muitas espécies deixam a simulação mais lenta.",
 };
 
 let regrasTimer: ReturnType<typeof setTimeout> | 0 = 0;
@@ -10609,8 +11852,8 @@ function renderRegras() {
             el.append(h("div", { class: "sm-regra" }, h("label", { class: "sm-check" }, ck, h("strong", { text: NOMES_REGRAS[k] })), h("p", { class: "sm-opcoes-dica", text: TEXTO_REGRAS[k] })));
         } else {
             const [a, b] = LIMITES_REGRAS[k];
-            const passo = k === "limiteIndividuos" ? 10 : k === "tempGlobal" ? 0.5 : 0.05;
-            const texto = (x: number) => k === "tempGlobal" ? `${x > 0 ? "+" : ""}${nf(x, 1)} °C` : k === "limiteIndividuos" ? nf(x) : `x${nf(x, 2)}`;
+            const passo = k === "limiteIndividuos" ? 10 : k === "limiteEspecies" ? 1 : k === "tempGlobal" ? 0.5 : 0.05;
+            const texto = (x: number) => k === "tempGlobal" ? `${x > 0 ? "+" : ""}${nf(x, 1)} °C` : k === "limiteIndividuos" || k === "limiteEspecies" ? nf(x) : `x${nf(x, 2)}`;
             el.append(h("div", { class: "sm-regra" }, deslizante(NOMES_REGRAS[k], a, b, passo, v, texto, (x) => mudarRegra(k, x)), h("p", { class: "sm-opcoes-dica", text: TEXTO_REGRAS[k] })));
         }
     }
@@ -10622,6 +11865,7 @@ function renderRegras() {
 function ligarBotoes() {
     $("#sm-novo").onclick = () => abrirNovo();
     $("#sm-importar").onclick = () => importar();
+    $("#sm-comparar").onclick = () => compararMundos();
     const form = $<HTMLFormElement>("#sm-form");
     const camposTerreno = ["semente", "tamanho", "largura", "altura", "agua", "continentes", "montanhas", "temperatura", "variacao", "umidade", "vegetacao", "inicio"];
     const pn = $(".sm-painel");
@@ -10633,8 +11877,10 @@ function ligarBotoes() {
         if (camposTerreno.includes(nome)) pedirPrevia();
     });
     form.addEventListener("change", (e) => {
-        atualizarFormulario();
         const nome = (e.target as HTMLInputElement).name;
+        // Na vida primitiva os povos vêm da evolução; dá para pôr humanos mesmo assim
+        if (nome === "inicio") $<HTMLInputElement>("[name=povos]", form).value = (e.target as HTMLInputElement).value === "primordial" ? "0" : "4";
+        atualizarFormulario();
         if (camposTerreno.includes(nome)) pedirPrevia();
     });
     form.onsubmit = (e) => {

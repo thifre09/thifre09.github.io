@@ -62,12 +62,24 @@ const imageSequences: ImageSequences = {
         path: 'review-jogos/jr',
         extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
     },
+    "simulador-de-mundos": {
+        path: 'simulador-de-mundos/sdm',
+        extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
+    },
+    "super-chess": {
+        path: 'super-chess/che',
+        extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'png', 'jpg', 'png', 'png']
+    },
     thifreBD: {
         path: 'thifreBD/tbd',
         extensions: ['png', 'jpg', 'jpg', 'png', 'jpg', 'png', 'png', 'jpg']
     },
     thifreRPG: {
         path: 'thifreRPG/rpg',
+        extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
+    },
+    thifreVTT: {
+        path: 'thifreVTT/vtt',
         extensions: ['jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg', 'jpg']
     }
 };
@@ -77,6 +89,26 @@ function capitalizeID(id: string): string {
         .split('-')
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
         .join('');
+}
+
+async function preloadImages(): Promise<void> {
+    const imageUrls = Object.entries(imageSequences).flatMap(([idName, data]) => {
+        const element = document.getElementById(idName);
+        const firstImageUrl = `${pathPrefix}${data.path}1.${data.extensions[0]}`;
+
+        if (element) {
+            element.style.backgroundImage = `url('${firstImageUrl}')`;
+            element.style.backgroundSize = 'cover';
+        }
+
+        return data.extensions.map((extension, index) => `${pathPrefix}${data.path}${index + 1}.${extension}`);
+    });
+
+    await Promise.all(imageUrls.map(imageUrl => {
+        const image = new Image();
+        image.src = imageUrl;
+        return image.decode().catch(() => undefined);
+    }));
 }
 
 function generateAnimationCSS(): void {
@@ -112,5 +144,8 @@ function generateAnimationCSS(): void {
     document.head.appendChild(style);
 }
 
-// Gera as animações quando o DOM estiver pronto
-document.addEventListener('DOMContentLoaded', generateAnimationCSS);
+// Pré-carrega os quadros antes de iniciar as animações
+document.addEventListener('DOMContentLoaded', async () => {
+    await preloadImages();
+    generateAnimationCSS();
+});
