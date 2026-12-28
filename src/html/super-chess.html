@@ -249,25 +249,44 @@ button.res:not(:disabled) { background: var(--sq-l) }
 .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px }
 .chart .area { fill: #dde5f2 } .chart .half { stroke: #7d8ca8; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 4 }
 .chart .line { fill: none; stroke: #60a5fa; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round }
-.chart i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; border: 2px solid #fff; background: var(--coral) } .chart .dot-grave { background: #b3202a }
+.chart i.mark { position: absolute; width: 11px; height: 11px; min-width: 0; margin: -5.5px; padding: 0; border: 2px solid #fff }
 .chart .cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent-soft); box-shadow: 0 0 0 1px var(--plum) }
 .chart em { position: absolute; left: 8px; font-style: normal; font-size: 13px; font-weight: 700; pointer-events: none } .chart .top { top: 4px; color: #fff } .chart .bottom { bottom: 4px; color: #1b2742 }
 .chart output { position: absolute; top: 6px; margin: 0 6px; padding: 2px 8px; border-radius: 6px; background: var(--plum); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 1 }
-.said { min-height: 66px; line-height: 1.35 } .said p + p { color: var(--soft) } .said p + p strong { color: var(--ink) }
+.coach { display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 10px; background: var(--wash); line-height: 1.4 } .coach .row button { background: var(--line); flex: 1 1 auto }
+.side[data-key=lances] .coach { min-height: 148px }
+.said { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center } .said .mark { width: 30px; height: 30px; margin: 0; font-size: 16px } .said .mark svg { width: 18px }
+.score { font-style: normal; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: #05080f; color: #fff } .score.up { background: #fff; color: var(--plum) }
+.path { display: flex; flex-wrap: wrap; gap: 4px } .path button { min-height: 36px; padding: 4px 10px; background: var(--line) } .path [aria-pressed=true] { background: var(--accent); color: #fff }
+.revtop { display: flex; align-items: center; gap: 12px } .revtop h2 { font-size: 24px } .revtop button { display: flex; align-items: center; gap: 4px; padding: 6px 12px 6px 6px } .revtop svg { width: 18px; fill: currentColor }
+.well.rev { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 6px }
+.evalbar { position: relative; margin: 6px 0; border-radius: 5px; overflow: hidden; background: #24324f; box-shadow: 0 0 0 1px var(--frame) } .evalbar i { position: absolute; inset: auto 0 0; background: #fffdf6; transition: height .35s }
+.evalbar b { position: absolute; inset: 4px 0 auto; text-align: center; font-size: 11px; line-height: 1; color: #fff } .evalbar.up b { inset: auto 0 4px; color: var(--plum) }
+.evalbar.flip i { inset: 0 0 auto } .evalbar.flip b { inset: auto 0 4px } .evalbar.flip.up b { inset: 4px 0 auto }
 .steps-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .steps-nav button { display: grid; place-items: center } .steps-nav svg { width: 24px; fill: currentColor } .steps-nav button:disabled { opacity: .4 }
-.mark { display: inline-grid; place-items: center; min-width: 24px; height: 20px; padding: 0 4px; margin-right: 6px; border-radius: 6px; font-size: 13px; font-weight: 800; line-height: 1; background: #0891b2; color: #fff }
-.mark.excelente { background: #3a6ea8 } .mark.bom { background: #6b7f86 } .mark.imprecisao { background: #ffc93c; color: #0b1120 } .mark.erro { background: #f0803c; color: #0b1120 } .mark.grave { background: #b3202a }
+/* Notas da revisão: --nota é a cor de cada uma, usada no selo, na casa do lance e na tabela */
+.brilhante { --nota: #26c2a3 } .otimo { --nota: #749bbf } .livro { --nota: #d5a47d } .melhor { --nota: #81b64c } .excelente { --nota: #81b64c } .bom { --nota: #95b776 } .imprecisao { --nota: #f7c631 } .erro { --nota: #ffa459 } .perdida { --nota: #ff7769 } .grave { --nota: #fa412d } .forcado { --nota: #96af8b }
+.mark { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; font-size: 12px; font-weight: 800; line-height: 1; letter-spacing: -.03em; background: var(--nota); color: #fff; text-shadow: 0 1px 1px #0006 }
+.mark svg { width: 14px; fill: #fff; filter: drop-shadow(0 1px 1px #0006) }
+.sq.last.nota { background: color-mix(in srgb, var(--nota) 60%, #fff) } .sq.d.last.nota { background: color-mix(in srgb, var(--nota) 75%, #33507f) }
 .log button { display: flex; align-items: center; min-height: 28px; width: 100%; padding: 1px 4px; background: none; text-align: left; font-size: 15px; line-height: 1.15 } .log button.free { font-weight: 400; font-size: 13px; color: var(--soft) } .log button.on { background: var(--gold); color: var(--plum) }
-.log .mark { min-width: 22px; height: 18px; margin-right: 4px; font-size: 12px }
+.log .mark { flex: none; width: 18px; height: 18px; margin-right: 5px; font-size: 10px } .log .mark svg { width: 11px }
 .sum-table { border-collapse: collapse; width: 100%; font-size: 15px } .sum-table th { text-align: left; font-weight: 400; padding: 4px 0 } .sum-table thead th { font-weight: 700; white-space: nowrap } .sum-table td, .sum-table thead th + th { text-align: right; padding-left: 8px } .sum-table tr + tr { border-top: 1px solid var(--line) }
+.sum-table .mark { vertical-align: middle } .sum-table td .mark { margin: 0 } .sum-table .acc { display: inline-block; min-width: 56px; padding: 4px 8px; border-radius: 6px; text-align: center; font-size: 17px; background: #fff; color: var(--plum) } .sum-table .acc.b { background: #05080f; color: #fff } .sum-table .n { font-weight: 800; color: var(--nota, var(--soft)) } .sum-table .gap > * { padding-top: 14px }
 .sum-table .dot { display: inline-block; width: 14px; height: 14px; border-width: 2px; vertical-align: -2px; margin-right: 4px } .sum-table .dot.b { border-color: var(--plum) }
 .extra { position: absolute; inset: 0 } .extra svg { position: absolute; inset: 0; width: 100%; height: 100% }
-.extra .shaft { stroke: #0891b2; stroke-width: .2; opacity: .85 } .extra .tip { fill: #0891b2; opacity: .9 } .extra .ring { fill: none; stroke: #0891b2; stroke-width: .1 }
-.extra .mark { position: absolute; margin: 0; transform: translate(-72%, -28%); border: 2px solid #fff; height: 24px; min-width: 26px; z-index: 2 }
+.extra .shaft { stroke: #81b64c; stroke-width: .2; opacity: .85 } .extra .tip { fill: #81b64c; opacity: .9 } .extra .ring { fill: none; stroke: #81b64c; stroke-width: .1 }
+.extra .mark { position: absolute; margin: 0; transform: translate(-68%, -32%); width: 28px; height: 28px; font-size: 15px; box-shadow: 0 1px 4px #0008; z-index: 2 } .extra .mark svg { position: static; width: 17px; height: 17px }
 .sq.edit { cursor: pointer }
 @media (hover: hover) { .sq.edit:hover { background: var(--accent) } }
 .glow { position: absolute; width: 12.5%; height: 12.5%; border-radius: 50%; background: radial-gradient(#fff, #8ab4ff 50%, transparent 72%); animation: boom .8s forwards }
 .pick label { font-weight: 700 }
+.kings { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px }
+.kings button { padding: 3px 1px; background: var(--sq-d) } .kings .pc { display: block; width: 100% }
+.kings [aria-checked=true] { background: var(--accent); outline: 3px solid var(--ink, #fff); outline-offset: -1px }
+.royal { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; padding: 5px 10px 5px 5px; line-height: 1.2; box-shadow: inset 0 0 0 2px #ffc93c }
+.royal .pc { background: var(--sq-d); border-radius: 6px; padding: 3px } .royal strong, .royal small { display: block } .royal small { font-weight: 400; color: var(--soft) }
+.royal.used { box-shadow: inset 0 0 0 1px var(--line) } .royal.used .pc { opacity: .5 } .royal[aria-pressed=true] { background: var(--accent); color: #fff } .royal[aria-pressed=true] small { color: inherit }
 .mini { display: flex; margin-top: 6px; background: var(--sq-d); border-radius: 8px; padding: 6px 5px 5px }
 .mini .pc { flex: 1 1 0; width: 0; max-width: 40px }
 .tick { display: flex; gap: 10px; align-items: center; min-height: 44px }
@@ -1009,6 +1028,51 @@ button.res:not(:disabled) { background: var(--sq-l) }
       target: null,
       effects: [{ do: "rescue", exclude: ["Q", "G"] }],
       text: "Traz de volta à reserva sua última peça capturada, em versão comum. Não vale para rainhas nem grifos. Não gasta o turno."
+    },
+    {
+      id: "tonico",
+      name: "Tônico",
+      cost: 2,
+      usesTurn: false,
+      target: { side: "ally", exclude: ["K"], tired: true },
+      effects: [{ do: "refresh", turns: 2 }],
+      text: "Descongela uma peça sua e adianta em 2 turnos a recarga da habilidade dela. Não gasta o turno."
+    },
+    {
+      id: "ladrao",
+      name: "Ladrão",
+      cost: 2,
+      usesTurn: false,
+      target: null,
+      effects: [{ do: "steal", amount: 3 }],
+      text: "Rouba até 3 moedas do adversário. Não gasta o turno."
+    },
+    {
+      id: "vendaval",
+      name: "Vendaval",
+      cost: 3,
+      usesTurn: true,
+      target: { side: "enemy", exclude: ["K"], push: true },
+      effects: [{ do: "push" }],
+      text: "Empurra uma peça inimiga, menos o rei, uma casa para trás, se a casa estiver vazia. Gasta o turno."
+    },
+    {
+      id: "troca",
+      name: "Troca",
+      cost: 3,
+      usesTurn: true,
+      target: { side: "ally", exclude: ["K", "P"], pair: true },
+      effects: [{ do: "swap" }],
+      text: "Duas peças suas, menos rei e peões, trocam de lugar. Gasta o turno."
+    },
+    {
+      id: "raio",
+      name: "Raio",
+      cost: 5,
+      usesTurn: true,
+      target: { side: "enemy", only: ["P"] },
+      effects: [{ do: "strike" }],
+      text: "Destrói um peão inimigo em qualquer casa. Gasta o turno."
     }
   ];
   var ITEMS = Object.freeze(Object.fromEntries(LIST2.map((i) => [i.id, Object.freeze(i)])));
@@ -1057,6 +1121,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
     gain(state, side, eco.income, "Turno", ev);
     if (holdsCenter(state, side)) gain(state, side, eco.centerBonus, "Centro", ev);
   }
+  // Rei Alquimista: itens custam 1 moeda a menos.
+  function itemCost(pl, id) {
+    return ITEMS[id].cost - (pl.king === "alquimista" ? 1 : 0);
+  }
   function buyBlock(state, what, side = state.turn) {
     const { shop, items } = state.rules, pl = state.players[side];
     if (!shop) return "Indisponível neste modo";
@@ -1065,7 +1133,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (!items || !items.list.includes(what.item)) return "Indisponível neste modo";
       if (!pl.stock[what.item]) return "Esgotado";
       if (pl.items.length >= items.bagMax) return "Mochila cheia";
-      cost = ITEMS[what.item].cost;
+      cost = itemCost(pl, what.item);
     } else {
       const slot = pl.deck[what.card];
       if (!slot) return "Carta inexistente";
@@ -1083,7 +1151,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const side = state.turn, pl = state.players[side], uid = state.nextUid++;
     let cost, def;
     if (what.item != null) {
-      ({ cost } = ITEMS[what.item]);
+      cost = itemCost(pl, what.item);
       pl.stock = { ...pl.stock, [what.item]: pl.stock[what.item] - 1 };
       pl.items = [...pl.items, { uid, id: what.item, fresh: true }];
     } else {
@@ -1133,6 +1201,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     for (const s of squaresNear(sq)) {
       const n = board[s];
       if (!n || n.side !== p.side || !active(n)) continue;
+      if (n.king === "protetor") best = Math.min(best ?? 99, 2);
       for (const a of PIECES[n.def].abilities) {
         if (a.type === "aura" && a.grants?.wardBeyond != null) best = Math.min(best ?? 99, a.grants.wardBeyond);
       }
@@ -1204,6 +1273,23 @@ button.res:not(:disabled) { background: var(--sq-l) }
       state.board[target] = { ...a, moved: true };
       ev.push({ type: "swap", a: self2, b: target });
     },
+    refresh({ state, target, ev }, e) {
+      const p = state.board[target], { frozen, ...status } = p.status ?? {};
+      state.board[target] = { ...p, cd: Math.max(0, (p.cd ?? 0) - e.turns), status: Object.keys(status).length ? status : void 0 };
+      ev.push({ type: "refresh", sq: target, def: p.def });
+    },
+    steal({ state, side, ev }, e) {
+      const foe = state.players[other(side)], amount = Math.min(e.amount, foe.money);
+      foe.money -= amount;
+      ev.push({ type: "steal", side, amount });
+      gain(state, side, amount, "Ladrão", ev);
+    },
+    push({ state, target, ev }) {
+      const to = behind(state.board, target);
+      state.board[to] = { ...state.board[target], moved: true };
+      state.board[target] = null;
+      ev.push({ type: "push", from: target, to, def: state.board[to].def });
+    },
     money({ state, side, ev, ability }, e) {
       gain(state, side, e.amount, ability.name, ev);
     },
@@ -1223,8 +1309,14 @@ button.res:not(:disabled) { background: var(--sq-l) }
     for (const e of ability.effects) EFFECTS[e.do]({ ...ctx, ability }, e);
   }
   var rescuable = (state, side, e) => state.players[other(side)].taken.findLastIndex((def) => !e.exclude?.includes(PIECES[def].base));
+  // Casa logo atrás de uma peça, na direção do próprio lado dela; -1 se não há casa vazia ali.
+  function behind(board, sq) {
+    const to = sq + (board[sq].side === "w" ? -8 : 8);
+    return to < 0 || to > 63 || board[to] || PIECES[board[sq].def].base === "P" && rowFor(board[sq].side, to) === 1 ? -1 : to;
+  }
   function itemUses(state, side, item) {
     const { board } = state, t = item.target;
+    if (item.effects[0].do === "steal") return state.players[other(side)].money > 0 ? [{}] : [];
     if (!t) {
       const full = state.players[side].reserve.length >= state.rules.shop.reserveMax;
       return !full && rescuable(state, side, item.effects[0]) >= 0 ? [{}] : [];
@@ -1235,6 +1327,15 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (!p || t.side === "ally" !== (p.side === side) || t.exclude?.includes(PIECES[p.def].base)) continue;
       if (t.side === "enemy" && immune(p)) continue;
       if (t.cycles && !roomForCycles(state, side, PIECES[p.def].base)) continue;
+      if (t.only && !t.only.includes(PIECES[p.def].base)) continue;
+      if (t.tired && !p.status?.frozen && !p.cd) continue;
+      if (t.push && behind(state.board, sq) < 0) continue;
+      if (t.pair) {
+        state.board.forEach((o, to) => {
+          if (o && to !== sq && o.side === side && !t.exclude.includes(PIECES[o.def].base) && active(p) && active(o) && (o.def !== p.def || !o.evo !== !p.evo)) out.push({ from: sq, to });
+        });
+        continue;
+      }
       if (t.landing == null) {
         out.push({ to: sq });
         continue;
@@ -1322,6 +1423,13 @@ button.res:not(:disabled) { background: var(--sq-l) }
         castleMoves(state, from, p, add);
       }
     }
+    // Rei Cavaleiro: salta como cavalo, sem capturar e só fora de xeque.
+    if (p.king === "cavaleiro" && !isAttacked(board, from, other(p.side))) {
+      for (const [df, dr] of KNIGHT) {
+        const to = sqAt(f + df, r + dr);
+        if (to >= 0) step(to, "move");
+      }
+    }
     return out;
   }
   function pawnMoves(state, from, p, m, add) {
@@ -1405,6 +1513,61 @@ button.res:not(:disabled) { background: var(--sq-l) }
 
   // js/engine/game.js
   var fork = (s) => ({ ...s, board: s.board.slice(), players: { w: { ...s.players.w }, b: { ...s.players.b } } });
+  // Habilidade de cada classe de rei, usada uma vez por partida ("free" não gasta o turno).
+  var ROYALS = {
+    tesoureiro: { name: "Cofre Real", free: true },
+    conquistador: { name: "Investida" },
+    general: { name: "Convocação", free: true },
+    cavaleiro: { name: "Cavalgada" },
+    protetor: { name: "Muralha", free: true },
+    alquimista: { name: "Transmutação" },
+    sabio: { name: "Iluminação" }
+  };
+  function royalUses(state) {
+    const side = state.turn, pl = state.players[side], b = state.board;
+    if (!pl.power) return [];
+    if (pl.king === "tesoureiro") return pl.money < state.rules.economy.cap ? [{}] : [];
+    if (pl.king === "general") return pl.reserve.some((r) => r.fresh) ? [{}] : [];
+    const at = kingSquare(b, side), near = (sq) => distance(at, sq) === 1;
+    if (pl.king === "protetor") return b.some((p, sq) => p?.side === side && near(sq) && !p.status?.shield) ? [{}] : [];
+    const fits = {
+      conquistador: (p, base, sq) => p.side !== side && base !== "K" && base !== "Q" && !p.status?.shield && distance(at, sq) <= 2,
+      cavaleiro: (p, base) => p.side === side && base !== "K" && base !== "P" && !p.status?.frozen,
+      alquimista: (p, base) => p.side === side && base === "P" && p.moved && !p.status?.frozen,
+      sabio: (p, base) => p.side === side && !["K", "Q", "G"].includes(base) && !p.evo && !p.status?.frozen && !!state.rules.evolution
+    }[pl.king], out = [];
+    b.forEach((p, to) => {
+      if (p && fits(p, PIECES[p.def].base, to)) out.push({ to });
+    });
+    return out;
+  }
+  function useRoyal(state, to, ev, kill) {
+    const side = state.turn, pl = state.players[side], b = state.board, at = kingSquare(b, side), { king } = pl, p = b[to];
+    pl.power = false;
+    ev.push({ type: "royal", side, king });
+    if (king === "tesoureiro") gain(state, side, 4, "Cofre Real", ev);
+    if (king === "general") pl.reserve = pl.reserve.map((r) => ({ ...r, fresh: false }));
+    if (king === "protetor") {
+      for (const sq of squaresNear(at)) if (b[sq]?.side === side) b[sq] = { ...b[sq], status: { ...b[sq].status, shield: 1 } };
+    }
+    if (king === "conquistador") {
+      ev.push({ type: "strike", sq: to, def: p.def });
+      kill(to, "ability");
+    }
+    if (king === "cavaleiro") {
+      b[to] = { ...b[at], moved: true };
+      b[at] = { ...p, moved: true };
+      ev.push({ type: "swap", a: at, b: to });
+    }
+    if (king === "alquimista") {
+      b[to] = { ...p, def: "N", evo: false, cd: 0 };
+      ev.push({ type: "transform", sq: to, from: p.def, into: "N" });
+    }
+    if (king === "sabio") {
+      b[to] = { ...p, evo: true };
+      ev.push({ type: "evolve", side, sq: to, def: p.def });
+    }
+  }
   function resolve(prev, a) {
     const state = fork(prev), ev = [], me = state.turn, { board } = state, pl = state.players[me];
     const kill = (sq, cause) => {
@@ -1413,7 +1576,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       ev.push({ type: "removed", sq, def: victim.def, side: victim.side, cause });
       if (victim.side !== me) {
         pl.taken = [...pl.taken, victim.def];
-        if (state.rules.economy?.bounty) gain(state, me, PIECES[victim.def].stats.bounty + (victim.evo ? 1 : 0), "Captura", ev);
+        if (state.rules.economy?.bounty) gain(state, me, Math.ceil((PIECES[victim.def].stats.bounty + (victim.evo ? 1 : 0)) * (pl.king === "conquistador" ? 1.5 : 1)), "Captura", ev);
       }
       if (cause === "capture") trigger("captured", victim, { state, ev, self: sq, side: victim.side });
     };
@@ -1462,6 +1625,9 @@ button.res:not(:disabled) { background: var(--sq-l) }
       ev.push({ type: "item", side: me, id: it.id });
       runEffects({ state, ev, self: a.from, target: a.to, side: me, kill }, item);
       if (item.usesTurn) special(a.from, a.to);
+    } else if (a.type === "royal") {
+      useRoyal(state, a.to, ev, kill);
+      if (!ROYALS[pl.king].free) special(null, a.to);
     } else if (a.type === "buy") {
       buy(state, a, ev);
     }
@@ -1478,12 +1644,13 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (ab && rules.economy) for (const to of abilityTargets(state, sq, ab)) yield { type: "ability", from: sq, to, free: !ab.usesTurn };
       if (rules.evolution && canEvolve(state, p)) yield { type: "evolve", to: sq };
     }
+    for (const use of royalUses(state)) yield { type: "royal", ...use, free: !!ROYALS[state.players[turn].king].free };
     if (rules.deploy && count(board, turn) < rules.deploy.maxOnBoard) {
       for (const r of state.players[turn].reserve) {
         if (r.fresh) continue;
         for (let sq = 0; sq < 64; sq++) {
           const row = rowFor(turn, sq);
-          if (board[sq] || row > rules.deploy.rows || PIECES[r.def].base === "P" && row === 1) continue;
+          if (board[sq] || row > rules.deploy.rows + (state.players[turn].king === "general" ? 1 : 0) || PIECES[r.def].base === "P" && row === 1) continue;
           yield { type: "deploy", uid: r.uid, to: sq };
         }
       }
@@ -1575,6 +1742,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function startIncome(state, side, ev) {
     income(state, side, ev);
+    if (state.players[side].king === "tesoureiro" && state.fullmove % 2 === 0) gain(state, side, 1, "Rei", ev);
     for (let sq = 0; sq < 64; sq++) {
       const p = state.board[sq];
       if (p && p.side === side) trigger("turnStart", p, { state, ev, self: sq, side });
@@ -1629,11 +1797,12 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const taker = board.some((p, sq) => p && p.side === state.turn && PIECES[p.def].base === "P" && Math.abs(fileOf(sq) - fileOf(target)) === 1 && rankOf(sq) === rankOf(pawn2) && rowFor(p.side, target) === rowFor(p.side, sq) + 1);
       if (taker) k += "e" + target;
     }
-    for (const s of "wb") k += "|" + state.players[s].reserve.map((r) => r.def).sort().join();
+    for (const s of "wb") k += (state.players[s].power ? "!|" : "|") + state.players[s].reserve.map((r) => r.def).sort().join();
     return k;
   }
   function notation(prev, a, next) {
     const end = next.result?.type === "mate" ? "#" : next.check && !a.free ? "+" : "";
+    if (a.type === "royal") return ROYALS[prev.players[prev.turn].king].name + (a.to != null ? ` em ${sqName(a.to)}` : "") + end;
     if (a.type === "buy") return `Comprou ${a.item ? ITEMS[a.item].name : PIECES[prev.players[prev.turn].deck[a.card].def].name}`;
     if (a.type === "deploy") {
       const { def } = prev.players[prev.turn].reserve.find((r) => r.uid === a.uid);
@@ -1726,7 +1895,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function resources(state, side) {
     const pl = state.players[side], evo = state.rules.evolution;
-    let v = pl.money * COIN_CP;
+    let v = pl.money * COIN_CP + (pl.power ? 70 : 0);
     for (const r of pl.reserve) v += pieceCp(r.def) * 0.8;
     for (const i of pl.items) v += ITEMS[i.id].cost * COIN_CP * 0.9;
     if (evo) for (const b in evo.need) v += Math.min(1.5, pl.cycles[b] / evo.need[b]) * EVOLUTIONS[b].gain * 25;
@@ -1744,7 +1913,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const out = [];
     for (const a of candidates(state)) {
       if (a.free) continue;
-      const costly = a.type === "deploy" || a.type === "item";
+      const costly = a.type === "deploy" || a.type === "item" || a.type === "royal";
       if (costly !== (kind === RESCUE)) continue;
       out.push(a);
     }
@@ -1834,10 +2003,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
   var context = (ms, maxNodes) => ({ nodes: 0, deadline: now() + ms, maxNodes, killers: [], history: [] });
   function rank(state, { depth = 4, ms = 1e3, maxNodes = Infinity, margin = 0 } = {}) {
     const root = slim(state), ctx = context(ms, maxNodes);
-    let list = turnActions(state).map((action) => ({ action, next: advance(root, action), score: 0 }));
+    let list = turnActions(state).filter((a) => !mirrored(state, a)).map((action) => ({ action, next: advance(root, action), score: 0 }));
     for (const x of list) x.score = -quiesceSafe(x.next, ctx);
     list.sort((a, b) => b.score - a.score);
-    let reached = 1;
+    let reached = 1, deep = 1;
     for (let d = 2; d <= depth; d++) {
       const done = [];
       let best = -Infinity;
@@ -1851,17 +2020,19 @@ button.res:not(:disabled) { background: var(--sq-l) }
       } catch (e) {
         if (e !== STOP) throw e;
         if (done.length) {
+          deep = d;
           const rest = list.filter((x) => !done.some((y) => y.action === x.action)).map((x) => ({ ...x, score: Math.min(x.score, best - 1) }));
           list = [...done, ...rest].sort((a, b) => b.score - a.score);
         }
         break;
       }
       list = done.sort((a, b) => b.score - a.score);
-      reached = d;
+      reached = deep = d;
       if (Math.abs(best) > MATE - 50) break;
     }
-    return { list: list.map(({ action, score }) => ({ action, score })), depth: reached, nodes: ctx.nodes };
+    return { list: list.map(({ action, score }) => ({ action, score })), depth: reached, deep, nodes: ctx.nodes };
   }
+  var mirrored = (state, a) => a.type === "item" && a.from > a.to && ITEMS[state.players[state.turn].items.find((i) => i.uid === a.uid).id].target.pair;
   function quiesceSafe(state, ctx) {
     try {
       return quiesce(state, -Infinity, Infinity, 1, ctx, 0);
@@ -1893,7 +2064,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (s.rules.economy) {
       doFree(useScroll(s));
       doFree(useRescue(s));
+      doFree(useSmall(s));
+      doFree(usePower(s));
       doFree(chooseBuy(s, level, rnd));
+      doFree(usePower(s));
     }
     const main = chooseMain(s, level, rnd, ms);
     if (s.rules.economy && rnd() < level.guard) doFree(chooseShield(s, main));
@@ -1925,6 +2099,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (id === "pergaminho") return need && EVOLVABLE.some((b) => b !== "P" && pl.cycles[b] < need[b] && pl.cycles[b] + 2 >= need[b] && state.board.some((p) => p?.side === me && !p.evo && PIECES[p.def].base === b)) ? 95 : -1;
       if (id === "escudo") return pl.items.length ? -1 : 24;
       if (id === "gelo") return pl.items.length ? -1 : 30;
+      if (id === "raio") return pl.items.length ? -50 : 26;
+      if (id === "ladrao") return !pl.items.length && state.players[other(me)].money >= 4 ? 28 : -50;
+      if (id === "tonico") return !pl.items.length && state.board.some((p) => p?.side === me && (p.status?.frozen > 1 && pieceCp(p.def) > 300 || p.cd > 2 && activeAbility(p))) ? 22 : -50;
+      if (id === "troca") return -50;
       return pl.items.length ? -1 : 12;
     };
     const worth = (a) => a.item ? item(a.item) : crowded ? -1 : card(pl.deck[a.card].def);
@@ -1949,9 +2127,25 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   var useRescue = (state) => freeActions(state).find((a) => a.type === "item" && itemOf(state, a) === "resgate") ?? null;
   var itemOf = (state, a) => state.players[state.turn].items.find((i) => i.uid === a.uid).id;
+  // Ladrão quando há moedas que valham a pena; tônico na peça mais valiosa que esteja parada.
+  function useSmall(state) {
+    const foe = state.players[other(state.turn)], pl = state.players[state.turn];
+    return top(freeActions(state).filter((a) => a.type === "item"), (a) => {
+      const id = itemOf(state, a), p = state.board[a.to];
+      if (id === "ladrao") return foe.money >= 2 && pl.money + 2 <= state.rules.economy.cap ? 1 : 0;
+      return id === "tonico" && (p.status?.frozen || activeAbility(p)) ? pieceCp(p.def, p.evo) : 0;
+    });
+  }
+  // Cofre Real quando nada se perde; Convocação para a peça recém-comprada entrar já.
+  function usePower(state) {
+    const pl = state.players[state.turn];
+    const wants = pl.power && (pl.king === "tesoureiro" ? pl.money + 4 <= state.rules.economy.cap : pl.king === "general" && pl.reserve.some((r) => r.fresh && PIECES[r.def].cost >= 4));
+    return wants ? freeActions(state).find((a) => a.type === "royal") ?? null : null;
+  }
   function chooseShield(state, main) {
     const shields = freeActions(state).filter((a) => a.type === "item" && a.to != null && itemOf(state, a) === "escudo" || a.type === "ability" && activeAbility(state.board[a.from]).id === "escudo");
-    if (!shields.length) return null;
+    const wall = state.players[state.turn].king === "protetor" && freeActions(state).find((a) => a.type === "royal");
+    if (!shields.length && !wall) return null;
     const me = state.turn, foe = other(me), { board } = advance(state, main);
     const danger = (a) => {
       const uid = state.board[a.to].uid, sq = board.findIndex((p) => p?.uid === uid);
@@ -1959,7 +2153,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const v = pieceCp(board[sq].def, board[sq].evo);
       return isAttacked(board, sq, me) ? v - 350 : v - 150;
     };
-    return top(shields, danger);
+    return top(shields, danger) ?? (wall && squaresNear(kingSquare(state.board, state.turn)).some((to) => state.board[to]?.side === state.turn && danger({ to }) > 100) ? wall : null);
   }
   function top(list, worth) {
     let best = null, v = 0;
@@ -1974,31 +2168,135 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
 
   // js/ai/analysis.js
-  var GRADES = [
-    { id: "melhor", name: "Melhor movimento", max: 0 },
-    { id: "excelente", name: "Excelente", max: 2.5 },
-    { id: "bom", name: "Bom", max: 6 },
-    { id: "imprecisao", name: "Imprecisão", max: 12 },
-    { id: "erro", name: "Erro", max: 20 },
-    { id: "grave", name: "Erro grave", max: Infinity }
-  ];
+  var BANDS = [[0, "melhor"], [2, "excelente"], [5, "bom"], [10, "imprecisao"], [20, "erro"], [Infinity, "grave"]];
   var same2 = (a, b) => ["type", "from", "to", "promo", "uid"].every((k) => a[k] === b[k]);
-  function gradeTurn(before, played, { depth = 6, maxNodes = 12e4, ms = 4e3 } = {}) {
-    const { list, depth: d } = rank(before, { depth, maxNodes, ms });
-    const best = list[0], isBest = same2(best.action, played);
-    const score = isBest ? best.score : Math.min(best.score, scoreOf(before, played, d));
-    const drop = isBest ? 0 : Math.max(0, winChance(best.score) - winChance(score));
-    const grade = isBest || best.score - score < 1 ? "melhor" : GRADES.find((g) => drop <= g.max && g.id !== "melhor").id;
-    const mine = winChance(score);
+  // A nota de um lance é quanto da chance de vitória ele perdeu diante do melhor lance (as faixas do chess.com).
+  // Livro, forçado e chance perdida dependem da partida inteira e são decididos em gradeAt, na tela da revisão.
+  function gradeTurn(before, played, { depth = 6, maxNodes = 12e4, ms = 8e3 } = {}) {
+    const root = slim(before), legal = turnActions(before).length;
+    const found = rank(before, { depth, maxNodes, ms });
+    for (const x of found.list) if (drawnBy(before, x.action)) x.score = 0;
+    found.list.sort((a, b) => b.score - a.score);
+    let { action: best, score: top2 } = found.list[0], score = top2, isBest = same2(best, played);
+    if (!isBest) {
+      // os dois lances são comparados na mesma profundidade; se um deles não couber no tempo, desce uma camada
+      for (let d = Math.abs(top2) > MATE - 100 ? Math.max(4, found.deep) : found.deep; d > 0; d--) {
+        try {
+          const mine2 = valueOf(before, played, d);
+          if (d < found.deep) top2 = valueOf(before, best, d);
+          score = mine2;
+          break;
+        } catch (e) {
+          if (e !== STOP) throw e;
+        }
+      }
+      if (score > top2 - 1) {
+        isBest = true;
+        best = played;
+        top2 = score = Math.max(score, top2);
+      }
+    }
+    const was = winChance(top2), now2 = winChance(score), drop = isBest ? 0 : Math.max(0, was - now2);
+    const next = advance(root, played), white = before.turn === "w", end = act(root, played).result;
+    const gift = giveaway(before, played, next), mateIn = top2 > MATE - 100 ? Math.ceil((MATE - top2) / 2) : null;
+    let grade = isBest ? "melhor" : BANDS.find(([max]) => drop <= max)[1];
+    if (legal > 1 && drop <= 2 && now2 >= 50 && !end?.winner && gift.loss >= 180 && !regains(next, gift) && !rival(before, played, 90, found.deep)) grade = "brilhante";
+    else if (legal > 2 && isBest && now2 >= 40 && !end && !easyTake(before, played, gift) && !rival(before, played, now2 - 10, found.deep)) grade = "otimo";
+    const bad = drop > 5 || mateIn && score < MATE - 100;
+    const seen = (cp) => {
+      const s = white ? cp : -cp, m = Math.abs(cp) > MATE - 100;
+      return { cp: m ? null : Math.round(s), mate: m ? Math.sign(s) * Math.ceil((MATE - Math.abs(cp) - 1) / 2) : null, white: winChance(s) };
+    };
     return {
+      v: 2,
       grade,
       drop,
-      score,
-      mate: Math.abs(score) > MATE - 100,
-      white: before.turn === "w" ? mine : 100 - mine,
-      best: isBest ? null : best.action,
-      bestText: isBest ? null : act(before, best.action).log.at(-1).text
+      was,
+      now: now2,
+      legal,
+      mateIn,
+      keepsMate: score > MATE - 100,
+      ...seen(score),
+      ideal: seen(top2),
+      gift: gift.loss >= 80 ? gift : null,
+      best: isBest ? null : best,
+      bestText: isBest ? null : act(root, best).log.at(-1).text,
+      line: bad ? lineFrom(root, best, 5) : null,
+      reply: bad && !end ? lineFrom(root, played, 4) : null
     };
+  }
+  // Repetir a posição pela terceira vez empata, e a busca não enxerga isso.
+  var drawnBy = (state, a) => (state.reps[positionKey(advance(state, a))] ?? 0) >= 2;
+  var valueOf = (state, a, d) => drawnBy(state, a) ? 0 : scoreOf(state, a, d);
+  // Existe outro lance que deixa a chance de vitória acima de "win"? Na dúvida responde que sim, e o elogio não sai.
+  function rival(state, played, win, depth) {
+    if (win <= 1) return true;
+    const limit = -Math.log(100 / win - 1) / 37e-4, ctx = context(3e3, 6e4), root = slim(state);
+    try {
+      return turnActions(state).some((a) => !same2(a, played) && (drawnBy(state, a) ? 0 : -negamax(advance(root, a), depth - 1, -limit - 1, -limit, 1, ctx)) > limit);
+    } catch (e) {
+      if (e !== STOP) throw e;
+      return true;
+    }
+  }
+  // Quanto quem joga ganha trocando peças numa casa, sempre capturando com a peça mais barata.
+  function exchange(state, sq, deep = 0) {
+    const t = state.board[sq], next = t && t.def !== "K" && deep < 10 ? cheapest(state, sq) : null;
+    return next ? Math.max(0, pieceCp(t.def, t.evo) - exchange(next, sq, deep + 1)) : 0;
+  }
+  // A posição depois de capturar na casa com a peça mais barata que pode fazer isso.
+  function cheapest(state, sq) {
+    const cost = (a) => state.board[a.from].def === "K" ? 1e4 : pieceCp(state.board[a.from].def, state.board[a.from].evo);
+    const takers = [...candidates(state)].filter((a) => a.type === "move" && a.capture === sq).sort((a, b) => cost(a) - cost(b));
+    for (const a of takers) {
+      const next = advance(state, a);
+      if (!inCheck(next.board, state.turn)) return next;
+    }
+    return null;
+  }
+  // Se quem entregou a peça leva outra do mesmo valor logo em seguida, foi troca, e não sacrifício.
+  function regains(next, gift) {
+    const s = cheapest(next, gift.sq);
+    return !!s && s.board.some((p, sq) => p && p.side !== s.turn && p.def !== "K" && exchange(s, sq) >= gift.loss - 100);
+  }
+  var material = (board, side) => board.reduce((n, p) => n + (p?.side === side ? pieceCp(p.def, p.evo) : 0), 0);
+  // A maior peça que o lance deixa para o adversário levar, já descontado o que o lance capturou.
+  function giveaway(before, a, next) {
+    const me = before.turn, foe = other(me), pass = advance(slim(before), null), out = { loss: 0, sq: null, def: null };
+    const got = a.type === "deploy" || a.type === "evolve" ? 0 : material(before.board, foe) - material(next.board, foe) - (a.type === "royal" ? 0 : material(before.board, me) - material(next.board, me));
+    next.board.forEach((p, sq) => {
+      if (p?.side !== me || p.def === "K" || PIECES[p.def].base === "P") return;
+      const loss = exchange(next, sq) - got;
+      if (loss <= out.loss) return;
+      // peça que já estava perdida e não tinha para onde ir não é sacrifício
+      const from = before.board.findIndex((o) => o?.uid === p.uid);
+      if (from >= 0 && exchange(pass, from) >= 100) {
+        const root = slim(before), safe2 = turnActions(before).some((m) => {
+          if (m.type !== "move") return false;
+          const s = advance(root, m), at = s.board.findIndex((o) => o?.uid === p.uid);
+          return at >= 0 && exchange(s, at) < 100;
+        });
+        if (!safe2) return;
+      }
+      Object.assign(out, { loss, sq, def: p.def });
+    });
+    return out;
+  }
+  // Recapturar ou levar uma peça solta é o óbvio, mesmo quando é o único lance bom.
+  function easyTake(before, a, gift) {
+    if (a.type !== "move" || !before.board[a.to] || before.board[a.to].side === before.turn) return false;
+    return before.last?.to === a.to || pieceCp(before.board[a.to].def, before.board[a.to].evo) - gift.loss >= 180 && exchange(before, a.to) >= 180;
+  }
+  // O que vem depois de um lance, com as melhores respostas dos dois lados.
+  function lineFrom(state, first, length) {
+    const out = [];
+    let s = slim(state);
+    for (let a = first; a; a = out.length < length && !s.result ? rank(s, { depth: 4, maxNodes: 6e3, ms: 500 }).list[0].action : null) {
+      const taken = a.capture ?? a.to, p = s.board[taken], side = s.turn;
+      s = act(s, a);
+      out.push({ a: s.actions.at(-1), text: s.log.at(-1).text, takes: a.type === "move" && p && p.side !== side ? p.def : null });
+    }
+    return out;
   }
 
   // js/ai/worker.js
@@ -2649,6 +2947,51 @@ button.res:not(:disabled) { background: var(--sq-l) }
           target: null,
           effects: [{ do: "rescue", exclude: ["Q", "G"] }],
           text: "Traz de volta à reserva sua última peça capturada, em versão comum. Não vale para rainhas nem grifos. Não gasta o turno."
+        },
+        {
+          id: "tonico",
+          name: "Tônico",
+          cost: 2,
+          usesTurn: false,
+          target: { side: "ally", exclude: ["K"], tired: true },
+          effects: [{ do: "refresh", turns: 2 }],
+          text: "Descongela uma peça sua e adianta em 2 turnos a recarga da habilidade dela. Não gasta o turno."
+        },
+        {
+          id: "ladrao",
+          name: "Ladrão",
+          cost: 2,
+          usesTurn: false,
+          target: null,
+          effects: [{ do: "steal", amount: 3 }],
+          text: "Rouba até 3 moedas do adversário. Não gasta o turno."
+        },
+        {
+          id: "vendaval",
+          name: "Vendaval",
+          cost: 3,
+          usesTurn: true,
+          target: { side: "enemy", exclude: ["K"], push: true },
+          effects: [{ do: "push" }],
+          text: "Empurra uma peça inimiga, menos o rei, uma casa para trás, se a casa estiver vazia. Gasta o turno."
+        },
+        {
+          id: "troca",
+          name: "Troca",
+          cost: 3,
+          usesTurn: true,
+          target: { side: "ally", exclude: ["K", "P"], pair: true },
+          effects: [{ do: "swap" }],
+          text: "Duas peças suas, menos rei e peões, trocam de lugar. Gasta o turno."
+        },
+        {
+          id: "raio",
+          name: "Raio",
+          cost: 5,
+          usesTurn: true,
+          target: { side: "enemy", only: ["P"] },
+          effects: [{ do: "strike" }],
+          text: "Destrói um peão inimigo em qualquer casa. Gasta o turno."
         }
       ];
       ITEMS = Object.freeze(Object.fromEntries(LIST2.map((i) => [i.id, Object.freeze(i)])));
@@ -2739,6 +3082,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
     gain(state, side, eco.income, "Turno", ev);
     if (holdsCenter(state, side)) gain(state, side, eco.centerBonus, "Centro", ev);
   }
+  // Rei Alquimista: itens custam 1 moeda a menos.
+  function itemCost(pl, id) {
+    return ITEMS[id].cost - (pl.king === "alquimista" ? 1 : 0);
+  }
   function buyBlock(state, what, side = state.turn) {
     const { shop: shop2, items } = state.rules, pl = state.players[side];
     if (!shop2) return "Indisponível neste modo";
@@ -2747,7 +3094,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (!items || !items.list.includes(what.item)) return "Indisponível neste modo";
       if (!pl.stock[what.item]) return "Esgotado";
       if (pl.items.length >= items.bagMax) return "Mochila cheia";
-      cost = ITEMS[what.item].cost;
+      cost = itemCost(pl, what.item);
     } else {
       const slot = pl.deck[what.card];
       if (!slot) return "Carta inexistente";
@@ -2765,7 +3112,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const side = state.turn, pl = state.players[side], uid = state.nextUid++;
     let cost, def;
     if (what.item != null) {
-      ({ cost } = ITEMS[what.item]);
+      cost = itemCost(pl, what.item);
       pl.stock = { ...pl.stock, [what.item]: pl.stock[what.item] - 1 };
       pl.items = [...pl.items, { uid, id: what.item, fresh: true }];
     } else {
@@ -2832,6 +3179,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     for (const s of squaresNear(sq)) {
       const n = board2[s];
       if (!n || n.side !== p.side || !active(n)) continue;
+      if (n.king === "protetor") best = Math.min(best ?? 99, 2);
       for (const a of PIECES[n.def].abilities) {
         if (a.type === "aura" && a.grants?.wardBeyond != null) best = Math.min(best ?? 99, a.grants.wardBeyond);
       }
@@ -2867,8 +3215,14 @@ button.res:not(:disabled) { background: var(--sq-l) }
   function runEffects(ctx, ability) {
     for (const e of ability.effects) EFFECTS[e.do]({ ...ctx, ability }, e);
   }
+  // Casa logo atrás de uma peça, na direção do próprio lado dela; -1 se não há casa vazia ali.
+  function behind(board, sq) {
+    const to = sq + (board[sq].side === "w" ? -8 : 8);
+    return to < 0 || to > 63 || board[to] || PIECES[board[sq].def].base === "P" && rowFor(board[sq].side, to) === 1 ? -1 : to;
+  }
   function itemUses(state, side, item) {
     const { board: board2 } = state, t = item.target;
+    if (item.effects[0].do === "steal") return state.players[other(side)].money > 0 ? [{}] : [];
     if (!t) {
       const full = state.players[side].reserve.length >= state.rules.shop.reserveMax;
       return !full && rescuable(state, side, item.effects[0]) >= 0 ? [{}] : [];
@@ -2879,6 +3233,15 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (!p || t.side === "ally" !== (p.side === side) || t.exclude?.includes(PIECES[p.def].base)) continue;
       if (t.side === "enemy" && immune(p)) continue;
       if (t.cycles && !roomForCycles(state, side, PIECES[p.def].base)) continue;
+      if (t.only && !t.only.includes(PIECES[p.def].base)) continue;
+      if (t.tired && !p.status?.frozen && !p.cd) continue;
+      if (t.push && behind(state.board, sq) < 0) continue;
+      if (t.pair) {
+        state.board.forEach((o, to) => {
+          if (o && to !== sq && o.side === side && !t.exclude.includes(PIECES[o.def].base) && active(p) && active(o) && (o.def !== p.def || !o.evo !== !p.evo)) out.push({ from: sq, to });
+        });
+        continue;
+      }
       if (t.landing == null) {
         out.push({ to: sq });
         continue;
@@ -2954,6 +3317,23 @@ button.res:not(:disabled) { background: var(--sq-l) }
           state.board[self] = { ...b, moved: true };
           state.board[target] = { ...a, moved: true };
           ev.push({ type: "swap", a: self, b: target });
+        },
+        refresh({ state, target, ev }, e) {
+          const p = state.board[target], { frozen, ...status } = p.status ?? {};
+          state.board[target] = { ...p, cd: Math.max(0, (p.cd ?? 0) - e.turns), status: Object.keys(status).length ? status : void 0 };
+          ev.push({ type: "refresh", sq: target, def: p.def });
+        },
+        steal({ state, side, ev }, e) {
+          const foe = state.players[other(side)], amount = Math.min(e.amount, foe.money);
+          foe.money -= amount;
+          ev.push({ type: "steal", side, amount });
+          gain(state, side, amount, "Ladrão", ev);
+        },
+        push({ state, target, ev }) {
+          const to = behind(state.board, target);
+          state.board[to] = { ...state.board[target], moved: true };
+          state.board[target] = null;
+          ev.push({ type: "push", from: target, to, def: state.board[to].def });
         },
         money({ state, side, ev, ability }, e) {
           gain(state, side, e.amount, ability.name, ev);
@@ -3038,6 +3418,13 @@ button.res:not(:disabled) { background: var(--sq-l) }
         pawnMoves(state, from, p, m, add);
       } else if (m.kind === "castle") {
         castleMoves(state, from, p, add);
+      }
+    }
+    // Rei Cavaleiro: salta como cavalo, sem capturar e só fora de xeque.
+    if (p.king === "cavaleiro" && !isAttacked(board2, from, other(p.side))) {
+      for (const [df, dr] of KNIGHT) {
+        const to = sqAt(f + df, r + dr);
+        if (to >= 0) step(to, "move");
       }
     }
     return out;
@@ -3198,10 +3585,11 @@ button.res:not(:disabled) { background: var(--sq-l) }
     for (const side of "wb") {
       const given = setups[side] ?? {}, cards = rules.deck ? given.cards : [], army = rules.army && given.army || STANDARD_ARMY;
       const why = rules.deck && deckProblem(cards, rules.deck) || rules.army && armyProblem(army, rules.army);
+      const king = rules.economy && given.king !== "tradicional" && Object.hasOwn(KINGS, given.king ?? "") ? given.king : null;
       if (why) throw new Error(`Deck das ${side === "w" ? "brancas" : "pretas"}: ${why}`);
       army.forEach((def, i) => {
         const row = i >> 3, warm = activeAbility({ def })?.warmup;
-        board2[sqAt(i & 7, side === "w" ? row : 7 - row)] = { uid: uid++, def, side, moved: false, ...warm ? { cd: warm } : {} };
+        board2[sqAt(i & 7, side === "w" ? row : 7 - row)] = { uid: uid++, def, side, moved: false, ...warm ? { cd: warm } : {}, ...king && def === "K" ? { king } : {} };
       });
       const eco = rules.economy;
       players[side] = {
@@ -3212,8 +3600,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
         taken: [],
         items: [],
         stock: Object.fromEntries((rules.items?.list ?? []).map((id) => [id, rules.items.stock])),
-        cycles: emptyCycles()
+        cycles: emptyCycles(),
+        ...king ? { king, power: true } : {}
       };
+      if (king === "sabio" && rules.evolution) for (const b in players[side].cycles) players[side].cycles[b] = Math.min(2, cycleCap(rules, b));
     }
     const state = {
       rules,
@@ -3234,6 +3624,61 @@ button.res:not(:disabled) { background: var(--sq-l) }
     state.reps[positionKey(state)] = 1;
     return state;
   }
+  // Habilidade de cada classe de rei, usada uma vez por partida ("free" não gasta o turno).
+  var ROYALS = {
+    tesoureiro: { name: "Cofre Real", free: true },
+    conquistador: { name: "Investida" },
+    general: { name: "Convocação", free: true },
+    cavaleiro: { name: "Cavalgada" },
+    protetor: { name: "Muralha", free: true },
+    alquimista: { name: "Transmutação" },
+    sabio: { name: "Iluminação" }
+  };
+  function royalUses(state) {
+    const side = state.turn, pl = state.players[side], b = state.board;
+    if (!pl.power) return [];
+    if (pl.king === "tesoureiro") return pl.money < state.rules.economy.cap ? [{}] : [];
+    if (pl.king === "general") return pl.reserve.some((r) => r.fresh) ? [{}] : [];
+    const at = kingSquare(b, side), near = (sq) => distance(at, sq) === 1;
+    if (pl.king === "protetor") return b.some((p, sq) => p?.side === side && near(sq) && !p.status?.shield) ? [{}] : [];
+    const fits = {
+      conquistador: (p, base, sq) => p.side !== side && base !== "K" && base !== "Q" && !p.status?.shield && distance(at, sq) <= 2,
+      cavaleiro: (p, base) => p.side === side && base !== "K" && base !== "P" && !p.status?.frozen,
+      alquimista: (p, base) => p.side === side && base === "P" && p.moved && !p.status?.frozen,
+      sabio: (p, base) => p.side === side && !["K", "Q", "G"].includes(base) && !p.evo && !p.status?.frozen && !!state.rules.evolution
+    }[pl.king], out = [];
+    b.forEach((p, to) => {
+      if (p && fits(p, PIECES[p.def].base, to)) out.push({ to });
+    });
+    return out;
+  }
+  function useRoyal(state, to, ev, kill) {
+    const side = state.turn, pl = state.players[side], b = state.board, at = kingSquare(b, side), { king } = pl, p = b[to];
+    pl.power = false;
+    ev.push({ type: "royal", side, king });
+    if (king === "tesoureiro") gain(state, side, 4, "Cofre Real", ev);
+    if (king === "general") pl.reserve = pl.reserve.map((r) => ({ ...r, fresh: false }));
+    if (king === "protetor") {
+      for (const sq of squaresNear(at)) if (b[sq]?.side === side) b[sq] = { ...b[sq], status: { ...b[sq].status, shield: 1 } };
+    }
+    if (king === "conquistador") {
+      ev.push({ type: "strike", sq: to, def: p.def });
+      kill(to, "ability");
+    }
+    if (king === "cavaleiro") {
+      b[to] = { ...b[at], moved: true };
+      b[at] = { ...p, moved: true };
+      ev.push({ type: "swap", a: at, b: to });
+    }
+    if (king === "alquimista") {
+      b[to] = { ...p, def: "N", evo: false, cd: 0 };
+      ev.push({ type: "transform", sq: to, from: p.def, into: "N" });
+    }
+    if (king === "sabio") {
+      b[to] = { ...p, evo: true };
+      ev.push({ type: "evolve", side, sq: to, def: p.def });
+    }
+  }
   function resolve(prev, a) {
     const state = fork(prev), ev = [], me2 = state.turn, { board: board2 } = state, pl = state.players[me2];
     const kill = (sq, cause) => {
@@ -3242,7 +3687,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       ev.push({ type: "removed", sq, def: victim.def, side: victim.side, cause });
       if (victim.side !== me2) {
         pl.taken = [...pl.taken, victim.def];
-        if (state.rules.economy?.bounty) gain(state, me2, PIECES[victim.def].stats.bounty + (victim.evo ? 1 : 0), "Captura", ev);
+        if (state.rules.economy?.bounty) gain(state, me2, Math.ceil((PIECES[victim.def].stats.bounty + (victim.evo ? 1 : 0)) * (pl.king === "conquistador" ? 1.5 : 1)), "Captura", ev);
       }
       if (cause === "capture") trigger("captured", victim, { state, ev, self: sq, side: victim.side });
     };
@@ -3291,6 +3736,9 @@ button.res:not(:disabled) { background: var(--sq-l) }
       ev.push({ type: "item", side: me2, id: it.id });
       runEffects({ state, ev, self: a.from, target: a.to, side: me2, kill }, item);
       if (item.usesTurn) special(a.from, a.to);
+    } else if (a.type === "royal") {
+      useRoyal(state, a.to, ev, kill);
+      if (!ROYALS[pl.king].free) special(null, a.to);
     } else if (a.type === "buy") {
       buy(state, a, ev);
     }
@@ -3306,12 +3754,13 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (ab && rules.economy) for (const to of abilityTargets(state, sq, ab)) yield { type: "ability", from: sq, to, free: !ab.usesTurn };
       if (rules.evolution && canEvolve(state, p)) yield { type: "evolve", to: sq };
     }
+    for (const use of royalUses(state)) yield { type: "royal", ...use, free: !!ROYALS[state.players[turn].king].free };
     if (rules.deploy && count(board2, turn) < rules.deploy.maxOnBoard) {
       for (const r of state.players[turn].reserve) {
         if (r.fresh) continue;
         for (let sq = 0; sq < 64; sq++) {
           const row = rowFor(turn, sq);
-          if (board2[sq] || row > rules.deploy.rows || PIECES[r.def].base === "P" && row === 1) continue;
+          if (board2[sq] || row > rules.deploy.rows + (state.players[turn].king === "general" ? 1 : 0) || PIECES[r.def].base === "P" && row === 1) continue;
           yield { type: "deploy", uid: r.uid, to: sq };
         }
       }
@@ -3391,11 +3840,13 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (!prev.rules.economy) return 0;
     const state = fork(prev);
     state.players[side].money = 0;
+    if (side === state.turn || side === "w") state.fullmove++;
     startIncome(state, side, []);
     return state.players[side].money;
   }
   function startIncome(state, side, ev) {
     income(state, side, ev);
+    if (state.players[side].king === "tesoureiro" && state.fullmove % 2 === 0) gain(state, side, 1, "Rei", ev);
     for (let sq = 0; sq < 64; sq++) {
       const p = state.board[sq];
       if (p && p.side === side) trigger("turnStart", p, { state, ev, self: sq, side });
@@ -3450,11 +3901,12 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const taker = board2.some((p, sq) => p && p.side === state.turn && PIECES[p.def].base === "P" && Math.abs(fileOf(sq) - fileOf(target)) === 1 && rankOf(sq) === rankOf(pawn2) && rowFor(p.side, target) === rowFor(p.side, sq) + 1);
       if (taker) k += "e" + target;
     }
-    for (const s of "wb") k += "|" + state.players[s].reserve.map((r) => r.def).sort().join();
+    for (const s of "wb") k += (state.players[s].power ? "!|" : "|") + state.players[s].reserve.map((r) => r.def).sort().join();
     return k;
   }
   function notation(prev, a, next) {
     const end = next.result?.type === "mate" ? "#" : next.check && !a.free ? "+" : "";
+    if (a.type === "royal") return ROYALS[prev.players[prev.turn].king].name + (a.to != null ? ` em ${sqName(a.to)}` : "") + end;
     if (a.type === "buy") return `Comprou ${a.item ? ITEMS[a.item].name : PIECES[prev.players[prev.turn].deck[a.card].def].name}`;
     if (a.type === "deploy") {
       const { def } = prev.players[prev.turn].reserve.find((r) => r.uid === a.uid);
@@ -3550,7 +4002,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function resources(state, side) {
     const pl = state.players[side], evo = state.rules.evolution;
-    let v = pl.money * COIN_CP;
+    let v = pl.money * COIN_CP + (pl.power ? 70 : 0);
     for (const r of pl.reserve) v += pieceCp(r.def) * 0.8;
     for (const i of pl.items) v += ITEMS[i.id].cost * COIN_CP * 0.9;
     if (evo) for (const b in evo.need) v += Math.min(1.5, pl.cycles[b] / evo.need[b]) * EVOLUTIONS[b].gain * 25;
@@ -3597,7 +4049,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const out = [];
     for (const a of candidates(state)) {
       if (a.free) continue;
-      const costly = a.type === "deploy" || a.type === "item";
+      const costly = a.type === "deploy" || a.type === "item" || a.type === "royal";
       if (costly !== (kind === RESCUE)) continue;
       out.push(a);
     }
@@ -3684,10 +4136,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function rank(state, { depth = 4, ms = 1e3, maxNodes = Infinity, margin = 0 } = {}) {
     const root = slim(state), ctx = context(ms, maxNodes);
-    let list = turnActions(state).map((action) => ({ action, next: advance(root, action), score: 0 }));
+    let list = turnActions(state).filter((a) => !mirrored(state, a)).map((action) => ({ action, next: advance(root, action), score: 0 }));
     for (const x of list) x.score = -quiesceSafe(x.next, ctx);
     list.sort((a, b) => b.score - a.score);
-    let reached = 1;
+    let reached = 1, deep = 1;
     for (let d2 = 2; d2 <= depth; d2++) {
       const done = [];
       let best = -Infinity;
@@ -3701,17 +4153,19 @@ button.res:not(:disabled) { background: var(--sq-l) }
       } catch (e) {
         if (e !== STOP) throw e;
         if (done.length) {
+          deep = d2;
           const rest = list.filter((x) => !done.some((y) => y.action === x.action)).map((x) => ({ ...x, score: Math.min(x.score, best - 1) }));
           list = [...done, ...rest].sort((a, b) => b.score - a.score);
         }
         break;
       }
       list = done.sort((a, b) => b.score - a.score);
-      reached = d2;
+      reached = deep = d2;
       if (Math.abs(best) > MATE - 50) break;
     }
-    return { list: list.map(({ action, score }) => ({ action, score })), depth: reached, nodes: ctx.nodes };
+    return { list: list.map(({ action, score }) => ({ action, score })), depth: reached, deep, nodes: ctx.nodes };
   }
+  var mirrored = (state, a) => a.type === "item" && a.from > a.to && ITEMS[state.players[state.turn].items.find((i) => i.uid === a.uid).id].target.pair;
   function quiesceSafe(state, ctx) {
     try {
       return quiesce(state, -Infinity, Infinity, 1, ctx, 0);
@@ -3758,7 +4212,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (s.rules.economy) {
       doFree(useScroll(s));
       doFree(useRescue(s));
+      doFree(useSmall(s));
+      doFree(usePower(s));
       doFree(chooseBuy(s, level, rnd));
+      doFree(usePower(s));
     }
     const main = chooseMain(s, level, rnd, ms);
     if (s.rules.economy && rnd() < level.guard) doFree(chooseShield(s, main));
@@ -3790,6 +4247,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (id === "pergaminho") return need && EVOLVABLE.some((b) => b !== "P" && pl.cycles[b] < need[b] && pl.cycles[b] + 2 >= need[b] && state.board.some((p) => p?.side === me2 && !p.evo && PIECES[p.def].base === b)) ? 95 : -1;
       if (id === "escudo") return pl.items.length ? -1 : 24;
       if (id === "gelo") return pl.items.length ? -1 : 30;
+      if (id === "raio") return pl.items.length ? -50 : 26;
+      if (id === "ladrao") return !pl.items.length && state.players[other(me2)].money >= 4 ? 28 : -50;
+      if (id === "tonico") return !pl.items.length && state.board.some((p) => p?.side === me2 && (p.status?.frozen > 1 && pieceCp(p.def) > 300 || p.cd > 2 && activeAbility(p))) ? 22 : -50;
+      if (id === "troca") return -50;
       return pl.items.length ? -1 : 12;
     };
     const worth = (a) => a.item ? item(a.item) : crowded ? -1 : card(pl.deck[a.card].def);
@@ -3812,9 +4273,25 @@ button.res:not(:disabled) { background: var(--sq-l) }
     };
     return top(uses, worth);
   }
+  // Ladrão quando há moedas que valham a pena; tônico na peça mais valiosa que esteja parada.
+  function useSmall(state) {
+    const foe = state.players[other(state.turn)], pl = state.players[state.turn];
+    return top(freeActions(state).filter((a) => a.type === "item"), (a) => {
+      const id = itemOf(state, a), p = state.board[a.to];
+      if (id === "ladrao") return foe.money >= 2 && pl.money + 2 <= state.rules.economy.cap ? 1 : 0;
+      return id === "tonico" && (p.status?.frozen || activeAbility(p)) ? pieceCp(p.def, p.evo) : 0;
+    });
+  }
+  // Cofre Real quando nada se perde; Convocação para a peça recém-comprada entrar já.
+  function usePower(state) {
+    const pl = state.players[state.turn];
+    const wants = pl.power && (pl.king === "tesoureiro" ? pl.money + 4 <= state.rules.economy.cap : pl.king === "general" && pl.reserve.some((r) => r.fresh && PIECES[r.def].cost >= 4));
+    return wants ? freeActions(state).find((a) => a.type === "royal") ?? null : null;
+  }
   function chooseShield(state, main) {
     const shields = freeActions(state).filter((a) => a.type === "item" && a.to != null && itemOf(state, a) === "escudo" || a.type === "ability" && activeAbility(state.board[a.from]).id === "escudo");
-    if (!shields.length) return null;
+    const wall = state.players[state.turn].king === "protetor" && freeActions(state).find((a) => a.type === "royal");
+    if (!shields.length && !wall) return null;
     const me2 = state.turn, foe = other(me2), { board: board2 } = advance(state, main);
     const danger = (a) => {
       const uid = state.board[a.to].uid, sq = board2.findIndex((p) => p?.uid === uid);
@@ -3822,7 +4299,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const v = pieceCp(board2[sq].def, board2[sq].evo);
       return isAttacked(board2, sq, me2) ? v - 350 : v - 150;
     };
-    return top(shields, danger);
+    return top(shields, danger) ?? (wall && squaresNear(kingSquare(state.board, state.turn)).some((to) => state.board[to]?.side === state.turn && danger({ to }) > 100) ? wall : null);
   }
   function top(list, worth) {
     let best = null, v = 0;
@@ -3865,27 +4342,150 @@ button.res:not(:disabled) { background: var(--sq-l) }
     gradeTurn: () => gradeTurn,
     resourceReport: () => resourceReport
   });
-  function gradeTurn(before, played, { depth = 6, maxNodes = 12e4, ms = 4e3 } = {}) {
-    const { list, depth: d2 } = rank(before, { depth, maxNodes, ms });
-    const best = list[0], isBest = same2(best.action, played);
-    const score = isBest ? best.score : Math.min(best.score, scoreOf(before, played, d2));
-    const drop = isBest ? 0 : Math.max(0, winChance(best.score) - winChance(score));
-    const grade = isBest || best.score - score < 1 ? "melhor" : GRADES.find((g) => drop <= g.max && g.id !== "melhor").id;
-    const mine = winChance(score);
+  // A nota de um lance é quanto da chance de vitória ele perdeu diante do melhor lance (as faixas do chess.com).
+  // Livro, forçado e chance perdida dependem da partida inteira e são decididos em gradeAt, na tela da revisão.
+  function gradeTurn(before, played, { depth = 6, maxNodes = 12e4, ms = 8e3 } = {}) {
+    const root = slim(before), legal = turnActions(before).length;
+    const found = rank(before, { depth, maxNodes, ms });
+    for (const x of found.list) if (drawnBy(before, x.action)) x.score = 0;
+    found.list.sort((a, b) => b.score - a.score);
+    let { action: best, score: top2 } = found.list[0], score = top2, isBest = same2(best, played);
+    if (!isBest) {
+      // os dois lances são comparados na mesma profundidade; se um deles não couber no tempo, desce uma camada
+      for (let d = Math.abs(top2) > MATE - 100 ? Math.max(4, found.deep) : found.deep; d > 0; d--) {
+        try {
+          const mine2 = valueOf(before, played, d);
+          if (d < found.deep) top2 = valueOf(before, best, d);
+          score = mine2;
+          break;
+        } catch (e) {
+          if (e !== STOP) throw e;
+        }
+      }
+      if (score > top2 - 1) {
+        isBest = true;
+        best = played;
+        top2 = score = Math.max(score, top2);
+      }
+    }
+    const was = winChance(top2), now2 = winChance(score), drop = isBest ? 0 : Math.max(0, was - now2);
+    const next = advance(root, played), white = before.turn === "w", end = act(root, played).result;
+    const gift = giveaway(before, played, next), mateIn = top2 > MATE - 100 ? Math.ceil((MATE - top2) / 2) : null;
+    let grade = isBest ? "melhor" : BANDS.find(([max]) => drop <= max)[1];
+    if (legal > 1 && drop <= 2 && now2 >= 50 && !end?.winner && gift.loss >= 180 && !regains(next, gift) && !rival(before, played, 90, found.deep)) grade = "brilhante";
+    else if (legal > 2 && isBest && now2 >= 40 && !end && !easyTake(before, played, gift) && !rival(before, played, now2 - 10, found.deep)) grade = "otimo";
+    const bad = drop > 5 || mateIn && score < MATE - 100;
+    const seen = (cp) => {
+      const s = white ? cp : -cp, m = Math.abs(cp) > MATE - 100;
+      return { cp: m ? null : Math.round(s), mate: m ? Math.sign(s) * Math.ceil((MATE - Math.abs(cp) - 1) / 2) : null, white: winChance(s) };
+    };
     return {
+      v: 2,
       grade,
       drop,
-      score,
-      mate: Math.abs(score) > MATE - 100,
-      white: before.turn === "w" ? mine : 100 - mine,
-      best: isBest ? null : best.action,
-      bestText: isBest ? null : act(before, best.action).log.at(-1).text
+      was,
+      now: now2,
+      legal,
+      mateIn,
+      keepsMate: score > MATE - 100,
+      ...seen(score),
+      ideal: seen(top2),
+      gift: gift.loss >= 80 ? gift : null,
+      best: isBest ? null : best,
+      bestText: isBest ? null : act(root, best).log.at(-1).text,
+      line: bad ? lineFrom(root, best, 5) : null,
+      reply: bad && !end ? lineFrom(root, played, 4) : null
     };
   }
-  function accuracy(drops) {
-    if (!drops.length) return null;
-    const each = drops.map((d2) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * d2) - 3.1669)));
-    return each.reduce((a, b) => a + b, 0) / each.length;
+  // Repetir a posição pela terceira vez empata, e a busca não enxerga isso.
+  var drawnBy = (state, a) => (state.reps[positionKey(advance(state, a))] ?? 0) >= 2;
+  var valueOf = (state, a, d) => drawnBy(state, a) ? 0 : scoreOf(state, a, d);
+  // Existe outro lance que deixa a chance de vitória acima de "win"? Na dúvida responde que sim, e o elogio não sai.
+  function rival(state, played, win, depth) {
+    if (win <= 1) return true;
+    const limit = -Math.log(100 / win - 1) / 37e-4, ctx = context(3e3, 6e4), root = slim(state);
+    try {
+      return turnActions(state).some((a) => !same2(a, played) && (drawnBy(state, a) ? 0 : -negamax(advance(root, a), depth - 1, -limit - 1, -limit, 1, ctx)) > limit);
+    } catch (e) {
+      if (e !== STOP) throw e;
+      return true;
+    }
+  }
+  // Quanto quem joga ganha trocando peças numa casa, sempre capturando com a peça mais barata.
+  function exchange(state, sq, deep = 0) {
+    const t = state.board[sq], next = t && t.def !== "K" && deep < 10 ? cheapest(state, sq) : null;
+    return next ? Math.max(0, pieceCp(t.def, t.evo) - exchange(next, sq, deep + 1)) : 0;
+  }
+  // A posição depois de capturar na casa com a peça mais barata que pode fazer isso.
+  function cheapest(state, sq) {
+    const cost = (a) => state.board[a.from].def === "K" ? 1e4 : pieceCp(state.board[a.from].def, state.board[a.from].evo);
+    const takers = [...candidates(state)].filter((a) => a.type === "move" && a.capture === sq).sort((a, b) => cost(a) - cost(b));
+    for (const a of takers) {
+      const next = advance(state, a);
+      if (!inCheck(next.board, state.turn)) return next;
+    }
+    return null;
+  }
+  // Se quem entregou a peça leva outra do mesmo valor logo em seguida, foi troca, e não sacrifício.
+  function regains(next, gift) {
+    const s = cheapest(next, gift.sq);
+    return !!s && s.board.some((p, sq) => p && p.side !== s.turn && p.def !== "K" && exchange(s, sq) >= gift.loss - 100);
+  }
+  var material = (board, side) => board.reduce((n, p) => n + (p?.side === side ? pieceCp(p.def, p.evo) : 0), 0);
+  // A maior peça que o lance deixa para o adversário levar, já descontado o que o lance capturou.
+  function giveaway(before, a, next) {
+    const me = before.turn, foe = other(me), pass = advance(slim(before), null), out = { loss: 0, sq: null, def: null };
+    const got = a.type === "deploy" || a.type === "evolve" ? 0 : material(before.board, foe) - material(next.board, foe) - (a.type === "royal" ? 0 : material(before.board, me) - material(next.board, me));
+    next.board.forEach((p, sq) => {
+      if (p?.side !== me || p.def === "K" || PIECES[p.def].base === "P") return;
+      const loss = exchange(next, sq) - got;
+      if (loss <= out.loss) return;
+      // peça que já estava perdida e não tinha para onde ir não é sacrifício
+      const from = before.board.findIndex((o) => o?.uid === p.uid);
+      if (from >= 0 && exchange(pass, from) >= 100) {
+        const root = slim(before), safe2 = turnActions(before).some((m) => {
+          if (m.type !== "move") return false;
+          const s = advance(root, m), at = s.board.findIndex((o) => o?.uid === p.uid);
+          return at >= 0 && exchange(s, at) < 100;
+        });
+        if (!safe2) return;
+      }
+      Object.assign(out, { loss, sq, def: p.def });
+    });
+    return out;
+  }
+  // Recapturar ou levar uma peça solta é o óbvio, mesmo quando é o único lance bom.
+  function easyTake(before, a, gift) {
+    if (a.type !== "move" || !before.board[a.to] || before.board[a.to].side === before.turn) return false;
+    return before.last?.to === a.to || pieceCp(before.board[a.to].def, before.board[a.to].evo) - gift.loss >= 180 && exchange(before, a.to) >= 180;
+  }
+  // O que vem depois de um lance, com as melhores respostas dos dois lados.
+  function lineFrom(state, first, length) {
+    const out = [];
+    let s = slim(state);
+    for (let a = first; a; a = out.length < length && !s.result ? rank(s, { depth: 4, maxNodes: 6e3, ms: 500 }).list[0].action : null) {
+      const taken = a.capture ?? a.to, p = s.board[taken], side = s.turn;
+      s = act(s, a);
+      out.push({ a: s.actions.at(-1), text: s.log.at(-1).text, takes: a.type === "move" && p && p.side !== side ? p.def : null });
+    }
+    return out;
+  }
+  // Precisão de cada lado: mistura duas médias da nota dos lances, dando mais peso aos momentos em que a partida
+  // estava mudando de mãos. "turns" traz, em ordem, quem jogou, quanto perdeu e a chance das brancas depois.
+  var moveAccuracy = (drop) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 2.1669));
+  function accuracy(turns) {
+    const size = Math.max(2, Math.min(8, Math.floor(turns.length / 10))), line = [50, ...turns.map((t) => t.white)], sums = { w: [0, 0, 0, 0], b: [0, 0, 0, 0] };
+    turns.forEach((t, k) => {
+      const at = Math.max(0, k + 2 - size), win = line.slice(at, at + size), mean = win.reduce((a, b) => a + b, 0) / win.length;
+      const weight = Math.max(0.5, Math.min(12, Math.sqrt(win.reduce((a, b) => a + (b - mean) ** 2, 0) / win.length)));
+      const acc = moveAccuracy(t.drop), s = sums[t.side];
+      s[0] += acc * weight;
+      s[1] += weight;
+      s[2] += 1 / Math.max(1, acc);
+      s[3]++;
+    });
+    const of = ([a, w, h, n]) => n ? (a / w + n / h) / 2 : null;
+    return { w: of(sums.w), b: of(sums.b) };
   }
   function resourceReport(states) {
     const out = { w: blank(), b: blank() };
@@ -3914,7 +4514,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     });
     return out;
   }
-  var GRADES, same2, blank, baseOf;
+  var GRADES, BANDS, same2, blank, baseOf;
   var init_analysis = __esm({
     "js/ai/analysis.js"() {
       init_search();
@@ -3922,13 +4522,19 @@ button.res:not(:disabled) { background: var(--sq-l) }
       init_game();
       init_pieces();
       GRADES = [
-        { id: "melhor", name: "Melhor movimento", max: 0 },
-        { id: "excelente", name: "Excelente", max: 2.5 },
-        { id: "bom", name: "Bom", max: 6 },
-        { id: "imprecisao", name: "Imprecisão", max: 12 },
-        { id: "erro", name: "Erro", max: 20 },
-        { id: "grave", name: "Erro grave", max: Infinity }
+        { id: "brilhante", name: "Brilhante" },
+        { id: "otimo", name: "Ótimo" },
+        { id: "livro", name: "Livro" },
+        { id: "melhor", name: "Melhor lance" },
+        { id: "excelente", name: "Excelente" },
+        { id: "bom", name: "Bom" },
+        { id: "imprecisao", name: "Imprecisão" },
+        { id: "erro", name: "Erro" },
+        { id: "perdida", name: "Chance perdida" },
+        { id: "grave", name: "Capivarada" },
+        { id: "forcado", name: "Forçado" }
       ];
+      BANDS = [[0, "melhor"], [2, "excelente"], [5, "bom"], [10, "imprecisao"], [20, "erro"], [Infinity, "grave"]];
       same2 = (a, b) => ["type", "from", "to", "promo", "uid"].every((k) => a[k] === b[k]);
       blank = () => ({ earned: 0, wasted: 0, spent: 0, bought: 0, abilities: 0, items: 0, evolved: 0, deployed: 0, idleEvolution: 0 });
       baseOf = (p) => PIECES[p.def].base;
@@ -3937,6 +4543,22 @@ button.res:not(:disabled) { background: var(--sq-l) }
 
   // js/ui/app.js
   init_pieces();
+
+  // js/data/kings.js
+  // Classes de rei. O efeito de cada uma fica no motor, procurado pelo nome (nas duas cópias).
+  var KINGS = {
+    tesoureiro: { name: "Rei Tesoureiro", text: "Ganha 1 moeda a mais a cada 2 turnos.", power: "Ganha 4 moedas na hora. Não gasta o turno." },
+    conquistador: { name: "Rei Conquistador", text: "Suas capturas rendem 50% mais moedas, arredondando para cima.", power: "Destrói uma peça inimiga a até 2 casas do rei, menos rei e rainha. Gasta o turno." },
+    general: { name: "Rei General", text: "Suas peças da reserva podem entrar até a terceira fileira.", power: "As peças da reserva ficam prontas para entrar neste mesmo turno. Não gasta o turno." },
+    cavaleiro: { name: "Rei Cavaleiro", text: "Também salta como um cavalo, mas sem capturar e só fora de xeque.", power: "O rei troca de lugar com uma peça sua, menos peões, e pode até fugir de um xeque. Gasta o turno." },
+    protetor: { name: "Rei Protetor", text: "Peças suas coladas no rei só podem ser capturadas por quem está a até 2 casas delas.", power: "Todas as suas peças coladas no rei ficam protegidas até o seu próximo turno. Não gasta o turno." },
+    alquimista: { name: "Rei Alquimista", text: "Todos os itens custam 1 moeda a menos.", power: "Transforma em cavalo um peão seu que já saiu do lugar. Gasta o turno." },
+    sabio: { name: "Rei Sábio", text: "Começa a partida com 2 ciclos de evolução em cada tipo de peça.", power: "Evolui uma peça sua sem precisar de ciclos, menos rainha e grifo. Gasta o turno." },
+    tradicional: { name: "Rei Tradicional", text: "O rei de sempre, sem vantagem." }
+  };
+  var powerLine = (k, used) => KINGS[k].power ? ` <strong>${ROYALS[k].name}, ${used ? "já usada" : "1 vez por partida"}.</strong> ${KINGS[k].power}` : "";
+  var kingOf = (id) => Object.hasOwn(KINGS, id ?? "") ? id : "tradicional";
+  var nameOf = (p) => p.king ? KINGS[p.king].name : PIECES[p.def].name;
 
   // js/data/modes.js
   init_items();
@@ -4076,9 +4698,14 @@ button.res:not(:disabled) { background: var(--sq-l) }
     botLane ??= new Lane();
     return botLane.run({ job: "turn", state: slim2(state), level });
   }
+  var nodesFor = (turns) => Math.max(4e4, Math.min(12e4, 7e6 / turns));
+  function askGrade(state, played, turns) {
+    botLane ??= new Lane();
+    return botLane.run({ job: "grade", state: slim2(state), played, options: { maxNodes: nodesFor(turns) } });
+  }
   function gradeAll(tasks, each, done) {
-    const lanes = Array.from({ length: Math.max(1, Math.min(3, (navigator.hardwareConcurrency ?? 2) - 1)) }, () => new Lane());
-    const queue = [...tasks], options2 = { maxNodes: Math.max(4e4, Math.min(12e4, 7e6 / tasks.length)) };
+    const lanes = Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency ?? 2) - 1)) }, () => new Lane());
+    const queue = [...tasks], options2 = { maxNodes: nodesFor(tasks.length) };
     let live = lanes.length, off = false;
     const next = async (lane) => {
       for (let t; !off && (t = queue.shift()); ) {
@@ -4575,6 +5202,8 @@ button.res:not(:disabled) { background: var(--sq-l) }
         return "!" + c(a.from) + c(a.to);
       case "evolve":
         return "^" + c(a.to);
+      case "royal":
+        return "&" + (a.to == null ? "~" : c(a.to));
       case "buy":
         return a.item != null ? "%" + ITEM_IDS.indexOf(a.item) : "$" + a.card;
       case "item":
@@ -4601,6 +5230,8 @@ button.res:not(:disabled) { background: var(--sq-l) }
         return { type: "ability", from: d(t[1]), to: d(t[2]) };
       case "^":
         return { type: "evolve", to: d(t[1]) };
+      case "&":
+        return { type: "royal", ...t[1] === "~" ? {} : { to: d(t[1]) } };
       case "%":
         return { type: "buy", item: ITEM_IDS[num(t.slice(1))] };
       case "$":
@@ -4686,11 +5317,23 @@ button.res:not(:disabled) { background: var(--sq-l) }
     soberana: `<path ${L} ${R} d="M50 42l7 8-7 9-7-9z"/>`,
     fenix: `<path ${L} ${G} d="M52 74C42 70 44 60 50 54C51 60 55 58 55 52C64 60 63 71 52 74z"/>`
   };
-  function pieceSvg(id, side, evo, label) {
+  // Emblema da classe no peito do rei, num quadro de 24 por 24.
+  var KING_ART = {
+    tesoureiro: '<circle cx="12" cy="12" r="6.500" fill="#7a4b00"/><path d="M12 8.500v7" stroke="#ffc93c" stroke-width="2.600"/>',
+    conquistador: '<path d="M6 6l12 12M18 6L6 18" stroke="#8a1c10" stroke-width="3.200"/><path d="M5 14l5 5M19 14l-5 5" stroke="#8a1c10" stroke-width="2.400"/>',
+    general: '<path d="M8 5v15" stroke="#14305f" stroke-width="2.800"/><path d="M9 5h10l-3 4 3 4H9z" fill="#14305f"/>',
+    cavaleiro: `<path transform="translate(2.200 1.800) scale(.2)" d="${SHAPE.N[0]}" fill="#0b1120"/>`,
+    protetor: '<path d="M5.500 5h13v7c0 4-3 6.500-6.500 8-3.500-1.500-6.500-4-6.500-8z" fill="#14305f"/>',
+    alquimista: '<path d="M9.500 4.500h5v5l4.500 8c.6 1.300 0 2.500-1.500 2.500h-11C5 20 4.400 18.800 5 17.500l4.500-8z" fill="#0f6b4f"/>',
+    sabio: '<path d="M12 7.500C10 5.800 7 5.600 4.500 6v11c2.500-.4 5.500-.2 7.500 1.500 2-1.700 5-1.900 7.500-1.500V6C17 5.600 14 5.800 12 7.500z" fill="#4b2a86"/><path d="M12 8v10" stroke="#ffc93c" stroke-width="1.600"/>'
+  };
+  var emblem = (king) => KING_ART[king] ? `<circle class="el" fill="#ffc93c" cx="50" cy="46" r="17"/><g transform="translate(33.200 29.200) scale(1.400)" fill="none" stroke-linecap="round" stroke-linejoin="round">${KING_ART[king]}</g>` : "";
+  var kingSvg = (king, side = "w") => pieceSvg("K", side, false, "", king);
+  function pieceSvg(id, side, evo, label, king) {
     const p = PIECES[id], b = p.base;
     const front = FRONT[id] ?? (p.category === "super" ? CHEVRON({ P: 54, N: 55, B: 57, R: 52, Q: 58, L: 54, E: 56, M: 55, C: 56, A: 54, G: 56 }[b]) : "");
     const a11y = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"';
-    return `<svg class="pc ${side} ${p.category} ${id === "soberana" ? "rich" : ""}" viewBox="0 -4 100 100" ${a11y}>` + (evo ? WINGS : "") + (b === "A" ? BOW : "") + (BACK[id] ?? "") + SHAPE[b].map(shape).join("") + (DETAIL[b] ?? "") + (b === "Q" ? QUEEN_BALLS : "") + `<path class="ft" d="${FOOT}"/><path class="fs" d="${FOOT}" clip-path="url(#shade)"/><path class="ol" d="${FOOT}"/>` + front + "</svg>";
+    return `<svg class="pc ${side} ${p.category} ${id === "soberana" ? "rich" : ""}" viewBox="0 -4 100 100" ${a11y}>` + (evo ? WINGS : "") + (b === "A" ? BOW : "") + (BACK[id] ?? "") + SHAPE[b].map(shape).join("") + (DETAIL[b] ?? "") + (b === "Q" ? QUEEN_BALLS : "") + `<path class="ft" d="${FOOT}"/><path class="fs" d="${FOOT}" clip-path="url(#shade)"/><path class="ol" d="${FOOT}"/>` + front + emblem(king) + "</svg>";
   }
   var COIN2 = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v10"/></svg>';
   var ICON = {
@@ -4703,10 +5346,15 @@ button.res:not(:disabled) { background: var(--sq-l) }
     pergaminho: `<path ${O} fill="#fffdf6" d="M18 14h40v50H18z"/><path ${O} ${G} d="M12 8h52v11H12zM12 60h52v11H12z"/><path ${O} fill="none" d="M38 52V30M29 39l9-9 9 9"/>`,
     gelo: `<circle ${O} ${C} cx="38" cy="46" r="26"/><path ${O} fill="none" d="M56 26l8-9"/><circle ${O} ${G} cx="67" cy="13" r="5"/><path stroke="#fff" stroke-width="4" stroke-linecap="round" d="M38 31v30M25 38.500l26 15M25 53.500l26-15"/>`,
     portal: `<ellipse ${O} ${R} cx="40" cy="40" rx="24" ry="32"/><ellipse ${O} fill="#0b1120" cx="40" cy="40" rx="13" ry="20"/><path ${O} ${G} d="M40 26l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/>`,
-    resgate: `<path ${O} fill="#fffdf6" d="M40 70C14 52 8 38 12 25C17 11 34 10 40 24C46 10 63 11 68 25C72 38 66 52 40 70z"/><path ${R} d="M35 28h10v9h9v10h-9v9H35v-9h-9V37h9z"/>`
+    resgate: `<path ${O} fill="#fffdf6" d="M40 70C14 52 8 38 12 25C17 11 34 10 40 24C46 10 63 11 68 25C72 38 66 52 40 70z"/><path ${R} d="M35 28h10v9h9v10h-9v9H35v-9h-9V37h9z"/>`,
+    tonico: `<path ${O} fill="#fffdf6" d="M31 12h18v16l15 27c4 8 0 16-9 16H25c-9 0-13-8-9-16l15-27z"/><path ${C} d="M25 46h30l6 11c2 6 0 10-6 10H25c-6 0-8-4-6-10z"/><path ${O} ${G} d="M27 6h26v9H27z"/><path stroke="#fff" stroke-width="5" stroke-linecap="round" d="M40 50v12M34 56h12"/>`,
+    ladrao: `<path ${O} fill="#24324f" d="M8 28c10-8 22-6 32 0 10-6 22-8 32 0 2 18-6 28-18 28-7 0-11-5-14-9-3 4-7 9-14 9C14 56 6 46 8 28z"/><path fill="#fffdf6" d="M17 36c6-5 14-3 17 4-6 5-14 4-17-4zM63 36c-6-5-14-3-17 4 6 5 14 4 17-4z"/><circle ${O} ${G} cx="58" cy="62" r="12"/><path ${O} d="M58 57v10"/>`,
+    vendaval: `<path stroke="#0b1120" stroke-width="13" stroke-linecap="round" fill="none" d="M8 30h42c12 0 12-17 1-17-6 0-9 4-8 8M8 45h54c13 0 13 18 1 18-6 0-9-4-8-8M14 60h24"/><path stroke="#8fe9f5" stroke-width="6" stroke-linecap="round" fill="none" d="M8 30h42c12 0 12-17 1-17-6 0-9 4-8 8M8 45h54c13 0 13 18 1 18-6 0-9-4-8-8M14 60h24"/>`,
+    troca: `<path ${O} ${G} d="M10 17h34V8l26 15-26 15v-9H10z"/><path ${O} ${R} d="M70 51H36v-9L10 57l26 15v-9h34z"/>`,
+    raio: `<path ${O} ${G} d="M46 5L16 44h20l-8 31 36-43H43z"/>`
   };
   var itemSvg = (id) => `<svg class="it" viewBox="0 0 80 80" aria-hidden="true">${ITEM_ART[id]}</svg>`;
-  function moveDiagram(id, evo) {
+  function moveDiagram(id, evo, king) {
     const n = 7, mid2 = 3, cells = Array.from({ length: n * n }, () => "");
     const mark = (f, r, c2) => {
       const x = mid2 + f, y = mid2 - r;
@@ -4714,7 +5362,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const i = y * n + x;
       if (cells[i] !== "screen") cells[i] = cells[i] && cells[i] !== c2 ? "both" : c2;
     };
-    for (const m of movesOf(id, evo)) {
+    for (const m of king === "cavaleiro" ? [...movesOf(id, evo), leap(KNIGHT, "move")] : movesOf(id, evo)) {
       if (m.kind === "slide") for (const [f, r] of m.dirs) for (let i = 1; i <= Math.min(m.max, 3); i++) mark(f * i, r * i, m.can);
       if (m.kind === "cannon") {
         cells[(mid2 - 1) * n + mid2] = "screen";
@@ -4730,7 +5378,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
         mark(1, 1, c2);
       }
     }
-    return `<div class="reach" aria-hidden="true">${cells.map((c2, i) => `<i class="${c2}${i % 2 ? " d" : ""}">${i === mid2 * n + mid2 ? pieceSvg(id, "w", evo) : ""}</i>`).join("")}</div>`;
+    return `<div class="reach" aria-hidden="true">${cells.map((c2, i) => `<i class="${c2}${i % 2 ? " d" : ""}">${i === mid2 * n + mid2 ? pieceSvg(id, "w", evo, "", king) : ""}</i>`).join("")}</div>`;
   }
 
   // js/ui/board-view.js
@@ -4776,7 +5424,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
         c2.disabled = !live;
         c2.tabIndex = sq === focus ? 0 : -1;
         c2.innerHTML = (y === 7 ? `<s class="f">${sqName(sq)[0]}</s>` : "") + (x === 0 ? `<s class="r">${sqName(sq)[1]}</s>` : "");
-        c2.setAttribute("aria-label", sqName(sq) + (p ? `, ${PIECES[p.def].name}, ${p.side === "w" ? "brancas" : "pretas"}` : "") + (p?.evo ? ", evoluída" : "") + (p?.status?.frozen ? ", congelada" : "") + (p?.status?.shield ? ", protegida" : "") + (/go|take|aim|drop/.test(marks.get(sq) ?? "") ? ", disponível" : ""));
+        c2.setAttribute("aria-label", sqName(sq) + (p ? `, ${nameOf(p)}, ${p.side === "w" ? "brancas" : "pretas"}` : "") + (p?.evo ? ", evoluída" : "") + (p?.status?.frozen ? ", congelada" : "") + (p?.status?.shield ? ", protegida" : "") + (/go|take|aim|drop/.test(marks.get(sq) ?? "") ? ", disponível" : ""));
       });
       const seen = /* @__PURE__ */ new Set();
       state.board.forEach((p, sq) => {
@@ -4791,11 +5439,11 @@ button.res:not(:disabled) { background: var(--sq-l) }
           this.men.set(p.uid, el);
           this.layer.append(el);
         }
-        const look = p.def + p.side + (p.evo ? "^" : "") + JSON.stringify(p.status ?? 0);
+        const look = p.def + p.side + (p.king ?? "") + (p.evo ? "^" : "") + JSON.stringify(p.status ?? 0);
         if (el.look !== look) {
           const chip2 = (k, n) => `<b class="badge ${k}">${ICON[k]}${n}</b>`;
           if (el.look && p.evo && !el.look.includes("^")) this.pop(sq);
-          el.innerHTML = pieceSvg(p.def, p.side, p.evo) + (p.status?.frozen ? chip2("frozen", p.status.frozen) : "") + (p.status?.shield ? chip2("shield", "") : "");
+          el.innerHTML = pieceSvg(p.def, p.side, p.evo, "", p.king) + (p.status?.frozen ? chip2("frozen", p.status.frozen) : "") + (p.status?.shield ? chip2("shield", "") : "");
           el.look = look;
         }
         el.className = `man${p.status?.frozen ? " ice" : ""}${p.status?.shield ? " safe" : ""}${el.isNew ? " in" : ""}`;
@@ -4833,7 +5481,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (badge) {
         const [x, y] = this.spot(badge.sq), b = document.createElement("b");
         b.className = `mark ${badge.cls}`;
-        b.textContent = badge.text;
+        b.innerHTML = badge.html;
         b.style.cssText = `left:${(x + 1) * 12.5}%;top:${y * 12.5}%`;
         box.append(b);
       }
@@ -5145,6 +5793,9 @@ button.res:not(:disabled) { background: var(--sq-l) }
       <p class="lead">Cada lance rende 1 ciclo ao tipo da peça movida, e lances de super peças rendem ${evo.perSuperMove}. Com os ciclos completos, evolua qualquer peça daquele tipo. Mover os dois cavalos, por exemplo, soma para o mesmo contador.</p>
       <div class="evolist">${EVOLVABLE.map((b) => `<figure>${pieceSvg(b, "w", true)}${moveDiagram(b, true)}<figcaption><strong>${EVOLUTIONS[b].name}</strong><b>${evo.need[b]} ciclos</b>${EVOLUTIONS[b].text}</figcaption></figure>`).join("")}</div>
       <p class="tip">O rei não evolui. Heroicas evoluídas mantêm a habilidade. Uma peça promovida nasce sem evolução.</p></div>
+    <div><h2>Classes de rei</h2>
+      <p class="lead">Antes da partida, cada jogador escolhe o seu rei. A vantagem vale a partida toda, e a habilidade só pode ser usada uma vez. O emblema no peito mostra a classe.</p>
+      <div class="itemlist">${Object.entries(KINGS).map(([k, x]) => `<figure>${kingSvg(k)}<figcaption><strong>${x.name}</strong>${x.text}${x.power ? `<br><b>${ROYALS[k].name}.</b> ${x.power}` : ""}</figcaption></figure>`).join("")}</div></div>
     <div><h2>Itens</h2>
       <p class="lead">Valem uma vez. Cabem ${items.bagMax} na mochila, e a loja vende até ${items.stock} de cada por partida.</p>
       <div class="itemlist">${items.list.map((id) => `<figure>${itemSvg(id)}<figcaption><strong>${ITEMS[id].name}<b>${COIN2}${ITEMS[id].cost}</b></strong>${ITEMS[id].text}</figcaption></figure>`).join("")}</div></div>
@@ -5197,15 +5848,15 @@ button.res:not(:disabled) { background: var(--sq-l) }
     copied: false
   };
   var old = load("setup", {});
-  var SETUP0 = { mode: "super", foe: "bot", level: "medio", color: "w", clock: "nenhum", me: "equilibrio", other: "cerco", turnBoard: false, tune: {}, open: false, name: "" };
+  var SETUP0 = { mode: "super", foe: "bot", level: "medio", color: "w", clock: "nenhum", me: "equilibrio", other: "cerco", king: "tesoureiro", king2: "conquistador", turnBoard: false, tune: {}, open: false, name: "" };
   var setup = { ...structuredClone(SETUP0), me: old.w ?? SETUP0.me, other: old.b ?? SETUP0.other, ...old };
   var cur = () => ui.states.at(-1);
   var me = () => ui.match.kind === "local" ? cur().turn : ui.match.me;
   var myTurn = () => !cur().result && (ui.match.kind === "local" || cur().turn === ui.match.me);
   var cache = { state: null, main: [], free: [] };
   function options() {
-    const s = cur();
-    if (cache.state !== s) cache = { state: s, main: myTurn() ? turnActions(s) : [], free: myTurn() ? freeActions(s) : [] };
+    const trial = ui.review?.retry, s = trial ? trial.now ?? trial.at : cur(), on = trial ? !trial.now : myTurn();
+    if (cache.state !== s) cache = { state: s, main: on ? turnActions(s) : [], free: on && !trial ? freeActions(s) : [] };
     return cache;
   }
   var every = () => [...options().main, ...options().free];
@@ -5276,6 +5927,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   init_bot();
   var rulesNow = () => buildRules(setup.mode, setup.tune);
   var mySide = () => setup.foe === "local" || setup.color === "r" ? "w" : setup.color;
+  var kingKey = (side) => side === mySide() ? "king" : "king2";
   var deckOf = (side) => decks.get(side === mySide() ? setup.me : setup.other);
   var deckTrouble = (d2, rules) => rules.deck ? deckProblem(d2.cards, rules.deck) ?? armyProblem(d2.army, rules.army) : null;
   var editable = (side) => setup.mode === "super" && !ui.net && (setup.foe !== "online" || side === mySide());
@@ -5283,7 +5935,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   function previewState() {
     if (setup.mode === "classico") return createGame(buildRules("classico"));
     const loose = { ...buildRules("super"), deck: null, army: { budget: 9999, maxHeroic: 99, maxSuper: 99, maxHeroicCopies: 99 } };
-    const pick = (side) => ({ army: editable(side) || ui.net ? deckOf(side).army : STANDARD_ARMY });
+    const pick = (side) => editable(side) || ui.net ? { army: deckOf(side).army, king: ui.net && side !== mySide() ? null : setup[kingKey(side)] } : { army: STANDARD_ARMY };
     return createGame(loose, { w: pick("w"), b: pick("b") });
   }
   var previewFlip = () => mySide() === "b";
@@ -5326,14 +5978,14 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const seg = (key, list) => `<div class="seg fill" role="radiogroup">${list.map(([v, t]) => `<button type="button" role="radio" aria-checked="${setup[key] === v}" data-set="${key}" data-value="${v}">${t}</button>`).join("")}</div>`;
     const field = (label, html) => `<div class="field"><span>${label}</span>${html}</div>`;
     const past = load("history", []);
-    return `<div class="now"><h2>Nova partida</h2>${isSuper ? "<p>Toque numa peça do tabuleiro para montar sua formação.</p>" : ""}</div>
+    return `<div class="now"><h2>Nova partida</h2>${isSuper ? "<p>Toque numa peça do tabuleiro para montar sua formação ou trocar o rei.</p>" : ""}</div>
     ${field("Modo", seg("mode", [["super", "Super Chess"], ["classico", "Xadrez clássico"]]))}
     ${field("Adversário", seg("foe", [["bot", "Bot"], ...canOnline() ? [["online", "Convite online"]] : [], ["local", "Mesma tela"]]))}
     ${foe === "bot" ? field("Dificuldade", seg("level", Object.entries(LEVELS).map(([k, l]) => [k, l.name]))) + `<p class="tip">${LEVELS[setup.level].text}</p>` : ""}
     ${foe !== "local" ? field("Sua cor", seg("color", [["w", "Brancas"], ["b", "Pretas"], ["r", "Sorteio"]])) : ""}
     ${foe === "online" ? nameField() : ""}
     <div class="field"><label for="clock">Relógio</label><select id="clock" data-pick="clock">${CLOCKS.map((c2) => `<option value="${c2.id}" ${c2.id === setup.clock ? "selected" : ""}>${c2.label}</option>`).join("")}</select></div>
-    ${isSuper ? deckField("me", foe === "local" ? "Deck das brancas" : "Seu deck", foe === "local" ? "w" : mySide()) + (foe === "online" ? "" : deckField("other", foe === "local" ? "Deck das pretas" : "Deck do bot", foe === "local" ? "b" : other(mySide()))) : ""}
+    ${isSuper ? kingField(mySide(), foe === "local" ? "Rei das brancas" : "Seu rei") + deckField("me", foe === "local" ? "Deck das brancas" : "Seu deck", mySide()) + (foe === "online" ? "" : kingField(other(mySide()), foe === "local" ? "Rei das pretas" : "Rei do bot") + deckField("other", foe === "local" ? "Deck das pretas" : "Deck do bot", other(mySide()))) : ""}
     ${foe === "local" ? `<label class="tick"><input type="checkbox" id="turn-board" ${setup.turnBoard ? "checked" : ""}> Girar o tabuleiro a cada turno</label>` : ""}
     ${isSuper ? `<details id="tune" ${setup.open ? "open" : ""}><summary>Ajustar as regras</summary>${TUNABLES.map((t) => {
       const k = t.path.join("."), v = setup.tune[k] ?? tunableDefault(t);
@@ -5345,19 +5997,31 @@ button.res:not(:disabled) { background: var(--sq-l) }
     ${foe === "online" ? '<button type="button" data-do="hascode">Tenho um código</button>' : ""}</div>`;
   }
   var nameField = () => `<div class="field"><label for="my-name">Seu nome</label><input id="my-name" data-text="name" maxlength="20" autocomplete="off" placeholder="Como seu amigo vai ver você" value="${esc(setup.name)}"></div>`;
+  function kingField(side, label) {
+    const key = kingKey(side), on = kingOf(setup[key]);
+    return `<div class="field"><span>${label}</span><div class="kings" role="radiogroup" aria-label="${label}">${Object.keys(KINGS).map((k) => `<button type="button" role="radio" aria-checked="${k === on}" data-set="${key}" data-value="${k}" aria-label="${KINGS[k].name}. ${KINGS[k].text}${KINGS[k].power ? ` ${ROYALS[k].name}, 1 vez por partida: ${KINGS[k].power}` : ""}" title="${KINGS[k].name}">${kingSvg(k, side)}</button>`).join("")}</div>
+    <p class="tip"><strong>${KINGS[on].name}.</strong> ${KINGS[on].text}${powerLine(on)}</p></div>`;
+  }
   function deckField(key, label, side) {
     const d2 = decks.get(setup[key]);
     return `<div class="pick"><label for="deck-${key}">${label}</label>
     <select id="deck-${key}" data-pick="${key}">${decks.list.map((x) => `<option value="${esc(x.id)}" ${x === d2 ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
     <div class="mini">${d2.cards.map((c2) => pieceSvg(c2, side)).join("")}</div></div>`;
   }
+  function kingPanel(side) {
+    const key = kingKey(side), on = kingOf(setup[key]);
+    return `<div class="now"><h2>Classe do rei</h2><p>Cada rei tem uma vantagem que vale a partida toda e uma habilidade para usar uma vez.</p></div>
+    <div class="choices">${Object.entries(KINGS).map(([k, x]) => `<button type="button" data-set="${key}" data-value="${k}" aria-pressed="${k === on}">${kingSvg(k, side)}<span><strong>${x.name}</strong><small>${x.text}${powerLine(k)}</small></span></button>`).join("")}</div>
+    <div class="start"><button type="button" class="go" data-do="slotdone">Pronto</button></div>`;
+  }
   function slotPanel() {
     const { side, i } = ui.slot, d2 = deckOf(side), limits2 = rulesNow().army, id = d2.army[i], cost = armyCost(d2.army);
+    if (id === "K") return kingPanel(side);
     const list = PURCHASABLE.filter((p) => (i > 7 || p.base !== "P") && (!ui.kind || p.base === ui.kind));
-    return `<div class="now"><h2>Casa ${sqName(slotSq(ui.slot))}</h2><p>${id === "K" ? "O rei não sai da formação. Escolha outra casa." : `${PIECES[id].name}, custa ${coins(PIECES[id].cost)}.`} Fica salvo no deck ${esc(d2.name)}.</p></div>
+    return `<div class="now"><h2>Casa ${sqName(slotSq(ui.slot))}</h2><p>${PIECES[id].name}, custa ${coins(PIECES[id].cost)}. Fica salvo no deck ${esc(d2.name)}.</p></div>
     ${budget(cost, limits2.budget)}
-    ${id === "K" ? "" : kindFilter(ui.kind, i > 7)}
-    <div class="choices">${id === "K" ? "" : list.map((p) => {
+    ${kindFilter(ui.kind, i > 7)}
+    <div class="choices">${list.map((p) => {
       const why = placeBlock(d2.army, i, p.id, limits2), here = p.id === id;
       return `<button type="button" data-place="${p.id}" class="${p.category}" aria-pressed="${here}" ${why && !here ? "disabled" : ""}>${pieceSvg(p.id, side)}<span><strong>${p.name}</strong><small>${why && !here ? why : p.abilities[0]?.text ?? p.moveText}</small></span><b>${COIN2}${p.cost}</b></button>`;
     }).join("")}</div>
@@ -5384,7 +6048,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     const rules = buildRules("super"), mine = decks.get(setup.me), why = deckTrouble(mine, rules);
     return `<div class="now"><h2>Entrar numa partida</h2><p>Quem convidou escolhe o modo, o relógio e as cores.</p></div>
     <div class="field"><label for="join-code">Código</label><input id="join-code" data-text="join" maxlength="5" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(ui.join.code)}"></div>
-    ${nameField()}${deckField("me", "Seu deck", mySide())}
+    ${nameField()}${kingField(mySide(), "Seu rei")}${deckField("me", "Seu deck", mySide())}
     <div class="start">${why ? `<p class="warn">Seu deck precisa de ajuste. ${esc(why)}.</p>` : ""}${ui.join.bad ? '<p class="warn">O código tem 5 letras ou números.</p>' : ""}
     <button type="button" class="go big" data-do="join" ${why ? "disabled" : ""}>Entrar na partida</button><button type="button" data-do="nojoin">Voltar</button></div>`;
   }
@@ -5399,7 +6063,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   var low = (t) => t.toLowerCase();
   function targets() {
     const { sel } = ui, map = /* @__PURE__ */ new Map();
-    if (!sel || !ui.match || ui.review) return map;
+    if (!sel || !ui.match || ui.review && !ui.review.retry) return map;
     const put = (sq, a, cls) => {
       const t = map.get(sq) ?? { cls, list: [] };
       t.list.push(a);
@@ -5410,6 +6074,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (sel.kind === "ability" && a.type === "ability" && a.from === sel.sq) put(a.to, a, "aim");
       if (sel.kind === "reserve" && a.type === "deploy" && a.uid === sel.uid) put(a.to, a, "drop");
       if (sel.kind === "evolve" && a.type === "evolve" && PIECES[cur().board[a.to].def].base === sel.base) put(a.to, a, "aim");
+      if (sel.kind === "royal" && a.type === "royal" && a.to != null) put(a.to, a, "aim");
       if (sel.kind === "bag" && a.type === "item" && a.uid === sel.uid) {
         if (a.from == null) {
           if (a.to != null) put(a.to, a, "aim");
@@ -5476,14 +6141,25 @@ button.res:not(:disabled) { background: var(--sq-l) }
   function hint(s, mine) {
     const k = ui.sel?.kind;
     if (k === "ability") return "Escolha o alvo no tabuleiro.";
+    if (k === "royal") return targets().size ? "Escolha o alvo no tabuleiro." : "";
     if (k === "evolve") return "Escolha qual peça evoluir. Gasta o turno.";
     if (k === "reserve") return targets().size ? "Escolha a casa de entrada. Implantar gasta o turno." : "Nenhuma casa livre para esta peça agora.";
-    if (k === "bag") return ui.sel.from != null ? "Escolha a casa de destino." : targets().size ? "Escolha o alvo no tabuleiro." : "";
+    if (k === "bag") return ui.sel.from != null ? targets().size && [...targets().keys()].every((sq) => s.board[sq]) ? "Escolha a peça que troca de lugar com ela." : "Escolha a casa de destino." : targets().size ? "Escolha o alvo no tabuleiro." : "";
     if (!mine) return s.rules.shop ? "Aproveite para olhar a loja e planejar." : "";
     const pl = s.players[s.turn];
     if (options().main.some((a) => a.type === "evolve")) return "Há uma evolução pronta.";
     if (pl.reserve.some((r) => !r.fresh)) return "Há peça pronta na reserva.";
     return s.rules.shop ? "Compre, mova, evolua ou use uma habilidade." : "Escolha uma peça para mover.";
+  }
+  function kingRow(s, side) {
+    const { king, power } = s.players[side];
+    return king ? `<button type="button" class="royal${power ? "" : " used"}" data-royal aria-pressed="${ui.sel?.kind === "royal"}">${kingSvg(king, side)}<span><strong>${ROYALS[king].name}</strong><small>${power ? "Habilidade do rei, 1 vez por partida" : "Habilidade do rei, já usada"}</small></span></button>` : "";
+  }
+  // Botão da habilidade do rei; "pick" escolhe o alvo no tabuleiro.
+  function royalButton(s, side, go, cancel) {
+    const { king, power } = s.players[side], { name, free } = ROYALS[king];
+    const why = !power ? "Já usada" : s.result ? "Fim da partida" : !myTurn() || s.turn !== side ? "Espere a sua vez" : !every().some((a) => a.type === "royal") ? "Não dá para usar agora" : null;
+    return !why && !free && ui.sel.kind === "royal" ? cancel : go("royal", why, `Usar ${name}`);
   }
   function shop(s, side) {
     const pl = s.players[side], open = !s.result, { rules } = s;
@@ -5503,7 +6179,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       "item",
       itemSvg(id),
       ITEMS[id].name,
-      ITEMS[id].cost,
+      itemCost(pl, id),
       open ? shopBlock(s, { item: id }, side) : "Fim da partida",
       false,
       ui.sel?.kind === "stock" && ui.sel.id === id
@@ -5513,7 +6189,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       const n = pl.cycles[b], need = rules.evolution.need[b], ready = n >= need, any = s.board.some((p) => p?.side === side && !p.evo && PIECES[p.def].base === b);
       return `<button type="button" class="evo${ready && any ? " ready" : ""}${any ? "" : " none"}" data-evo="${b}" aria-pressed="${ui.sel?.kind === "evolve" && ui.sel.base === b}" aria-label="Evoluir ${low(BASES[b].name)}: ${n} de ${need} ciclos" title="Evoluir ${low(BASES[b].name)}">${pieceSvg(b, side, ready && any)}<b>${Math.min(n, 99)}/${need}</b><i><u style="width:${Math.min(100, n / need * 100)}%"></u></i></button>`;
     }).join("") : "";
-    return `<div class="shop" role="group" aria-label="Loja">${cardsHtml}</div>${itemsHtml ? `<div class="shop five" role="group" aria-label="Itens">${itemsHtml}</div>` : ""}${evoHtml ? `<div class="evos" role="group" aria-label="Ciclos de evolução">${evoHtml}</div>` : ""}`;
+    return `<div class="shop" role="group" aria-label="Loja">${cardsHtml}</div>${itemsHtml ? `<div class="shop five" role="group" aria-label="Itens">${itemsHtml}</div>` : ""}${kingRow(s, side)}${evoHtml ? `<div class="evos" role="group" aria-label="Ciclos de evolução">${evoHtml}</div>` : ""}`;
   }
   function info(s, side) {
     const { sel } = ui, pl = s.players[side];
@@ -5523,15 +6199,19 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (sel.kind === "stock" || sel.kind === "bag") {
       const own = sel.kind === "bag" && pl.items.find((i) => i.uid === sel.uid), it = ITEMS[sel.id ?? own.id];
       const uses = own ? every().filter((a) => a.type === "item" && a.uid === sel.uid) : [];
-      const btn = !own ? go("buyitem", s.result ? over : shopBlock(s, { item: it.id }, side), `Comprar por ${coins(it.cost)}`) : !uses.length ? go("", "Nenhum alvo agora") : uses[0].to == null ? go("useitem", null, `Usar ${it.name}`) : cancel;
+      const btn = !own ? go("buyitem", s.result ? over : shopBlock(s, { item: it.id }, side), `Comprar por ${coins(itemCost(pl, it.id))}`) : !uses.length ? go("", "Nenhum alvo agora") : uses[0].to == null ? go("useitem", null, `Usar ${it.name}`) : cancel;
       return `<div class="info"><div class="big-item">${itemSvg(it.id)}</div><div><h3>${it.name}</h3><small>Item, vale uma vez${own ? "" : `. ${plural(pl.stock[it.id], "restante", "restantes")}`}</small><p>${it.text}</p></div>${btn}</div>`;
+    }
+    if (sel.kind === "royal") {
+      const { king, power } = pl;
+      return `<div class="info"><div class="big-item">${kingSvg(king, side)}</div><div><h3>${ROYALS[king].name}</h3><small>${KINGS[king].name}, ${power ? "1 vez por partida" : "já usada"}</small><p>${KINGS[king].power}</p></div>${royalButton(s, side, go, cancel)}</div>`;
     }
     if (sel.kind === "evolve") {
       const e = EVOLUTIONS[sel.base], need = s.rules.evolution.need[sel.base], n = pl.cycles[sel.base], k = low(BASES[sel.base].name);
       const btn = targets().size ? cancel : go("", n < need ? `Faltam ${plural(need - n, "ciclo", "ciclos")}` : myTurn() ? "Nenhuma peça para evoluir agora" : "Espere a sua vez");
       return `<div class="info">${moveDiagram(sel.base, true)}<div><h3>${e.name}</h3><p>${e.text}</p><p>Cada lance de ${k} rende 1 ciclo, e de super ${k}, 2. Heroicas mantêm a habilidade.</p></div>${btn}</div>`;
     }
-    let id, evo = false, act2 = "";
+    let id, evo = false, act2 = "", king = null;
     if (sel.kind === "card") {
       id = pl.deck[sel.card].def;
       act2 = go("buy", s.result ? over : shopBlock(s, { card: sel.card }, side), `Comprar por ${coins(PIECES[id].cost)}`);
@@ -5540,7 +6220,8 @@ button.res:not(:disabled) { background: var(--sq-l) }
       act2 = cancel;
     } else {
       const p2 = s.board[sel.sq], a = activeAbility(p2);
-      ({ def: id, evo } = p2);
+      ({ def: id, evo, king } = p2);
+      if (king && !ui.review && p2.side === side) act2 = royalButton(s, side, go, cancel);
       if (a && s.rules.economy) {
         const mine = p2.side === s.turn && myTurn(), block = abilityBlock(s, sel.sq, a), ok = mine && abilityUses(sel.sq).length > 0;
         const why = !mine ? block ?? "Pronta para usar" : block ?? (ok ? null : "Deixaria o rei em xeque");
@@ -5549,7 +6230,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     }
     const p = PIECES[id], wait = sel.sq != null && !activeAbility(s.board[sel.sq]) && s.board[sel.sq].cd;
     if (wait) act2 = `<p class="wait">${p.abilities[0].name} recarregando: ${plural(wait, "turno", "turnos")}.</p>`;
-    return `<div class="info">${moveDiagram(id, evo)}<div><h3>${p.name}</h3><small>${CATEGORIES[p.category]}${evo ? ", evoluída" : ""}</small><p>${evo ? EVOLUTIONS[p.base].text : p.moveText}</p>${p.abilities.map((a) => `<p><strong>${a.name}.</strong> ${a.text}${costLine(a)}</p>`).join("")}</div>${act2}</div>`;
+    return `<div class="info">${moveDiagram(id, evo, king)}<div><h3>${king ? KINGS[king].name : p.name}</h3><small>${king ? "Classe de rei" : CATEGORIES[p.category]}${evo ? ", evoluída" : ""}</small><p>${evo ? EVOLUTIONS[p.base].text : p.moveText}</p>${king ? `<p><strong>Vantagem.</strong> ${KINGS[king].text}</p><p>${powerLine(king, !s.players[s.board[sel.sq].side].power)}</p>` : ""}${p.abilities.map((a) => `<p><strong>${a.name}.</strong> ${a.text}${costLine(a)}</p>`).join("")}</div>${act2}</div>`;
   }
   function logHtml(log, tag) {
     const rows = /* @__PURE__ */ new Map();
@@ -5561,44 +6242,471 @@ button.res:not(:disabled) { background: var(--sq-l) }
     return `<div class="log" id="log" tabindex="0" role="region" aria-label="Histórico de ações">${rows.size ? [...rows].map(([n, r]) => `<div><i>${n}</i><p>${r.w.join("")}</p><p>${r.b.join("")}</p></div>`).join("") : '<p class="none">O histórico aparece aqui depois do primeiro lance.</p>'}</div>`;
   }
 
+  // js/data/openings.js
+  // Nome da abertura e os lances, de casa em casa (e2e4 = de e2 para e4).
+  var OPENINGS = `Abertura do Peão do Rei|e2e4
+Abertura do Peão da Dama|d2d4
+Abertura Inglesa|c2c4
+Abertura Réti|g1f3
+Abertura Bird|f2f4
+Abertura Larsen|b2b3
+Abertura Húngara|g2g3
+Abertura Polonesa|b2b4
+Abertura Van Geet|b1c3
+Jogo Aberto|e2e4e7e5
+Abertura do Cavalo do Rei|e2e4e7e5g1f3
+Abertura do Cavalo do Rei: Variante Normal|e2e4e7e5g1f3b8c6
+Abertura Ruy López|e2e4e7e5g1f3b8c6f1b5
+Ruy López: Defesa Morphy|e2e4e7e5g1f3b8c6f1b5a7a6
+Ruy López: Defesa Morphy|e2e4e7e5g1f3b8c6f1b5a7a6b5a4g8f6
+Ruy López: Defesa Fechada|e2e4e7e5g1f3b8c6f1b5a7a6b5a4g8f6e1g1f8e7f1e1b7b5a4b3d7d6c2c3e8g8h2h3
+Ruy López: Variante Aberta|e2e4e7e5g1f3b8c6f1b5a7a6b5a4g8f6e1g1f6e4d2d4b7b5a4b3d7d5
+Ruy López: Ataque Marshall|e2e4e7e5g1f3b8c6f1b5a7a6b5a4g8f6e1g1f8e7f1e1b7b5a4b3e8g8c2c3d7d5
+Ruy López: Variante das Trocas|e2e4e7e5g1f3b8c6f1b5a7a6b5c6d7c6e1g1
+Ruy López: Defesa Berlinesa|e2e4e7e5g1f3b8c6f1b5g8f6e1g1f6e4d2d4e4d6b5c6d7c6d4e5d6f5d1d8e8d8
+Ruy López: Defesa Berlinesa|e2e4e7e5g1f3b8c6f1b5g8f6
+Ruy López: Defesa Steinitz|e2e4e7e5g1f3b8c6f1b5d7d6
+Ruy López: Defesa Schliemann|e2e4e7e5g1f3b8c6f1b5f7f5
+Ruy López: Defesa Clássica|e2e4e7e5g1f3b8c6f1b5f8c5
+Abertura Italiana|e2e4e7e5g1f3b8c6f1c4
+Abertura Italiana: Giuoco Piano|e2e4e7e5g1f3b8c6f1c4f8c5
+Abertura Italiana: Giuoco Pianissimo|e2e4e7e5g1f3b8c6f1c4f8c5d2d3g8f6c2c3d7d6e1g1e8g8
+Abertura Italiana: Giuoco Pianissimo|e2e4e7e5g1f3b8c6f1c4f8c5e1g1g8f6d2d3d7d6
+Abertura Italiana: Variante Clássica|e2e4e7e5g1f3b8c6f1c4f8c5c2c3g8f6d2d4e5d4c3d4c5b4
+Abertura Italiana: Gambito Evans|e2e4e7e5g1f3b8c6f1c4f8c5b2b4c5b4c2c3b4a5d2d4
+Defesa dos Dois Cavalos|e2e4e7e5g1f3b8c6f1c4g8f6
+Defesa dos Dois Cavalos: Variante Moderna|e2e4e7e5g1f3b8c6f1c4g8f6d2d3f8e7e1g1e8g8
+Defesa dos Dois Cavalos: Ataque do Cavalo|e2e4e7e5g1f3b8c6f1c4g8f6f3g5d7d5e4d5c6a5c4b5c7c6d5c6b7c6
+Defesa dos Dois Cavalos: Ataque Fegatello|e2e4e7e5g1f3b8c6f1c4g8f6f3g5d7d5e4d5f6d5g5f7
+Defesa Húngara|e2e4e7e5g1f3b8c6f1c4f8e7
+Abertura Escocesa|e2e4e7e5g1f3b8c6d2d4e5d4
+Abertura Escocesa: Variante Clássica|e2e4e7e5g1f3b8c6d2d4e5d4f3d4f8c5c1e3d8f6c2c3
+Abertura Escocesa: Variante Schmidt|e2e4e7e5g1f3b8c6d2d4e5d4f3d4g8f6d4c6b7c6
+Abertura Escocesa: Gambito Escocês|e2e4e7e5g1f3b8c6d2d4e5d4f1c4
+Abertura dos Três Cavalos|e2e4e7e5g1f3b8c6b1c3
+Abertura dos Quatro Cavalos|e2e4e7e5g1f3b8c6b1c3g8f6
+Abertura dos Quatro Cavalos: Variante Espanhola|e2e4e7e5g1f3b8c6b1c3g8f6f1b5f8b4
+Abertura dos Quatro Cavalos: Variante Escocesa|e2e4e7e5g1f3b8c6b1c3g8f6d2d4e5d4f3d4
+Abertura Ponziani|e2e4e7e5g1f3b8c6c2c3
+Defesa Petrov|e2e4e7e5g1f3g8f6
+Defesa Petrov: Variante Clássica|e2e4e7e5g1f3g8f6f3e5d7d6e5f3f6e4d2d4d6d5
+Defesa Petrov: Ataque Steinitz|e2e4e7e5g1f3g8f6d2d4
+Defesa Philidor|e2e4e7e5g1f3d7d6
+Defesa Philidor|e2e4e7e5g1f3d7d6d2d4e5d4f3d4g8f6b1c3
+Defesa Damiano|e2e4e7e5g1f3f7f6
+Abertura Vienense|e2e4e7e5b1c3
+Abertura Vienense: Gambito Vienense|e2e4e7e5b1c3g8f6f2f4
+Abertura Vienense: Variante Max Lange|e2e4e7e5b1c3b8c6
+Abertura do Bispo|e2e4e7e5f1c4
+Abertura do Bispo: Defesa Berlinesa|e2e4e7e5f1c4g8f6
+Gambito do Rei|e2e4e7e5f2f4
+Gambito do Rei Aceito|e2e4e7e5f2f4e5f4g1f3
+Gambito do Rei Recusado|e2e4e7e5f2f4f8c5
+Gambito do Rei: Contragambito Falkbeer|e2e4e7e5f2f4d7d5
+Abertura do Centro|e2e4e7e5d2d4e5d4d1d4
+Gambito Dinamarquês|e2e4e7e5d2d4e5d4c2c3
+Ataque Parham|e2e4e7e5d1h5
+Defesa Siciliana|e2e4c7c5
+Defesa Siciliana: Variante Aberta|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3
+Defesa Siciliana: Variante Najdorf|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3a7a6
+Defesa Siciliana: Najdorf, Ataque Inglês|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3a7a6c1e3
+Defesa Siciliana: Variante do Dragão|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3g7g6
+Defesa Siciliana: Dragão, Ataque Iugoslavo|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3g7g6c1e3f8g7f2f3e8g8d1d2b8c6
+Defesa Siciliana: Variante Clássica|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3b8c6
+Defesa Siciliana: Variante Scheveningen|e2e4c7c5g1f3d7d6d2d4c5d4f3d4g8f6b1c3e7e6
+Defesa Siciliana: Ataque de Moscou|e2e4c7c5g1f3d7d6f1b5
+Defesa Siciliana: Velha Siciliana|e2e4c7c5g1f3b8c6
+Defesa Siciliana: Ataque Rossolimo|e2e4c7c5g1f3b8c6f1b5
+Defesa Siciliana: Dragão Acelerado|e2e4c7c5g1f3b8c6d2d4c5d4f3d4g7g6
+Defesa Siciliana: Variante Sveshnikov|e2e4c7c5g1f3b8c6d2d4c5d4f3d4g8f6b1c3e7e5d4b5d7d6
+Defesa Siciliana: Variante Francesa|e2e4c7c5g1f3e7e6
+Defesa Siciliana: Variante Taimanov|e2e4c7c5g1f3e7e6d2d4c5d4f3d4b8c6
+Defesa Siciliana: Variante Kan|e2e4c7c5g1f3e7e6d2d4c5d4f3d4a7a6
+Defesa Siciliana: Variante Alapin|e2e4c7c5c2c3
+Defesa Siciliana: Variante Alapin|e2e4c7c5c2c3d7d5e4d5d8d5d2d4
+Defesa Siciliana: Variante Alapin|e2e4c7c5c2c3g8f6e4e5f6d5d2d4
+Defesa Siciliana: Variante Fechada|e2e4c7c5b1c3b8c6g2g3g7g6f1g2f8g7d2d3
+Defesa Siciliana: Gambito Smith-Morra|e2e4c7c5d2d4c5d4c2c3
+Defesa Siciliana: Ataque do Bispo|e2e4c7c5f1c4
+Defesa Francesa|e2e4e7e6
+Defesa Francesa|e2e4e7e6d2d4d7d5
+Defesa Francesa: Variante do Avanço|e2e4e7e6d2d4d7d5e4e5c7c5c2c3b8c6g1f3d8b6
+Defesa Francesa: Variante do Avanço|e2e4e7e6d2d4d7d5e4e5
+Defesa Francesa: Variante das Trocas|e2e4e7e6d2d4d7d5e4d5e6d5
+Defesa Francesa: Variante Tarrasch|e2e4e7e6d2d4d7d5b1d2
+Defesa Francesa: Variante Winawer|e2e4e7e6d2d4d7d5b1c3f8b4e4e5c7c5
+Defesa Francesa: Variante Clássica|e2e4e7e6d2d4d7d5b1c3g8f6
+Defesa Francesa: Variante Rubinstein|e2e4e7e6d2d4d7d5b1c3d5e4c3e4
+Defesa Caro-Kann|e2e4c7c6
+Defesa Caro-Kann|e2e4c7c6d2d4d7d5
+Defesa Caro-Kann: Variante do Avanço|e2e4c7c6d2d4d7d5e4e5c8f5
+Defesa Caro-Kann: Variante das Trocas|e2e4c7c6d2d4d7d5e4d5c6d5
+Defesa Caro-Kann: Ataque Panov|e2e4c7c6d2d4d7d5e4d5c6d5c2c4g8f6b1c3
+Defesa Caro-Kann: Variante Clássica|e2e4c7c6d2d4d7d5b1c3d5e4c3e4c8f5e4g3f5g6
+Defesa Caro-Kann: Variante dos Dois Cavalos|e2e4c7c6b1c3d7d5g1f3
+Defesa Caro-Kann: Variante Fantasia|e2e4c7c6d2d4d7d5f2f3
+Defesa Escandinava|e2e4d7d5
+Defesa Escandinava: Variante Principal|e2e4d7d5e4d5d8d5b1c3d5a5d2d4g8f6g1f3
+Defesa Escandinava: Variante Gubinsky-Melts|e2e4d7d5e4d5d8d5b1c3d5d6
+Defesa Escandinava: Variante Moderna|e2e4d7d5e4d5g8f6
+Defesa Alekhine|e2e4g8f6
+Defesa Alekhine: Variante Moderna|e2e4g8f6e4e5f6d5d2d4d7d6g1f3
+Defesa Pirc|e2e4d7d6
+Defesa Pirc|e2e4d7d6d2d4g8f6b1c3g7g6
+Defesa Pirc: Ataque Austríaco|e2e4d7d6d2d4g8f6b1c3g7g6f2f4f8g7
+Defesa Moderna|e2e4g7g6
+Defesa Moderna|e2e4g7g6d2d4f8g7b1c3d7d6
+Defesa Nimzowitsch|e2e4b8c6
+Defesa Owen|e2e4b7b6
+Defesa St. George|e2e4a7a6
+Jogo Fechado|d2d4d7d5
+Gambito da Dama|d2d4d7d5c2c4
+Gambito da Dama Aceito|d2d4d7d5c2c4d5c4
+Gambito da Dama Aceito|d2d4d7d5c2c4d5c4g1f3g8f6e2e3e7e6f1c4c7c5
+Gambito da Dama Recusado|d2d4d7d5c2c4e7e6
+Gambito da Dama Recusado|d2d4d7d5c2c4e7e6b1c3g8f6c1g5f8e7e2e3e8g8g1f3
+Gambito da Dama Recusado: Variante das Trocas|d2d4d7d5c2c4e7e6b1c3g8f6c4d5e6d5c1g5
+Gambito da Dama Recusado: Três Cavalos|d2d4d7d5c2c4e7e6b1c3g8f6g1f3
+Defesa Tarrasch|d2d4d7d5c2c4e7e6b1c3c7c5
+Defesa Semi-Eslava|d2d4d7d5c2c4c7c6g1f3g8f6b1c3e7e6
+Defesa Eslava|d2d4d7d5c2c4c7c6
+Defesa Eslava|d2d4d7d5c2c4c7c6g1f3g8f6b1c3d5c4a2a4c8f5
+Defesa Eslava: Variante das Trocas|d2d4d7d5c2c4c7c6c4d5c6d5
+Contragambito Albin|d2d4d7d5c2c4e7e5
+Defesa Chigorin|d2d4d7d5c2c4b8c6
+Abertura do Peão da Dama: Variante Zukertort|d2d4d7d5g1f3
+Sistema Londres|d2d4d7d5c1f4
+Sistema Londres|d2d4d7d5c1f4g8f6e2e3c7c5c2c3b8c6b1d2e7e6g1f3
+Sistema Londres|d2d4d7d5g1f3g8f6c1f4
+Sistema Londres|d2d4g8f6c1f4
+Sistema Londres|d2d4g8f6g1f3e7e6c1f4
+Sistema Londres|d2d4g8f6g1f3g7g6c1f4f8g7e2e3
+Sistema Colle|d2d4d7d5g1f3g8f6e2e3e7e6f1d3
+Gambito Blackmar-Diemer|d2d4d7d5e2e4d5e4b1c3g8f6f2f3
+Ataque Stonewall|d2d4d7d5e2e3g8f6f1d3c7c5c2c3b8c6f2f4
+Defesa Indiana|d2d4g8f6
+Defesa Indiana|d2d4g8f6c2c4
+Ataque Trompowsky|d2d4g8f6c1g5
+Defesa Nimzoíndia|d2d4g8f6c2c4e7e6b1c3f8b4
+Defesa Nimzoíndia: Variante Rubinstein|d2d4g8f6c2c4e7e6b1c3f8b4e2e3e8g8f1d3d7d5g1f3c7c5
+Defesa Nimzoíndia: Variante Clássica|d2d4g8f6c2c4e7e6b1c3f8b4d1c2
+Defesa Índia da Dama|d2d4g8f6c2c4e7e6g1f3b7b6
+Defesa Bogoíndia|d2d4g8f6c2c4e7e6g1f3f8b4
+Abertura Catalã|d2d4g8f6c2c4e7e6g2g3d7d5f1g2f8e7g1f3e8g8e1g1
+Abertura Catalã|d2d4g8f6c2c4e7e6g2g3
+Defesa Índia do Rei|d2d4g8f6c2c4g7g6
+Defesa Índia do Rei|d2d4g8f6c2c4g7g6b1c3f8g7e2e4d7d6
+Defesa Índia do Rei: Variante Clássica|d2d4g8f6c2c4g7g6b1c3f8g7e2e4d7d6g1f3e8g8f1e2e7e5e1g1b8c6
+Defesa Índia do Rei: Variante Sämisch|d2d4g8f6c2c4g7g6b1c3f8g7e2e4d7d6f2f3
+Defesa Índia do Rei: Variante Fianchetto|d2d4g8f6c2c4g7g6g1f3f8g7g2g3e8g8f1g2d7d6
+Defesa Grünfeld|d2d4g8f6c2c4g7g6b1c3d7d5
+Defesa Grünfeld: Variante das Trocas|d2d4g8f6c2c4g7g6b1c3d7d5c4d5f6d5e2e4d5c3b2c3f8g7
+Defesa Benoni|d2d4c7c5
+Defesa Benoni|d2d4g8f6c2c4c7c5d4d5
+Defesa Benoni Moderna|d2d4g8f6c2c4c7c5d4d5e7e6b1c3e6d5c4d5d7d6
+Gambito Benko|d2d4g8f6c2c4c7c5d4d5b7b5
+Gambito Budapeste|d2d4g8f6c2c4e7e5
+Defesa Índia Antiga|d2d4g8f6c2c4d7d6
+Defesa Holandesa|d2d4f7f5
+Defesa Holandesa: Variante Clássica|d2d4f7f5c2c4g8f6g2g3e7e6f1g2f8e7
+Defesa Holandesa: Variante Leningrado|d2d4f7f5c2c4g8f6g2g3g7g6f1g2f8g7
+Gambito Englund|d2d4e7e5
+Defesa Moderna|d2d4g7g6
+Abertura do Peão da Dama: Defesa Horwitz|d2d4e7e6
+Abertura do Peão da Dama|d2d4d7d6
+Abertura Inglesa: Siciliana Invertida|c2c4e7e5
+Abertura Inglesa: Variante dos Quatro Cavalos|c2c4e7e5b1c3g8f6g1f3b8c6
+Abertura Inglesa: Variante Simétrica|c2c4c7c5
+Abertura Inglesa: Defesa Anglo-Indiana|c2c4g8f6
+Abertura Inglesa: Defesa Agincourt|c2c4e7e6
+Abertura Inglesa: Variante Caro-Kann|c2c4c7c6
+Abertura Réti|g1f3d7d5
+Abertura Réti|g1f3d7d5c2c4
+Ataque Índio do Rei|g1f3d7d5g2g3g8f6f1g2e7e6e1g1
+Abertura Réti: Defesa Indiana|g1f3g8f6
+Abertura Bird: Variante Holandesa|f2f4d7d5
+Abertura Bird: Gambito From|f2f4e7e5
+Abertura Larsen: Variante Moderna|b2b3e7e5
+Abertura Larsen: Variante Clássica|b2b3d7d5`;
+
   // js/ui/review-view.js
   init_analysis();
-  var SIGN = { melhor: "★", excelente: "!", bom: "✓", imprecisao: "?!", erro: "?", grave: "??" };
+  init_pieces();
   var tri = (x, d2) => `<path d="M${x + (d2 > 0 ? 0 : 9)} 5v14l${d2 * 9}-7z"/>`;
   var nav = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
   var ARROW = { inicio: nav('<path d="M5 5h3v14H5z"/>' + tri(9, -1)), volta: nav(tri(7, -1)), avanca: nav(tri(8, 1)), fim: nav(tri(6, 1) + '<path d="M16 5h3v14h-3z"/>') };
+  var SIGN = {
+    brilhante: "!!",
+    otimo: "!",
+    livro: nav('<path d="M3 5c4-1 7 0 8 2v13c-2-2-5-2-8-1zM21 5c-4-1-7 0-8 2v13c2-2 5-2 8-1z"/>'),
+    melhor: nav('<path d="M12 2l3 7 7.500.6-5.700 5 1.700 7.400L12 18l-6.500 4 1.700-7.400-5.700-5L9 9z"/>'),
+    excelente: nav('<path d="M3 10h4v11H3zM9 10l4-8c2 0 3 1.500 2.600 3.500L15 9h5c1.500 0 2.300 1.200 2 2.500l-2 8c-.3 1-1 1.500-2 1.500H9z"/>'),
+    bom: nav('<path d="M9.500 20L2.500 13l3-3 4 4L18.500 5l3 3z"/>'),
+    imprecisao: "?!",
+    erro: "?",
+    perdida: nav('<path d="M6 3l6 6 6-6 3 3-6 6 6 6-3 3-6-6-6 6-3-3 6-6-6-6z"/>'),
+    grave: "??",
+    forcado: nav('<path d="M3 9h9V4l9 8-9 8v-5H3z"/>')
+  };
   var byId = Object.fromEntries(GRADES.map((g) => [g.id, g]));
   var chip = (id) => `<b class="mark ${id}" title="${byId[id].name}">${SIGN[id]}</b>`;
   var gradedIndexes = (states) => states.flatMap((s, i) => i && s.log.length > states[i - 1].log.length && !s.log.at(-1).free ? [i] : []);
   var sideAt = (i) => ui.states[i - 1].turn;
+
+  // Livro de aberturas: guarda cada posição conhecida, então a mesma posição por outra ordem de lances também vale.
+  var bookMap = null;
+  var layout = (board2, turn) => turn + board2.map((p) => p ? p.side === "w" ? p.def : p.def.toLowerCase() : ".").join("");
+  function bookPositions() {
+    if (bookMap) return bookMap;
+    bookMap = /* @__PURE__ */ new Map();
+    const men = "RNBQKBNR", first = [...men, ..."PPPPPPPP", ...".".repeat(32), ..."pppppppp", ...men.toLowerCase()];
+    for (const row of OPENINGS.split("\n")) {
+      const [name, text] = row.split("|"), b = [...first], at = (k) => text.charCodeAt(k) - 97 + (text[k + 1] - 1) * 8;
+      for (let k = 0; k < text.length; k += 4) {
+        const from = at(k), to = at(k + 2), p = b[from];
+        if (/p/i.test(p) && (to - from) % 8 && b[to] === ".") b[to + (p === "P" ? -8 : 8)] = ".";
+        b[to] = p;
+        b[from] = ".";
+        if (/k/i.test(p) && Math.abs(to - from) === 2) {
+          const corner = to > from ? to + 1 : to - 2;
+          b[(from + to) / 2] = b[corner];
+          b[corner] = ".";
+        }
+        const key = (k / 4 % 2 ? "w" : "b") + b.join(""), last = k + 4 === text.length;
+        if (last || !bookMap.has(key)) bookMap.set(key, last ? name : null);
+      }
+    }
+    return bookMap;
+  }
+  function readOpening(states, turns) {
+    const known = /* @__PURE__ */ new Map();
+    let name = null;
+    if (!states[0].rules.economy) for (const i of turns) {
+      const key = layout(states[i].board, states[i].turn);
+      if (!bookPositions().has(key)) break;
+      name = bookPositions().get(key) ?? name;
+      known.set(i, name);
+    }
+    return { name, known };
+  }
+  // Abertura até as peças saírem de casa; final quando sobram poucas peças além de reis e peões.
+  function phasesOf(states, turns) {
+    const out = {};
+    let now2 = 0;
+    for (const i of turns) {
+      const s = states[i - 1], men = s.board.filter((p) => p && !["K", "P"].includes(PIECES[p.def].base)).length;
+      const home = (side) => s.board.filter((p, sq) => p?.side === side && rowFor(side, sq) === 1).length;
+      if (men <= 6) now2 = 2;
+      else if (!now2 && (men <= 10 || s.fullmove > 12 || home("w") < 4 || home("b") < 4)) now2 = 1;
+      out[i] = now2;
+    }
+    return out;
+  }
+  // A nota que aparece na tela, já contando livro, lance forçado e chance perdida.
+  function gradeAt(i) {
+    const g = ui.match.grades[i], { turns, opening } = ui.review;
+    if (!g) return null;
+    if (opening.known.has(i)) return "livro";
+    if (g.legal === 1) return "forcado";
+    const lostMate = g.mateIn && g.mateIn <= 3 && !g.keepsMate, before = ui.match.grades[turns[turns.indexOf(i) - 1]];
+    if (g.now >= 40 && (lostMate || g.drop > 10 && g.was >= 65 && before?.drop > 10)) return "perdida";
+    return g.grade;
+  }
+  var dropAt = (i) => ["livro", "forcado"].includes(gradeAt(i)) ? 0 : ui.match.grades[i].drop;
+  var isBad = (id) => ["imprecisao", "erro", "perdida", "grave"].includes(id);
+  var isMoment = (i) => ["brilhante", "otimo", "imprecisao", "erro", "perdida", "grave"].includes(gradeAt(i));
+  var evalText = (v) => v.mate === 0 ? v.white > 50 ? "1–0" : "0–1" : v.mate ? `${v.mate < 0 ? "-" : ""}M${Math.abs(v.mate)}` : `${v.cp > 0 ? "+" : v.cp < 0 ? "-" : ""}${(Math.abs(v.cp) / 100).toFixed(1).replace(".", ",")}`;
+  function evalAt(i) {
+    const { result } = ui.states[i];
+    if (result?.type === "mate") return { mate: 0, white: result.winner === "w" ? 100 : 0 };
+    for (const k of ui.review.turns.toReversed()) if (k <= i && ui.match.grades[k]) return ui.match.grades[k];
+    return { cp: 0, mate: null, white: 50 };
+  }
+  // O que está no tabuleiro durante a revisão: a partida, uma linha do motor ou a tentativa de quem revisa.
+  function reviewState() {
+    const { i, show, retry } = ui.review;
+    return show ? show.states[show.k] : retry ? retry.now ?? retry.at : ui.states[i];
+  }
+  function evalNow() {
+    const { i, show, retry } = ui.review, g = ui.match.grades[i];
+    if (show) return !show.k ? evalAt(i - 1) : show.kind === "best" ? g.ideal : g;
+    if (retry) return retry.grade ?? evalAt(i - 1);
+    return evalAt(i);
+  }
+  function drawEval() {
+    const well = $("#board").parentNode;
+    let bar = $("#evalbar");
+    well.classList.toggle("rev", !!ui.review);
+    if (!ui.review) {
+      bar?.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "evalbar";
+      bar.setAttribute("role", "img");
+      bar.innerHTML = "<i></i><b></b>";
+      well.prepend(bar);
+    }
+    const v = evalNow(), h = v.mate == null ? Math.max(4, Math.min(96, v.white)) : v.white > 50 ? 100 : 0, up = v.white >= 50;
+    bar.className = `evalbar${ui.flip ? " flip" : ""}${up ? " up" : ""}`;
+    bar.firstChild.style.height = `${h}%`;
+    bar.lastChild.textContent = evalText(v).replace(/^[+-]/, "");
+    bar.setAttribute("aria-label", `Avaliação: ${evalText(v)}. ${standing(v)}`);
+  }
   function reviewMarks() {
-    const { i } = ui.review, g = ui.match.grades[i], s = ui.states[i], sq = s.last?.to;
+    const { i, show, retry } = ui.review, g = ui.match.grades[i], id = gradeAt(i), sq = ui.states[i].last?.to;
+    if (show) return {};
+    if (retry) return retry.grade ? { badge: { sq: retry.now.last.to, cls: retry.id, html: SIGN[retry.id] } } : {};
     return {
-      badge: g && sq != null ? { sq, cls: g.grade, text: SIGN[g.grade] } : null,
-      arrow: g?.best && g.grade !== "melhor" && g.best.to != null ? { from: g.best.from, to: g.best.to } : null
+      badge: id && sq != null ? { sq, cls: id, html: SIGN[id] } : null,
+      arrow: isBad(id) && g.best?.to != null ? { from: g.best.from, to: g.best.to } : null
     };
   }
+  function standing({ white, mate }) {
+    const who = white >= 50 ? "As brancas" : "As pretas", d2 = Math.abs(white - 50);
+    if (mate === 0) return `${who} deram mate.`;
+    if (mate) return `${who} têm mate em ${Math.abs(mate)}.`;
+    return d2 < 6 ? "A posição está equilibrada." : d2 < 15 ? `${who} estão um pouco melhor.` : d2 < 32 ? `${who} estão melhor.` : `${who} estão ganhando.`;
+  }
+  var theMan = (def) => {
+    const { base } = PIECES[def];
+    return `${["Q", "R"].includes(base) ? "a" : "o"} ${low(BASES[base].name)}`;
+  };
+  var VERDICT = {
+    brilhante: "é um lance brilhante",
+    otimo: "é um ótimo lance",
+    livro: "é lance de livro",
+    melhor: "é o melhor lance",
+    excelente: "é um lance excelente",
+    bom: "é um bom lance",
+    imprecisao: "é uma imprecisão",
+    erro: "é um erro",
+    perdida: "é uma chance perdida",
+    grave: "é uma capivarada",
+    forcado: "é um lance forçado"
+  };
+  // A explicação de cada nota, montada com o que o motor viu.
+  function why(i, id) {
+    const g = ui.match.grades[i], s = ui.states[i], side = sideAt(i), out = [], ours = side === "w" ? 1 : -1;
+    if (s.result?.type === "mate") return "Xeque-mate!";
+    if (id === "livro") return `${esc(ui.review.opening.known.get(i) ?? "Posição conhecida da teoria")}.`;
+    if (id === "forcado") return "Era a única jogada possível.";
+    if (id === "brilhante") out.push(`Entrega ${theMan(g.gift.def)} em ${sqName(g.gift.sq)}, e o sacrifício funciona.`);
+    if (id === "otimo") out.push("Era o único lance bom. Qualquer outro pioraria bastante a posição.");
+    if (isBad(id)) {
+      const hit = g.reply?.[1];
+      if (g.mateIn && !g.keepsMate) out.push(`Havia mate em ${g.mateIn}.`);
+      else if (id === "perdida") out.push("O adversário tinha errado, e dava para aproveitar.");
+      if (g.mate && Math.sign(g.mate) === -ours) out.push(`Permite mate em ${Math.abs(g.mate)}${hit ? `, começando com <strong>${esc(hit.text)}</strong>` : ""}.`);
+      else if (s.result && !s.result.winner) out.push("A partida termina empatada.");
+      else if (hit?.takes) out.push(`Permite <strong>${esc(hit.text)}</strong>, que captura ${theMan(hit.takes)}.`);
+      else if (g.gift) out.push(`Deixa ${theMan(g.gift.def)} em ${sqName(g.gift.sq)} sem defesa suficiente.`);
+      else if (hit) out.push(`A melhor resposta é <strong>${esc(hit.text)}</strong>.`);
+      if (g.bestText) out.push(`O melhor era <strong>${esc(g.bestText)}</strong>${g.line?.[0].takes ? `, capturando ${theMan(g.line[0].takes)}` : ""}.`);
+    } else if (g.mate && Math.sign(g.mate) === ours) out.push(`Leva a mate em ${Math.abs(g.mate)}.`);
+    else if (g.bestText && id !== "brilhante") out.push(`O motor preferia <strong>${esc(g.bestText)}</strong>.`);
+    out.push(standing(g));
+    return out.join(" ");
+  }
+  function progress() {
+    const { total, ended } = ui.review, done = Object.keys(ui.match.grades).length;
+    if (ended || done >= total) return "";
+    return `<div class="budget"><span>Analisando as jogadas</span><b>${done} de ${total}</b><i><u style="width:${done / total * 100}%"></u></i></div>`;
+  }
   function reviewPanel() {
-    const { i, total } = ui.review, { grades } = ui.match, last = ui.states.at(-1), done = Object.keys(grades).length;
-    const end = outcome(last.result);
-    return `<div class="now"><h2>Análise</h2><p>${end.title} ${last.result.winner ? end.why : ""}</p></div>
-    ${done < total ? `<div class="budget"><span>Analisando as jogadas</span><b>${done} de ${total}</b><i><u style="width:${done / total * 100}%"></u></i></div>` : ""}
-    ${chart(i)}
-    <div class="said">${said(i)}</div>
-    <div class="steps-nav"><button type="button" data-go="0" aria-label="Início" ${i ? "" : "disabled"}>${ARROW.inicio}</button><button type="button" data-go="${i - 1}" aria-label="Voltar" ${i ? "" : "disabled"}>${ARROW.volta}</button><button type="button" data-go="${i + 1}" aria-label="Avançar" ${i < ui.states.length - 1 ? "" : "disabled"}>${ARROW.avanca}</button><button type="button" data-go="${ui.states.length - 1}" aria-label="Final" ${i < ui.states.length - 1 ? "" : "disabled"}>${ARROW.fim}</button></div>
-    ${logHtml(last.log, (n) => ({ on: n + 1 === i, badge: grades[n + 1] ? chip(grades[n + 1].grade) : "" }))}
+    return ui.review.tab === "resumo" ? summaryPanel() : movesPanel();
+  }
+  function summaryPanel() {
+    const end = outcome(ui.states.at(-1).result), { opening } = ui.review;
+    return `<div class="now"><h2>Revisão da partida</h2><p>${esc(end.title)} ${ui.states.at(-1).result.winner ? end.why : ""}</p></div>
+    ${progress()}
+    <div class="coach"><p>${overall()}</p>${opening.name ? `<p>Abertura: <strong>${esc(opening.name)}</strong></p>` : ""}</div>
+    ${chart(ui.review.i)}
     ${summary()}
-    <div class="controls"><button type="button" data-do="flip">Girar</button><button type="button" data-do="leavereview">Fechar</button><button type="button" class="go" data-do="new">Nova partida</button></div>`;
+    <div class="controls"><button type="button" class="go" data-do="walk">Começar a revisão</button><button type="button" data-do="flip">Girar</button><button type="button" data-do="leavereview">Fechar</button><button type="button" data-do="new">Nova partida</button></div>`;
+  }
+  function overall() {
+    const { grades } = ui.match, { turns, total, ended } = ui.review, done = Object.keys(grades).length;
+    if (!total) return "A partida acabou antes do primeiro lance.";
+    if (!ended && done < total) return "Estou olhando cada lance. As notas vão aparecendo aqui.";
+    const count2 = (side, ids) => turns.filter((i) => (!side || sideAt(i) === side) && ids.includes(gradeAt(i))).length;
+    const side = ui.match.kind === "local" ? null : ui.match.me, good = count2(side, ["brilhante", "otimo"]), bad = count2(side, ["erro", "grave", "perdida"]);
+    const say = [side ? good ? `Você achou ${plural(good, "lance especial", "lances especiais")}.` : "" : good ? `A partida teve ${plural(good, "lance especial", "lances especiais")}.` : ""];
+    say.push(bad ? `Há ${plural(bad, "momento", "momentos")} em que dava para jogar bem melhor. Vamos ver?` : "Nenhum erro sério. Muito bem!");
+    return say.join(" ");
+  }
+  function movesPanel() {
+    const { i, show, retry } = ui.review, last = ui.states.at(-1), n = ui.states.length - 1;
+    const at = show ? show.k : i, end = show ? show.states.length - 1 : n, off = (x) => x ? "" : "disabled";
+    return `<div class="revtop"><button type="button" data-do="overview">${ARROW.volta}Resumo</button><h2>Revisão</h2></div>
+    ${progress()}
+    <div class="coach" aria-live="polite">${show ? lineBox() : retry ? retryBox() : said(i)}</div>
+    ${retry ? "" : `<div class="steps-nav"><button type="button" data-go="0" aria-label="Início" ${off(at)}>${ARROW.inicio}</button><button type="button" data-go="${at - 1}" aria-label="Voltar" ${off(at)}>${ARROW.volta}</button><button type="button" data-go="${at + 1}" aria-label="Avançar" ${off(at < end)}>${ARROW.avanca}</button><button type="button" data-go="${end}" aria-label="Final" ${off(at < end)}>${ARROW.fim}</button></div>`}
+    ${chart(i)}
+    ${logHtml(last.log, (k) => {
+      const id = gradeAt(k + 1);
+      return { on: k + 1 === i, badge: id ? chip(id) : "" };
+    })}
+    <div class="controls">${show || retry ? '<button type="button" class="go" data-do="backtogame">Voltar à partida</button>' : `<button type="button" class="go" data-do="moment" ${off(ui.review.turns.some((k) => k > i && isMoment(k)))}>Próximo momento</button>`}<button type="button" data-do="flip">Girar</button><button type="button" data-do="leavereview">Fechar</button></div>`;
   }
   function said(i) {
-    const s = ui.states[i], e = s.log.at(-1), g = ui.match.grades[i];
+    const s = ui.states[i], e = s.log.at(-1), g = ui.match.grades[i], id = gradeAt(i);
     if (!i || !e) return "<p>Posição inicial. Avance para ver cada jogada.</p>";
-    if (s.log.length === ui.states[i - 1].log.length) return `<p>${esc(outcome(s.result).title)} ${outcome(s.result).why}</p>`;
+    if (s.log.length === ui.states[i - 1].log.length) return `<p><strong>${esc(outcome(s.result).title)}</strong> ${outcome(s.result).why}</p>`;
     const who = esc(playerName(e.side));
     if (e.free) return `<p><strong>${e.text}</strong></p><p>${who}. Ação livre, sem nota.</p>`;
     if (!g) return `<p><strong>${e.text}</strong></p><p>${who}. Ainda sem nota.</p>`;
-    const name = byId[g.grade].name, better = g.grade !== "melhor" && g.bestText ? ` ${["excelente", "bom"].includes(g.grade) ? "O motor preferia" : "Melhor era"} <strong>${esc(g.bestText)}</strong>.` : "";
-    return `<p>${chip(g.grade)}<strong>${e.text}</strong> ${name}.</p><p>${who}.${better} Chance das brancas: ${Math.round(g.white)}%.</p>`;
+    const verdict = ["move", "deploy"].includes(e.type) ? ` ${VERDICT[id]}` : `: ${low(byId[id].name)}`;
+    const again = isBad(id) && g.best?.type === "move";
+    return `<div class="said">${chip(id)}<h3>${e.text}${verdict}</h3><em class="score${g.white >= 50 ? " up" : ""}">${evalText(evalAt(i))}</em></div><p>${why(i, id)}</p>
+    ${g.line ? `<div class="row"><button type="button" data-do="showbest">Mostrar o melhor</button>${g.reply?.length > 1 && isBad(id) ? '<button type="button" data-do="showreply">Ver a resposta</button>' : ""}${again ? '<button type="button" data-do="retry">Tentar de novo</button>' : ""}</div>` : ""}`;
+  }
+  function lineBox() {
+    const { show } = ui.review;
+    return `<h3>${show.kind === "best" ? "O melhor caminho" : "O que o lance permite"}</h3><div class="path">${show.texts.map((t, k) => `<button type="button" data-go="${k + 1}" aria-pressed="${show.k === k + 1}">${esc(t)}</button>`).join("")}</div><p>${standing(evalNow())}</p>`;
+  }
+  function retryBox() {
+    const { retry, i } = ui.review, who = low(NAME[sideAt(i)]);
+    if (retry.busy) return "<h3>Tentar de novo</h3><p>Conferindo o seu lance…</p>";
+    if (!retry.now) return `<h3>Tentar de novo</h3><p>Ache um lance melhor para as ${who}. Mova a peça no tabuleiro.</p>`;
+    const text = retry.now.log.at(-1).text;
+    if (!retry.id) return `<h3>${text}</h3><p>Não consegui avaliar este lance. Tente outra vez.</p><div class="row"><button type="button" data-do="retry">Tentar outra vez</button></div>`;
+    const ok = !isBad(retry.id);
+    return `<div class="said">${chip(retry.id)}<h3>${text} ${VERDICT[retry.id]}</h3></div><p>${ok ? "Isso mesmo! Bem melhor do que na partida." : "Ainda não. Há um lance melhor nesta posição."}</p>${ok ? "" : '<div class="row"><button type="button" data-do="retry">Tentar outra vez</button><button type="button" data-do="showbest">Mostrar o melhor</button></div>'}`;
+  }
+  function showLine(kind) {
+    const { i } = ui.review, line = ui.match.grades[i][kind === "best" ? "line" : "reply"], states = [ui.states[i - 1]], texts = [];
+    try {
+      for (const x of line) {
+        states.push(act(states.at(-1), x.a));
+        texts.push(states.at(-1).log.at(-1).text);
+      }
+    } catch {
+    }
+    if (texts.length) Object.assign(ui.review, { show: { kind, states, texts, k: kind === "best" ? 1 : Math.min(2, texts.length) }, retry: null });
+    ui.sel = null;
+  }
+  async function tryMove(a) {
+    const { review } = ui, { retry, i } = review, g = ui.match.grades[i];
+    Object.assign(ui, { sel: null, promo: null });
+    Object.assign(retry, { now: act(retry.at, a), busy: true, id: null, grade: null });
+    render();
+    let got = null;
+    try {
+      if (same2(a, g.best)) got = { ...g.ideal, grade: "melhor" };
+      else if (same2(a, ui.states[i].actions.at(-1))) got = { ...g, grade: gradeAt(i) };
+      else {
+        got = await askGrade(retry.at, a, review.total);
+        // a régua é o melhor lance que a revisão já tinha achado
+        const drop = g.was - got.now;
+        if (drop > 5) got.grade = BANDS.find(([max]) => drop <= max)[1];
+      }
+    } catch {
+    }
+    retry.busy = false;
+    if (got) Object.assign(retry, { grade: got, id: got.grade });
+    if (ui.review?.retry === retry) render();
   }
   function points() {
     const pts = [{ i: 0, v: 50 }];
@@ -5608,7 +6716,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   function chart(at) {
     const n = Math.max(1, ui.states.length - 1), pts = points(), x = (i) => i / n * 100, y = (v) => 100 - v;
     const line = pts.map((p) => `${x(p.i).toFixed(2)} ${y(p.v).toFixed(2)}`).join("L"), end = x(pts.at(-1).i);
-    const dots = ui.review.turns.filter((i) => ["erro", "grave"].includes(ui.match.grades[i]?.grade)).map((i) => `<i class="dot-${ui.match.grades[i].grade}" style="left:${x(i)}%;top:${y(ui.match.grades[i].white)}%"></i>`).join("");
+    const dots = ui.review.turns.filter((i) => ["brilhante", "otimo", "erro", "perdida", "grave"].includes(gradeAt(i))).map((i) => `<i class="mark ${gradeAt(i)}" style="left:${x(i)}%;top:${y(ui.match.grades[i].white)}%"></i>`).join("");
     return `<div class="chart" id="chart" role="img" aria-label="Chance de vitória das brancas ao longo da partida. Os valores de cada jogada estão no histórico.">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="area" d="M0 100L${line}L${end} 100z"/><path class="half" d="M0 50H100"/><path class="line" d="M${line}"/></svg>
     ${dots}<span class="cursor" style="left:${x(at)}%"></span><em class="top">Pretas</em><em class="bottom">Brancas</em><output id="chart-tip" hidden></output></div>`;
@@ -5616,26 +6724,38 @@ button.res:not(:disabled) { background: var(--sq-l) }
   function chartAt(clientX) {
     const r = document.querySelector("#chart").getBoundingClientRect(), n = ui.states.length - 1;
     const i = Math.max(0, Math.min(n, Math.round((clientX - r.left) / r.width * n))), g = ui.match.grades[i], e = ui.states[i].log.at(-1);
-    return { i, left: i / Math.max(1, n) * 100, text: i && e ? `${e.no}. ${e.text}${g ? `, brancas ${Math.round(g.white)}%` : ""}` : "Início" };
+    return { i, left: i / Math.max(1, n) * 100, text: i && e ? `${e.no}. ${e.text}${g ? ` (${evalText(evalAt(i))})` : ""}` : "Início" };
   }
+  // Nível de jogo estimado pela precisão. É uma régua aproximada: a fórmula do chess.com não é pública.
+  var LEVEL = [[0, 100], [40, 250], [55, 500], [65, 800], [75, 1200], [82, 1550], [88, 1900], [93, 2250], [97, 2600], [100, 2900]];
+  function levelOf(acc) {
+    const k = Math.max(1, LEVEL.findIndex(([a]) => acc <= a)), [a0, r0] = LEVEL[k - 1], [a1, r1] = LEVEL[k];
+    return Math.round((r0 + (acc - a0) / (a1 - a0) * (r1 - r0)) / 50) * 50;
+  }
+  var phaseGrade = (acc) => acc >= 95 ? "melhor" : acc >= 87 ? "excelente" : acc >= 77 ? "bom" : acc >= 65 ? "imprecisao" : acc >= 50 ? "erro" : "grave";
   function summary() {
-    const { grades } = ui.match, sides = ["w", "b"], per = { w: [], b: [] };
-    for (const i of ui.review.turns) if (grades[i]) per[sideAt(i)].push(grades[i]);
-    const acc = (s) => {
-      const a = accuracy(per[s].map((g) => g.drop));
-      return a == null ? "…" : `${Math.round(a)}%`;
-    };
-    const row = (label, f) => `<tr><th scope="row">${label}</th>${sides.map((s) => `<td>${f(s)}</td>`).join("")}</tr>`;
-    const r = ui.review.report, last = ui.states.at(-1);
-    return `<table class="sum-table"><thead><tr><th scope="col">Resumo</th>${sides.map((s) => `<th scope="col"><span class="dot ${s}"></span>${esc(playerName(s))}</th>`).join("")}</tr></thead><tbody>
-    ${row("Precisão", (s) => `<strong>${acc(s)}</strong>`)}
-    ${GRADES.map((g) => row(`${chip(g.id)}${g.name}`, (s) => per[s].filter((x) => x.grade === g.id).length)).join("")}
-    ${last.rules.economy ? row("Moedas ganhas", (s) => r[s].earned) + row("Moedas perdidas no limite", (s) => r[s].wasted) + row("Compras", (s) => r[s].bought) + row("Peças implantadas", (s) => r[s].deployed) + row("Evoluções", (s) => r[s].evolved) + row("Turnos com evolução parada", (s) => r[s].idleEvolution) + row("Habilidades e itens usados", (s) => r[s].abilities + r[s].items) : ""}
+    const { grades } = ui.match, sides = ["w", "b"], { turns, phases, report: r } = ui.review, last = ui.states.at(-1);
+    const done = turns.filter((i) => grades[i]), own = (s) => done.filter((i) => sideAt(i) === s);
+    const all = done.map((i) => ({ side: sideAt(i), drop: dropAt(i), white: grades[i].white })), acc = accuracy(all);
+    const row = (label, f, cls = "") => `<tr class="${cls}"><th scope="row">${label}</th>${sides.map((s) => `<td>${f(s)}</td>`).join("")}</tr>`;
+    const phase = (name, k) => row(name, (s) => {
+      const list = own(s).filter((i) => phases[i] === k).map((i) => moveAccuracy(dropAt(i)));
+      return list.length ? chip(phaseGrade(list.reduce((a, b) => a + b, 0) / list.length)) : "–";
+    });
+    return `<table class="sum-table"><thead><tr><th scope="col"></th>${sides.map((s) => `<th scope="col"><span class="dot ${s}"></span>${esc(playerName(s))}</th>`).join("")}</tr></thead><tbody>
+    ${row("Precisão", (s) => `<strong class="acc ${s}">${acc[s] == null ? "…" : acc[s].toFixed(1).replace(".", ",")}</strong>`)}
+    ${GRADES.map((g) => row(`${chip(g.id)}${g.name}`, (s) => {
+      const n = own(s).filter((i) => gradeAt(i) === g.id).length;
+      return `<span class="n ${n ? g.id : ""}">${n}</span>`;
+    })).join("")}
+    ${row('<span title="Estimado pela precisão desta partida">Nível estimado</span>', (s) => own(s).length < 5 ? "–" : `<strong>${levelOf(acc[s])}</strong>`, "gap")}
+    ${phase("Abertura", 0)}${phase("Meio-jogo", 1)}${phase("Final", 2)}
+    ${last.rules.economy ? row("Moedas ganhas", (s) => r[s].earned, "gap") + row("Moedas perdidas no limite", (s) => r[s].wasted) + row("Compras", (s) => r[s].bought) + row("Peças implantadas", (s) => r[s].deployed) + row("Evoluções", (s) => r[s].evolved) + row("Turnos com evolução parada", (s) => r[s].idleEvolution) + row("Habilidades e itens usados", (s) => r[s].abilities + r[s].items) : ""}
     </tbody></table>`;
   }
   var openReview = () => {
     const turns = gradedIndexes(ui.states);
-    return { i: ui.states.length - 1, turns, total: turns.length, report: resourceReport(ui.states) };
+    return { i: ui.states.length - 1, tab: "resumo", show: null, retry: null, ended: false, turns, total: turns.length, opening: readOpening(ui.states, turns), phases: phasesOf(ui.states, turns), report: resourceReport(ui.states) };
   };
 
   // js/ui/app.js
@@ -5647,11 +6767,11 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function start() {
     const rules = buildRules(setup.mode, setup.tune), kind = setup.foe, side = kind === "local" ? "w" : setup.color === "r" ? flipSide() : setup.color;
-    const pick = (id) => {
+    const pick = (id, king) => {
       const d2 = decks.get(id);
-      return { name: d2.name, cards: [...d2.cards], army: [...d2.army] };
+      return { name: d2.name, cards: [...d2.cards], army: [...d2.army], king: kingOf(king) };
     };
-    const setups = rules.deck ? { [side]: pick(setup.me), [other(side)]: pick(setup.other) } : null;
+    const setups = rules.deck ? { [side]: pick(setup.me, setup.king), [other(side)]: pick(setup.other, setup.king2) } : null;
     openMatch({
       kind,
       rules,
@@ -5752,8 +6872,12 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (e.type === "transform") out.push(`${PIECES[e.from].name} virou ${PIECES[e.into].name.toLowerCase()} em ${sqName(e.sq)}.`);
       if (e.type === "reborn") out.push("O Cavalo Fênix renasceu na reserva.");
       if (e.type === "rescue") out.push(`${n} de volta à reserva.`);
+      if (e.type === "royal") out.push(`${KINGS[e.king].name} usou ${ROYALS[e.king].name}.`);
       if (e.type === "warp") out.push(`Portal: ${sqName(e.from)} para ${sqName(e.to)}.`);
-      if (e.type === "strike") out.push(`Bombardeio: peão destruído em ${sqName(e.sq)}.`);
+      if (e.type === "steal") out.push(`${plural(e.amount, "moeda roubada", "moedas roubadas")} do adversário.`);
+      if (e.type === "push") out.push(`Vendaval: ${n} foi de ${sqName(e.from)} para ${sqName(e.to)}.`);
+      if (e.type === "refresh") out.push(`${n} em ${sqName(e.sq)} de volta à ação.`);
+      if (e.type === "strike") out.push(e.def ? `${n} fora de combate em ${sqName(e.sq)}.` : `Peão destruído em ${sqName(e.sq)}.`);
       if (e.type === "cycle" && entry.free) out.push(`Mais ${e.amount} ${e.amount === 1 ? "ciclo" : "ciclos"} de ${BASES[e.base].name.toLowerCase()}.`);
       if (e.type === "blast") out.push(`Torre Explosiva detonada em ${sqName(e.sq)}.`);
     }
@@ -5795,7 +6919,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     },
     // Quem convidou junta as duas metades. Um deck fora das regras não entra.
     pair(offer, mine, theirs) {
-      const side = offer.side, set = (x) => ({ name: String(x?.name ?? "Deck").slice(0, 28), cards: x?.cards, army: x?.army });
+      const side = offer.side, set = (x) => ({ name: String(x?.name ?? "Deck").slice(0, 28), cards: x?.cards, army: x?.army, king: kingOf(x?.king) });
       const start2 = { mode: offer.mode, tune: offer.tune, clock: offer.clock, side, w: set(side === "w" ? mine : theirs), b: set(side === "b" ? mine : theirs) };
       try {
         createGame(buildRules(start2.mode, start2.tune), { w: start2.w, b: start2.b });
@@ -5862,7 +6986,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   var seat = () => {
     const d2 = decks.get(setup.me);
-    return { name: d2.name, cards: d2.cards, army: d2.army };
+    return { name: d2.name, cards: d2.cards, army: d2.army, king: kingOf(setup.king) };
   };
   var cleanName = () => setup.name.trim().slice(0, 20);
   function readHash() {
@@ -5878,6 +7002,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
   }
   function startReview() {
     stopWork();
+    for (const i in ui.match.grades) if (ui.match.grades[i]?.v !== 2) delete ui.match.grades[i];
     ui.review = openReview();
     Object.assign(ui, { sel: null, hideEnd: true, promo: null });
     const { grades } = ui.match, m = ui.match;
@@ -5889,9 +7014,12 @@ button.res:not(:disabled) { background: var(--sq-l) }
       }, () => {
         cancelReview = null;
         keep();
-        if (ui.review) render();
+        if (ui.review) {
+          ui.review.ended = true;
+          render();
+        }
       });
-    }
+    } else ui.review.ended = true;
     render();
   }
   var queued = false;
@@ -5903,12 +7031,20 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (ui.review && ui.view === "partida") render();
     }, 250);
   }
+  function backToGame() {
+    Object.assign(ui.review, { show: null, retry: null });
+    Object.assign(ui, { sel: null, promo: null });
+  }
   function goTo(i) {
-    ui.review.i = Math.max(0, Math.min(ui.states.length - 1, i));
+    const { show, retry } = ui.review;
+    if (retry) return;
+    if (show) show.k = Math.max(0, Math.min(show.states.length - 1, i));
+    else Object.assign(ui.review, { i: Math.max(0, Math.min(ui.states.length - 1, i)), tab: "lances" });
     render();
   }
+  var trying = () => !!ui.review?.retry && !ui.review.retry.now;
   var board = new BoardView($("#board"), {
-    canGrab: (sq) => !!ui.match && !ui.review && myTurn() && cur().board[sq]?.side === cur().turn && !["ability", "bag", "evolve"].includes(ui.sel?.kind),
+    canGrab: (sq) => ui.review ? trying() && ui.review.retry.at.board[sq]?.side === ui.review.retry.at.turn : !!ui.match && myTurn() && cur().board[sq]?.side === cur().turn && !["ability", "bag", "evolve", "royal"].includes(ui.sel?.kind),
     onPick(sq, how) {
       if (!ui.match) {
         if (how === "down") {
@@ -5917,8 +7053,8 @@ button.res:not(:disabled) { background: var(--sq-l) }
         }
         return;
       }
-      if (ui.review) return;
-      const s = cur(), hit = targets().get(sq);
+      if (ui.review && !trying()) return;
+      const s = ui.review ? ui.review.retry.at : cur(), hit = targets().get(sq);
       if (hit) {
         if (hit.from != null) {
           ui.sel = { ...ui.sel, from: hit.from };
@@ -5930,7 +7066,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
           render();
           return;
         }
-        play(hit.list[0]);
+        (ui.review ? tryMove : play)(hit.list[0]);
         return;
       }
       if (how === "drop") return;
@@ -5948,16 +7084,16 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (ui.view === "partida") renderMatch(changed);
   }
   function renderMatch(changed) {
-    const { match, review } = ui, s = !match ? previewState() : review ? ui.states[review.i] : cur();
+    const { match, review } = ui, s = !match ? previewState() : review ? reviewState() : cur();
     let marks = /* @__PURE__ */ new Map(), notes = {};
     if (match) {
       const mark = (sq, c2) => marks.set(sq, `${marks.get(sq) ?? ""} ${c2}`);
+      if (review) notes = reviewMarks();
       if (s.last) {
-        for (const k of ["from", "to"]) if (s.last[k] != null) mark(s.last[k], "last");
+        for (const k of ["from", "to"]) if (s.last[k] != null) mark(s.last[k], `last ${notes.badge ? "nota " + notes.badge.cls : ""}`);
       }
       if (s.check) mark(kingSquare(s.board, s.turn), "check");
-      if (review) notes = reviewMarks();
-      else {
+      if (!review || trying()) {
         if (ui.sel?.sq != null) mark(ui.sel.sq, "sel");
         if (ui.sel?.from != null) mark(ui.sel.from, "sel");
         const own = new Set(options().main.map((a) => a.from));
@@ -5966,10 +7102,11 @@ button.res:not(:disabled) { background: var(--sq-l) }
       }
     } else marks = previewMarks();
     const flip = match ? ui.flip : previewFlip();
-    board.draw(s, { flip, marks, live: !review, ...notes });
+    board.draw(s, { flip, marks, live: !review || trying(), ...notes });
+    drawEval();
     $("#strip-top").innerHTML = strip(s, flip ? "w" : "b", changed);
     $("#strip-bottom").innerHTML = strip(s, flip ? "b" : "w", changed);
-    const side = $("#side"), list = $("#log"), at = side.scrollTop, top2 = list?.scrollTop, key = !match ? `setup${ui.slot ? "slot" : ""}${ui.net ? "net" : ""}${ui.join ? "join" : ""}` : review ? "review" : "match";
+    const side = $("#side"), list = $("#log"), at = side.scrollTop, top2 = list?.scrollTop, key = !match ? `setup${ui.slot ? "slot" : ""}${ui.net ? "net" : ""}${ui.join ? "join" : ""}` : review ? review.tab : "match";
     const openPastList = $("#past")?.open, focus = document.activeElement?.id;
     side.innerHTML = !match ? setupPanel() : review ? reviewPanel() : matchPanel(s);
     side.scrollTop = side.dataset.key === key ? at : 0;
@@ -6063,9 +7200,42 @@ button.res:not(:disabled) { background: var(--sq-l) }
       if (list.length === 1 && list[0].to === ui.sel.sq) play(list[0]);
       else select({ kind: "ability", sq: ui.sel.sq });
     },
+    royal() {
+      if (ROYALS[cur().players[cur().turn].king].free) play({ type: "royal" });
+      else select({ kind: "royal" });
+    },
     review: startReview,
+    walk() {
+      goTo(Math.min(1, ui.states.length - 1));
+    },
+    overview() {
+      backToGame();
+      ui.review.tab = "resumo";
+      render();
+    },
+    backtogame() {
+      backToGame();
+      render();
+    },
+    moment() {
+      goTo(ui.review.turns.find((i) => i > ui.review.i && isMoment(i)) ?? ui.review.i);
+    },
+    showbest() {
+      showLine("best");
+      render();
+    },
+    showreply() {
+      showLine("reply");
+      render();
+    },
+    retry() {
+      backToGame();
+      ui.review.retry = { at: ui.states[ui.review.i - 1] };
+      render();
+    },
     leavereview() {
       stopWork();
+      backToGame();
       ui.review = null;
       keep();
       render();
@@ -6143,13 +7313,14 @@ button.res:not(:disabled) { background: var(--sq-l) }
     if (d2.do) DO[d2.do]();
     else if (d2.card) select({ kind: "card", card: +d2.card });
     else if (d2.stock) select({ kind: "stock", id: d2.stock });
+    else if ("royal" in d2) select({ kind: "royal" });
     else if (d2.evo) select({ kind: "evolve", base: d2.evo });
     else if (d2.reserve) select({ kind: "reserve", uid: +d2.reserve });
     else if (d2.bag) select({ kind: "bag", uid: +d2.bag });
-    else if (d2.promo) play(ui.promo[+d2.promo]);
+    else if (d2.promo) (ui.review ? tryMove : play)(ui.promo[+d2.promo]);
     else if (d2.set) {
       setup[d2.set] = d2.value;
-      ui.slot = null;
+      if (!d2.set.startsWith("king")) ui.slot = null;
       save("setup", setup);
       render();
     } else if (d2.place) {
@@ -6159,7 +7330,10 @@ button.res:not(:disabled) { background: var(--sq-l) }
       ui.kind = ui.kind === d2.kind ? null : d2.kind;
       render();
     } else if (d2.past) openPast(+d2.past);
-    else if (d2.at) goTo(+d2.at);
+    else if (d2.at) {
+      backToGame();
+      goTo(+d2.at);
+    }
     else if (d2.go) goTo(+d2.go);
   });
   $("#partida").addEventListener("change", (e) => {
@@ -6197,6 +7371,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
       }
       const p = chartAt(e.clientX);
       if (type === "pointerdown") {
+        backToGame();
         goTo(p.i);
         return;
       }
@@ -6214,7 +7389,7 @@ button.res:not(:disabled) { background: var(--sq-l) }
     }
     if (ui.review && ui.view === "partida" && !e.target.closest?.(".log, input") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       e.preventDefault();
-      goTo(ui.review.i + (e.key === "ArrowLeft" ? -1 : 1));
+      goTo((ui.review.show?.k ?? ui.review.i) + (e.key === "ArrowLeft" ? -1 : 1));
     }
   });
   document.querySelector("#telas").addEventListener("click", (e) => {
