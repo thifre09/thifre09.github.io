@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu site incrível</title>
+    <link rel="stylesheet" href="./thifreRPG.css">
+    <link rel="icon" type="image/png" href="/src/images/links/batatas/batata1.jpg">
+</head>
+
+<body data-title="ThifreRPG">
+    <div id="conteudo">
+        <nav id="troca-de-tela">
+            <div id="nav-bar">
+                <div class="nav-bar-indicator"></div>
+                <button id="button-header-regras">
+                    <svg viewBox="0 0 24 24" height="24px" width="24px" fill="var(--blue4)">
+                        <path
+                            d="M6.75,22q-1.13,0-1.94-0.76T4,19.35V5.4Q4,4.45 4.59,3.7T6.13,2.75L16,0.8v16L6.53,18.7Q6.3,18.75 6.15,18.94T6,19.35q0,0.27 0.23,0.46T6.75,20H18V4h2V22H6.75ZM9,16.18l5-0.98V3.25L9,4.22V16.18Zm-2,0.4V4.63L6.63,4.7Q6.35,4.75 6.18,4.94T6,5.4V16.83q0.13-0.05 0.26-0.09t0.26-0.06L7,16.58ZM6,4.77V16.83V4.77Z" />
+                    </svg>
+                    Regras
+                </button>
+                <button id="button-header-personagem">
+                    <svg viewBox="0 0 24 24" height="24px" width="24px" fill="var(--green4)">
+                        <path
+                            d="M9.18,10.83Q8,9.65 8,8T9.18,5.18T12,4t2.83,1.18T16,8t-1.17,2.82T12,12T9.18,10.83ZM4,20V17.2q0-0.85 0.44-1.56q0.44-0.71 1.16-1.09q1.55-0.78 3.15-1.16T12,13t3.25,0.39t3.15,1.16q0.72,0.38 1.16,1.09T20,17.2V20H4Zm2-2H18V17.2q0-0.27-0.14-0.5q-0.14-0.22-0.36-0.35q-1.35-0.68-2.72-1.01T12,15T9.23,15.34T6.5,16.35Q6.28,16.48 6.14,16.7Q6,16.93 6,17.2V18Zm7.41-8.59Q14,8.82 14,8T13.41,6.59T12,6T10.59,6.59Q10,7.18 10,8t0.59,1.41T12,10t1.41-0.59ZM12,8Zm0,10Z" />
+                    </svg>
+                    Personagem
+                </button>
+                <button id="button-header-save">
+                    <svg height="24px" viewBox="0 -960 960 960" width="24px" fill="var(--orange4)">
+                        <path
+                            d="M840-680v480q0 33-23.5 56.5T760-120H200q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h480l160 160Zm-80 34L646-760H200v560h560v-446ZM565-275q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35ZM240-560h360v-160H240v160Zm-40-86v446-560 114Z" />
+                    </svg>
+                    Salvar
+                </button>
+            </div>
+        </nav>
+
+        <div class="separador-horizontal"></div>
+
+        <div id="regras" class="aba">
+            <aside id="rules-sidebar">
+                <div class="rules-sidebar-header">
+                    <span class="rules-eyebrow">COMPÊNDIO</span>
+                    <span class="rules-subtitle">Manual do sistema</span>
+                </div>
+
+                <div class="rules-search">
+                    <span>
+                        <svg viewBox="0 0 24 24" height="24px" width="24px" fill="currentcolor">
+                            <path
+                                d="M19.6,21l-6.3-6.3q-0.75,0.6-1.72,0.95T9.5,16q-2.72,0-4.61-1.89Q3,12.23 3,9.5Q3,6.77 4.89,4.89T9.5,3t4.61,1.89T16,9.5q0,1.1-0.35,2.07T14.7,13.3L21,19.6L19.6,21ZM9.5,14q1.88,0 3.19-1.31T14,9.5T12.69,6.31T9.5,5T6.31,6.31T5,9.5t1.31,3.19T9.5,14Z" />
+                        </svg>
+                    </span>
+                    <input type="search" id="rules-search" placeholder="Pesquisar regras...">
+                </div>
+
+                <nav id="rules-navigation" class="rules-navigation">
+                    <!-- Gerado pelo TypeScript -->
+                </nav>
+            </aside>
+
+            <div class="separador-vertical"></div>
+
+            <main id="rules-main">
+
+                <div id="rules-location">
+                    <span id="parents-location">Compêndio</span>
+                    <span>/</span>
+                    <strong id="current-location">Demonstração do framework</strong>
+                </div>
+
+                <div id="rules-content">
+                    <div id="demonstracao-framework">
+                        <h1>Demonstração do framework</h1>
+
+                        <div class="container">
+                            <!-- ========================================
+                                1. TÍTULOS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <span class="eyebrow">Demonstração do framework</span>
+
+                                <h1 class="title">Título principal</h1>
+
+                                <p class="subtitle">
+                                    Subtítulo demonstrando a apresentação de uma seção.
+                                </p>
+
+                                <h2 class="title-2">Título de segundo nível</h2>
+
+                                <p class="text">
+                                    Este é um parágrafo de demonstração. Ele apresenta
+                                    como os textos serão exibidos na página de regras.
+                                </p>
+
+                                <h3 class="title-3">Título de terceiro nível</h3>
+
+                                <p class="text">
+                                    Um texto explicativo para uma subseção.
+                                </p>
+
+                                <h4 class="title-4">Título de quarto nível</h4>
+
+                                <p class="text">
+                                    Um texto para detalhar uma mecânica específica.
+                                </p>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                2. TEXTOS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Textos</h2>
+
+                                <p class="text">
+                                    Texto padrão utilizado para explicações das regras.
+                                </p>
+
+                                <p class="text-large">
+                                    Texto maior para introduções e explicações importantes.
+                                </p>
+
+                                <p class="text-small">
+                                    Texto pequeno utilizado em observações complementares.
+                                </p>
+
+                                <p class="text-muted">
+                                    Texto secundário com menor destaque.
+                                </p>
+
+                                <p class="text-bold">
+                                    Texto em negrito.
+                                </p>
+
+                                <p class="text-italic">
+                                    Texto em itálico.
+                                </p>
+
+                                <p class="text-underline">
+                                    Texto sublinhado.
+                                </p>
+
+                                <p class="text-strike">
+                                    Texto riscado.
+                                </p>
+
+                                <p class="text-center">
+                                    Texto centralizado.
+                                </p>
+
+                                <p class="text-justify">
+                                    Este é um texto justificado. Ele demonstra como
+                                    parágrafos maiores podem ocupar toda a largura
+                                    disponível, mantendo as margens alinhadas.
+                                </p>
+
+                                <p class="text">
+                                    Texto com <strong>negrito</strong>,
+                                    <em>itálico</em> e
+                                    <a href="#">um link de exemplo</a>.
+                                </p>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                3. LISTAS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Listas</h2>
+
+                                <h3 class="title-3">Lista não ordenada</h3>
+
+                                <ul class="list-unordered">
+                                    <li>Guerreiro</li>
+                                    <li>Arcanista</li>
+                                    <li>Especialista</li>
+                                </ul>
+
+                                <h3 class="title-3">Lista ordenada</h3>
+
+                                <ol class="list-ordered">
+                                    <li>Determine a iniciativa.</li>
+                                    <li>Organize os participantes.</li>
+                                    <li>Inicie o combate.</li>
+                                </ol>
+
+                                <h3 class="title-3">Lista alfabética</h3>
+
+                                <ol class="list-alpha">
+                                    <li>Força</li>
+                                    <li>Destreza</li>
+                                    <li>Constituição</li>
+                                </ol>
+
+                                <h3 class="title-3">Lista romana</h3>
+
+                                <ol class="list-roman">
+                                    <li>Preparação</li>
+                                    <li>Execução</li>
+                                    <li>Conclusão</li>
+                                </ol>
+
+                                <h3 class="title-3">Lista sem marcadores</h3>
+
+                                <ul class="list-none">
+                                    <li>Vida: 30</li>
+                                    <li>Mana: 15</li>
+                                    <li>Defesa: 12</li>
+                                </ul>
+
+                                <h3 class="title-3">Lista de verificação</h3>
+
+                                <ul class="list-check">
+                                    <li>Personagem criado</li>
+                                    <li>Atributos distribuídos</li>
+                                    <li>Equipamentos selecionados</li>
+                                </ul>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                4. TABELAS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Tabelas</h2>
+
+                                <h3 class="title-3">Tabela padrão</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nível</th>
+                                                <th>Vida</th>
+                                                <th>Mana</th>
+                                                <th>Defesa</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>1</td>
+                                                <td>20</td>
+                                                <td>10</td>
+                                                <td>12</td>
+                                            </tr>
+                                            <tr>
+                                                <td>2</td>
+                                                <td>25</td>
+                                                <td>12</td>
+                                                <td>13</td>
+                                            </tr>
+                                            <tr>
+                                                <td>3</td>
+                                                <td>30</td>
+                                                <td>15</td>
+                                                <td>14</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela com linhas alternadas</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Atributo</th>
+                                                <th>Valor</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Força</td>
+                                                <td>16</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Destreza</td>
+                                                <td>14</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Constituição</td>
+                                                <td>12</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Inteligência</td>
+                                                <td>10</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Sabedoria</td>
+                                                <td>8</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Carisma</td>
+                                                <td>6</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela com efeito hover</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-hover">
+                                        <thead>
+                                            <tr>
+                                                <th>Classe</th>
+                                                <th>Especialização</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Guerreiro</td>
+                                                <td>Bárbaro</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Guerreiro</td>
+                                                <td>Monge</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Arcanista</td>
+                                                <td>Mago</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela sem bordas</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-borderless">
+                                        <thead>
+                                            <tr>
+                                                <th>Recurso</th>
+                                                <th>Quantidade</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Vida</td>
+                                                <td>50</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Ki</td>
+                                                <td>20</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Mana</td>
+                                                <td>30</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela com todas as bordas</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>Dado</th>
+                                                <th>Resultado</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>d4</td>
+                                                <td>4</td>
+                                            </tr>
+                                            <tr>
+                                                <td>d6</td>
+                                                <td>6</td>
+                                            </tr>
+                                            <tr>
+                                                <td>d8</td>
+                                                <td>8</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela com cabeçalho escuro</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-dark">
+                                        <thead>
+                                            <tr>
+                                                <th>Habilidade</th>
+                                                <th>Custo</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Rajada de Golpes</td>
+                                                <td>15 Ki</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Palma Repulsora</td>
+                                                <td>3 Ki</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Passo Veloz</td>
+                                                <td>4 Ki</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela compacta</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-compact table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Nível</th>
+                                                <th>Bônus</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>1</td>
+                                                <td>+2</td>
+                                            </tr>
+                                            <tr>
+                                                <td>2</td>
+                                                <td>+2</td>
+                                            </tr>
+                                            <tr>
+                                                <td>3</td>
+                                                <td>+3</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Tabela centralizada e numérica</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-center table-numeric">
+                                        <thead>
+                                            <tr>
+                                                <th>Atributo</th>
+                                                <th>Valor</th>
+                                                <th>Modificador</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Força</td>
+                                                <td>16</td>
+                                                <td>+3</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Destreza</td>
+                                                <td>14</td>
+                                                <td>+2</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Constituição</td>
+                                                <td>12</td>
+                                                <td>+1</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <h3 class="title-3">Primeira coluna em destaque</h3>
+
+                                <div class="table-wrapper">
+                                    <table class="table table-first-bold">
+                                        <thead>
+                                            <tr>
+                                                <th>Classe</th>
+                                                <th>Recurso</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td>Monge</td>
+                                                <td>Ki</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Clérigo</td>
+                                                <td>Pontos de divindade</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Bárbaro</td>
+                                                <td>Cargas de fúria</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <p class="table-caption">
+                                    Tabela demonstrativa dos recursos de cada classe.
+                                </p>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                5. CITAÇÕES
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Citações</h2>
+
+                                <blockquote class="quote">
+                                    A aventura começa quando os personagens
+                                    decidem enfrentar o desconhecido.
+                                </blockquote>
+
+                                <blockquote class="quote quote-primary">
+                                    <strong>Regra importante:</strong>
+                                    uma ação só pode ser realizada quando
+                                    todos os seus requisitos forem atendidos.
+                                </blockquote>
+
+                                <blockquote class="quote quote-dark">
+                                    A estratégia é tão importante quanto a força.
+                                    <span class="quote-author">
+                                        — Exemplo de citação
+                                    </span>
+                                </blockquote>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                6. CAIXAS INFORMATIVAS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Caixas informativas</h2>
+
+                                <div class="box">
+                                    <span class="box-title">Caixa padrão</span>
+                                    Uma caixa simples para destacar informações.
+                                </div>
+
+                                <div class="box box-info">
+                                    <span class="box-title">Informação</span>
+                                    Uma explicação complementar sobre uma regra.
+                                </div>
+
+                                <div class="box box-success">
+                                    <span class="box-title">Sucesso</span>
+                                    Uma condição que indica um resultado positivo.
+                                </div>
+
+                                <div class="box box-warning">
+                                    <span class="box-title">Atenção</span>
+                                    Uma condição que merece atenção especial.
+                                </div>
+
+                                <div class="box box-danger">
+                                    <span class="box-title">Restrição</span>
+                                    Uma regra que impede determinada ação.
+                                </div>
+
+                                <div class="box box-dark">
+                                    <span class="box-title">Regra especial</span>
+                                    Uma informação com fundo escuro e maior contraste.
+                                </div>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                7. BADGES
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Badges</h2>
+
+                                <div class="flex flex-wrap gap-3">
+
+                                    <span class="badge">Padrão</span>
+
+                                    <span class="badge badge-red">Perigo</span>
+
+                                    <span class="badge badge-green">Sucesso</span>
+
+                                    <span class="badge badge-blue">Informação</span>
+
+                                    <span class="badge badge-yellow">Atenção</span>
+
+                                    <span class="badge badge-purple">Especial</span>
+
+                                </div>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                8. CÓDIGOS E FÓRMULAS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Códigos e fórmulas</h2>
+
+                                <p class="text">
+                                    Um exemplo de código dentro de um parágrafo:
+                                    <code class="code">1d20 + modificador</code>.
+                                </p>
+
+                                <pre class="code-block">Ataque = 1d20 + modificador
+
+Se resultado >= CA:
+    Ataque bem-sucedido</pre>
+
+                                <div class="formula">
+                                    Dano = Ataque + Modificador
+                                </div>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                9. SEPARADORES
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Separadores</h2>
+
+                                <p class="text">Separador padrão:</p>
+                                <hr class="divider">
+
+                                <p class="text">Separador escuro:</p>
+                                <hr class="divider divider-dark">
+
+                                <p class="text">Separador tracejado:</p>
+                                <hr class="divider divider-dashed">
+
+                                <p class="text">Separador com título:</p>
+
+                                <div class="divider-title">
+                                    FIM DA SEÇÃO
+                                </div>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                10. IMAGENS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Imagens</h2>
+
+                                <p class="text">
+                                    Exemplo de imagem com borda e legenda.
+                                </p>
+
+                                <img class="image image-bordered" src="https://placehold.co/800x350"
+                                    alt="Imagem demonstrativa">
+
+                                <span class="image-caption">
+                                    Figura 1 — Imagem demonstrativa.
+                                </span>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                11. UTILITÁRIOS
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Utilitários</h2>
+
+                                <h3 class="title-3">Flexbox</h3>
+
+                                <div class="flex gap-2 mb-2">
+                                    <div class="box">Elemento 1</div>
+                                    <div class="box">Elemento 2</div>
+                                </div>
+
+                                <div class="flex flex-column gap-2 mb-2">
+                                    <div class="box">Coluna 1</div>
+                                    <div class="box">Coluna 2</div>
+                                </div>
+
+                                <div class="flex flex-wrap gap-2">
+                                    <div class="box">Item 1</div>
+                                    <div class="box">Item 2</div>
+                                    <div class="box">Item 3</div>
+                                </div>
+
+                                <h3 class="title-3">Alinhamento</h3>
+
+                                <div class="flex align-center justify-between box">
+                                    <span>Esquerda</span>
+                                    <span>Direita</span>
+                                </div>
+
+                                <div class="flex justify-center box">
+                                    Centralizado
+                                </div>
+
+                                <h3 class="title-3">Espaçamentos</h3>
+
+                                <div class="box p-1 mb-2">Padding 1</div>
+                                <div class="box p-2 mb-2">Padding 2</div>
+                                <div class="box p-3">Padding 3</div>
+
+                                <div class="mt-1">Margin top 1</div>
+                                <div class="mt-2">Margin top 2</div>
+                                <div class="mt-3">Margin top 3</div>
+
+                                <div class="mb-1">Margin bottom 1</div>
+                                <div class="mb-2">Margin bottom 2</div>
+                                <div class="mb-3">Margin bottom 3</div>
+
+                                <h3 class="title-3">Largura</h3>
+
+                                <h3 class="title-3">Bordas arredondadas</h3>
+
+                                <div class="box rounded">Borda arredondada</div>
+
+                                <div class="box rounded-full">
+                                    Borda completamente arredondada
+                                </div>
+
+                                <h3 class="title-3">Overflow</h3>
+
+                                <div class="box overflow-auto">
+                                    Conteúdo com overflow automático.
+                                </div>
+
+                                <h3 class="title-3">Elemento oculto</h3>
+
+                                <div class="box hidden">
+                                    Este elemento não deve aparecer.
+                                </div>
+
+                                <p class="text-muted">
+                                    O elemento anterior utiliza a classe hidden.
+                                </p>
+
+                            </section>
+
+                            <hr>
+
+                            <!-- ========================================
+                                12. COMBINAÇÃO DE CLASSES
+                            ========================================= -->
+
+                            <section class="section">
+
+                                <h2 class="title-2">Exemplo de uma seção completa</h2>
+
+                                <div class="content">
+
+                                    <span class="eyebrow">Classe: Monge</span>
+
+                                    <h2 class="title">
+                                        Técnicas de combate
+                                    </h2>
+
+                                    <p class="text-large">
+                                        O monge utiliza seu Ki para executar técnicas
+                                        especiais durante o combate.
+                                    </p>
+
+                                    <div class="box box-info">
+                                        <span class="box-title">Progressão</span>
+                                        O monge desbloqueia duas novas ações bônus
+                                        a cada nível.
+                                    </div>
+
+                                    <h3 class="title-3">Habilidades disponíveis</h3>
+
+                                    <div class="table-wrapper">
+                                        <table class="table table-striped table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>Habilidade</th>
+                                                    <th>Custo</th>
+                                                    <th>Tipo</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Palma Repulsora</td>
+                                                    <td>3 Ki</td>
+                                                    <td>
+                                                        <span class="badge badge-blue">
+                                                            Ataque
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Rajada de Golpes</td>
+                                                    <td>15 Ki</td>
+                                                    <td>
+                                                        <span class="badge badge-red">
+                                                            Ataque
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Passo Veloz</td>
+                                                    <td>4 Ki</td>
+                                                    <td>
+                                                        <span class="badge badge-green">
+                                                            Movimento
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <h3 class="title-3">Observação</h3>
+
+                                    <p class="text">
+                                        Cada técnica possui um custo específico de Ki.
+                                        O personagem precisa possuir recursos suficientes
+                                        para executá-la.
+                                    </p>
+
+                                    <blockquote class="quote quote-primary">
+                                        O domínio das técnicas depende da experiência
+                                        e do treinamento do personagem.
+                                    </blockquote>
+
+                                </div>
+
+                            </section>
+
+                        </div>
+                    </div>
+
+                    <div id="introducao">
+                        <h1>Introdução</h1>
+                    </div>
+
+                    <div id="classes">
+                        <h1>Classes</h1>
+                        <p>Existem 12 classes. Cada uma possui uma nova habilidade em cada nível (menos nos níveis 4 e
+                            15). Além disso, nos níveis 5, 10, 15 e 20 o personagem recebe +1 em algum atributo de sua
+                            escolha. A tabela abaixo mostra os recursos que o personagem recebe em cada nível
+                            independente da classe escolhida.</p>
+                        </p>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Nível</th>
+                                        <th>Recursos</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>Especialização (1)</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>+1 em algum atributo</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>7</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>+1 em algum atributo</td>
+                                    </tr>
+                                    <tr>
+                                        <td>11</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>12</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>14</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>15</td>
+                                        <td>Especialização (2) e +1 em algum atributo</td>
+                                    </tr>
+                                    <tr>
+                                        <td>16</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>17</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>18</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>19</td>
+                                        <td>—</td>
+                                    </tr>
+                                    <tr>
+                                        <td>20</td>
+                                        <td>+1 em algum atributo</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                    </div>
+
+                    <div id="artifice">
+                        <h1>Artifice</h1>
+                        <p class="quote quote-primary">O artífice é uma classe para quem gosta de invenção, criatividade
+                            e da união entre magia e tecnologia. Ele utiliza ferramentas, engenhocas e infusões mágicas
+                            para criar itens, fortalecer aliados e adaptar o campo de batalha às suas necessidades.
+                            Diferente dos conjuradores tradicionais, o artífice transforma conhecimento e experimentação
+                            em poder, sendo um personagem que resolve problemas com inteligência, preparação e soluções
+                            pouco convencionais.
+                        </p>
+
+                        <h2>Atributos</h2>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Atributo</th>
+                                        <th>Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Constituição</td>
+                                        <td>8</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Destreza</td>
+                                        <td>12</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Força</td>
+                                        <td>10</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Inteligência</td>
+                                        <td>16</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Sabedoria</td>
+                                        <td>14</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Carisma</td>
+                                        <td>6</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h2>Níveis</h2>
+                        <div class="flex gap-3">
+                            <div class="table-wrapper h-fit-content">
+                                <table class="table-hover table-compact">
+                                    <thead>
+                                        <tr>
+                                            <th>Nível</th>
+                                            <th>Recursos</th>
+                                            <th>Pontos de Criação</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>1</td>
+                                            <td>Criações Mágicas (1)</td>
+                                            <td>1</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2</td>
+                                            <td>Engenharia reversa</td>
+                                            <td>1</td>
+                                        </tr>
+                                        <tr>
+                                            <td>3</td>
+                                            <td>Desconto de Alcance</td>
+                                            <td>1</td>
+                                        </tr>
+                                        <tr>
+                                            <td>4</td>
+                                            <td>—</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr>
+                                            <td>5</td>
+                                            <td>Magia Acelerada</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr>
+                                            <td>6</td>
+                                            <td>Criações Mágicas (2)</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr>
+                                            <td>7</td>
+                                            <td>Aprimoramento de Equipamentos</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr>
+                                            <td>8</td>
+                                            <td>Mini Dispositivos (1)</td>
+                                            <td>2</td>
+                                        </tr>
+                                        <tr>
+                                            <td>9</td>
+                                            <td>Preparação de campo</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr>
+                                            <td>10</td>
+                                            <td>Sobrecarga</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr>
+                                            <td>11</td>
+                                            <td>Gerador de Portais Avançados</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr>
+                                            <td>12</td>
+                                            <td>Criações Mágicas (3)</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr>
+                                            <td>13</td>
+                                            <td>Simulador de Realidade</td>
+                                            <td>3</td>
+                                        </tr>
+                                        <tr>
+                                            <td>14</td>
+                                            <td>Engenharia de combate</td>
+                                            <td>4</td>
+                                        </tr>
+                                        <tr>
+                                            <td>15</td>
+                                            <td>—</td>
+                                            <td>4</td>
+                                        </tr>
+                                        <tr>
+                                            <td>16</td>
+                                            <td>Dispositivos de Proteção Avançados </td>
+                                            <td>4</td>
+                                        </tr>
+                                        <tr>
+                                            <td>17</td>
+                                            <td>Fabricação improvisada</td>
+                                            <td>4</td>
+                                        </tr>
+                                        <tr>
+                                            <td>18</td>
+                                            <td>Mini Dispositivos (2)</td>
+                                            <td>4</td>
+                                        </tr>
+                                        <tr>
+                                            <td>19</td>
+                                            <td>Criações Mágicas (4)</td>
+                                            <td>5</td>
+                                        </tr>
+                                        <tr>
+                                            <td>20</td>
+                                            <td>Inventor supremo</td>
+                                            <td>5</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="table-wrapper">
+                                <table class="table-compact table-bordered">
+                                    <caption>Espaços de Magia</caption>
+                                    <thead>
+                                        <tr>
+                                            <th></th>
+                                            <th>1</th>
+                                            <th>2</th>
+                                            <th>3</th>
+                                            <th>4</th>
+                                            <th>5</th>
+                                            <th>6</th>
+                                            <th>7</th>
+                                            <th>8</th>
+                                            <th>9</th>
+                                            <th>10</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>1</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>2</td>
+                                            <td>3</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>6</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>7</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>8</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>9</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>10</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>11</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>12</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>13</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>14</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>15</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>16</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>17</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>18</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>19</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>1</td>
+                                        </tr>
+                                        <tr>
+                                            <td>20</td>
+                                            <td>5</td>
+                                            <td>4</td>
+                                            <td>4</td>
+                                            <td>3</td>
+                                            <td>3</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                            <td>2</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <h2>Habilidades</h2>
+
+                        <h3>Pontos de Criação</h3>
+                        <p>Usado para criar ou melhorar objetos magicamente. São recuperados a cada descanso.</p>
+
+                        <h3>Criações Mágicas</h3>
+                        <p>Permite construir dispositivos, ferramentas e objetos especiais. O jogador pode apresentar
+                            suas invenções ao DM, que determina seus materiais, custos e limitações. Gasta 1 Ponto de
+                            Criação.</p>
+                        <p>Alguns EXEMPLOS:</p>
+                        <ul>
+                            <li><span class="text-bold">Lança-chamas:</span> Libera uma rajada de fogo.</li>
+                            <li><span class="text-bold">Propulsor:</span> Permite realizar deslocamentos
+                                extraordinários.</li>
+                            <li><span class="text-bold">Braço mecânico:</span> Permite manipular objetos a distância.
+                            </li>
+                            <li><span class="text-bold">Gerador de escudo:</span> Cria uma barreira protetora.</li>
+                            <li><span class="text-bold">Óculos especiais:</span> Permite enxergar através de
+                                determinadas ilusões.</li>
+                            <li><span class="text-bold">Gancho mecânico:</span> Permite alcançar locais distantes.</li>
+                            <li><span class="text-bold">Mina de pressão:</span> Explode quando uma criatura se aproxima.
+                            </li>
+                            <li><span class="text-bold">Drone:</span> Pequena máquina que pode explorar regiões.</li>
+                            <li><span class="text-bold">Dispositivo de camuflagem:</span> Torna o usuário
+                                temporariamente difícil de detectar.</li>
+                            <li><span class="text-bold">Injetor medicinal:</span> Aplica substâncias restauradoras.</li>
+                        </ul>
+                        <div class="table-wrapper">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Nível</th>
+                                        <th>Efeito</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>Permite se criar objetos pequenos e comuns.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>Pode criar objetos médios, com porte máximo de um ser humano.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>Pode criar objetos grandes, com grande poder.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>Pode criar objetos extraordinários, respeitando os limites do sistema.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h3>Engenharia reversa</h3>
+                        <p>Consegue estudar um dispositivo ou mecanismo para compreender seu funcionamento.</p>
+
+                        <h3>Desconto de Alcance</h3>
+                        <p>Você tem 50% de desconto na categoria de Alcance na criação de ataques</p>
+
+                        <h3>Magia Acelerada</h3>
+                        <p>Você pode realizar um feitiço como ação bônus, em vez de usar sua ação normal. Só pode ser
+                            usada uma vez por batalha.</p>
+
+                        <h3>Aprimoramento de Equipamentos</h3>
+                        <p>Permite modificar equipamentos existentes, concedendo propriedades especiais ou
+                            melhorando eles. Gasta 1 Ponto de Criação.</p>
+
+                        <h3>Mini Dispositivos</h3>
+                        <p>Escolha 1 pequeno dispositivo especial. Ele pode ser usado como uma Ação Bônus em uma
+                            batalha. Você pode falar com o DM para criar um dispositivo customizado. Ao usar um
+                            dispositivo, ele não pode ser usado novamente até um descanso.</p>
+                        <p>Alguns EXEMPLOS:</p>
+                        <div class="table-wrapper">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Dispositivo</th>
+                                        <th>Efeito</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Campo de força</td>
+                                        <td>Cria um escudo que bloqueia ataques. A barreira tem 4m de largura e
+                                            altura e 30 de vida.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Propulsão emergencial</td>
+                                        <td>Joga você 6m para a frente.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Maleta armada</td>
+                                        <td>Joga uma maleta que se transforma em uma torreta e atira em quem
+                                            estiver a 6m dela, causando 5d2 de dano. A maleta tem 15 de vida.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Torreta absorvedora</td>
+                                        <td>Absorve 50% do dano que você e seus aliados levarem. A torreta tem 25 de
+                                            vida.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Máquina de gás</td>
+                                        <td>Solta gás, causando envenenamento de 1d4 por 3 turnos a todos em uma
+                                            área de 2m. A máquina tem 15 de vida.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Granada</td>
+                                        <td>Causa 1d20 de dano em uma área de 3m.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Campo de Repulsão</td>
+                                        <td>Afasta todos, incluindo o usuário, em até 6m. O jogador escolhe o
+                                            alcance.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p>A diferença entre um Mini Dispositivo e uma Criação Mágica é seu poder: um Mini Dispositivo
+                            é bem mais fraco e temporário.</p>
+                        <p>No nível 2, permite escolher 3 Mini Dispositivos e levá-los para uma batalha.</p>
+
+                        <h3>Preparação de campo</h3>
+                        <p>Antes de um combate, o Artífice pode preparar mecanismos no ambiente.</p>
+                        <ul>
+                            <li>Armadilhas automatizadas.</li>
+                            <li>Torres de defesa.</li>
+                            <li>Barreiras mecânicas.</li>
+                            <li>Sensores de proximidade.</li>
+                            <li>Sistemas de iluminação e vigilância.</li>
+                        </ul>
+                        <p><span class="text-bold">Exemplos:</span> colocar uma mina que causa Lentidão; colocar uma
+                            barreira de 3m de largura.</p>
+
+                        <h3>Sobrecarga</h3>
+                        <p>Eleva o poder de uma de suas criações ao limite, aumentando seu poder drasticamente por um
+                            curto período de tempo e, depois, destruindo-a.</p>
+
+                        <h3>Gerador de Portais Avançados</h3>
+                        <p>Você adquiriu a capacidade de construir um dispositivo capaz de abrir um portal para
+                            qualquer lugar em qualquer dimensão. Essa máquina só consegue funcionar durante 5min;
+                            depois disso, ela quebra. Gasta 1 Ponto de Criação.</p>
+
+                        <h3>Simulador de Realidade</h3>
+                        <p>Cria um dispositivo capaz de criar ilusões ou até mesmo mudar a realidade.</p>
+
+                        <h3>Engenharia de combate</h3>
+                        <p>Permite recuperar 1 Ponto de Criação no começo de um combate. Se o Ponto de Criação não for
+                            usado, no final da batalha, você perde esse Ponto.</p>
+
+                        <h3>Dispositivos de Proteção Avançados</h3>
+                        <p>Você recebe 3 dispositivos. Eles recarregam a cada descanso:</p>
+                        <ul>
+                            <li><span class="text-bold">Injeção Passa Dor:</span> cura 3d6.</li>
+                            <li><span class="text-bold">Escudo Super Frágil:</span> bloqueia completamente 1 dano.</li>
+                            <li><span class="text-bold">Espelho Meio Quebrado:</span> tem 50% de chance de refletir
+                                metade do dano e 50% de chance de amplificar o dano em 50%.</li>
+                        </ul>
+
+                        <h3>Fabricação improvisada</h3>
+                        <p>Permite criar objetos simples sem usar um Ponto de Criação.</p>
+
+                        <h3>Inventor supremo</h3>
+                        <p>Desenvolve um dispositivo capaz de realizar algo considerado impossível pelas leis naturais.
+                            Não gasta 1 Ponto de Criação.</p>
+
+                    </div>
+
+                    <div id="barbaro">
+                        <h1>Bárbaro</h1>
+                    </div>
+
+                    <div id="bardo">
+                        <h1>Bardo</h1>
+                    </div>
+
+                    <div id="bruxo">
+                        <h1>Bruxo</h1>
+                    </div>
+
+                    <div id="clerigo">
+                        <h1>Clérigo</h1>
+                    </div>
+
+                    <div id="druida">
+                        <h1>Druida</h1>
+                    </div>
+
+                    <div id="feiticeiro">
+                        <h1>Feiticeiro</h1>
+                    </div>
+
+                    <div id="guerreiro">
+                        <h1>Guerreiro</h1>
+                    </div>
+
+                    <div id="ladino">
+                        <h1>Ladino</h1>
+                    </div>
+
+                    <div id="mago">
+                        <h1>Mago</h1>
+                    </div>
+
+                    <div id="monge">
+                        <h1>Monge</h1>
+                    </div>
+
+                    <div id="paladino">
+                        <h1>Paladino</h1>
+                    </div>
+
+                    <div id="ataques">
+                        <h1>Ataques</h1>
+                        <p>Você possui 25 pontos para gastar no nível 1. Esse número aumenta em 2 para cada nível. Nos
+                            níveis 10 e 20, o número aumenta em 3 em vez de 2.</p>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Nível</th>
+                                        <th>Pontos</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>25</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>27</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>29</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>31</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>33</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>35</td>
+                                    </tr>
+                                    <tr>
+                                        <td>7</td>
+                                        <td>37</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>39</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>41</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>44</td>
+                                    </tr>
+                                    <tr>
+                                        <td>11</td>
+                                        <td>46</td>
+                                    </tr>
+                                    <tr>
+                                        <td>12</td>
+                                        <td>48</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>50</td>
+                                    </tr>
+                                    <tr>
+                                        <td>14</td>
+                                        <td>52</td>
+                                    </tr>
+                                    <tr>
+                                        <td>15</td>
+                                        <td>54</td>
+                                    </tr>
+                                    <tr>
+                                        <td>16</td>
+                                        <td>56</td>
+                                    </tr>
+                                    <tr>
+                                        <td>17</td>
+                                        <td>58</td>
+                                    </tr>
+                                    <tr>
+                                        <td>18</td>
+                                        <td>60</td>
+                                    </tr>
+                                    <tr>
+                                        <td>19</td>
+                                        <td>62</td>
+                                    </tr>
+                                    <tr>
+                                        <td>20</td>
+                                        <td>65</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-dano-cura">
+                        <h1>Dano/Cura</h1>
+                        <ul class="list-unordered">
+                            <li>Só pode haver 1 tipo de dado.</li>
+                            <li>Para curar, multiplique o custo por 2.</li>
+                            <li>Se for uma cura, só pode ser usada uma vez por descanso.</li>
+                            <li>A cada 2 dados, soma-se 1 ao custo total. Por exemplo:</li>
+                        </ul>
+                        <pre class="code-block">1d4 = 1 × 2         = 2
+2d4 = 2 × 2 + 1     = 5
+3d4 = 3 × 2 + 1     = 7
+4d4 = 4 × 2 + 1 + 1 = 10</pre>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>Dano</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>+1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>1d4</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>1d6</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>1d8</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>1d10</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>1d12</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>1d20</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>+Bônus de algum atributo</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-ca">
+                        <h1>CA</h1>
+                        <ul class="list-unordered">
+                            <li>Só pode haver 1 tipo de dado.</li>
+                            <li>A cada 2 dados, soma-se 1 ao custo total. Por exemplo:</li>
+                        </ul>
+                        <pre class="code-block">1d4 = 1 × 2         = 2
+2d4 = 2 × 2 + 1     = 5
+3d4 = 3 × 2 + 1     = 7
+4d4 = 4 × 2 + 1 + 1 = 10</pre>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>CA</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>+1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>1d4</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>1d6</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>1d8</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>1d10</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>1d12</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>1d20</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>+Bônus de algum atributo</td>
+                                    </tr>
+                                    <tr>
+                                        <td>23</td>
+                                        <td>Impossível de errar</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-alcance">
+                        <h1>Alcance</h1>
+                        <p>O alcance base é 0.5m. Cada 0.5m custa 1 ponto até 4m. Depois, 1m até 10m. E depois, 2m.</p>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>Alcance</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>0.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>1m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>1.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>2m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>2.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>3m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>3.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>7</td>
+                                        <td>4m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>6m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>7m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>11</td>
+                                        <td>8m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>12</td>
+                                        <td>9m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>10m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>14</td>
+                                        <td>12m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>15</td>
+                                        <td>14m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>+1</td>
+                                        <td>+2m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>25</td>
+                                        <td>Alcance infinito</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-area">
+                        <h1>Área</h1>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>Área</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>0.25m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>0.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>0.75m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>1m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>1.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>12</td>
+                                        <td>2m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>14</td>
+                                        <td>2.5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>16</td>
+                                        <td>3m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>18</td>
+                                        <td>4m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>20</td>
+                                        <td>5m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>22</td>
+                                        <td>6m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>24</td>
+                                        <td>7m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>26</td>
+                                        <td>8m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>28</td>
+                                        <td>9m</td>
+                                    </tr>
+                                    <tr>
+                                        <td>30</td>
+                                        <td>Área infinita (acerta TODOS no combate)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-numero-de-alvos">
+                        <h1>Número de alvos</h1>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>Número</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>23</td>
+                                        <td>3</td>
+                                    </tr>
+                                    <tr>
+                                        <td>30</td>
+                                        <td>4</td>
+                                    </tr>
+                                    <tr>
+                                        <td>35</td>
+                                        <td>5</td>
+                                    </tr>
+                                    <tr>
+                                        <td>40</td>
+                                        <td>Ilimitado</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="ataques-efeito">
+                        <h1>Efeito</h1>
+                        <p>Todos os efeitos duram 1 rodada. Para durar mais de uma rodada, use essa fórmula:</p>
+                        <div class="formula">C = B × n</div>
+                        <ul class="list-unordered">
+                            <li><strong>C</strong> = Custo</li>
+                            <li><strong>B</strong> = Preço base</li>
+                            <li><strong>n</strong> = Número de rodadas</li>
+                        </ul>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Custo</th>
+                                        <th>Efeito</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>0</td>
+                                        <td>Nenhum</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>Fraqueza 1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>Fraqueza 2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>Lentidão</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>Paralisia</td>
+                                    </tr>
+                                    <tr>
+                                        <td>4</td>
+                                        <td>Desorientado</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>Cansado 1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>Cansado 2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>Cansado 3</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Fale com o mestre</td>
+                                        <td>Veneno, queimadura, radiação, sangramento, etc.</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>Doente</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>Não letal</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>Fortalecimento 1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>10</td>
+                                        <td>Fortalecimento 2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>Aceleração 1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>5</td>
+                                        <td>Aceleração 2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>6</td>
+                                        <td>Resistência 1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>9</td>
+                                        <td>Resistência 2</td>
+                                    </tr>
+                                    <tr>
+                                        <td>8</td>
+                                        <td>Imune</td>
+                                    </tr>
+                                    <tr>
+                                        <td>15</td>
+                                        <td>Invulnerável</td>
+                                    </tr>
+                                    <tr>
+                                        <td>13</td>
+                                        <td>Imortalidade</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="box box-warning">
+                            <span class="box-title">Atenção</span>
+                            <p>Os efeitos de Invulnerável e Imortalidade só podem durar 1 rodada.</p>
+                        </div>
+                    </div>
+
+                    <div id="ataques-efeito-customizado">
+                        <h1>Efeito customizado</h1>
+                        <div class="box box-info">
+                            <span class="box-title">Fale com o mestre</span>
+                            <p>Para qualquer ataque que precise de algo que não está nessas tabelas, fale com o mestre.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="ataques-exemplos">
+                        <h1>Exemplos</h1>
+                        <h2>Ataque com espada</h2>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Atributo</th>
+                                        <th>Resultado</th>
+                                        <th>Custo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Dano/Cura</td>
+                                        <td>2d12</td>
+                                        <td>13</td>
+                                    </tr>
+                                    <tr>
+                                        <td>CA</td>
+                                        <td>3d6+FOR</td>
+                                        <td>12</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alcance</td>
+                                        <td>0.5m</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alvos</td>
+                                        <td>1</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Área</td>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Efeito</td>
+                                        <td>Nenhum</td>
+                                        <td>0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <h2>Raio de fogo</h2>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Atributo</th>
+                                        <th>Resultado</th>
+                                        <th>Custo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Dano/Cura</td>
+                                        <td>1d10</td>
+                                        <td>5</td>
+                                    </tr>
+                                    <tr>
+                                        <td>CA</td>
+                                        <td>2d10</td>
+                                        <td>11</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alcance</td>
+                                        <td>6m</td>
+                                        <td>9</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alvos</td>
+                                        <td>1</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Área</td>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Efeito</td>
+                                        <td>Nenhum</td>
+                                        <td>0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <h2>Toque de Cura</h2>
+                        <div class="table-wrapper">
+                            <table class="table-hover table-compact">
+                                <thead>
+                                    <tr>
+                                        <th>Atributo</th>
+                                        <th>Resultado</th>
+                                        <th>Custo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Dano/Cura</td>
+                                        <td>3d6+INT</td>
+                                        <td>24</td>
+                                    </tr>
+                                    <tr>
+                                        <td>CA</td>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alcance</td>
+                                        <td>1m</td>
+                                        <td>1</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Alvos</td>
+                                        <td>1</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Área</td>
+                                        <td>0</td>
+                                        <td>0</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Efeito</td>
+                                        <td>Nenhum</td>
+                                        <td>0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <div id="personagem">
+            <main class="builder-page">
+                <header class="builder-header">
+                    <div class="builder-heading-copy">
+                        <span class="builder-eyebrow">THIFRERPG</span>
+                        <h1>Criação de Personagens</h1>
+                        <p>Monte seus personagens e ataques para sua aventura.</p>
+                    </div>
+                    <span class="builder-rpg-tag">RPG</span>
+                </header>
+                <nav class="builder-tabs" role="tablist" aria-label="Seções de criação">
+                    <button type="button" class="builder-tab is-active" id="builder-tab-characters" role="tab"
+                        aria-selected="true" aria-controls="builder-panel-characters">Personagens</button>
+                    <button type="button" class="builder-tab" id="builder-tab-attacks" role="tab" aria-selected="false"
+                        aria-controls="builder-panel-attacks">Ataques</button>
+                </nav>
+
+                <section class="builder-tab-panel" id="builder-panel-characters" role="tabpanel"
+                    aria-labelledby="builder-tab-characters">
+                    <div class="builder-dashboard">
+                        <div class="builder-column">
+                            <section class="builder-section">
+                                <div class="builder-section-heading">
+                                    <h2>Seus Personagens</h2>
+                                    <button type="button" class="builder-outline-button" id="new-character-button">Novo
+                                        Personagem</button>
+                                </div>
+                                <div id="character-list" class="builder-character-list" aria-live="polite"></div>
+                            </section>
+
+                            <section class="builder-section builder-character-editor">
+                                <div class="builder-section-heading">
+                                    <h2 id="character-editor-title">Novo Personagem</h2>
+                                    <span class="builder-status">Criação</span>
+                                </div>
+                                <form id="character-form" class="builder-form">
+                                    <h3>Identificação</h3>
+                                    <label>Nome<input name="name" maxlength="60" required
+                                            placeholder="Nome do personagem"></label>
+                                    <div class="builder-form-row">
+                                        <label>Classe<select name="className" required></select></label>
+                                        <label>Nível<input name="level" type="number" min="1" max="20" value="1"
+                                                required></label>
+                                    </div>
+                                    <div class="builder-attached-heading">
+                                        <h3>Ataques</h3>
+                                        <p>Escolha ataques já cadastrados na biblioteca.</p>
+                                    </div>
+                                    <p class="builder-info">Ataques são independentes dos personagens.</p>
+                                    <div id="character-attacks" class="builder-attached-list" aria-live="polite"></div>
+                                    <button type="button" class="builder-outline-button builder-wide-button"
+                                        id="create-attack-from-character">Criar novo ataque</button>
+                                    <div class="builder-budget" aria-live="polite">
+                                        <div class="builder-budget-heading"><span>Limite por ataque</span><strong
+                                                id="character-budget-values">25 pontos</strong></div>
+                                        <p id="character-budget-message">Cada ataque pode custar até 25 pontos.</p>
+                                    </div>
+                                    <p id="character-form-message" class="builder-form-message" role="status" hidden>
+                                    </p>
+                                    <button type="submit" class="builder-primary-button"
+                                        id="save-character-button">Salvar personagem</button>
+                                </form>
+                            </section>
+                        </div>
+
+                        <section class="builder-section builder-library-section">
+                            <div class="builder-section-heading">
+                                <h2>Biblioteca de Ataques</h2>
+                                <button type="button" class="builder-outline-button" data-new-attack>Novo
+                                    Ataque</button>
+                            </div>
+                            <label class="builder-search">Buscar ataques<input id="character-library-search"
+                                    type="search" placeholder="Buscar ataques..."></label>
+                            <div id="character-library" class="builder-library-list" aria-live="polite"></div>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="builder-tab-panel" id="builder-panel-attacks" role="tabpanel"
+                    aria-labelledby="builder-tab-attacks" hidden>
+                    <div class="builder-attacks-dashboard">
+                        <section class="builder-section builder-attack-library-section">
+                            <div class="builder-section-heading">
+                                <div><span class="builder-eyebrow">COMPÊNDIO</span>
+                                    <h2>Biblioteca de Ataques</h2>
+                                </div>
+                                <button type="button" class="builder-outline-button" data-new-attack>Novo
+                                    Ataque</button>
+                            </div>
+                            <label class="builder-search">Buscar ataques<input id="attack-library-search" type="search"
+                                    placeholder="Buscar ataques..."></label>
+                            <div id="attack-library" class="builder-attack-library" aria-live="polite"></div>
+                        </section>
+
+                        <section class="builder-section builder-attack-editor">
+                            <div class="builder-section-heading">
+                                <h2 id="attack-editor-title">Novo Ataque</h2>
+                                <span class="builder-status">Editor</span>
+                            </div>
+                            <form id="attack-form" class="builder-form">
+                                <div class="builder-form-row builder-attack-identity">
+                                    <label>Nome do ataque<input name="name" maxlength="60" required
+                                            placeholder="Ex.: Raio de fogo"></label>
+                                    <label>Descrição<textarea name="description" rows="3" maxlength="5000"
+                                            placeholder="Descreva como o ataque funciona, sua aparência e o que acontece quando é utilizado..."></textarea></label>
+                                </div>
+                                <h3>Configuração do Ataque</h3>
+                                <div class="builder-attribute-grid">
+                                    <label class="builder-attribute">
+                                        Dano / Cura
+                                        <select name="damage" data-table="ataques-dano-cura"></select>
+                                        <span class="builder-control-caption" data-dice-label="damageDice"
+                                            hidden>Dados</span>
+                                        <input class="builder-dice-count" name="damageDice" type="number" min="1"
+                                            max="99" value="1" aria-label="Quantidade de dados de dano ou cura" hidden>
+                                        <span class="builder-control-caption" data-dice-label="damageBonus" hidden>Dano
+                                            extra (+)</span>
+                                        <input class="builder-damage-bonus" name="damageBonus" type="number" min="0"
+                                            max="999" value="0" aria-label="Bônus de dano ou cura" hidden>
+                                        <span class="builder-control-caption">Modificador</span>
+                                        <select class="builder-modifier" name="damageModifier"
+                                            aria-label="Modificador de dano ou cura"></select>
+                                        <input class="builder-master-cost" data-master-cost="damage" type="number"
+                                            min="0" value="0" placeholder="Custo do mestre"
+                                            aria-label="Custo do mestre para dano ou cura" hidden>
+                                        <small data-cost-output="damage">Custo: --</small>
+                                    </label>
+                                    <label class="builder-attribute">CA<select name="armor"
+                                            data-table="ataques-ca"></select><span class="builder-control-caption"
+                                            data-dice-label="armorDice" hidden>Dados</span><input
+                                            class="builder-dice-count" name="armorDice" type="number" min="1" max="99"
+                                            value="1" aria-label="Quantidade de dados de CA" hidden><span
+                                            class="builder-control-caption">Modificador</span><select
+                                            class="builder-modifier" name="armorModifier"
+                                            aria-label="Modificador de CA"></select><input class="builder-master-cost"
+                                            data-master-cost="armor" type="number" min="0" value="0"
+                                            placeholder="Custo do mestre" aria-label="Custo do mestre para CA"
+                                            hidden><small data-cost-output="armor">Custo: --</small></label>
+                                    <label class="builder-attribute">Alcance<select name="range"
+                                            data-table="ataques-alcance"></select><input class="builder-master-cost"
+                                            data-master-cost="range" type="number" min="0" value="0"
+                                            placeholder="Custo do mestre" aria-label="Custo do mestre para alcance"
+                                            hidden><small data-cost-output="range">Custo: --</small></label>
+                                    <label class="builder-attribute">Número de alvos<select name="targets"
+                                            data-table="ataques-numero-de-alvos"></select><input
+                                            class="builder-master-cost" data-master-cost="targets" type="number" min="0"
+                                            value="0" placeholder="Custo do mestre"
+                                            aria-label="Custo do mestre para número de alvos" hidden><small
+                                            data-cost-output="targets">Custo: --</small></label>
+                                    <label class="builder-attribute">Área<select name="area"
+                                            data-table="ataques-area"></select><input class="builder-master-cost"
+                                            data-master-cost="area" type="number" min="0" value="0"
+                                            placeholder="Custo do mestre" aria-label="Custo do mestre para área"
+                                            hidden><small data-cost-output="area">Custo: --</small></label>
+                                    <label class="builder-attribute">Efeito<select name="effect"
+                                            data-table="ataques-efeito"></select><input class="builder-master-cost"
+                                            data-master-cost="effect" type="number" min="0" value="0"
+                                            placeholder="Custo do mestre por rodada"
+                                            aria-label="Custo do mestre por rodada para efeito" hidden><small
+                                            data-cost-output="effect">Custo: --</small></label>
+                                </div>
+                                <label class="builder-check"><input name="healing" type="checkbox"> Tratar dano como
+                                    cura (custo dobrado)</label>
+                                <p class="builder-healing-note" hidden>Curas só podem ser usadas uma vez por descanso.
+                                </p>
+                                <div class="builder-form-row builder-effect-options"><label
+                                        class="builder-duration-field" hidden>Duração do efeito (rodadas)<input
+                                            name="duration" type="number" min="1" value="1"></label></div>
+                                <label class="builder-custom-effect" hidden>Descrição do efeito combinado com o
+                                    mestre<textarea name="customEffect" rows="2" maxlength="240"
+                                        placeholder="Descreva o efeito customizado"></textarea></label>
+                                <div class="builder-total-cost"><span>Custo total</span><strong
+                                        id="attack-total-cost">0</strong><small>pontos</small></div>
+                                <p id="attack-form-message" class="builder-form-message" role="status" hidden></p>
+                                <button type="submit" class="builder-primary-button" id="save-attack-button">Salvar
+                                    ataque na biblioteca</button>
+                            </form>
+                        </section>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <div id="save">
+            <div id="acoes-salvar">
+                <div id="save-action" class="acao-escolhida">
+                    <svg viewBox="0 -960 960 960" fill="currentColor">
+                        <path
+                            d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z" />
+                    </svg>
+                    <div>
+                        <h2>Salvar</h2>
+                        <p>Salve seu progresso para continuar depois</p>
+                    </div>
+                </div>
+                <div id="load-action">
+                    <svg viewBox="0 -960 960 960" fill="currentColor">
+                        <path
+                            d="M440-320v-326L336-542l-56-58 200-200 200 200-56 58-104-104v326h-80ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z" />
+                    </svg>
+                    <div>
+                        <h2>Carregar</h2>
+                        <p>Carregue um arquivo existente</p>
+                    </div>
+                </div>
+            </div>
+
+            <hr style="margin-top: var(--p3)">
+
+            <div id="opcoes-salvar">
+                <div id="salvar-local" class="opcao-escolhida">
+                    <div>
+                        <svg viewBox="0 -960 960 960" fill="currentColor">
+                            <path
+                                d="M160-280h640v-240H160v240Zm562.5-77.5Q740-375 740-400t-17.5-42.5Q705-460 680-460t-42.5 17.5Q620-425 620-400t17.5 42.5Q655-340 680-340t42.5-17.5ZM880-600H767l-80-80H273l-80 80H80l137-137q11-11 25.5-17t30.5-6h414q16 0 30.5 6t25.5 17l137 137ZM160-200q-33 0-56.5-23.5T80-280v-320h800v320q0 33-23.5 56.5T800-200H160Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2>Local</h2>
+                        <p>Salve seu progresso no dispositivo</p>
+                    </div>
+                </div>
+                <div id="salvar-json">
+                    <div>
+                        <svg viewBox="0 -960 960 960" fill="currentColor">
+                            <path
+                                d="M560-160v-80h120q17 0 28.5-11.5T720-280v-80q0-38 22-69t58-44v-14q-36-13-58-44t-22-69v-80q0-17-11.5-28.5T680-720H560v-80h120q50 0 85 35t35 85v80q0 17 11.5 28.5T840-560h40v160h-40q-17 0-28.5 11.5T800-360v80q0 50-35 85t-85 35H560Zm-280 0q-50 0-85-35t-35-85v-80q0-17-11.5-28.5T120-400H80v-160h40q17 0 28.5-11.5T160-600v-80q0-50 35-85t85-35h120v80H280q-17 0-28.5 11.5T240-680v80q0 38-22 69t-58 44v14q36 13 58 44t22 69v80q0 17 11.5 28.5T280-240h120v80H280Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2>Json</h2>
+                        <p>Salve seu progresso em formato JSON</p>
+                    </div>
+                </div>
+                <div id="salvar-online">
+                    <div>
+                        <svg viewBox="0 -960 960 960" fill="currentcolor">
+                            <path
+                                d="M325-111.5q-73-31.5-127.5-86t-86-127.5Q80-398 80-480.5t31.5-155q31.5-72.5 86-127t127.5-86Q398-880 480.5-880t155 31.5q72.5 31.5 127 86t86 127Q880-563 880-480.5T848.5-325q-31.5 73-86 127.5t-127 86Q563-80 480.5-80T325-111.5ZM480-162q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2>Online</h2>
+                        <p>Salve seu progresso de forma online. OBS: é necessário ter uma conta cadastrada</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="save-button-div">
+                <button id="confirm-save-load">
+                    <svg viewBox="0 -960 960 960" fill="currentColor">
+                        <path
+                            d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" />
+                    </svg>
+                    Confirmar
+                </button>
+            </div>
+
+            <div id="auto-save-checkbox">
+                <label for="auto-save">Salvar automaticamente</label>
+                <input type="checkbox" id="auto-save" name="auto-save" checked>
+            </div>
+
+            <div id="save-notification" style="display: none;">
+                <p>Progresso salvo com sucesso!</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./thifreRPG.js"></script>
+    <script type="module" src="/src/global/scripts/menu.js"></script>
+</body>

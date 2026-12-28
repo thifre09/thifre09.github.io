@@ -4,6 +4,12 @@ Site pessoal e laboratório de projetos do Thifre. O projeto reúne páginas int
 
 Acesse a versão publicada em [thifre09.github.io](https://thifre09.github.io/).
 
+## URLs curtas
+
+No GitHub Pages, cada página pode ser acessada pelo nome da pasta em `src/pages/`. Por exemplo, use `/batatas` para abrir Batatas ou `/ThifreBD` para abrir ThifreBD. Os nomes não diferenciam maiúsculas de minúsculas. A lista de rotas fica em [404.html](404.html).
+
+Essas URLs redirecionam para o arquivo HTML original, então a barra de endereço passa a exibir o caminho completo. Os atalhos funcionam no site publicado; o Vite e o Live Server não os reconhecem localmente por padrão.
+
 ## Conteúdo
 
 A página inicial funciona como um menu para as principais experiências do site:
@@ -67,25 +73,26 @@ Depois, abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 
 ```text
 .
+├── 404.html                # Redireciona URLs curtas no GitHub Pages
 ├── index.html              # Página inicial
 ├── src/
-│   ├── css/                # Estilos específicos das páginas
-│   ├── global/             # Menu e estilos compartilhados
-│   ├── html/               # Páginas HTML
+│   ├── global/             # Menu, estilos e scripts compartilhados
+│   │   └── scripts/        # Scripts globais em JavaScript e TypeScript
 │   ├── images/             # Imagens e recursos visuais
-│   ├── js/                 # JavaScript executado pelo site
 │   ├── jsons/              # Dados, schemas e exemplos
-│   ├── others/             # Scripts auxiliares e materiais de apoio
-│   └── ts/                 # Código-fonte TypeScript
+│   ├── others/             # Ferramentas, materiais de apoio e áudio
+│   ├── pages/              # Cada página com HTML, CSS e seus scripts
+│   └── supabase/           # Módulos de autenticação, cliente e banco
+├── testes/                 # Testes automatizados
 ├── package.json
 └── tsconfig.json
 ```
 
 ## Desenvolvimento
 
-As páginas são documentos HTML independentes e compartilham o menu e os estilos globais. Ao criar uma nova página, mantenha essa organização e adicione o link correspondente ao menu principal quando necessário.
+Cada página fica em sua própria pasta dentro de `src/pages/`, com HTML, CSS e scripts juntos. As páginas compartilham o menu e os estilos globais. Ao criar uma nova página, siga essa estrutura e adicione o link correspondente ao menu principal quando necessário.
 
-O código TypeScript fica em `src/ts/`, enquanto os arquivos JavaScript em `src/js/` são os arquivos consumidos diretamente pelas páginas existentes. Antes de publicar alterações, execute:
+O TypeScript de cada página fica na pasta dela, e o JavaScript gerado é salvo ao lado do `.ts`. Os scripts globais ficam em `src/global/scripts/`, e os módulos do Supabase em `src/supabase/`. Execute `npm run watch` durante o desenvolvimento para compilar as alterações; antes de publicar, execute:
 
 ```bash
 npm run build
