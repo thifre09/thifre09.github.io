@@ -175,3 +175,67 @@ div#jogo {
         font-size: 1.3rem;
     }
 }
+
+#final {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 4%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+    background-color: aliceblue;
+    color: black;
+}
+
+#final p {
+    color: inherit;
+}
+
+#final-titulo {
+    font-size: 2.5rem;
+}
+
+#final-texto {
+    max-width: 700px;
+    font-size: x-large;
+    line-height: 1.4;
+}
+
+#final-extra:empty {
+    display: none;
+}
+
+#final-extra {
+    width: 100%;
+}
+
+#final-extra > iframe {
+    width: 100%;
+    height: 70vh;
+    border: solid 1px;
+    border-radius: 10px;
+    background-color: white;
+}
+
+#final > button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 10px;
+    background-color: #87CEFA;
+    font-size: x-large;
+    cursor: pointer;
+}
+
+#final.final-erro {
+    background-color: rgb(0, 84, 166);
+    color: white;
+    font-family: monospace;
+}
+
+#final.final-escuro {
+    background-color: black;
+    color: rgb(200, 200, 200);
+}
