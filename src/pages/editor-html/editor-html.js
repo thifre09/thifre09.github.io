@@ -1,4 +1,5 @@
 import * as G from "../../global/scripts/global.js";
+import { loadFromLocalStorage } from "../../global/scripts/global.js";
 import * as Auth from "../../supabase/auth.js";
 import * as monaco from "monaco-editor";
 G.setupTabNavigation({
@@ -600,11 +601,11 @@ function renderProject(project) {
         const style = doc.createElement("style");
         style.textContent = project.classes
             .map(cssClass => {
-                const properties = Array.from(cssClass.properties)
-                    .map(([name, value]) => `  ${name}: ${value};`)
-                    .join("\n");
-                return `${cssClass.name} {\n${properties}\n}`;
-            })
+            const properties = Array.from(cssClass.properties)
+                .map(([name, value]) => `  ${name}: ${value};`)
+                .join("\n");
+            return `${cssClass.name} {\n${properties}\n}`;
+        })
             .join("\n\n");
         doc.head.appendChild(style);
     }
@@ -1268,15 +1269,15 @@ document.addEventListener("pointermove", (e) => {
         direita.style.width = `${larguraLimitada}px`;
     }
 });
-async function loadSavedProject() {
+setTimeout(async () => {
     G.setupLoadUser("editor_html_save", "editor-html", transformFromJson);
-}
-if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", loadSavedProject, { once: true });
-}
-else {
-    loadSavedProject();
-}
+    if (await Auth.isUserLoggedIn()) {
+        await G.loadFromSupabase("editor_html_save", transformFromJson);
+    }
+    else {
+        loadFromLocalStorage("editor-html", transformFromJson);
+    }
+}, 1000);
 updateIframeSize();
 renderCamera();
 renderCssEditor();

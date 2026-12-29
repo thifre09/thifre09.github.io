@@ -15,11 +15,9 @@ function vttGeo(root) {
     const G = {};
     const EPS = 1e-9;
     G.center = (c) => ({ x: c.x + (c.size || 1) / 2, y: c.y + (c.size || 1) / 2 });
-    G.cellsOf = (c) => {
-        const o = [], s = Math.max(1, Math.round(c.size || 1)), x = Math.round(c.x), y = Math.round(c.y); for (let j = 0; j < s; j++)
-            for (let i = 0; i < s; i++)
-                o.push([x + i, y + j]); return o;
-    };
+    G.cellsOf = (c) => { const o = [], s = Math.max(1, Math.round(c.size || 1)), x = Math.round(c.x), y = Math.round(c.y); for (let j = 0; j < s; j++)
+        for (let i = 0; i < s; i++)
+            o.push([x + i, y + j]); return o; };
     /* vão entre duas peças, em casas, na horizontal e na vertical (vizinhas = 1) */
     G.gap = (a, b) => { const as = (a.size || 1) - 1, bs = (b.size || 1) - 1; return [Math.max(0, b.x - (a.x + as), a.x - (b.x + bs)), Math.max(0, b.y - (a.y + as), a.y - (b.y + bs))]; };
     /* vão na vertical: alt é a altura da base da peça, em casas (0 = chão). Uma peça ocupa tantas casas para cima quanto o tamanho dela */
@@ -33,17 +31,13 @@ function vttGeo(root) {
         const t = ((cx - ax) * s2 - (cy - ay) * s1) / den, u = ((cx - ax) * r2 - (cy - ay) * r1) / den;
         return t >= -EPS && t <= 1 + EPS && u >= -EPS && u <= 1 + EPS;
     };
-    const kindMap = (kinds) => {
-        const m = {}; for (const k of kinds || [])
-            m[k.id] = k; return m;
-    };
+    const kindMap = (kinds) => { const m = {}; for (const k of kinds || [])
+        m[k.id] = k; return m; };
     G.kindMap = kindMap;
     /* pisos com efeito: são tipos em camp.kinds com "tile" (a letra do piso). "off" desliga sem perder o que foi ajustado */
-    const floorMap = G.floorMap = (kinds) => {
-        const m = {}; for (const k of kinds || [])
-            if (k.tile && !k.off)
-                m[k.tile] = k; return m;
-    };
+    const floorMap = G.floorMap = (kinds) => { const m = {}; for (const k of kinds || [])
+        if (k.tile && !k.off)
+            m[k.tile] = k; return m; };
     /* piso que barra: quem está no alto passa por cima, a não ser que ele também pegue quem voa */
     const floorStop = G.floorStop = (k, c) => !!k?.solid && (!(c?.alt > 0) || !!k.air);
     /* luz de pisos: uma luz por grupo de casas vizinhas, para um lago inteiro não virar centenas de luzes */
@@ -56,15 +50,13 @@ function vttGeo(root) {
         if (e && e.kinds === kinds)
             return e.l;
         const g = new Map();
-        scene.tiles.forEach((row, y) => {
-            for (let x = 0; x < row.length; x++) {
-                const k = fm[row[x]], R = +k?.light;
-                if (!(R > 0))
-                    continue;
-                const n = Math.max(1, Math.min(5, Math.floor(R))), q = k.id + '|' + Math.floor(x / n) + '|' + Math.floor(y / n);
-                (g.get(q) || g.set(q, { k, n, c: [] }).get(q)).c.push([x, y]);
-            }
-        });
+        scene.tiles.forEach((row, y) => { for (let x = 0; x < row.length; x++) {
+            const k = fm[row[x]], R = +k?.light;
+            if (!(R > 0))
+                continue;
+            const n = Math.max(1, Math.min(5, Math.floor(R))), q = k.id + '|' + Math.floor(x / n) + '|' + Math.floor(y / n);
+            (g.get(q) || g.set(q, { k, n, c: [] }).get(q)).c.push([x, y]);
+        } });
         const l = [...g.values()].map(({ k, n, c }) => { const mx = c.reduce((a, q) => a + q[0], 0) / c.length, my = c.reduce((a, q) => a + q[1], 0) / c.length, d = (q) => Math.hypot(q[0] - mx, q[1] - my), b = c.reduce((a, q) => d(q) < d(a) ? q : a); return { x: b[0] + .5, y: b[1] + .5, bright: .6, dim: +k.light + (n - 1) / 2, color: k.color }; });
         luzMemo.set(scene.tiles, { kinds, l });
         return l;
@@ -102,11 +94,9 @@ function vttGeo(root) {
     }
     G.sightSegs = (scene, kinds) => segs(scene, kinds, 'sight');
     G.moveSegs = (scene, kinds) => segs(scene, kinds, 'move');
-    G.clear = (ax, ay, bx, by, sg) => {
-        for (const s of sg)
-            if (G.cross(ax, ay, bx, by, s[0], s[1], s[2], s[3]))
-                return false; return true;
-    };
+    G.clear = (ax, ay, bx, by, sg) => { for (const s of sg)
+        if (G.cross(ax, ay, bx, by, s[0], s[1], s[2], s[3]))
+            return false; return true; };
     /* a vê b? testa o centro e quatro pontos internos */
     G.sees = (scene, kinds, a, b) => {
         const sg = G.sightSegs(scene, kinds), p = G.center(a), s = (b.size || 1), h = .32;
@@ -215,17 +205,13 @@ function vttGeo(root) {
         return out;
     };
     /* gira um padrão de blocos (lista de textos com 0/1) em passos de 90° */
-    G.rotate = (pat, n) => {
-        let g = pat.map((r) => [...r]); for (let k = 0; k < ((n % 4) + 4) % 4; k++)
-            g = g[0].map((_, i) => g.map((r) => r[i]).reverse()); return g.map((r) => r.join(''));
-    };
+    G.rotate = (pat, n) => { let g = pat.map((r) => [...r]); for (let k = 0; k < ((n % 4) + 4) % 4; k++)
+        g = g[0].map((_, i) => g.map((r) => r[i]).reverse()); return g.map((r) => r.join('')); };
     G.patCells = (pat, rot, pt) => {
         const g = G.rotate(pat, rot || 0), h = g.length, w = g[0].length, o = [];
         const ox = Math.floor(w / 2), oy = Math.floor(h / 2);
-        g.forEach((r, j) => [...r].forEach((v, i) => {
-            if (v === '1')
-                o.push([pt.x + i - ox, pt.y + j - oy]);
-        }));
+        g.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1')
+            o.push([pt.x + i - ox, pt.y + j - oy]); }));
         return o;
     };
     /* o que atrapalha o passo na cena: casas sólidas, casas lentas e casas ocupadas */
@@ -260,31 +246,27 @@ function vttGeo(root) {
     G.reach = (scene, kinds, c, others, max = 999, free = false, mt = G.PLAIN, d0 = 0) => {
         const { W, H, solid, hard, occ } = ground(scene, kinds, others, free, c), sg = G.moveSegs(scene, kinds), s = Math.max(1, Math.round(c.size || 1)), P = mt.diag.length, sx = Math.round(c.x), sy = Math.round(c.y);
         const N = W * H, cs = new Float64Array(N * P).fill(Infinity), prev = new Int32Array(N * P).fill(-1), cost = new Float64Array(N).fill(Infinity), best = new Int32Array(N).fill(-1);
-        const hp = [], put = (d, i) => {
-            let k = hp.length; hp.push([d, i]); while (k) {
-                const q = (k - 1) >> 1;
-                if (hp[q][0] <= d)
+        const hp = [], put = (d, i) => { let k = hp.length; hp.push([d, i]); while (k) {
+            const q = (k - 1) >> 1;
+            if (hp[q][0] <= d)
+                break;
+            hp[k] = hp[q];
+            k = q;
+        } hp[k] = [d, i]; }, pop = () => { const t = hp[0], z = hp.pop(); if (hp.length) {
+            let k = 0;
+            for (;;) {
+                let q = 2 * k + 1;
+                if (q >= hp.length)
+                    break;
+                if (q + 1 < hp.length && hp[q + 1][0] < hp[q][0])
+                    q++;
+                if (hp[q][0] >= z[0])
                     break;
                 hp[k] = hp[q];
                 k = q;
-            } hp[k] = [d, i];
-        }, pop = () => {
-            const t = hp[0], z = hp.pop(); if (hp.length) {
-                let k = 0;
-                for (; ;) {
-                    let q = 2 * k + 1;
-                    if (q >= hp.length)
-                        break;
-                    if (q + 1 < hp.length && hp[q + 1][0] < hp[q][0])
-                        q++;
-                    if (hp[q][0] >= z[0])
-                        break;
-                    hp[k] = hp[q];
-                    k = q;
-                }
-                hp[k] = z;
-            } return t;
-        };
+            }
+            hp[k] = z;
+        } return t; };
         if (sx < 0 || sy < 0 || sx >= W || sy >= H)
             return { W, cost, occ, can: () => false, path: () => [] };
         /* eu: comprimento de verdade do caminho (diagonal ~1,41). Entre caminhos de mesmo custo fica o mais curto: sem isso,
@@ -400,39 +382,31 @@ function vttGeo(root) {
         }
         return {
             W, cost, occ,
-            can(x, y) {
-                if (x < 0 || y < 0 || x >= W || y >= H || cost[y * W + x] === Infinity)
-                    return false; for (let b = 0; b < s; b++)
-                    for (let a = 0; a < s; a++)
-                        if (occ[(y + b) * W + x + a] && !free)
-                            return false; return true;
-            },
+            can(x, y) { if (x < 0 || y < 0 || x >= W || y >= H || cost[y * W + x] === Infinity)
+                return false; for (let b = 0; b < s; b++)
+                for (let a = 0; a < s; a++)
+                    if (occ[(y + b) * W + x + a] && !free)
+                        return false; return true; },
             /* caminho desenhado e andado: a reta quando ela vale o mesmo que o melhor caminho; senão, o melhor caminho */
-            path(x, y) {
-                const b = best[y * W + x]; if (b < 0)
-                    return []; const r = reta(x, y, cs[b]); if (r)
-                    return r; const p = []; let i = b; while (i !== -1 && i !== st) {
-                        const q = (i / P) | 0;
-                        p.push([q % W, (q / W) | 0]);
-                        i = prev[i];
-                    } return p.reverse();
-            }
+            path(x, y) { const b = best[y * W + x]; if (b < 0)
+                return []; const r = reta(x, y, cs[b]); if (r)
+                return r; const p = []; let i = b; while (i !== -1 && i !== st) {
+                const q = (i / P) | 0;
+                p.push([q % W, (q / W) | 0]);
+                i = prev[i];
+            } return p.reverse(); }
         };
     };
     /* reta livre de paredes, de casas sólidas e de terreno lento */
-    const lineFree = (scene, kinds, gr) => {
-        const sg = G.moveSegs(scene, kinds); return (ax, ay, bx, by, slowOk) => {
-            if (!G.clear(ax, ay, bx, by, sg))
-                return false; const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / .2)); for (let i = 1; i <= n; i++) {
-                    const u = Math.floor(ax + (bx - ax) * i / n), v = Math.floor(ay + (by - ay) * i / n);
-                    if (u < 0 || v < 0 || u >= gr.W || v >= gr.H)
-                        return false;
-                    const q = v * gr.W + u;
-                    if (gr.solid[q] || gr.occ[q] === 2 || (!slowOk && gr.hard[q]))
-                        return false;
-                } return true;
-        };
-    };
+    const lineFree = (scene, kinds, gr) => { const sg = G.moveSegs(scene, kinds); return (ax, ay, bx, by, slowOk) => { if (!G.clear(ax, ay, bx, by, sg))
+        return false; const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / .2)); for (let i = 1; i <= n; i++) {
+        const u = Math.floor(ax + (bx - ax) * i / n), v = Math.floor(ay + (by - ay) * i / n);
+        if (u < 0 || v < 0 || u >= gr.W || v >= gr.H)
+            return false;
+        const q = v * gr.W + u;
+        if (gr.solid[q] || gr.occ[q] === 2 || (!slowOk && gr.hard[q]))
+            return false;
+    } return true; }; };
     /* custo de um caminho já escolhido: {cost, diag} */
     G.pathCost = (scene, kinds, c, path, mt = G.PLAIN, d0 = 0, free = false) => {
         const km = kindMap(kinds), fm = floorMap(kinds), slowAt = (x, y) => !(c.alt > 0) && (!!fm[scene.tiles?.[y]?.[x]]?.slow || (scene.blocks || []).some((b) => km[b.k]?.slow && b.x === x && b.y === y));
@@ -476,10 +450,8 @@ function vttGeo(root) {
         const gr = ground(scene, kinds, [], false, c), sg = G.moveSegs(scene, kinds), line = lineFree(scene, kinds, gr), h = (c.size || 1) / 2, off = Math.min(.27, h * .6), foes = others.filter((o) => o.block).map((o) => ({ ...G.center(o), r: ((o.size || 1) / 2 + h) * .8 }));
         let R = null;
         const pd = (p, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, q = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * q - p.x, ay + dy * q - p.y); };
-        const seg = (ax, ay, bx, by) => {
-            ax += h; ay += h; bx += h; by += h; const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * off, ny = (bx - ax) / L * off; if (!line(ax, ay, bx, by, true) || !G.clear(ax + nx, ay + ny, bx + nx, by + ny, sg) || !G.clear(ax - nx, ay - ny, bx - nx, by - ny, sg))
-                return false; return !foes.some((f) => pd(f, ax, ay, bx, by) < f.r && Math.hypot(ax - f.x, ay - f.y) >= pd(f, ax, ay, bx, by) + .02);
-        };
+        const seg = (ax, ay, bx, by) => { ax += h; ay += h; bx += h; by += h; const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * off, ny = (bx - ax) / L * off; if (!line(ax, ay, bx, by, true) || !G.clear(ax + nx, ay + ny, bx + nx, by + ny, sg) || !G.clear(ax - nx, ay - ny, bx - nx, by - ny, sg))
+            return false; return !foes.some((f) => pd(f, ax, ay, bx, by) < f.r && Math.hypot(ax - f.x, ay - f.y) >= pd(f, ax, ay, bx, by) + .02); };
         const free = (x, y) => !others.some((o) => { const p = G.center(o); return Math.hypot(p.x - x - h, p.y - y - h) < ((o.size || 1) / 2 + h) * .7; });
         return {
             seg, free, route(x, y) {
@@ -588,10 +560,8 @@ function vttRegras(root) {
             }
             let p = 0;
             const is = (o) => T[p] && T[p].o === o;
-            const dice = (n) => {
-                const m = /d(\d+)(?:k([hl])(\d+))?/.exec(T[p++].d); if (+m[1] < 1 || +m[1] > 1000)
-                    throw Error('dado inválido'); return { t: 'd', n, s: +m[1], k: m[2], kn: +m[3] };
-            };
+            const dice = (n) => { const m = /d(\d+)(?:k([hl])(\d+))?/.exec(T[p++].d); if (+m[1] < 1 || +m[1] > 1000)
+                throw Error('dado inválido'); return { t: 'd', n, s: +m[1], k: m[2], kn: +m[3] }; };
             const atom = () => {
                 const t = T[p];
                 if (!t)
@@ -632,27 +602,21 @@ function vttRegras(root) {
                     a = dice(a);
                 return a;
             };
-            const un = () => {
-                if (is('-')) {
-                    p++;
-                    return { t: 'u', a: un() };
-                } if (is('+')) {
-                    p++;
-                    return un();
-                } return atom();
-            };
-            const te = () => {
-                let a = un(); while (is('*') || is('/') || is('%')) {
-                    const o = T[p++].o;
-                    a = { t: 'b', o, a, b: un() };
-                } return a;
-            };
-            const ex = () => {
-                let a = te(); while (is('+') || is('-')) {
-                    const o = T[p++].o;
-                    a = { t: 'b', o, a, b: te() };
-                } return a;
-            };
+            const un = () => { if (is('-')) {
+                p++;
+                return { t: 'u', a: un() };
+            } if (is('+')) {
+                p++;
+                return un();
+            } return atom(); };
+            const te = () => { let a = un(); while (is('*') || is('/') || is('%')) {
+                const o = T[p++].o;
+                a = { t: 'b', o, a, b: un() };
+            } return a; };
+            const ex = () => { let a = te(); while (is('+') || is('-')) {
+                const o = T[p++].o;
+                a = { t: 'b', o, a, b: te() };
+            } return a; };
             const ast = ex();
             if (p < T.length)
                 throw Error('sobrou “' + (T[p].o || T[p].v || T[p].d || T[p].n) + '” no fim');
@@ -703,35 +667,31 @@ function vttRegras(root) {
             return '';
         const known = new Set(E.names(camp).map((n) => n[0]));
         let bad = '';
-        (function w(a) {
-            if (!a || typeof a !== 'object')
-                return; if (a.t === 'v' && !known.has(a.v.replace(/^alvo\./, '')))
-                bad = bad || a.v; for (const k of ['a', 'b', 'n'])
-                if (a[k]?.t)
-                    w(a[k]); (a.args || []).forEach(w);
-        })(p.ast);
+        (function w(a) { if (!a || typeof a !== 'object')
+            return; if (a.t === 'v' && !known.has(a.v.replace(/^alvo\./, '')))
+            bad = bad || a.v; for (const k of ['a', 'b', 'n'])
+            if (a[k]?.t)
+                w(a[k]); (a.args || []).forEach(w); })(p.ast);
         return bad ? '“' + bad + '” não é um nome conhecido' : '';
     };
     /* nomes aceitos nas fórmulas */
     E.names = (camp) => [...(camp.attrs || []).map((a) => [a.id, a.name]), ...(camp.vars || []).map((v) => [v.id, v.name]), ...[...E.sheetIndex(camp).all].map(([id, f]) => [id, f.label || id]),
-    ['nivel', 'Nível'], ['vida', 'Vida atual'], ['vidamax', 'Vida máxima'], ['vidapct', 'Vida em %'], ['perdida', 'Vida perdida'], ['ca', 'CA'], ['desloc', 'Deslocamento'], ['rodada', 'Rodada atual'], ['alvos', 'Número de alvos'], ['dist', 'Distância até o alvo'], ['acumulos', 'Acúmulos do efeito'], ['quantia', 'Valor do gatilho'], ...E.nomesExtra(camp)];
+        ['nivel', 'Nível'], ['vida', 'Vida atual'], ['vidamax', 'Vida máxima'], ['vidapct', 'Vida em %'], ['perdida', 'Vida perdida'], ['ca', 'CA'], ['desloc', 'Deslocamento'], ['rodada', 'Rodada atual'], ['alvos', 'Número de alvos'], ['dist', 'Distância até o alvo'], ['acumulos', 'Acúmulos do efeito'], ['quantia', 'Valor do gatilho'], ...E.nomesExtra(camp)];
     /* ---------- estatísticas finais ---------- */
     const FIELD = { hpMax: 'hpMax', ca: 'ca', move: 'move', init: 'init', vision: 'vision' };
     const BASE = { actions: 1, adv: 0, crit: 0 };
     let depth = 0;
     E.statList = (camp) => [['hpMax', 'Vida máxima'], ['ca', 'CA'], ['atk', 'Acerto'], ['dmg', 'Dano causado'], ['dmgTaken', 'Dano sofrido'], ['heal', 'Cura feita'], ['healTaken', 'Cura recebida'], ['move', 'Deslocamento'], ['init', 'Iniciativa'], ['crit', 'Margem de crítico'], ['critDmg', 'Dados extras no crítico'], ['range', 'Alcance'], ['actions', 'Ações por turno'], ['actionsFirst', 'Ações extras na 1ª rodada'], ['adv', 'Vantagem nos ataques'], ['advAgainst', 'Vantagem de quem o ataca'], ['save', 'Todos os testes'], ['vision', 'Visão'], ['price', 'Preço nas lojas'],
-    ...E.actKinds(camp).filter((k) => k.id !== 'tp_acao' && k.id !== 'tp_livre').map((k) => ['ak:' + k.id, k.name + ': quantas por turno']),
-    ...(camp.attrs || []).flatMap((a) => [['attr:' + a.id, a.name]]), ...(camp.attrs || []).map((a) => ['save:' + a.id, 'Teste de ' + a.name]),
-    ...(camp.vars || []).flatMap((v) => [['gain:' + v.id, 'Ganho de ' + v.name], ['loss:' + v.id, 'Perda de ' + v.name], ['max:' + v.id, 'Máximo de ' + v.name]]),
-    ...(camp.dtypes || []).map((d) => ['res:' + d.id, 'Dano de ' + d.name + ' sofrido']), ...[...E.sheetIndex(camp).all].map(([id, f]) => ['f:' + id, 'Ficha: ' + (f.label || id)])];
+        ...E.actKinds(camp).filter((k) => k.id !== 'tp_acao' && k.id !== 'tp_livre').map((k) => ['ak:' + k.id, k.name + ': quantas por turno']),
+        ...(camp.attrs || []).flatMap((a) => [['attr:' + a.id, a.name]]), ...(camp.attrs || []).map((a) => ['save:' + a.id, 'Teste de ' + a.name]),
+        ...(camp.vars || []).flatMap((v) => [['gain:' + v.id, 'Ganho de ' + v.name], ['loss:' + v.id, 'Perda de ' + v.name], ['max:' + v.id, 'Máximo de ' + v.name]]),
+        ...(camp.dtypes || []).map((d) => ['res:' + d.id, 'Dano de ' + d.name + ' sofrido']), ...[...E.sheetIndex(camp).all].map(([id, f]) => ['f:' + id, 'Ficha: ' + (f.label || id)])];
     const byId = (l, id) => (l || []).find((x) => x.id === id);
     E.byId = byId;
     E.team = (w, c) => byId(w.camp.teams, c?.team);
-    E.rel = (w, a, b) => {
-        if (!a || !b)
-            return 'neutral'; if (a.id === b.id || a.team === b.team)
-            return 'ally'; const t = byId(w.camp.teams, a.team), u = byId(w.camp.teams, b.team); return t?.rel?.[b.team] || u?.rel?.[a.team] || 'enemy';
-    };
+    E.rel = (w, a, b) => { if (!a || !b)
+        return 'neutral'; if (a.id === b.id || a.team === b.team)
+        return 'ally'; const t = byId(w.camp.teams, a.team), u = byId(w.camp.teams, b.team); return t?.rel?.[b.team] || u?.rel?.[a.team] || 'enemy'; };
     const relOk = (who, rel) => who === 'any' || (who === 'allies' && rel === 'ally') || (who === 'enemies' && rel === 'enemy');
     const alive = (c) => c && !c.down && !c.tpl;
     E.alive = alive;
@@ -761,16 +721,12 @@ function vttRegras(root) {
         }
         else {
             const step = num(def.step ?? 1), dg = (Array.isArray(def.diag) ? def.diag.join(' ') : String(def.diag || '1')).split(/[;\s]+|,(?=\s|\d+(?:,|$|\s))/).filter((x) => x && x !== ',').map(num), avg = dg.reduce((a, b) => a + b, 0) / dg.length;
-            m = {
-                fn: (dx, dy) => {
-                    const a = Math.max(dx, dy), b = Math.min(dx, dy); if (Number.isInteger(a) && Number.isInteger(b)) {
-                        let n = (a - b) * step;
-                        for (let i = 0; i < b; i++)
-                            n += dg[i % dg.length];
-                        return n;
-                    } return (a - b) * step + b * avg;
-                }, step, diag: dg, slow, nodiag: !!def.nodiag
-            };
+            m = { fn: (dx, dy) => { const a = Math.max(dx, dy), b = Math.min(dx, dy); if (Number.isInteger(a) && Number.isInteger(b)) {
+                    let n = (a - b) * step;
+                    for (let i = 0; i < b; i++)
+                        n += dg[i % dg.length];
+                    return n;
+                } return (a - b) * step + b * avg; }, step, diag: dg, slow, nodiag: !!def.nodiag };
         }
         mMemo.set(def, m);
         return m;
@@ -781,10 +737,8 @@ function vttRegras(root) {
     E.junta = (mt, n, dz) => dz ? mt.fn(n / (mt.step || 1), dz) : n;
     E.dist = (w, a, b) => { const [dx, dy] = G.gap(a, b), mt = E.metricOf(w, a.scene || b.scene); return Math.round(E.junta(mt, mt.fn(dx, dy), G.vgap(a, b)) * 100) / 100; };
     /* está ao alcance r? corpo a corpo (1) sempre pega a vizinhança, inclusive na diagonal */
-    E.within = (w, a, b, r) => {
-        const [dx, dy] = G.gap(a, b), free = !!w.scenes?.[a.scene || b.scene]?.free; if (Math.max(dx, dy) <= (free ? 1.35 : 1.001) && G.vgap(a, b) <= 1.001 && r >= 1)
-            return true; return E.dist(w, a, b) <= r + (free ? .1 : 1e-6);
-    };
+    E.within = (w, a, b, r) => { const [dx, dy] = G.gap(a, b), free = !!w.scenes?.[a.scene || b.scene]?.free; if (Math.max(dx, dy) <= (free ? 1.35 : 1.001) && G.vgap(a, b) <= 1.001 && r >= 1)
+        return true; return E.dist(w, a, b) <= r + (free ? .1 : 1e-6); };
     const dist = E.dist, within = E.within;
     /* todas as fontes de bônus de um personagem: [{src, mods, triggers, stacks}] */
     E.sources = (w, c) => {
@@ -863,22 +817,20 @@ function vttRegras(root) {
     };
     /* ---------- fichas personalizadas: modelos em camp.sheets, valores em c.fields ---------- */
     const NUMF = new Set(['num', 'calc', 'cont', 'check']), shMemo = new WeakMap(), none = [];
-    E.sheetIndex = (camp) => {
-        const l = camp.sheets || none; let m = shMemo.get(l); if (!m) {
-            m = { by: {}, all: new Map() };
-            for (const s of l) {
-                const f = m.by[s.id] = {};
-                for (const q of s.sections || [])
-                    for (const x of q.fields || [])
-                        if (x.id) {
-                            f[x.id] = x;
-                            if (NUMF.has(x.type) && !m.all.has(x.id))
-                                m.all.set(x.id, x);
-                        }
-            }
-            shMemo.set(l, m);
-        } return m;
-    };
+    E.sheetIndex = (camp) => { const l = camp.sheets || none; let m = shMemo.get(l); if (!m) {
+        m = { by: {}, all: new Map() };
+        for (const s of l) {
+            const f = m.by[s.id] = {};
+            for (const q of s.sections || [])
+                for (const x of q.fields || [])
+                    if (x.id) {
+                        f[x.id] = x;
+                        if (NUMF.has(x.type) && !m.all.has(x.id))
+                            m.all.set(x.id, x);
+                    }
+        }
+        shMemo.set(l, m);
+    } return m; };
     E.sheetOf = (camp, c) => c.sheet === 'std' ? null : byId(camp.sheets, c.sheet) || (c.kind === 'pj' ? byId(camp.sheets, camp.settings?.sheet) : null) || null;
     E.fieldDef = (camp, c, k) => { const x = E.sheetIndex(camp), s = E.sheetOf(camp, c); return (s && x.by[s.id]?.[k]) || x.all.get(k) || null; };
     let fdeep = 0;
@@ -908,14 +860,10 @@ function vttRegras(root) {
     E.fieldMax = (w, c, f) => f.max === '' || f.max == null ? Infinity : Math.max(0, Math.trunc(E.roll(f.max, E.getter(w, c), { avg: true }).total));
     E.varDef = (w, id) => byId(w.camp.vars, id);
     E.hasVar = (c, v, w) => !!v && !c.noVars && (v.scope === 'all' ? (c.vars?.[v.id] !== null) : c.vars?.[v.id] != null || (!!w && E.concede(w, c).vars.has(v.id)));
-    E.varMax = (w, c, v) => {
-        const k = E.contMax(w, c, v.id); if (k == null && (v.max === '' || v.max == null))
-            return Infinity; return (k ?? E.roll(v.max, E.getter(w, c), { avg: true }).total) + E.modSum(w, c, 'max:' + v.id).flat;
-    };
-    E.varVal = (w, c, id) => {
-        const v = E.varDef(w, id); if (!v)
-            return 0; return +(c.vars?.[id] ?? E.varStart(w, c, v)) || 0;
-    };
+    E.varMax = (w, c, v) => { const k = E.contMax(w, c, v.id); if (k == null && (v.max === '' || v.max == null))
+        return Infinity; return (k ?? E.roll(v.max, E.getter(w, c), { avg: true }).total) + E.modSum(w, c, 'max:' + v.id).flat; };
+    E.varVal = (w, c, id) => { const v = E.varDef(w, id); if (!v)
+        return 0; return +(c.vars?.[id] ?? E.varStart(w, c, v)) || 0; };
     /* valor inicial: o número escolhido ou, no recurso que começa cheio, o máximo */
     E.varStart = (w, c, v) => { const m = v.cheio ? E.varMax(w, c, v) : Infinity; return m < Infinity ? m : +v.start || 0; };
     E.val = (w, c, k) => {
@@ -938,23 +886,19 @@ function vttRegras(root) {
         const x = E.valExtra(w, c, k);
         return x !== undefined ? x : E.fieldVal(w, c, k);
     };
-    E.getter = (w, c, t, extra) => (k) => {
-        if (extra && k in extra)
-            return extra[k]; if (k === 'dist')
-            return c && t ? dist(w, c, t) : 0; if (k.startsWith('alvo.'))
-            return E.val(w, t, k.slice(5)); return E.val(w, c, k);
-    };
+    E.getter = (w, c, t, extra) => (k) => { if (extra && k in extra)
+        return extra[k]; if (k === 'dist')
+        return c && t ? dist(w, c, t) : 0; if (k.startsWith('alvo.'))
+        return E.val(w, t, k.slice(5)); return E.val(w, c, k); };
     /* ---------- condições ---------- */
     const OPS = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '=': (a, b) => a === b, '!=': (a, b) => a !== b };
     E.OPS = [['<', 'abaixo de'], ['<=', 'até'], ['>=', 'pelo menos'], ['>', 'acima de'], ['=', 'igual a'], ['!=', 'diferente de']];
     E.CONDS = { hpPct: { n: 'Vida em %', num: 1 }, hp: { n: 'Vida', num: 1 }, var: { n: 'Variável', num: 1, key: 'var' }, attr: { n: 'Atributo', num: 1, key: 'attr' }, field: { n: 'Campo da ficha', num: 1, key: 'field' }, eff: { n: 'Tem o efeito', key: 'eff' }, noeff: { n: 'Não tem o efeito', key: 'eff' }, round: { n: 'Rodada', num: 1 }, turn: { n: 'É o turno dele' }, combat: { n: 'Está em combate' }, allies: { n: 'Aliados por perto', num: 1, r: 1 }, enemies: { n: 'Inimigos por perto', num: 1, r: 1 }, dark: { n: 'Está no escuro' }, lit: { n: 'Está na luz' }, kind: { n: 'Está sobre o bloco', key: 'kind' }, trait: { n: 'Tem a característica', key: 'trait' }, item: { n: 'Tem o item (nome)', key: 'text' }, team: { n: 'É do time', key: 'team' }, dist: { n: 'Distância até o alvo', num: 1 }, down: { n: 'Está caído' } };
-    const near = (w, c, rel, r) => {
-        let n = 0; for (const id in w.chars) {
-            const o = w.chars[id];
-            if (o.id !== c.id && o.scene === c.scene && alive(o) && o.kind !== 'objeto' && E.rel(w, c, o) === rel && within(w, c, o, +r || 1))
-                n++;
-        } return n;
-    };
+    const near = (w, c, rel, r) => { let n = 0; for (const id in w.chars) {
+        const o = w.chars[id];
+        if (o.id !== c.id && o.scene === c.scene && alive(o) && o.kind !== 'objeto' && E.rel(w, c, o) === rel && within(w, c, o, +r || 1))
+            n++;
+    } return n; };
     E.condOk = (w, q, self, tgt) => {
         const c = q.of === 'target' ? tgt : self;
         if (!c)
@@ -995,10 +939,8 @@ function vttRegras(root) {
         }
         return true;
     };
-    E.condsOk = (w, cs, self, tgt) => {
-        const l = cs?.list; if (!l?.length)
-            return true; return cs.mode === 'any' ? l.some((q) => E.condOk(w, q, self, tgt)) : l.every((q) => E.condOk(w, q, self, tgt));
-    };
+    E.condsOk = (w, cs, self, tgt) => { const l = cs?.list; if (!l?.length)
+        return true; return cs.mode === 'any' ? l.some((q) => E.condOk(w, q, self, tgt)) : l.every((q) => E.condOk(w, q, self, tgt)); };
     E.fieldList = (camp) => [...E.sheetIndex(camp).all].map(([id, f]) => ({ id, name: f.label || id }));
     E.condText = (camp, q) => {
         const d = E.CONDS[q.t];
@@ -1318,28 +1260,24 @@ function vttRegras(root) {
     /* quantos dados e de quantas faces: padrão da mesa ou o da própria ação */
     E.pool = (camp, k) => ({ n: Math.max(1, +camp.settings?.[k + 'N'] || 1), d: Math.max(2, +camp.settings?.[k + 'D'] || 20) });
     const isD20 = (p) => p.n === 1 && p.d === 20;
-    const toss = (p, adv) => {
-        const one = () => { const r = Array.from({ length: p.n }, () => die(p.d)); return { r, s: r.reduce((a, b) => a + b, 0) }; }, a = one(); if (!adv)
-            return { nat: a.s, r: a.r }; const b = one(), k = (adv > 0 ? b.s > a.s : b.s < a.s) ? b : a; return { nat: k.s, r: k.r, two: [a.s, b.s], adv };
-    };
+    const toss = (p, adv) => { const one = () => { const r = Array.from({ length: p.n }, () => die(p.d)); return { r, s: r.reduce((a, b) => a + b, 0) }; }, a = one(); if (!adv)
+        return { nat: a.s, r: a.r }; const b = one(), k = (adv > 0 ? b.s > a.s : b.s < a.s) ? b : a; return { nat: k.s, r: k.r, two: [a.s, b.s], adv }; };
     /* só guarda os dados quando a rolagem não é um dado só */
     const pooled = (p, r) => p.n > 1 ? { r: r.r, pd: p.d } : p.d !== 20 ? { pd: p.d } : {};
     /* chance de cada soma de n dados de d faces */
-    const sums = new Map(), sumP = E.sumP = (n, d) => {
-        const k = n + 'd' + d; let a = sums.get(k); if (a)
-            return a; a = [1]; for (let i = 0; i < n; i++) {
-                const b = new Array(a.length + d).fill(0);
-                let w = 0;
-                for (let s = 1; s < b.length; s++) {
-                    w += a[s - 1] || 0;
-                    if (s - 1 - d >= 0)
-                        w -= a[s - 1 - d] || 0;
-                    b[s] = w / d;
-                }
-                a = b;
-            } if (sums.size > 60)
-            sums.clear(); sums.set(k, a); return a;
-    };
+    const sums = new Map(), sumP = E.sumP = (n, d) => { const k = n + 'd' + d; let a = sums.get(k); if (a)
+        return a; a = [1]; for (let i = 0; i < n; i++) {
+        const b = new Array(a.length + d).fill(0);
+        let w = 0;
+        for (let s = 1; s < b.length; s++) {
+            w += a[s - 1] || 0;
+            if (s - 1 - d >= 0)
+                w -= a[s - 1 - d] || 0;
+            b[s] = w / d;
+        }
+        a = b;
+    } if (sums.size > 60)
+        sums.clear(); sums.set(k, a); return a; };
     function test(tx, id, attr, dc, o = {}) {
         const c = tx.chars[id], pl = E.pool(tx.camp, 'test'), r = toss(pl, Math.sign(o.adv || 0)), b = E.stat(tx, c, 'attr:' + attr) + E.stat(tx, c, 'save:' + attr) + E.stat(tx, c, 'save') + (+o.bonus || 0), total = r.nat + b, ok = dc == null ? null : total >= dc, x = pooled(pl, r);
         tx.say('test', { t: id, attr, nat: r.nat, two: r.two, b, total, dc, ok, ...x });
@@ -1357,20 +1295,16 @@ function vttRegras(root) {
         if (h.mode === 'ca') {
             const adv = Math.sign((+h.adv || 0) + (+p.adv || 0) + E.stat(w, a, 'adv') + E.stat(w, t, 'advAgainst')), b = E.roll(h.bonus || '0', g, { avg: true }).total + E.stat(w, a, 'atk') + (+p.bonus || 0), ca = E.stat(w, t, 'ca'), pl = E.hitPool(w, a, act, p, t), top = pl.n * pl.d, own = !pl.over && h.crit !== '' && h.crit != null && !(+h.crit === 20 && !isD20(pl) && pl.def), cr = Math.max(pl.n + 1, (own ? +h.crit : top) - E.stat(w, a, 'crit'));
             let p1 = 0;
-            sumP(pl.n, pl.d).forEach((q, n) => {
-                if (q && (n >= cr || (n + b >= ca && !(n === pl.n && w.camp.settings?.crit !== false))))
-                    p1 += q;
-            });
+            sumP(pl.n, pl.d).forEach((q, n) => { if (q && (n >= cr || (n + b >= ca && !(n === pl.n && w.camp.settings?.crit !== false))))
+                p1 += q; });
             return { adv, b: Math.trunc(b), ca, cr, pl, p: adv > 0 ? 1 - (1 - p1) ** 2 : adv < 0 ? p1 * p1 : p1 };
         }
         if (h.mode === 'test') {
             const dc = E.roll(h.dc || '10', g, { avg: true }).total, b = E.stat(w, t, 'attr:' + h.attr) + E.stat(w, t, 'save:' + h.attr) + E.stat(w, t, 'save');
             const pl = E.pool(w.camp, 'test');
             let q = 0;
-            sumP(pl.n, pl.d).forEach((v, n) => {
-                if (n + b < Math.trunc(dc))
-                    q += v;
-            });
+            sumP(pl.n, pl.d).forEach((v, n) => { if (n + b < Math.trunc(dc))
+                q += v; });
             return { dc, b, p: clamp(q, 0, 1) };
         }
         return { p: 1 };
@@ -1697,18 +1631,16 @@ function vttRegras(root) {
         }
     }
     function freeSpot(s, kinds, c, others) {
-        const ok = (x, y) => {
-            const z = c.size || 1; if (x < 0 || y < 0 || x + z > s.w || y + z > s.h)
-                return false; const km = G.kindMap(kinds), fm = G.floorMap(kinds); for (const [u, v] of G.cellsOf({ x, y, size: z })) {
-                    const ch = s.tiles?.[v]?.[u] || '.';
-                    if (ch === ' ' || G.floorStop(fm[ch], c))
-                        return false;
-                    if ((s.blocks || []).some((b) => b.x === u && b.y === v && km[b.k]?.solid))
-                        return false;
-                    if (others.some((o) => G.cellsOf(o).some((q) => q[0] === u && q[1] === v)))
-                        return false;
-                } return true;
-        };
+        const ok = (x, y) => { const z = c.size || 1; if (x < 0 || y < 0 || x + z > s.w || y + z > s.h)
+            return false; const km = G.kindMap(kinds), fm = G.floorMap(kinds); for (const [u, v] of G.cellsOf({ x, y, size: z })) {
+            const ch = s.tiles?.[v]?.[u] || '.';
+            if (ch === ' ' || G.floorStop(fm[ch], c))
+                return false;
+            if ((s.blocks || []).some((b) => b.x === u && b.y === v && km[b.k]?.solid))
+                return false;
+            if (others.some((o) => G.cellsOf(o).some((q) => q[0] === u && q[1] === v)))
+                return false;
+        } return true; };
         const sg = G.moveSegs(s, kinds);
         for (let r = 0; r < 7; r++)
             for (let dy = -r; dy <= r; dy++)
@@ -1769,10 +1701,8 @@ function vttRegras(root) {
         return Math.max(0, m.set !== null ? m.set : n === Infinity ? n : Math.round((n + m.flat) * (1 + m.pct / 100)));
     };
     /* soma n ao gasto; n negativo devolve */
-    E.kindSpend = (c, id, n) => {
-        if (!n)
-            return; const v = E.kindUsed(c, id) + n; c.turn = id === 'tp_acao' ? { ...c.turn, acts: v } : id === 'tp_reacao' ? { ...c.turn, reac: v } : { ...c.turn, k: { ...c.turn?.k, [id]: v } };
-    };
+    E.kindSpend = (c, id, n) => { if (!n)
+        return; const v = E.kindUsed(c, id) + n; c.turn = id === 'tp_acao' ? { ...c.turn, acts: v } : id === 'tp_reacao' ? { ...c.turn, reac: v } : { ...c.turn, k: { ...c.turn?.k, [id]: v } }; };
     E.maxActs = (w, c) => E.stat(w, c, 'actions') + (w.camp.combat?.round === 1 ? E.stat(w, c, 'actionsFirst') : 0);
     E.turnId = (w) => { const cb = w.camp.combat; return cb?.on ? cb.order[cb.i]?.id || null : null; };
     E.moveLeft = (w, c) => r6(E.stat(w, c, 'move') - (+c.turn?.moved || 0));
@@ -1843,12 +1773,10 @@ function vttRegras(root) {
     };
     E.areaOf = (w, a, act, pt) => {
         const g = act.target, s = w.scenes[a.scene];
-        const cells = g.mode === 'around' ? (() => {
-            const o = [], R = +g.size || 1, z = (a.size || 1) - 1, ax = Math.round(a.x), ay = Math.round(a.y), A = { ...a, x: ax, y: ay, alt: 0 }; for (let y = ay - R; y <= ay + z + R; y++)
-                for (let x = ax - R; x <= ax + z + R; x++)
-                    if (x >= 0 && y >= 0 && x < s.w && y < s.h && within(w, A, { x, y, size: 1 }, R))
-                        o.push([x, y]); return o;
-        })() : G.areaCells(g.shape || 'circulo', a, pt, g.size, g.width, s.w, s.h);
+        const cells = g.mode === 'around' ? (() => { const o = [], R = +g.size || 1, z = (a.size || 1) - 1, ax = Math.round(a.x), ay = Math.round(a.y), A = { ...a, x: ax, y: ay, alt: 0 }; for (let y = ay - R; y <= ay + z + R; y++)
+            for (let x = ax - R; x <= ax + z + R; x++)
+                if (x >= 0 && y >= 0 && x < s.w && y < s.h && within(w, A, { x, y, size: 1 }, R))
+                    o.push([x, y]); return o; })() : G.areaCells(g.shape || 'circulo', a, pt, g.size, g.width, s.w, s.h);
         if (g.los === false)
             return cells;
         const sg = G.sightSegs(s, w.camp.kinds), o = g.mode === 'around' || g.shape === 'cone' || g.shape === 'linha' ? G.center(a) : { x: pt.x + .5, y: pt.y + .5 };
@@ -1992,16 +1920,14 @@ function vttRegras(root) {
         return out;
     };
     /* se quem estava no turno sumiu, passa a vez */
-    function settle(tx) {
-        const cb = tx.combat; if (!cb.on)
-            return; if (!cb.order.length) {
-                cb.on = false;
-                return;
-            } if (cb.pend) {
-                delete cb.pend;
-                begin(tx);
-            }
-    }
+    function settle(tx) { const cb = tx.combat; if (!cb.on)
+        return; if (!cb.order.length) {
+        cb.on = false;
+        return;
+    } if (cb.pend) {
+        delete cb.pend;
+        begin(tx);
+    } }
     /* ---------- movimento ---------- */
     E.pathCost = (w, c, path) => G.pathCost(w.scenes[c.scene], w.camp.kinds, c, path, E.metricOf(w, c.scene), +c.turn?.diag || 0, !!w.scenes[c.scene].free);
     E.move = (w, id, path, o = {}) => {
@@ -2091,13 +2017,11 @@ function vttRegras(root) {
         return out;
     };
     /* ---------- combate ---------- */
-    const resetVars = (tx, c, when) => {
-        for (const v of tx.camp.vars || [])
-            if (E.hasVar(c, v, tx) && (v.reset || 'combate') !== 'nunca' && when.includes(v.reset || 'combate')) {
-                c.vars = { ...c.vars, [v.id]: E.varStart(tx, c, v) };
-                c.prog = Object.fromEntries(Object.entries(c.prog || {}).map(([k, n]) => [k, k.startsWith(v.id + '.') ? 0 : n]));
-            }
-    };
+    const resetVars = (tx, c, when) => { for (const v of tx.camp.vars || [])
+        if (E.hasVar(c, v, tx) && (v.reset || 'combate') !== 'nunca' && when.includes(v.reset || 'combate')) {
+            c.vars = { ...c.vars, [v.id]: E.varStart(tx, c, v) };
+            c.prog = Object.fromEntries(Object.entries(c.prog || {}).map(([k, n]) => [k, k.startsWith(v.id + '.') ? 0 : n]));
+        } };
     /* quem entra sozinho na lista: visível, de pé e com turno próprio */
     E.fights = (c) => !c.tpl && !c.down && !c.noTurn && !c.hidden && c.kind !== 'objeto';
     /* rola (ou recebe pronta) a iniciativa e prepara o personagem para lutar */
@@ -2118,14 +2042,12 @@ function vttRegras(root) {
         c.uses = dropUses(tx, c, ['combate']);
         return v;
     }
-    const offer = (tx, id) => {
-        const c = tx.chars[id]; if (!c)
-            return; for (const t of c.traits || []) {
-                const d = t.ref ? byId(tx.camp.traits, t.ref) : t;
-                if (d?.pick?.options?.length)
-                    c.pending = [...(c.pending || []).filter((p) => p.trait !== d.id), { trait: d.id, n: Math.min(+d.pick.n || 1, d.pick.options.length), options: d.pick.options }];
-            }
-    };
+    const offer = (tx, id) => { const c = tx.chars[id]; if (!c)
+        return; for (const t of c.traits || []) {
+        const d = t.ref ? byId(tx.camp.traits, t.ref) : t;
+        if (d?.pick?.options?.length)
+            c.pending = [...(c.pending || []).filter((p) => p.trait !== d.id), { trait: d.id, n: Math.min(+d.pick.n || 1, d.pick.options.length), options: d.pick.options }];
+    } };
     E.startCombat = (w, sid, ids, fixed = {}) => {
         const tx = new Tx(w), cb = tx.combat;
         const list = (ids ? ids.map((i) => tx.chars[i]) : Object.values(tx.chars).filter((c) => c.scene === sid && E.fights(c))).filter(Boolean);
@@ -2189,11 +2111,9 @@ function vttRegras(root) {
     };
     const allActs = (w, c) => E.contAcoes(w, c, [...(c.fase ? E.faseAcoes(c) : c.actions || []), ...(c.picked || []).map((i) => byId(w.camp.actions, i)).filter(Boolean), ...(c.inv || []).filter((i) => i.act && (i.on || (!i.equip && i.qty > 0))).map((i) => ({ ...i.act, id: 'i_' + i.id, name: i.act.name || i.name, icon: i.icon || i.act.icon, item: i.kind === 'consumivel' ? i.id : null, qty: i.kind === 'consumivel' ? i.qty : undefined }))]);
     E.actionsOf = allActs;
-    function dropUses(tx, c, when) {
-        const u = { ...c.uses }; for (const a of allActs(tx, c))
-            if (when.includes(a.cost?.reset || 'longo'))
-                u[a.id] = 0; return u;
-    }
+    function dropUses(tx, c, when) { const u = { ...c.uses }; for (const a of allActs(tx, c))
+        if (when.includes(a.cost?.reset || 'longo'))
+            u[a.id] = 0; return u; }
     E.choose = (w, id, trait, picks) => { const tx = new Tx(w), c = tx.chars[id]; c.pending = (c.pending || []).filter((p) => p.trait !== trait); c.picked = [...(c.picked || []), ...picks]; tx.say('text', { t: id, x: 'escolhe ' + picks.map((p) => byId(tx.camp.actions, p)?.name).join(', ') }); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: byId(tx.camp.traits, trait)?.name || 'Escolha' }; return out; };
     function begin(tx, guard = 0) {
         const cb = tx.combat, o = cb.order[cb.i];
@@ -2290,16 +2210,14 @@ function vttRegras(root) {
         }
         begin(tx, guard);
     }
-    E.nextTurn = (w) => {
-        const tx = new Tx(w), cb = tx.combat; if (!cb.on)
-            return null; const cur = cb.order[cb.i]?.id; if (cur)
-            finish(tx, cur); if (cb.pend) {
-                delete cb.pend;
-                begin(tx);
-            }
-        else
-            advance(tx); const out = tx.done(); out.head = { title: 'Próximo turno' }; return out;
-    };
+    E.nextTurn = (w) => { const tx = new Tx(w), cb = tx.combat; if (!cb.on)
+        return null; const cur = cb.order[cb.i]?.id; if (cur)
+        finish(tx, cur); if (cb.pend) {
+        delete cb.pend;
+        begin(tx);
+    }
+    else
+        advance(tx); const out = tx.done(); out.head = { title: 'Próximo turno' }; return out; };
     E.endCombat = (w) => {
         const tx = new Tx(w), cb = tx.combat;
         for (const o of cb.order || []) {
@@ -2330,23 +2248,19 @@ function vttRegras(root) {
     /* ---------- descanso ---------- */
     E.restList = (camp) => Object.entries(camp.rest || {}).map(([id, r]) => ({ id, ...r }));
     /* um descanso pode valer também por outros: o longo renova o que o curto renova */
-    E.restCovers = (camp, id, seen = []) => {
-        if (seen.includes(id) || !camp.rest?.[id])
-            return seen; seen.push(id); for (const k of camp.rest[id].inc || (id === 'longo' ? ['curto'] : []))
-            E.restCovers(camp, k, seen); return seen;
-    };
+    E.restCovers = (camp, id, seen = []) => { if (seen.includes(id) || !camp.rest?.[id])
+        return seen; seen.push(id); for (const k of camp.rest[id].inc || (id === 'longo' ? ['curto'] : []))
+        E.restCovers(camp, k, seen); return seen; };
     E.resetOpts = (camp) => [['combate', 'a cada combate'], ...E.restList(camp).map((r) => [r.id, 'com ' + r.name.toLowerCase()]), ['nunca', 'nunca']];
-    E.restText = (camp, r) => {
-        const o = []; if (+r.hp)
-            o.push('recupera ' + r.hp + '% da vida'); if (r.f)
-            o.push((+r.hp ? 'mais ' : 'recupera ') + r.f + ' de vida'); if (r.clear === 'bad')
-            o.push('tira efeitos ruins'); if (r.clear === 'all')
-            o.push('tira todos os efeitos'); if (r.revive)
-            o.push('levanta quem caiu'); for (const b of r.steps || [])
-            o.push(E.stepText(camp, b)); if (+r.coins)
-            o.push('custa ' + r.coins + ' ' + (camp.currencies[0]?.short || '') + ' por pessoa'); if (r.item)
-            o.push('gasta 1 ' + r.item + ' por pessoa'); return o.length ? o.join(', ') : 'só renova usos e variáveis';
-    };
+    E.restText = (camp, r) => { const o = []; if (+r.hp)
+        o.push('recupera ' + r.hp + '% da vida'); if (r.f)
+        o.push((+r.hp ? 'mais ' : 'recupera ') + r.f + ' de vida'); if (r.clear === 'bad')
+        o.push('tira efeitos ruins'); if (r.clear === 'all')
+        o.push('tira todos os efeitos'); if (r.revive)
+        o.push('levanta quem caiu'); for (const b of r.steps || [])
+        o.push(E.stepText(camp, b)); if (+r.coins)
+        o.push('custa ' + r.coins + ' ' + (camp.currencies[0]?.short || '') + ' por pessoa'); if (r.item)
+        o.push('gasta 1 ' + r.item + ' por pessoa'); return o.length ? o.join(', ') : 'só renova usos e variáveis'; };
     E.rest = (w, ids, kind) => {
         const tx = new Tx(w), cf = tx.camp.rest?.[kind];
         if (!cf)
@@ -2447,15 +2361,13 @@ function vttRegras(root) {
         out.head = { actor: b.id, name: b.name, team: b.team, title: sell ? 'Venda' : 'Compra', targets: [s.name] };
         return out;
     };
-    const addItem = E.addItem = (list, it) => {
-        list = [...(list || [])]; const same = list.find((q) => q.name === it.name && !q.equip && !it.equip && q.qty !== '' && q.qty != null); if (same)
-            same.qty = +same.qty + +it.qty;
-        else {
-            if (list.some((q) => q.id === it.id))
-                it.id = rid();
-            list.push(it);
-        } return list;
-    };
+    const addItem = E.addItem = (list, it) => { list = [...(list || [])]; const same = list.find((q) => q.name === it.name && !q.equip && !it.equip && q.qty !== '' && q.qty != null); if (same)
+        same.qty = +same.qty + +it.qty;
+    else {
+        if (list.some((q) => q.id === it.id))
+            it.id = rid();
+        list.push(it);
+    } return list; };
     E.give = (w, { from, to, item, qty = 1, cur, amt }) => {
         const tx = new Tx(w), a = tx.chars[from], b = tx.chars[to];
         if (!a || !b)
@@ -2487,54 +2399,46 @@ function vttRegras(root) {
         return out;
     };
     /* ajuste direto pelo mestre, com os mesmos avisos e gatilhos opcionais */
-    E.adjust = (w, id, d, events) => {
-        const tx = new Tx(w), c = tx.chars[id]; if (!c)
-            return null; if (events) {
-                d < 0 ? damage(tx, null, id, -d, '', {}) : heal(tx, null, id, d);
-            }
-        else {
-            c.hp = clamp(c.hp + d, 0, E.stat(tx, c, 'hpMax'));
-            tx.say(d < 0 ? 'dmg' : 'heal', { t: id, a: Math.abs(d), hp: c.hp });
-            tx.fx.push({ k: d < 0 ? 'dmg' : 'heal', t: id, a: Math.abs(d), hp: c.hp });
-            if (d < 0 && c.fases?.length)
-                E.faseCai(tx, id, null);
-            c.down = c.hp <= 0;
-        } settle(tx); const out = tx.done(); out.head = { title: 'Ajuste de vida', actor: id, name: c.name, team: c.team }; return out;
-    };
+    E.adjust = (w, id, d, events) => { const tx = new Tx(w), c = tx.chars[id]; if (!c)
+        return null; if (events) {
+        d < 0 ? damage(tx, null, id, -d, '', {}) : heal(tx, null, id, d);
+    }
+    else {
+        c.hp = clamp(c.hp + d, 0, E.stat(tx, c, 'hpMax'));
+        tx.say(d < 0 ? 'dmg' : 'heal', { t: id, a: Math.abs(d), hp: c.hp });
+        tx.fx.push({ k: d < 0 ? 'dmg' : 'heal', t: id, a: Math.abs(d), hp: c.hp });
+        if (d < 0 && c.fases?.length)
+            E.faseCai(tx, id, null);
+        c.down = c.hp <= 0;
+    } settle(tx); const out = tx.done(); out.head = { title: 'Ajuste de vida', actor: id, name: c.name, team: c.team }; return out; };
     E.sheetTest = (w, id, attr, o) => { const tx = new Tx(w), c = tx.chars[id]; test(tx, id, attr, o?.dc ?? null, o); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: 'Teste de ' + (byId(tx.camp.attrs, attr)?.name || attr) }; return out; };
-    E.freeRoll = (w, c, f, extra) => {
-        const er = E.formulaError(f); if (er)
-            return { err: er }; const r = E.roll(f, E.getter(w, c, null, extra)); return r;
-    };
+    E.freeRoll = (w, c, f, extra) => { const er = E.formulaError(f); if (er)
+        return { err: er }; const r = E.roll(f, E.getter(w, c, null, extra)); return r; };
     /* ---------- valores padrão ---------- */
     E.newChar = (o) => ({ id: 'c' + rid(), name: 'Novo personagem', kind: 'npc', art: 'guerreiro', img: null, forma: '', scene: null, x: 0, y: 0, alt: 0, size: 1, rot: 0, team: 'viloes', controllers: [], hidden: false, level: 1, hp: 20, hpMax: 20, tmp: 0, ca: 12, move: 6, init: 0, attrs: {}, res: {}, vars: {}, prog: {}, traits: [], effects: [], actions: [], auras: [], inv: [], coins: {}, vision: 12, dark: 0, light: { on: false, bright: 3, dim: 6, color: '#ffcf87' }, turn: { acts: 0, moved: 0 }, notes: '', down: false, tpl: false, ...o });
     E.newAction = (o) => ({ id: 'a' + rid(), name: 'Nova ação', icon: 'espada', desc: '', cost: { act: 1, vars: [], hp: 0, coins: 0, cd: 0, uses: 0, reset: 'longo' }, conds: { mode: 'all', list: [] }, target: { mode: 'single', who: 'enemies', range: 1, n: 3, shape: 'circulo', size: 2, width: 1, los: true }, repeat: '1', hit: { mode: 'ca', n: '', d: 0, bonus: '0', adv: 0, crit: '', mult: 2, attr: 'agi', dc: '13' }, steps: [], ...o });
     E.newStep = (type, o) => ({ id: rid(), type, when: E.TYPES[type].pt ? 'cast' : 'hit', to: 'target', r: 0, chance: 100, ...clone(E.TYPES[type].d), ...o });
-    E.stepText = (camp, b) => {
-        const T = E.TYPES[b.type]?.n || ''; switch (b.type) {
-            case 'damage': return b.f + ' de dano' + (byId(camp.dtypes, b.dt) ? ' (' + byId(camp.dtypes, b.dt).name.toLowerCase() + ')' : '') + (+b.mult && +b.mult !== 100 ? ' × ' + b.mult + '%' : '');
-            case 'heal': return 'cura ' + b.f;
-            case 'shield': return b.f + ' de vida temporária';
-            case 'effect': return (byId(camp.effects, b.eff)?.name || 'efeito') + (+b.stacks > 1 ? ' ×' + b.stacks : '');
-            case 'vari': {
-                const n = E.varDef({ camp }, b.v)?.name || 'variável';
-                return b.op === '=' ? n + ' fica em ' + b.f : b.op + b.f + ' ' + n;
-            }
-            case 'campo': return (b.op === '=' ? (E.fieldList(camp).find((q) => q.id === b.k)?.name || 'campo') + ' fica em ' + b.f : b.op + b.f + ' ' + (E.fieldList(camp).find((q) => q.id === b.k)?.name || 'campo'));
-            case 'test': return 'teste de ' + (byId(camp.attrs, b.attr)?.name || '') + ' CD ' + b.dc;
-            case 'blocks': return 'blocos de ' + (byId(camp.kinds, b.kind)?.name || '?');
-            case 'summon': return 'invoca personagem';
-            case 'push': return (b.dir === 'pull' ? 'puxa ' : 'empurra ') + b.n;
-            case 'chain': return byId(camp.actions, b.act)?.name || T;
-        } return T.toLowerCase();
-    };
-    E.actionText = (camp, a) => {
-        const g = a.target || {}, t = { self: 'em si', single: '1 alvo', multi: 'até ' + g.n + ' alvos', area: ({ circulo: 'círculo', quadrado: 'quadrado', cone: 'cone', linha: 'linha' }[g.shape] || 'área') + ' ' + g.size, around: 'em volta, ' + g.size, point: 'um ponto', allies: 'todos os aliados', enemies: 'todos os inimigos' }[g.mode]; const o = [t]; if (['single', 'multi', 'area', 'point'].includes(g.mode))
-            o.push('alcance ' + (g.range || 1)); if (String(a.repeat || '1') !== '1')
-            o.push(a.repeat + ' vezes'); const k = E.kindOf(camp, a); if (k.id !== 'tp_acao' || a.cost?.act > 1)
-            o.unshift((a.cost?.act > 1 && k.id !== 'tp_livre' ? a.cost.act + '× ' : '') + k.name.toLowerCase()); if (a.reage && k.id !== 'tp_reacao')
-            o.push('reação'); return o.join(', ');
-    };
+    E.stepText = (camp, b) => { const T = E.TYPES[b.type]?.n || ''; switch (b.type) {
+        case 'damage': return b.f + ' de dano' + (byId(camp.dtypes, b.dt) ? ' (' + byId(camp.dtypes, b.dt).name.toLowerCase() + ')' : '') + (+b.mult && +b.mult !== 100 ? ' × ' + b.mult + '%' : '');
+        case 'heal': return 'cura ' + b.f;
+        case 'shield': return b.f + ' de vida temporária';
+        case 'effect': return (byId(camp.effects, b.eff)?.name || 'efeito') + (+b.stacks > 1 ? ' ×' + b.stacks : '');
+        case 'vari': {
+            const n = E.varDef({ camp }, b.v)?.name || 'variável';
+            return b.op === '=' ? n + ' fica em ' + b.f : b.op + b.f + ' ' + n;
+        }
+        case 'campo': return (b.op === '=' ? (E.fieldList(camp).find((q) => q.id === b.k)?.name || 'campo') + ' fica em ' + b.f : b.op + b.f + ' ' + (E.fieldList(camp).find((q) => q.id === b.k)?.name || 'campo'));
+        case 'test': return 'teste de ' + (byId(camp.attrs, b.attr)?.name || '') + ' CD ' + b.dc;
+        case 'blocks': return 'blocos de ' + (byId(camp.kinds, b.kind)?.name || '?');
+        case 'summon': return 'invoca personagem';
+        case 'push': return (b.dir === 'pull' ? 'puxa ' : 'empurra ') + b.n;
+        case 'chain': return byId(camp.actions, b.act)?.name || T;
+    } return T.toLowerCase(); };
+    E.actionText = (camp, a) => { const g = a.target || {}, t = { self: 'em si', single: '1 alvo', multi: 'até ' + g.n + ' alvos', area: ({ circulo: 'círculo', quadrado: 'quadrado', cone: 'cone', linha: 'linha' }[g.shape] || 'área') + ' ' + g.size, around: 'em volta, ' + g.size, point: 'um ponto', allies: 'todos os aliados', enemies: 'todos os inimigos' }[g.mode]; const o = [t]; if (['single', 'multi', 'area', 'point'].includes(g.mode))
+        o.push('alcance ' + (g.range || 1)); if (String(a.repeat || '1') !== '1')
+        o.push(a.repeat + ' vezes'); const k = E.kindOf(camp, a); if (k.id !== 'tp_acao' || a.cost?.act > 1)
+        o.unshift((a.cost?.act > 1 && k.id !== 'tp_livre' ? a.cost.act + '× ' : '') + k.name.toLowerCase()); if (a.reage && k.id !== 'tp_reacao')
+        o.push('reação'); return o.join(', '); };
     root.E = E;
 }
 /*
@@ -3046,8 +2950,8 @@ function vttMotor(root) {
         const extra = r.libera.get(g.id) || [];
         return C.lista(camp)
             .filter((e) => meus.has(e.id) || extra.includes(e.id) ||
-                (C.ligada(camp, e) && (g.lista?.length ? g.lista.includes(e.id)
-                    : e.cat === g.cat && (!C.cat(camp, g.cat).pai || g.cat === p.e.cat || !e.pai || e.pai === p.e.id || r.ents.has(e.pai) && !C.cat(camp, g.cat).exigePai) && (!g.grupo || E.slug(e.grupo || "") === E.slug(g.grupo)))))
+            (C.ligada(camp, e) && (g.lista?.length ? g.lista.includes(e.id)
+                : e.cat === g.cat && (!C.cat(camp, g.cat).pai || g.cat === p.e.cat || !e.pai || e.pai === p.e.id || r.ents.has(e.pai) && !C.cat(camp, g.cat).exigePai) && (!g.grupo || E.slug(e.grupo || "") === E.slug(g.grupo)))))
             .map((e) => uma(e, !meus.has(e.id) && r.ents.has(e.id) && !e.repete));
     };
     C.pendentes = (w, c) => E.concede(w, c).esc.filter((q) => q.falta > 0);
@@ -3415,13 +3319,11 @@ function vttExemplo(root) {
     const S = (type, o) => ({ ...E.newStep(type, o), id: 's' + (S.n = (S.n || 0) + 1) });
     const A = (id, name, icon, o) => { const d = E.newAction({ id, name, icon }); return { ...d, ...o, cost: { ...d.cost, ...o.cost }, target: { ...d.target, ...o.target }, hit: { ...d.hit, ...o.hit }, conds: o.conds || d.conds }; };
     const all = (...list) => ({ mode: 'all', list });
-    const grid = (w, h, rects) => {
-        const g = Array.from({ length: h }, () => Array(w).fill(' ')); for (const [x, y, a, b, c] of rects)
-            for (let j = y; j < y + b; j++)
-                for (let i = x; i < x + a; i++)
-                    if (g[j] && i < w)
-                        g[j][i] = c; return g.map(r => r.join(''));
-    };
+    const grid = (w, h, rects) => { const g = Array.from({ length: h }, () => Array(w).fill(' ')); for (const [x, y, a, b, c] of rects)
+        for (let j = y; j < y + b; j++)
+            for (let i = x; i < x + a; i++)
+                if (g[j] && i < w)
+                    g[j][i] = c; return g.map(r => r.join('')); };
     /* ficha de D&D 5e: é a ficha dos personagens de jogador em toda campanha nova.
        Os atributos guardam o modificador (+3), que é o que entra nas rolagens. */
     root.DND_ATTRS = [['for', 'Força'], ['des', 'Destreza'], ['con', 'Constituição'], ['int', 'Inteligência'], ['sab', 'Sabedoria'], ['car', 'Carisma']];
@@ -3675,10 +3577,8 @@ function vttArte(root) {
     root.logoUri = () => 'data:image/svg+xml,' + encodeURIComponent(LOGO);
     root.artSvg = (name, paper) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200">${(ART[name] || ART.pessoa).replace(/"K"/g, `"${INK}"`).replace(/"P"/g, `"${hex(paper)}"`)}</svg>`;
     const uris = new Map();
-    root.artUri = (name, paper) => {
-        const k = name + paper; if (!uris.has(k))
-            uris.set(k, 'data:image/svg+xml,' + encodeURIComponent(root.artSvg(name, paper))); return uris.get(k);
-    };
+    root.artUri = (name, paper) => { const k = name + paper; if (!uris.has(k))
+        uris.set(k, 'data:image/svg+xml,' + encodeURIComponent(root.artSvg(name, paper))); return uris.get(k); };
     /* ícones 24x24: F = preenchido, L = traço */
     const F = (d) => `<path d="${d}" fill="currentColor"/>`, L = (d, w = 2) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
     const I = {
@@ -3767,23 +3667,15 @@ function vttRede(root) {
        (alguns dados móveis, redes de empresa ou escola) não consegue ligar. Para isso, ponha um TURN nesta lista:
        {urls:'turn:endereço:3478',username:'...',credential:'...'} */
     const ICE = root.MESA_ICE || { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
-    const bag = (s) => {
-        const m = {}; return {
-            get(k) {
-                try {
-                    return JSON.parse(s().getItem(k)) ?? m[k] ?? null;
-                }
-                catch {
-                    return m[k] ?? null;
-                }
-            }, set(k, v) {
-                m[k] = v; try {
-                    s().setItem(k, JSON.stringify(v));
-                }
-                    catch { }
-            }
-        };
-    };
+    const bag = (s) => { const m = {}; return { get(k) { try {
+            return JSON.parse(s().getItem(k)) ?? m[k] ?? null;
+        }
+        catch {
+            return m[k] ?? null;
+        } }, set(k, v) { m[k] = v; try {
+            s().setItem(k, JSON.stringify(v));
+        }
+        catch { } } }; };
     const ls = bag(() => localStorage), ss = bag(() => sessionStorage);
     const AZ = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', rnd = (n, a = AZ) => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => a[x % a.length]).join(''), rid = (n) => rnd(n, 'abcdefghijkmnpqrstuvwxyz23456789');
     const clean = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), pretty = (c) => c.slice(0, 4) + '-' + c.slice(4);
@@ -3799,30 +3691,22 @@ function vttRede(root) {
     const cols = new Map(), subs = new Map();
     let dirty = new Set();
     const snap = (id, d) => d ? d.s || (d.s = { id, exists: true, data: () => d.v, metadata: META }) : { id, exists: false, data: () => undefined, metadata: META };
-    const list = (m, o, l) => {
-        let k = [...(m || [])].map(([id, d]) => snap(id, d)); k.sort((a, b) => a.id < b.id ? -1 : 1); if (o)
-            k.sort((a, b) => ((a.data()[o[0]] ?? 0) - (b.data()[o[0]] ?? 0)) * (o[1] === 'desc' ? -1 : 1)); if (l)
-            k = k.slice(0, l); return { docs: k, size: k.length, empty: !k.length, metadata: META };
-    };
-    const mark = (c) => {
-        if (!subs.get(c)?.size)
-            return; if (!dirty.size)
-            queueMicrotask(() => {
-                const q = dirty; dirty = new Set(); for (const x of q)
-                    for (const s of subs.get(x) || [])
-                        s.f(list(cols.get(x), s.o, s.l));
-            }); dirty.add(c);
-    };
+    const list = (m, o, l) => { let k = [...(m || [])].map(([id, d]) => snap(id, d)); k.sort((a, b) => a.id < b.id ? -1 : 1); if (o)
+        k.sort((a, b) => ((a.data()[o[0]] ?? 0) - (b.data()[o[0]] ?? 0)) * (o[1] === 'desc' ? -1 : 1)); if (l)
+        k = k.slice(0, l); return { docs: k, size: k.length, empty: !k.length, metadata: META }; };
+    const mark = (c) => { if (!subs.get(c)?.size)
+        return; if (!dirty.size)
+        queueMicrotask(() => { const q = dirty; dirty = new Set(); for (const x of q)
+            for (const s of subs.get(x) || [])
+                s.f(list(cols.get(x), s.o, s.l)); }); dirty.add(c); };
     const has = (p) => !!cols.get(up(p))?.has(leaf(p)), value = (p) => cols.get(up(p))?.get(leaf(p))?.v;
-    function put(op, p, d) {
-        const c = up(p), id = leaf(p); let m = cols.get(c); if (op === 'del')
-            m?.delete(id);
-        else {
-            if (!m)
-                cols.set(c, m = new Map());
-            m.set(id, { v: op === 'set' ? d : { ...m.get(id)?.v, ...d } });
-        } mark(c);
-    }
+    function put(op, p, d) { const c = up(p), id = leaf(p); let m = cols.get(c); if (op === 'del')
+        m?.delete(id);
+    else {
+        if (!m)
+            cols.set(c, m = new Map());
+        m.set(id, { v: op === 'set' ? d : { ...m.get(id)?.v, ...d } });
+    } mark(c); }
     /* ---------- guardar no navegador do mestre ---------- */
     /* Sem conta no site, tudo fica no banco 'mesa.cordel.rede', como sempre. O nome vem da primeira versão da mesa:
        não mude, senão as campanhas já guardadas neste navegador somem. Com conta, cada conta tem o seu banco
@@ -3862,25 +3746,21 @@ function vttRede(root) {
                 m.textContent = '';
         }
     }
-    function save() {
-        clearTimeout(saveT); saveT = 0; if (!idb || !todo.size)
-            return; const l = [...todo]; todo.clear(); try {
-                const t = idb.transaction('docs', 'readwrite'), s = t.objectStore('docs');
-                for (const [p, v] of l)
-                    v === null ? s.delete(p) : s.put(v, p);
-                s.put({ t: quando }, HORA);
-                t.onabort = () => { R.nosave = true; tell(); };
-            }
-        catch {
-            for (const [p, v] of l)
-                if (!todo.has(p))
-                    todo.set(p, v);
-        }
+    function save() { clearTimeout(saveT); saveT = 0; if (!idb || !todo.size)
+        return; const l = [...todo]; todo.clear(); try {
+        const t = idb.transaction('docs', 'readwrite'), s = t.objectStore('docs');
+        for (const [p, v] of l)
+            v === null ? s.delete(p) : s.put(v, p);
+        s.put({ t: quando }, HORA);
+        t.onabort = () => { R.nosave = true; tell(); };
     }
-    const keep = (p) => {
-        todo.set(p, value(p) ?? null); quando = Date.now(); if (!saveT)
-            saveT = setTimeout(save, 250); subir();
-    };
+    catch {
+        for (const [p, v] of l)
+            if (!todo.has(p))
+                todo.set(p, v);
+    } }
+    const keep = (p) => { todo.set(p, value(p) ?? null); quando = Date.now(); if (!saveT)
+        saveT = setTimeout(save, 250); subir(); };
     /* troca o que está na memória (e no banco do navegador, se grava) por outra cópia: a da conta, ou a de antes de entrar nela */
     async function usar(docs, arq, t, grava = true) {
         const antes = [...cols.keys()];
@@ -3921,56 +3801,44 @@ function vttRede(root) {
     }
     /* ---------- cópia na conta do site (Supabase, coluna thifreVTT da tabela profiles) ---------- */
     /* O src/pages/thifreVTT/thifreVTT.js entrega a ligação quando o Supabase carrega. Sem ela (sem internet, página aberta do disco), tudo fica só no navegador. */
-    const nuvemPronta = new Promise(r => {
-        if (root.vttNuvem)
-            return r(root.vttNuvem); root.vttNuvemPronta = r; setTimeout(() => r(null), 8000);
-    });
+    const nuvemPronta = new Promise(r => { if (root.vttNuvem)
+        return r(root.vttNuvem); root.vttNuvemPronta = r; setTimeout(() => r(null), 8000); });
     /* PDFs e figuras das páginas vão junto até 1,5 MB cada e 10 MB ao todo; os maiores ficam só neste navegador */
     /* imagens só vão para a conta se ela for de admin. Nas outras, cada imagem vira uma marca (falta- mais um resumo dela) na cópia da conta;
        o navegador que ainda tem a imagem troca a marca por ela de novo, e os outros guardam a marca sem mexer */
-    const marcaDe = (s) => {
-        let a = 0x811c9dc5, b = 0x9e3779b9; for (let i = 0; i < s.length; i++) {
-            const c = s.charCodeAt(i);
-            a = Math.imul(a ^ c, 16777619);
-            b = Math.imul(b ^ c, 2246822519) ^ (b >>> 13);
-        } return 'falta-' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + '-' + s.length.toString(36);
-    };
+    const marcaDe = (s) => { let a = 0x811c9dc5, b = 0x9e3779b9; for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        a = Math.imul(a ^ c, 16777619);
+        b = Math.imul(b ^ c, 2246822519) ^ (b >>> 13);
+    } return 'falta-' + (a >>> 0).toString(36) + (b >>> 0).toString(36) + '-' + s.length.toString(36); };
     const IMG = /data:image\/[^\s)]+/gi, MARCA = /falta-[a-z0-9]+-[a-z0-9]+/g;
-    const trocaTexto = (x, f) => {
-        if (typeof x === 'string')
-            return f(x); if (!x || typeof x !== 'object')
-            return x; if (Array.isArray(x))
-            return x.map(v => trocaTexto(v, f)); const o = {}; for (const k in x)
-            o[k] = trocaTexto(x[k], f); return o;
-    };
+    const trocaTexto = (x, f) => { if (typeof x === 'string')
+        return f(x); if (!x || typeof x !== 'object')
+        return x; if (Array.isArray(x))
+        return x.map(v => trocaTexto(v, f)); const o = {}; for (const k in x)
+        o[k] = trocaTexto(x[k], f); return o; };
     const semImg = (x) => trocaTexto(x, (s) => /^data:image\//i.test(s) ? marcaDe(s) : s.includes('data:image/') ? s.replace(IMG, marcaDe) : s);
     /* dos arquivos à parte, sem imagens só ficam os PDFs (JVBE é o começo de um PDF em base64) */
     const soPdf = (arq) => Object.fromEntries(Object.entries(arq || {}).filter(([, u]) => typeof u === 'string' && /^data:[^,]*,JVBE/.test(u)));
     const pacoteSemImg = (p) => ({ ...p, ...(p.docs ? { docs: semImg(p.docs) } : {}), ...(p.arq ? { arq: soPdf(p.arq) } : {}) });
     /* devolve às marcas as imagens que este navegador tem */
-    function comImg(docs) {
-        if (!JSON.stringify(docs).match(MARCA))
-            return docs; const m = new Map(); for (const c of cols.values())
-            for (const d of c.values())
-                trocaTexto(d.v, (s) => {
-                    if (/^data:image\//i.test(s))
-                        m.set(marcaDe(s), s);
-                    else if (s.includes('data:image/'))
-                        for (const u of s.match(IMG))
-                            m.set(marcaDe(u), u); return s;
-                }); return m.size ? trocaTexto(docs, (s) => s.includes('falta-') ? s.replace(MARCA, (k) => m.get(k) || k) : s) : docs;
-    }
+    function comImg(docs) { if (!JSON.stringify(docs).match(MARCA))
+        return docs; const m = new Map(); for (const c of cols.values())
+        for (const d of c.values())
+            trocaTexto(d.v, (s) => { if (/^data:image\//i.test(s))
+                m.set(marcaDe(s), s);
+            else if (s.includes('data:image/'))
+                for (const u of s.match(IMG))
+                    m.set(marcaDe(u), u); return s; }); return m.size ? trocaTexto(docs, (s) => s.includes('falta-') ? s.replace(MARCA, (k) => m.get(k) || k) : s) : docs; }
     let contaImg = false;
     R.imgNaConta = () => !!dono && contaImg;
-    const podeImg = async () => {
-        let v = false; try {
-            v = !!await nuvem.guardaImagens?.();
-        }
-            catch { } if (v !== contaImg) {
-                contaImg = v;
-                tell();
-            } return v;
-    };
+    const podeImg = async () => { let v = false; try {
+        v = !!await nuvem.guardaImagens?.();
+    }
+    catch { } if (v !== contaImg) {
+        contaImg = v;
+        tell();
+    } return v; };
     const ARQ_UM = 1572864, ARQ_TUDO = 10485760, arqTexto = new Map();
     let nuvem = null, dono = null, nuvemOk = false, nuvemT = 0, subirT = 0, desde = 0, rever = 0, enviando = false;
     R.nuvem = () => !dono ? 'sem conta' : nuvemOk ? 'ok' : 'fora';
@@ -3981,15 +3849,13 @@ function vttRede(root) {
     /* mesas em que a pessoa entrou como jogador: guardadas neste navegador e, com login, na conta do site (campo mesas).
        Tirar da lista deixa uma marca (x), para a cópia da conta não trazer a mesa de volta */
     const MINHAS = 'mesa.minhas';
-    const juntaMinhas = (...ll) => {
-        const m = new Map(); for (const l of ll)
-            for (const x of Array.isArray(l) ? l : [])
-                if (x && typeof x.code === 'string' && /^[A-Z0-9]{8}$/.test(x.code) && +x.t > 0) {
-                    const o = m.get(x.code);
-                    if (!o || +x.t > o.t)
-                        m.set(x.code, x.x ? { code: x.code, t: +x.t, x: 1 } : { code: x.code, t: +x.t, camp: String(x.camp || '').slice(0, 60), mestre: String(x.mestre || '').slice(0, 40) });
-                } return [...m.values()].sort((p, q) => q.t - p.t).slice(0, 30);
-    };
+    const juntaMinhas = (...ll) => { const m = new Map(); for (const l of ll)
+        for (const x of Array.isArray(l) ? l : [])
+            if (x && typeof x.code === 'string' && /^[A-Z0-9]{8}$/.test(x.code) && +x.t > 0) {
+                const o = m.get(x.code);
+                if (!o || +x.t > o.t)
+                    m.set(x.code, x.x ? { code: x.code, t: +x.t, x: 1 } : { code: x.code, t: +x.t, camp: String(x.camp || '').slice(0, 60), mestre: String(x.mestre || '').slice(0, 40) });
+            } return [...m.values()].sort((p, q) => q.t - p.t).slice(0, 30); };
     R.minhas = () => juntaMinhas(ls.get(MINHAS)).filter(x => !x.x);
     let minhasT = 0;
     const poeMinhas = (l) => { ls.set(MINHAS, l); clearTimeout(minhasT); minhasT = setTimeout(minhasSobe, 1200); };
@@ -4016,28 +3882,22 @@ function vttRede(root) {
             console.warn('thifreVTT: não guardou suas mesas na conta do site.', x);
         }
     }
-    R.lembrar = (o = {}) => {
-        if (R.role !== 'jogador' || !R.code)
-            return; const l = juntaMinhas(ls.get(MINHAS)), v = l.find(x => x.code === R.code && !x.x) || {}; poeMinhas(juntaMinhas(l, [{ code: R.code, t: Date.now(), camp: o.camp || v.camp || '', mestre: o.mestre || v.mestre || '' }]));
-    };
+    R.lembrar = (o = {}) => { if (R.role !== 'jogador' || !R.code)
+        return; const l = juntaMinhas(ls.get(MINHAS)), v = l.find(x => x.code === R.code && !x.x) || {}; poeMinhas(juntaMinhas(l, [{ code: R.code, t: Date.now(), camp: o.camp || v.camp || '', mestre: o.mestre || v.mestre || '' }])); };
     R.esquecer = (code) => poeMinhas(juntaMinhas(ls.get(MINHAS), [{ code, t: Date.now(), x: 1 }]));
-    R.minhasDaConta = async () => {
-        const n = await nuvemPronta, u = n ? await n.usuario().catch(() => null) : null; if (!u)
-            return null; try {
-                const b = await prazo(n.carregar(u), 8000), l = juntaMinhas(b?.mesas, ls.get(MINHAS));
-                ls.set(MINHAS, l);
-                return l.filter(x => !x.x);
-            }
-        catch {
-            return null;
-        }
-    };
+    R.minhasDaConta = async () => { const n = await nuvemPronta, u = n ? await n.usuario().catch(() => null) : null; if (!u)
+        return null; try {
+        const b = await prazo(n.carregar(u), 8000), l = juntaMinhas(b?.mesas, ls.get(MINHAS));
+        ls.set(MINHAS, l);
+        return l.filter(x => !x.x);
+    }
+    catch {
+        return null;
+    } };
     /* grava alguns segundos depois da última mudança; numa partida agitada, no máximo 20 s depois da primeira */
-    const subir = (ms = 3000) => {
-        if (!nuvemOk)
-            return; if (!desde)
-            desde = Date.now(); clearTimeout(subirT); subirT = setTimeout(enviar, Math.max(0, Math.min(ms, desde + 20000 - Date.now())));
-    };
+    const subir = (ms = 3000) => { if (!nuvemOk)
+        return; if (!desde)
+        desde = Date.now(); clearTimeout(subirT); subirT = setTimeout(enviar, Math.max(0, Math.min(ms, desde + 20000 - Date.now()))); };
     async function pacote(t) {
         const docs = {};
         for (const [c, m] of cols)
@@ -4096,15 +3956,13 @@ function vttRede(root) {
     /* antes de sair da mesa de propósito: espera o navegador gravar e a conta receber o que falta (até 6 s) */
     async function guardar() {
         save();
-        await new Promise((r) => {
-            try {
-                const t = idb.transaction('docs', 'readonly');
-                t.oncomplete = t.onabort = t.onerror = () => r();
-            }
-            catch {
-                r();
-            }
-        });
+        await new Promise((r) => { try {
+            const t = idb.transaction('docs', 'readonly');
+            t.oncomplete = t.onabort = t.onerror = () => r();
+        }
+        catch {
+            r();
+        } });
         const ate = Date.now() + 6000;
         if (nuvemOk && quando > nuvemT)
             root.U?.toast?.('Guardando na sua conta do site.');
@@ -4151,20 +4009,18 @@ function vttRede(root) {
             subir(0);
     }
     /* primeira vez desta conta neste navegador, e nada salvo nela: leva junto as campanhas feitas antes de entrar */
-    async function semConta() {
-        let db = null; try {
-            db = await openIdb(BANCO);
-            const docs = await readAll(db, 'docs');
-            if (Object.keys(docs).some(p => DOC.test(p)))
-                await usar(docs, await readAll(db, 'arq'), Date.now());
-        }
-            catch (x) {
-                console.warn(x);
-            }
-            finally {
-            db?.close();
-        }
+    async function semConta() { let db = null; try {
+        db = await openIdb(BANCO);
+        const docs = await readAll(db, 'docs');
+        if (Object.keys(docs).some(p => DOC.test(p)))
+            await usar(docs, await readAll(db, 'arq'), Date.now());
     }
+    catch (x) {
+        console.warn(x);
+    }
+    finally {
+        db?.close();
+    } }
     /* o admin escolheu outra conta no menu do site: a mesa passa a mostrar e guardar as campanhas dela */
     addEventListener('selectedUserChanged', async () => {
         if (R.role !== 'mestre' || !nuvem)
@@ -4206,91 +4062,75 @@ function vttRede(root) {
         const q = [];
         let buf = [], size = 0;
         dc.bufferedAmountLowThreshold = 131072;
-        const pump = () => {
-            try {
-                while (q.length && dc.readyState === 'open' && dc.bufferedAmount < 524288)
-                    dc.send(q.shift());
-            }
-            catch {
-                bad();
-            }
-        };
+        const pump = () => { try {
+            while (q.length && dc.readyState === 'open' && dc.bufferedAmount < 524288)
+                dc.send(q.shift());
+        }
+        catch {
+            bad();
+        } };
         dc.onbufferedamountlow = pump;
         dc.addEventListener('open', pump);
-        dc.onmessage = (e) => {
-            const s = e.data; if (typeof s !== 'string')
-                return; const k = s[0]; size += s.length; if (size > MAX)
-                return bad(); buf.push(s.slice(1)); if (k === 'J' || k === 'Z') {
-                    const t = buf.join('');
-                    buf = [];
-                    size = 0;
-                    if (t.includes('"__proto__"'))
-                        return;
-                    let m;
-                    try {
-                        m = JSON.parse(t);
-                    }
-                    catch {
-                        return;
-                    }
-                    try {
-                        got(m);
-                    }
-                    catch (x) {
-                        console.error(x);
-                    }
-                }
-        };
-        return (m) => {
-            const s = JSON.stringify(m); if (s.length <= PART)
-                q.push('J' + s);
-            else
-                for (let i = 0; i < s.length;) {
-                    let j = Math.min(s.length, i + PART);
-                    const c = s.charCodeAt(j - 1);
-                    if (j < s.length && c >= 0xD800 && c <= 0xDBFF)
-                        j--;
-                    q.push((j < s.length ? 'B' : 'Z') + s.slice(i, j));
-                    i = j;
-                } pump();
-        };
+        dc.onmessage = (e) => { const s = e.data; if (typeof s !== 'string')
+            return; const k = s[0]; size += s.length; if (size > MAX)
+            return bad(); buf.push(s.slice(1)); if (k === 'J' || k === 'Z') {
+            const t = buf.join('');
+            buf = [];
+            size = 0;
+            if (t.includes('"__proto__"'))
+                return;
+            let m;
+            try {
+                m = JSON.parse(t);
+            }
+            catch {
+                return;
+            }
+            try {
+                got(m);
+            }
+            catch (x) {
+                console.error(x);
+            }
+        } };
+        return (m) => { const s = JSON.stringify(m); if (s.length <= PART)
+            q.push('J' + s);
+        else
+            for (let i = 0; i < s.length;) {
+                let j = Math.min(s.length, i + PART);
+                const c = s.charCodeAt(j - 1);
+                if (j < s.length && c >= 0xD800 && c <= 0xDBFF)
+                    j--;
+                q.push((j < s.length ? 'B' : 'Z') + s.slice(i, j));
+                i = j;
+            } pump(); };
     }
     /* pc com dois canais: jogadas e arquivos grandes, para um livro não travar a partida */
     function link(pc, on) {
         const L = { pc, send: null, file: null, seen: Date.now(), dead: false };
         let lost = 0;
-        L.close = () => {
-            if (L.dead)
-                return; L.dead = true; clearTimeout(lost); clearInterval(beat); try {
-                    pc.close();
-                }
-            catch { } on.close?.();
-        };
-        const add = (dc) => {
-            if (dc.label === 'jogo')
-                L.send = wire(dc, (m) => { L.seen = Date.now(); on.msg(m); }, L.close);
-            else if (dc.label === 'arq')
-                L.file = wire(dc, (m) => { L.seen = Date.now(); on.msg(m); }, L.close); dc.onclose = L.close; const go = () => {
-                    if (L.send && L.file && !L.up && chans.every((c) => c.readyState === 'open') && chans.length === 2) {
-                        L.up = true;
-                        on.open?.();
-                    }
-                }; chans.push(dc); dc.addEventListener('open', go); go();
-        }, chans = [];
+        L.close = () => { if (L.dead)
+            return; L.dead = true; clearTimeout(lost); clearInterval(beat); try {
+            pc.close();
+        }
+        catch { } on.close?.(); };
+        const add = (dc) => { if (dc.label === 'jogo')
+            L.send = wire(dc, (m) => { L.seen = Date.now(); on.msg(m); }, L.close);
+        else if (dc.label === 'arq')
+            L.file = wire(dc, (m) => { L.seen = Date.now(); on.msg(m); }, L.close); dc.onclose = L.close; const go = () => { if (L.send && L.file && !L.up && chans.every((c) => c.readyState === 'open') && chans.length === 2) {
+            L.up = true;
+            on.open?.();
+        } }; chans.push(dc); dc.addEventListener('open', go); go(); }, chans = [];
         L.add = add;
         pc.ondatachannel = (e) => add(e.channel);
-        pc.onconnectionstatechange = () => {
-            const s = pc.connectionState; clearTimeout(lost); if (s === 'failed' || s === 'closed')
-                L.close();
-            else if (s === 'disconnected')
-                lost = setTimeout(L.close, 6000);
-        };
-        const beat = setInterval(() => {
-            if (L.up && Date.now() - L.seen > 45000)
-                L.close();
-            else if (L.up && on.beat)
-                on.beat();
-        }, 6000);
+        pc.onconnectionstatechange = () => { const s = pc.connectionState; clearTimeout(lost); if (s === 'failed' || s === 'closed')
+            L.close();
+        else if (s === 'disconnected')
+            lost = setTimeout(L.close, 6000); };
+        const beat = setInterval(() => { if (L.up && Date.now() - L.seen > 45000)
+            L.close();
+        else if (L.up && on.beat)
+            on.beat(); }, 6000);
         return L;
     }
     /* recado pelo servidor de encontro */
@@ -4305,115 +4145,75 @@ function vttRede(root) {
             catch {
                 return again();
             }
-            ws.onopen = () => {
-                hb = setInterval(() => {
-                    if (ws.readyState === 1)
-                        ws.send('{"type":"HEARTBEAT"}');
-                }, 5000); tries = 0; on.up?.();
-            };
-            ws.onmessage = (e) => {
-                let m; try {
-                    m = JSON.parse(e.data);
-                }
-                    catch {
-                        return;
-                    } if (m.type === 'ID-TAKEN')
-                    on.taken?.();
-                else if (m.type === 'ERROR')
-                    on.down?.();
-                else if (m.type !== 'OPEN')
-                    on.msg(m);
-            };
-            ws.onclose = () => {
-                clearInterval(hb); if (!off) {
-                    on.down?.();
-                    again();
-                }
-            };
+            ws.onopen = () => { hb = setInterval(() => { if (ws.readyState === 1)
+                ws.send('{"type":"HEARTBEAT"}'); }, 5000); tries = 0; on.up?.(); };
+            ws.onmessage = (e) => { let m; try {
+                m = JSON.parse(e.data);
+            }
+            catch {
+                return;
+            } if (m.type === 'ID-TAKEN')
+                on.taken?.();
+            else if (m.type === 'ERROR')
+                on.down?.();
+            else if (m.type !== 'OPEN')
+                on.msg(m); };
+            ws.onclose = () => { clearInterval(hb); if (!off) {
+                on.down?.();
+                again();
+            } };
         }, again = () => setTimeout(open, Math.min(15000, 800 * 2 ** tries++) + Math.random() * 400);
         open();
-        return {
-            send: (type, dst, payload) => {
-                if (ws?.readyState === 1)
-                    ws.send(JSON.stringify({ type, dst, payload }));
-            }, close: () => {
-                off = true; clearInterval(hb); try {
-                    ws?.close();
-                }
-                    catch { }
+        return { send: (type, dst, payload) => { if (ws?.readyState === 1)
+                ws.send(JSON.stringify({ type, dst, payload })); }, close: () => { off = true; clearInterval(hb); try {
+                ws?.close();
             }
-        };
+            catch { } } };
     }
     /* O servidor público confere cada recado e joga fora, sem avisar, o que não vier no formato da biblioteca oficial:
        todo recado leva type:'data' e connectionId; a oferta leva também label e serialization. */
     const fmt = (cid, p) => ({ ...p, type: 'data', connectionId: cid });
-    const ice = (pc, sig, dst, cid) => {
-        pc.onicecandidate = (e) => {
-            if (e.candidate)
-                sig.send('CANDIDATE', typeof dst === 'function' ? dst() : dst, fmt(cid, { candidate: e.candidate.toJSON() }));
-        };
-    };
+    const ice = (pc, sig, dst, cid) => { pc.onicecandidate = (e) => { if (e.candidate)
+        sig.send('CANDIDATE', typeof dst === 'function' ? dst() : dst, fmt(cid, { candidate: e.candidate.toJSON() })); }; };
     /* candidatos podem chegar antes da descrição da outra ponta */
-    const candy = (pc) => {
-        let l = []; const add = (c) => pc.addIceCandidate(c).catch(() => { }); return {
-            add: (c) => {
-                if (!c)
-                    return; l ? l.push(c) : add(c);
-            }, go: () => { const q = l || []; l = null; q.forEach(add); }
-        };
-    };
+    const candy = (pc) => { let l = []; const add = (c) => pc.addIceCandidate(c).catch(() => { }); return { add: (c) => { if (!c)
+            return; l ? l.push(c) : add(c); }, go: () => { const q = l || []; l = null; q.forEach(add); } }; };
     /* ---------- presença ---------- */
     const pres = new Map();
     let myPeer = '', room = [], hear = {};
     const roomTell = () => { const l = [...pres].map(([id, p]) => ({ peer: id, by: p.uid, presence: p.p, sameTab: id === myPeer, isMe: p.uid === R.uid })); room.forEach((f) => f({ peers: l, joined: [], left: [], updated: [] })); tell(); };
     let roomT = 0;
-    const roomSoon = () => {
-        if (!roomT)
-            roomT = setTimeout(() => { roomT = 0; roomTell(); }, 40);
-    };
-    const patchPres = (id, p) => {
-        const o = pres.get(id); if (o) {
-            o.p = { ...o.p, ...p };
-            roomSoon();
-        }
-    };
+    const roomSoon = () => { if (!roomT)
+        roomT = setTimeout(() => { roomT = 0; roomTell(); }, 40); };
+    const patchPres = (id, p) => { const o = pres.get(id); if (o) {
+        o.p = { ...o.p, ...p };
+        roomSoon();
+    } };
     R.guests = () => [...pres].filter(([id]) => id !== myPeer).map(([, p]) => String(p.p?.n || 'Alguém').slice(0, 24));
     /* ---------- mestre ---------- */
     const peers = new Map(), locks = new Map(), early = new Map();
     let sig = null;
-    const toAll = (m, not) => {
-        for (const [id, L] of peers)
-            if (L.in && id !== not)
-                L.send(m);
-    };
+    const toAll = (m, not) => { for (const [id, L] of peers)
+        if (L.in && id !== not)
+            L.send(m); };
     /* rolagens e recados privados só viajam para quem pode ver: quem escreveu, quem recebe e os mestres da campanha */
     const RG = /^(?:(campanhas\/[\w-]+)\/)?registro\/[\w-]+$/;
-    const podeVer = (uid, p, v) => {
-        if (!v || (!v.priv && !(Array.isArray(v.to) && v.to.length)))
-            return true; const m = RG.exec(p); if (!m)
-            return true; if (v.by === uid || (Array.isArray(v.to) && v.to.includes(uid)))
-            return true; const c = value((m[1] ? m[1] + '/' : '') + 'mesa/campanha'); return !!c && (c.by === uid || (Array.isArray(c.gms) && c.gms.includes(uid)));
-    };
-    function write(op, p, d) {
-        if (op === 'upd' && !has(p))
-            return 'invalid_argument'; put(op, p, d); keep(p); const c = up(p), v = op === 'del' ? null : value(p); for (const L of peers.values())
-            if (L.in && L.cols.has(c) && podeVer(L.uid, p, v))
-                L.send({ t: 'op', op, p, d }); return '';
-    }
-    function acquire(p, holder, ttl) {
-        const now = Date.now(), l = locks.get(p); if (l && l.exp > now && l.holder !== holder)
-            return { acquired: false, expiresAt: new Date(l.exp).toISOString() }; const exp = now + Math.min(+ttl || 1000, 5000); locks.set(p, { holder, exp }); return { acquired: true, expiresAt: new Date(exp).toISOString() };
-    }
+    const podeVer = (uid, p, v) => { if (!v || (!v.priv && !(Array.isArray(v.to) && v.to.length)))
+        return true; const m = RG.exec(p); if (!m)
+        return true; if (v.by === uid || (Array.isArray(v.to) && v.to.includes(uid)))
+        return true; const c = value((m[1] ? m[1] + '/' : '') + 'mesa/campanha'); return !!c && (c.by === uid || (Array.isArray(c.gms) && c.gms.includes(uid))); };
+    function write(op, p, d) { if (op === 'upd' && !has(p))
+        return 'invalid_argument'; put(op, p, d); keep(p); const c = up(p), v = op === 'del' ? null : value(p); for (const L of peers.values())
+        if (L.in && L.cols.has(c) && podeVer(L.uid, p, v))
+            L.send({ t: 'op', op, p, d }); return ''; }
+    function acquire(p, holder, ttl) { const now = Date.now(), l = locks.get(p); if (l && l.exp > now && l.holder !== holder)
+        return { acquired: false, expiresAt: new Date(l.exp).toISOString() }; const exp = now + Math.min(+ttl || 1000, 5000); locks.set(p, { holder, exp }); return { acquired: true, expiresAt: new Date(exp).toISOString() }; }
     const b64 = async (b) => (await new Promise((r, x) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => x(f.error); f.readAsDataURL(b); }));
-    const unb64 = (s) => {
-        const i = s.indexOf(','), bin = atob(s.slice(i + 1)), a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++)
-            a[j] = bin.charCodeAt(j); return new Blob([a], { type: /^data:([^;,]*)/.exec(s)?.[1] || '' });
-    };
-    const stash = async (blob) => {
-        if (!idb)
-            throw Error('Este navegador não deixou guardar o arquivo.'); if (blob.size > 33554432)
-            throw Error('O arquivo passa de 32 MB.'); const id = 'arq-' + rid(12); await ask('arq', 'readwrite', (s) => s.put(blob, id)); return id;
-    };
+    const unb64 = (s) => { const i = s.indexOf(','), bin = atob(s.slice(i + 1)), a = new Uint8Array(bin.length); for (let j = 0; j < bin.length; j++)
+        a[j] = bin.charCodeAt(j); return new Blob([a], { type: /^data:([^;,]*)/.exec(s)?.[1] || '' }); };
+    const stash = async (blob) => { if (!idb)
+        throw Error('Este navegador não deixou guardar o arquivo.'); if (blob.size > 33554432)
+        throw Error('O arquivo passa de 32 MB.'); const id = 'arq-' + rid(12); await ask('arq', 'readwrite', (s) => s.put(blob, id)); return id; };
     async function fromGuest(id, L, m) {
         if (m.t === 'oi') {
             if (m.ver !== VER) {
@@ -4522,15 +4322,11 @@ function vttRede(root) {
                     return;
                 const cid = /^[\w-]{1,40}$/.test(m.payload.connectionId) ? m.payload.connectionId : 'dc_' + rid(10);
                 peers.get(id)?.close();
-                const pc = new RTCPeerConnection(ICE), L = link(pc, {
-                    msg: (x) => fromGuest(id, L, x), close: () => {
-                        if (peers.get(id) === L)
-                            peers.delete(id); if (pres.delete(id)) {
-                                toAll({ t: 'foi', id });
-                                roomTell();
-                            }
-                    }
-                });
+                const pc = new RTCPeerConnection(ICE), L = link(pc, { msg: (x) => fromGuest(id, L, x), close: () => { if (peers.get(id) === L)
+                        peers.delete(id); if (pres.delete(id)) {
+                        toAll({ t: 'foi', id });
+                        roomTell();
+                    } } });
                 L.cols = new Set();
                 L.candy = candy(pc);
                 peers.set(id, L);
@@ -4538,10 +4334,8 @@ function vttRede(root) {
                     L.candy.add(c);
                 early.delete(id);
                 ice(pc, sig, id, cid);
-                setTimeout(() => {
-                    if (!L.up)
-                        L.close();
-                }, 30000);
+                setTimeout(() => { if (!L.up)
+                    L.close(); }, 30000);
                 try {
                     await pc.setRemoteDescription(m.payload.sdp);
                     L.candy.go();
@@ -4554,30 +4348,18 @@ function vttRede(root) {
             }
         });
     }
-    const hostDb = {
-        doc: (p) => ({
-            id: leaf(p), path: p, get: async () => snap(leaf(p), cols.get(up(p))?.get(leaf(p))), set: async (d) => { write('set', p, JSON.parse(JSON.stringify(d))); }, update: async (d) => {
-                const e = write('upd', p, JSON.parse(JSON.stringify(d))); if (e)
-                    throw { code: e, message: e };
-            }, delete: async () => { write('del', p); }, acquire: async (o) => acquire(p, o.holder, o.ttlMs)
-        }), all: async (c) => cols.get(c), listen: () => { }, quiet: () => { }
-    };
+    const hostDb = { doc: (p) => ({ id: leaf(p), path: p, get: async () => snap(leaf(p), cols.get(up(p))?.get(leaf(p))), set: async (d) => { write('set', p, JSON.parse(JSON.stringify(d))); }, update: async (d) => { const e = write('upd', p, JSON.parse(JSON.stringify(d))); if (e)
+                throw { code: e, message: e }; }, delete: async () => { write('del', p); }, acquire: async (o) => acquire(p, o.holder, o.ttlMs) }), all: async (c) => cols.get(c), listen: () => { }, quiet: () => { } };
     /* ---------- jogador ---------- */
     let H = null, seq = 0;
     const wait = new Map(), ready = new Set();
-    const call = (m, file) => new Promise((r, x) => {
-        const n = ++seq; wait.set(n, { m: { ...m, n }, r, x, file }); if (H?.in)
-            (file ? H.file : H.send)({ ...m, n });
-    });
+    const call = (m, file) => new Promise((r, x) => { const n = ++seq; wait.set(n, { m: { ...m, n }, r, x, file }); if (H?.in)
+        (file ? H.file : H.send)({ ...m, n }); });
     const guestDb = {
         doc: (p) => ({ id: leaf(p), path: p, get: async () => { const c = up(p), l = ready.has(c) ? cols.get(c) : new Map((await call({ t: 'get', c })).l.map(([i, v]) => [i, { v }])); return snap(leaf(p), l?.get(leaf(p))); }, set: (d) => call({ t: 'op', op: 'set', p, d }), update: (d) => call({ t: 'op', op: 'upd', p, d }), delete: () => call({ t: 'op', op: 'del', p }), acquire: (o) => call({ t: 'lk', p, h: o.holder, ttl: o.ttlMs }).then((x) => x.r) }),
-        all: async (c) => ready.has(c) ? cols.get(c) : new Map((await call({ t: 'get', c })).l.map(([i, v]) => [i, { v }])), listen: (c) => {
-            if (H?.in)
-                H.send({ t: 'sub', c });
-        }, quiet: (c) => {
-            ready.delete(c); cols.delete(c); if (H?.in)
-                H.send({ t: 'uns', c });
-        }
+        all: async (c) => ready.has(c) ? cols.get(c) : new Map((await call({ t: 'get', c })).l.map(([i, v]) => [i, { v }])), listen: (c) => { if (H?.in)
+            H.send({ t: 'sub', c }); }, quiet: (c) => { ready.delete(c); cols.delete(c); if (H?.in)
+            H.send({ t: 'uns', c }); }
     };
     function fromHost(m) {
         switch (m.t) {
@@ -4650,14 +4432,10 @@ function vttRede(root) {
                 break;
         }
     }
-    const finish = (m, ok) => {
-        const w = wait.get(m.n); if (!w)
-            return; wait.delete(m.n); ok ? w.r(m) : w.x({ code: m.code, message: m.msg || m.code });
-    };
-    const idGuest = () => {
-        let q = ls.get('mesa.rede.j'); if (!q?.uid)
-            ls.set('mesa.rede.j', q = { uid: 'j-' + rid(12), key: rid(24) }); R.uid = q.uid; return q;
-    }, hello = () => { const q = idGuest(); return { t: 'oi', ver: VER, uid: q.uid, key: q.key, n: mine?.n || ls.get('mesa.nick')?.nick || '' }; };
+    const finish = (m, ok) => { const w = wait.get(m.n); if (!w)
+        return; wait.delete(m.n); ok ? w.r(m) : w.x({ code: m.code, message: m.msg || m.code }); };
+    const idGuest = () => { let q = ls.get('mesa.rede.j'); if (!q?.uid)
+        ls.set('mesa.rede.j', q = { uid: 'j-' + rid(12), key: rid(24) }); R.uid = q.uid; return q; }, hello = () => { const q = idGuest(); return { t: 'oi', ver: VER, uid: q.uid, key: q.key, n: mine?.n || ls.get('mesa.nick')?.nick || '' }; };
     let mine = null, stop = null;
     const stopGuest = () => { stop?.(); stop = null; };
     function join(code) {
@@ -4670,188 +4448,140 @@ function vttRede(root) {
             const pc = new RTCPeerConnection(ICE), c = candy(pc), t = setTimeout(() => end('lento'), 15000);
             let ended = false, sent = false, my = null;
             const cid = 'dc_' + rid(10);
-            const end = (why) => {
-                if (ended)
-                    return; ended = true; clearTimeout(t); my?.close(); if (s2 === my)
-                    s2 = null; const was = L.in; if (H === L)
-                    H = null; L.close(); res({ why, was });
-            };
+            const end = (why) => { if (ended)
+                return; ended = true; clearTimeout(t); my?.close(); if (s2 === my)
+                s2 = null; const was = L.in; if (H === L)
+                H = null; L.close(); res({ why, was }); };
             const L = cur = link(pc, { open: () => { clearTimeout(t); H = L; L.send(hello()); setTimeout(() => my?.close(), 4000); }, msg: fromHost, close: () => end('caiu'), beat: () => L.send({ t: 'p' }) });
             s2 = my = signal('mc-' + rid(16), rid(12), {
-                up: async () => {
-                    if (sent)
-                        return; sent = true; ice(pc, my, host, cid); try {
-                            L.add(pc.createDataChannel('jogo'));
-                            L.add(pc.createDataChannel('arq'));
-                            await pc.setLocalDescription(await pc.createOffer());
-                            my.send('OFFER', host, fmt(cid, { sdp: pc.localDescription, label: cid, reliable: false, serialization: 'binary' }));
-                        }
+                up: async () => { if (sent)
+                    return; sent = true; ice(pc, my, host, cid); try {
+                    L.add(pc.createDataChannel('jogo'));
+                    L.add(pc.createDataChannel('arq'));
+                    await pc.setLocalDescription(await pc.createOffer());
+                    my.send('OFFER', host, fmt(cid, { sdp: pc.localDescription, label: cid, reliable: false, serialization: 'binary' }));
+                }
+                catch {
+                    end('erro');
+                } }, down: () => { if (!sent)
+                    end('rede'); },
+                msg: async (m) => { if (m.src && m.src !== host)
+                    return; if (m.type === 'ANSWER') {
+                    try {
+                        await pc.setRemoteDescription(m.payload.sdp);
+                        c.go();
+                    }
                     catch {
                         end('erro');
                     }
-                }, down: () => {
-                    if (!sent)
-                        end('rede');
-                },
-                msg: async (m) => {
-                    if (m.src && m.src !== host)
-                        return; if (m.type === 'ANSWER') {
-                            try {
-                                await pc.setRemoteDescription(m.payload.sdp);
-                                c.go();
-                            }
-                            catch {
-                                end('erro');
-                            }
-                        }
-                    else if (m.type === 'CANDIDATE')
-                        c.add(m.payload?.candidate);
-                    else if ((m.type === 'EXPIRE' || m.type === 'LEAVE') && !L.up)
-                        end('ausente');
                 }
+                else if (m.type === 'CANDIDATE')
+                    c.add(m.payload?.candidate);
+                else if ((m.type === 'EXPIRE' || m.type === 'LEAVE') && !L.up)
+                    end('ausente'); }
             });
         });
-        (async () => {
-            while (!off) {
-                if (R.state !== 'dentro')
-                    R.state = n ? R.state : 'procurando';
-                tell();
-                const r = await once();
-                if (off)
-                    return;
-                if (r.was)
-                    n = 0;
-                pres.clear();
-                roomTell();
-                R.state = r.was ? 'caiu' : r.why === 'caiu' ? 'lento' : r.why;
-                tell();
-                await sleep(r.was ? 700 : Math.min(8000, 1500 + n * 900));
-                n++;
-            }
-        })();
+        (async () => { while (!off) {
+            if (R.state !== 'dentro')
+                R.state = n ? R.state : 'procurando';
+            tell();
+            const r = await once();
+            if (off)
+                return;
+            if (r.was)
+                n = 0;
+            pres.clear();
+            roomTell();
+            R.state = r.was ? 'caiu' : r.why === 'caiu' ? 'lento' : r.why;
+            tell();
+            await sleep(r.was ? 700 : Math.min(8000, 1500 + n * 900));
+            n++;
+        } })();
     }
     /* ---------- as funções que a mesa pede ---------- */
     const base = () => R.role === 'mestre' ? hostDb : guestDb;
     const query = (c, o, l) => ({
         where() { return this; }, orderBy: (f, d) => query(c, [f, d], l), limit: (x) => query(c, o, x), get: async () => list(await base().all(c), o, l), doc: (id) => base().doc(c + '/' + id),
-        onSnapshot(f) {
-            let set = subs.get(c); const s = { f, o, l }; if (!set)
-                subs.set(c, set = new Set()); set.add(s); if (set.size === 1)
-                base().listen(c); if (R.role === 'mestre' || ready.has(c))
-                queueMicrotask(() => {
-                    if (set.has(s))
-                        f(list(cols.get(c), o, l));
-                }); return () => {
-                    set.delete(s); if (!set.size) {
-                        subs.delete(c);
-                        base().quiet(c);
-                    }
-                };
-        }
+        onSnapshot(f) { let set = subs.get(c); const s = { f, o, l }; if (!set)
+            subs.set(c, set = new Set()); set.add(s); if (set.size === 1)
+            base().listen(c); if (R.role === 'mestre' || ready.has(c))
+            queueMicrotask(() => { if (set.has(s))
+                f(list(cols.get(c), o, l)); }); return () => { set.delete(s); if (!set.size) {
+            subs.delete(c);
+            base().quiet(c);
+        } }; }
     });
     const caps = {
         db: async () => ({ doc: (p) => base().doc(p), collection: (c) => query(c) }),
         user: async () => ({ me: async () => ({ id: R.uid, isOwner: R.role === 'mestre', color: ['#9ec6e8', '#f2c65a', '#8fd18b', '#f0a267', '#c9b3e3', '#6ea8fe', '#7fd6cf'][[...R.uid].reduce((a, q) => a + q.charCodeAt(0), 0) % 7], name: '' }), can: async () => true, id: async () => R.uid }),
-        room: async () => ({
-            presence: async (p) => {
-                mine = { ...mine, ...p }; if (R.role === 'mestre') {
-                    patchPres(myPeer, p);
-                    toAll({ t: 'pr', id: myPeer, p });
-                }
-                else {
-                    patchPres(myPeer, p);
-                    if (H?.in)
-                        H.send({ t: 'pr', p });
-                }
-            }, emit: async (k, d) => {
-                if (R.role === 'mestre')
-                    toAll({ t: 'em', k, d });
-                else if (H?.in)
-                    H.send({ t: 'em', k, d });
-            }, on: (k, f) => { (hear[k] = hear[k] || []).push(f); }, onPeers: (f) => { room.push(f); roomSoon(); }, peers: () => []
-        }),
+        room: async () => ({ presence: async (p) => { mine = { ...mine, ...p }; if (R.role === 'mestre') {
+                patchPres(myPeer, p);
+                toAll({ t: 'pr', id: myPeer, p });
+            }
+            else {
+                patchPres(myPeer, p);
+                if (H?.in)
+                    H.send({ t: 'pr', p });
+            } }, emit: async (k, d) => { if (R.role === 'mestre')
+                toAll({ t: 'em', k, d });
+            else if (H?.in)
+                H.send({ t: 'em', k, d }); }, on: (k, f) => { (hear[k] = hear[k] || []).push(f); }, onPeers: (f) => { room.push(f); roomSoon(); }, peers: () => [] }),
         /* figuras viajam dentro da própria ficha; livros em PDF e figuras de páginas ficam guardados à parte */
-        assets: async () => ({
-            upload: async (b, o) => {
-                if (!o?.ref && !o?.type)
-                    return { id: await b64(b) }; if (R.role === 'mestre')
-                    return { id: await stash(b) }; return { id: (await call({ t: 'sobe', d: await b64(b) }, true)).r };
-            }, read: R.read
-        }),
+        assets: async () => ({ upload: async (b, o) => { if (!o?.ref && !o?.type)
+                return { id: await b64(b) }; if (R.role === 'mestre')
+                return { id: await stash(b) }; return { id: (await call({ t: 'sobe', d: await b64(b) }, true)).r }; }, read: R.read }),
         downloads: async () => ({ save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } })
     };
     const files = new Map();
-    R.read = async (id) => {
-        const b = R.role === 'mestre' ? await ask('arq', 'readonly', (s) => s.get(id)) : unb64((await call({ t: 'arq', id })).r); if (!b)
-            throw Error('sumiu'); return b.arrayBuffer();
-    };
-    R.img = (id) => {
-        if (!files.has(id))
-            files.set(id, (async () => URL.createObjectURL(new Blob([await R.read(id)])))().catch(() => { files.delete(id); return null; })); return files.get(id);
-    };
+    R.read = async (id) => { const b = R.role === 'mestre' ? await ask('arq', 'readonly', (s) => s.get(id)) : unb64((await call({ t: 'arq', id })).r); if (!b)
+        throw Error('sumiu'); return b.arrayBuffer(); };
+    R.img = (id) => { if (!files.has(id))
+        files.set(id, (async () => URL.createObjectURL(new Blob([await R.read(id)])))().catch(() => { files.delete(id); return null; })); return files.get(id); };
     root.claude = { use: async (n) => caps[n] ? caps[n]() : null, hot: { ready: (go) => door(go) } };
     /* ---------- porta de entrada ---------- */
-    const h = (t, p, ...k) => {
-        const e = document.createElement(t); for (const i in p || {})
-            if (p[i] != null && p[i] !== false) {
-                if (i === 'class')
-                    e.className = p[i];
-                else if (i.startsWith('on'))
-                    e.addEventListener(i.slice(2), p[i]);
-                else
-                    e.setAttribute(i, p[i] === true ? '' : p[i]);
-            } e.append(...k.flat().filter(x => x != null && x !== false)); return e;
-    };
+    const h = (t, p, ...k) => { const e = document.createElement(t); for (const i in p || {})
+        if (p[i] != null && p[i] !== false) {
+            if (i === 'class')
+                e.className = p[i];
+            else if (i.startsWith('on'))
+                e.addEventListener(i.slice(2), p[i]);
+            else
+                e.setAttribute(i, p[i] === true ? '' : p[i]);
+        } e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
     const web = /^https?:$/.test(location.protocol), urlCode = () => { const c = clean(new URLSearchParams(location.search).get('sala')); return c.length === 8 ? c : ''; };
     R.link = () => web ? location.origin + location.pathname + '?sala=' + R.code : '';
-    const setUrl = (c) => {
-        if (!web)
-            return; try {
-                history.replaceState(history.state, '', location.pathname + (c ? '?sala=' + c : '') + location.hash);
-            }
-        catch { }
-    };
-    const mineKey = () => {
-        let q = ls.get('mesa.rede.m'); if (!q?.code) {
-            q = { code: rnd(8), token: rid(16), uid: 'mestre-' + rid(10) };
-            ls.set('mesa.rede.m', q);
-        } return q;
-    };
-    const box = () => {
-        let e = document.getElementById('porta'); if (!e) {
-            e = h('div', { id: 'porta', class: 'vtt' });
-            document.body.append(e);
-        } return e;
-    };
+    const setUrl = (c) => { if (!web)
+        return; try {
+        history.replaceState(history.state, '', location.pathname + (c ? '?sala=' + c : '') + location.hash);
+    }
+    catch { } };
+    const mineKey = () => { let q = ls.get('mesa.rede.m'); if (!q?.code) {
+        q = { code: rnd(8), token: rid(16), uid: 'mestre-' + rid(10) };
+        ls.set('mesa.rede.m', q);
+    } return q; };
+    const box = () => { let e = document.getElementById('porta'); if (!e) {
+        e = h('div', { id: 'porta', class: 'vtt' });
+        document.body.append(e);
+    } return e; };
     const logo = () => h('img', { class: 'logo', src: root.logoUri(), alt: '' });
-    const own = async () => {
-        if (!navigator.locks?.request)
-            return true; return new Promise(r => {
-                navigator.locks.request('thifrevtt-mestre', { ifAvailable: true }, l => {
-                    if (!l) {
-                        r(false);
-                        return;
-                    } r(true); return new Promise(() => { });
-                }).catch(() => r(true));
-            });
-    };
+    const own = async () => { if (!navigator.locks?.request)
+        return true; return new Promise(r => { navigator.locks.request('thifrevtt-mestre', { ifAvailable: true }, l => { if (!l) {
+        r(false);
+        return;
+    } r(true); return new Promise(() => { }); }).catch(() => r(true)); }); };
     /* volta para a porta (Sou o mestre / Vou jogar). O mestre guarda tudo antes e avisa quem está na mesa */
     let saindo = false;
-    R.sair = async () => {
-        if (saindo)
-            return; saindo = true; if (R.role === 'mestre') {
-                await guardar();
-                toAll({ t: 'tchau' });
-            }
-        else
-            stopGuest(); ss.set('mesa.papel', null); location.replace(web ? location.pathname : location.href.split('#')[0]);
-    };
-    R.inicio = () => {
-        if (R.role === 'mestre' && peers.size)
-            root.D.ask('Voltar à tela inicial?', 'Quem está na mesa fica esperando até você abrir de novo. Nada se perde.', 'Ir para a tela inicial', R.sair, 'Ficar na mesa');
-        else
-            R.sair();
-    };
+    R.sair = async () => { if (saindo)
+        return; saindo = true; if (R.role === 'mestre') {
+        await guardar();
+        toAll({ t: 'tchau' });
+    }
+    else
+        stopGuest(); ss.set('mesa.papel', null); location.replace(web ? location.pathname : location.href.split('#')[0]); };
+    R.inicio = () => { if (R.role === 'mestre' && peers.size)
+        root.D.ask('Voltar à tela inicial?', 'Quem está na mesa fica esperando até você abrir de novo. Nada se perde.', 'Ir para a tela inicial', R.sair, 'Ficar na mesa');
+    else
+        R.sair(); };
     /* so: só o ícone, para a barra de cima da mesa (no celular ela esconde, e fica o caminho pela lista de campanhas ou pela janela da mesa) */
     R.voltar = (so) => { const t = R.role === 'mestre' ? 'Voltar à tela inicial' : 'Sair desta mesa e voltar à tela inicial'; return so ? root.btn('', R.inicio, { c: 'ic hide', i: 'porta', t }) : root.btn(h('span', { class: 'hm' }, 'Tela inicial'), R.inicio, { i: 'porta', t }); };
     async function host(go) {
@@ -4870,19 +4600,15 @@ function vttRede(root) {
         await loadAll();
         serve();
         go({});
-        addEventListener('beforeunload', e => {
-            save(); if (peers.size && !saindo) {
-                e.preventDefault();
-                e.returnValue = '';
-            }
-        });
+        addEventListener('beforeunload', e => { save(); if (peers.size && !saindo) {
+            e.preventDefault();
+            e.returnValue = '';
+        } });
         addEventListener('pagehide', () => { save(); enviar(); toAll({ t: 'tchau' }); });
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                save();
-                enviar();
-            }
-        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) {
+            save();
+            enviar();
+        } });
     }
     function enter(go, code) {
         R.role = 'jogador';
@@ -4909,21 +4635,17 @@ function vttRede(root) {
             e.hidden = false;
             e.replaceChildren(h('div', { class: 'pin' }, logo(), h('h1', {}, t[0]), h('p', {}, t[1]), h('p', { class: 'cod' }, pretty(code)), h('button', { type: 'button', class: 'b', onclick: () => { ss.set('mesa.papel', null); location.replace(web ? location.pathname : location.href.split('#')[0]); } }, 'Usar outro código')));
         };
-        addEventListener('pagehide', () => {
-            if (H?.in)
-                H.send({ t: 'tchau' });
-        });
+        addEventListener('pagehide', () => { if (H?.in)
+            H.send({ t: 'tchau' }); });
         R.on(draw);
         draw();
         document.getElementById('app').inert = false;
     }
-    function bar(t) {
-        let e = document.getElementById('queda'); if (!t)
-            return e?.remove(); if (!e) {
-                e = h('div', { id: 'queda', class: 'vtt', role: 'status' });
-                document.body.append(e);
-            } e.textContent = t;
-    }
+    function bar(t) { let e = document.getElementById('queda'); if (!t)
+        return e?.remove(); if (!e) {
+        e = h('div', { id: 'queda', class: 'vtt', role: 'status' });
+        document.body.append(e);
+    } e.textContent = t; }
     function door(go, why) {
         const u = urlCode(), m = ls.get('mesa.rede.m'), last = ss.get('mesa.papel');
         if (!why) {
@@ -4939,15 +4661,11 @@ function vttRede(root) {
         const inp = h('input', { id: 'codigo', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '12', placeholder: 'ABCD-2345', 'aria-label': 'Código da mesa' }), er = h('small', { role: 'alert' }), mb = h('div', { class: 'minhas' });
         const e = box();
         e.hidden = false;
-        e.replaceChildren(h('div', { class: 'pin' }, logo(), h('h1', {}, 'ThifreVTT'), h('p', {}, 'Mapa, fichas, dados e combate para jogar RPG com os amigos, direto no navegador.'), why === 'aberta' && h('p', { class: 'av' }, 'A sua mesa já está aberta em outra aba deste navegador.'), why === 'velho' && h('p', { class: 'av' }, 'Este navegador não consegue ligar uma mesa na outra. Use o Chrome, o Edge, o Firefox ou o Safari atualizado.'), h('div', { class: 'duas' }, h('section', {}, h('h2', {}, 'Sou o mestre'), h('p', {}, 'Suas campanhas ficam neste navegador. Se você entrar na sua conta do site, ficam também nela.'), h('button', { type: 'button', class: 'b dk', onclick: () => why === 'aberta' ? location.reload() : host(go) }, why === 'aberta' ? 'Tentar de novo' : 'Abrir minha mesa'), why === 'aberta' && h('button', { type: 'button', class: 'b', onclick: () => enter(go, mineKey().code) }, 'Entrar como jogador, para testar')), h('form', {
-            onsubmit: (ev) => {
-                ev.preventDefault(); const c = clean(inp.value); if (c.length !== 8) {
-                    er.textContent = 'O código tem 8 letras e números.';
-                    inp.focus();
-                    return;
-                } enter(go, c);
-            }
-        }, h('h2', {}, 'Vou jogar'), h('label', { for: 'codigo' }, 'Código que o mestre mandou'), inp, er, h('button', { type: 'submit', class: 'b dk' }, 'Entrar na mesa'), mb))));
+        e.replaceChildren(h('div', { class: 'pin' }, logo(), h('h1', {}, 'ThifreVTT'), h('p', {}, 'Mapa, fichas, dados e combate para jogar RPG com os amigos, direto no navegador.'), why === 'aberta' && h('p', { class: 'av' }, 'A sua mesa já está aberta em outra aba deste navegador.'), why === 'velho' && h('p', { class: 'av' }, 'Este navegador não consegue ligar uma mesa na outra. Use o Chrome, o Edge, o Firefox ou o Safari atualizado.'), h('div', { class: 'duas' }, h('section', {}, h('h2', {}, 'Sou o mestre'), h('p', {}, 'Suas campanhas ficam neste navegador. Se você entrar na sua conta do site, ficam também nela.'), h('button', { type: 'button', class: 'b dk', onclick: () => why === 'aberta' ? location.reload() : host(go) }, why === 'aberta' ? 'Tentar de novo' : 'Abrir minha mesa'), why === 'aberta' && h('button', { type: 'button', class: 'b', onclick: () => enter(go, mineKey().code) }, 'Entrar como jogador, para testar')), h('form', { onsubmit: (ev) => { ev.preventDefault(); const c = clean(inp.value); if (c.length !== 8) {
+                er.textContent = 'O código tem 8 letras e números.';
+                inp.focus();
+                return;
+            } enter(go, c); } }, h('h2', {}, 'Vou jogar'), h('label', { for: 'codigo' }, 'Código que o mestre mandou'), inp, er, h('button', { type: 'submit', class: 'b dk' }, 'Entrar na mesa'), mb))));
         drawMinhas(mb, go);
     }
     /* mesas em que a pessoa já entrou: um clique entra de novo */
@@ -4955,28 +4673,24 @@ function vttRede(root) {
     function drawMinhas(box, go) {
         const pinta = (l) => box.replaceChildren(...(l.length ? [h('h3', {}, 'Mesas em que você já entrou'), h('ul', {}, ...l.slice(0, 8).map((x) => h('li', {}, h('button', { type: 'button', class: 'mm', title: 'Entrar de novo na mesa ' + pretty(x.code), onclick: () => enter(go, x.code) }, h('b', {}, x.camp || 'Mesa ' + pretty(x.code)), h('small', {}, [x.mestre && 'Mestre: ' + x.mestre, pretty(x.code), faz(x.t)].filter(Boolean).join(' · '))), h('button', { type: 'button', class: 'mx', title: 'Tirar da lista', 'aria-label': 'Tirar ' + (x.camp || pretty(x.code)) + ' da lista', onclick: () => { R.esquecer(x.code); pinta(R.minhas()); } }, '×'))))] : []));
         pinta(R.minhas());
-        R.minhasDaConta().then((l) => {
-            if (l && box.isConnected)
-                pinta(l);
-        });
+        R.minhasDaConta().then((l) => { if (l && box.isConnected)
+            pinta(l); });
     }
     /* ---------- convite ---------- */
-    const copy = async (t, ok) => {
+    const copy = async (t, ok) => { try {
+        await navigator.clipboard.writeText(t);
+    }
+    catch {
+        const a = h('textarea', { style: 'position:fixed;opacity:0' });
+        a.value = t;
+        document.body.append(a);
+        a.select();
         try {
-            await navigator.clipboard.writeText(t);
+            document.execCommand('copy');
         }
-        catch {
-            const a = h('textarea', { style: 'position:fixed;opacity:0' });
-            a.value = t;
-            document.body.append(a);
-            a.select();
-            try {
-                document.execCommand('copy');
-            }
-            catch { }
-            a.remove();
-        } root.U.toast(ok);
-    };
+        catch { }
+        a.remove();
+    } root.U.toast(ok); };
     R.invite = () => {
         const D = root.D, U = root.U, b = root.btn, gm = R.role === 'mestre';
         const m = D.open({
@@ -4988,10 +4702,8 @@ function vttRede(root) {
                 !web && gm && h('small', {}, 'Pelo celular o arquivo costuma não abrir direito. Para isso, coloque a mesa num site gratuito e mande só o link.'),
                 gm && h('p', {}, R.taken ? 'Este código está em uso em outro lugar. Troque o código.' : !R.online ? 'Sem contato com a internet agora. Quem já está na mesa continua, mas ninguém novo entra.' : R.guests().length ? 'Na mesa agora: ' + R.guests().join(', ') + '.' : 'Ninguém entrou ainda.')
             ],
-            foot: () => gm ? [b('Trocar o código', () => D.ask('Trocar o código?', 'O código e o link antigos param de funcionar, e quem está na mesa precisa entrar com o novo.', 'Trocar', () => {
-                const q = { ...mineKey(), code: rnd(8), token: rid(16) }; ls.set('mesa.rede.m', q); R.code = q.code; R.token = q.token; R.taken = false; setUrl(q.code); for (const L of [...peers.values()])
-                    L.close(); serve(); m.refresh(); U.toast('Código novo pronto.');
-            }), { i: 'girar' }), h('span', { class: 'sp' }), b('Voltar à tela inicial', () => { m.close(); R.inicio(); }, { i: 'porta' })] : [b('Sair desta mesa', R.sair, { i: 'x' })]
+            foot: () => gm ? [b('Trocar o código', () => D.ask('Trocar o código?', 'O código e o link antigos param de funcionar, e quem está na mesa precisa entrar com o novo.', 'Trocar', () => { const q = { ...mineKey(), code: rnd(8), token: rid(16) }; ls.set('mesa.rede.m', q); R.code = q.code; R.token = q.token; R.taken = false; setUrl(q.code); for (const L of [...peers.values()])
+                    L.close(); serve(); m.refresh(); U.toast('Código novo pronto.'); }), { i: 'girar' }), h('span', { class: 'sp' }), b('Voltar à tela inicial', () => { m.close(); R.inicio(); }, { i: 'porta' })] : [b('Sair desta mesa', R.sair, { i: 'x' })]
         });
         if (!R.inv) {
             R.inv = true;
@@ -5008,69 +4720,55 @@ function vttEstado(root) {
     'use strict';
     const E = root.E;
     /* campos-objeto vão embrulhados em lista para que uma gravação parcial os troque por inteiro */
-    const enc = (o) => {
-        const r = {}; for (const k in o) {
-            const v = o[k];
-            if (v === undefined)
-                continue;
-            r[k] = v && typeof v === 'object' && !Array.isArray(v) ? [{ _o: v }] : v;
-        } return r;
-    };
-    const dec = (o) => {
-        const r = {}; for (const k in o) {
-            const v = o[k];
-            if (v === null && k !== 'img' && k !== 'scene')
-                continue;
-            r[k] = Array.isArray(v) && v.length === 1 && v[0] && v[0]._o !== undefined ? v[0]._o : v;
-        } return r;
-    };
+    const enc = (o) => { const r = {}; for (const k in o) {
+        const v = o[k];
+        if (v === undefined)
+            continue;
+        r[k] = v && typeof v === 'object' && !Array.isArray(v) ? [{ _o: v }] : v;
+    } return r; };
+    const dec = (o) => { const r = {}; for (const k in o) {
+        const v = o[k];
+        if (v === null && k !== 'img' && k !== 'scene')
+            continue;
+        r[k] = Array.isArray(v) && v.length === 1 && v[0] && v[0]._o !== undefined ? v[0]._o : v;
+    } return r; };
     const SECT = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas' };
     const sect = (k) => SECT[k] || 'campanha';
     const S = { mode: 'local', ready: false, empty: false, camp: null, scenes: {}, chars: {}, log: [], players: {}, notes: {}, books: {}, pages: {}, draws: {}, cid: null, index: {}, people: {}, idxReady: false, me: { id: 'local', nick: '', color: '#9ec6e8', owner: true }, readonly: false, canUpload: false, peers: [], status: '' };
     const subs = [];
     S.on = (f) => subs.push(f);
     let due = false, kinds = new Set();
-    const ping = (k) => {
-        kinds.add(k); if (due)
-            return; due = true; queueMicrotask(() => { due = false; const q = kinds; kinds = new Set(); subs.forEach((f) => f(q)); });
-    };
+    const ping = (k) => { kinds.add(k); if (due)
+        return; due = true; queueMicrotask(() => { due = false; const q = kinds; kinds = new Set(); subs.forEach((f) => f(q)); }); };
     S.ping = ping;
-    const ls = {
-        get(k) {
-            try {
-                return JSON.parse(localStorage.getItem(k));
-            }
-            catch {
-                return null;
-            }
-        }, set(k, v) {
-            try {
-                localStorage.setItem(k, JSON.stringify(v));
-                return true;
-            }
-            catch {
-                return false;
-            }
+    const ls = { get(k) { try {
+            return JSON.parse(localStorage.getItem(k));
         }
-    };
+        catch {
+            return null;
+        } }, set(k, v) { try {
+            localStorage.setItem(k, JSON.stringify(v));
+            return true;
+        }
+        catch {
+            return false;
+        } } };
     S.ls = ls;
     let db = null, room = null, user = null, assets = null, dl = null;
     /* ---------- gravação ---------- */
     const COL = { char: 'fichas', scene: 'cenas', log: 'registro', player: 'jogadores', note: 'diario', book: 'livros', page: 'paginas', draw: 'desenhos' }, MAP = { char: 'chars', scene: 'scenes', player: 'players', note: 'notes', book: 'books', page: 'pages', draw: 'draws' };
     const MAIN = S.MAIN = 'principal', base = (id) => id === MAIN ? '' : 'campanhas/' + id + '/', at = (rel) => base(S.cid) + rel;
     const Q = new Map();
-    const overlay = (path, o) => {
-        const q = Q.get(path); if (!q)
-            return o; for (const p of [q.fly, q.next])
-            if (p) {
-                if (p.del)
-                    o = null;
-                else if (p.set)
-                    o = { ...p.set };
-                else
-                    o = { ...(o || {}), ...p.patch };
-            } return o;
-    };
+    const overlay = (path, o) => { const q = Q.get(path); if (!q)
+        return o; for (const p of [q.fly, q.next])
+        if (p) {
+            if (p.del)
+                o = null;
+            else if (p.set)
+                o = { ...p.set };
+            else
+                o = { ...(o || {}), ...p.patch };
+        } return o; };
     function push(path, op) {
         let q = Q.get(path);
         if (!q)
@@ -5103,12 +4801,10 @@ function vttEstado(root) {
         slots--;
         const free = () => { slots++; wait.shift()?.(); };
         let rel = false;
-        const done = () => {
-            if (!rel) {
-                rel = true;
-                free();
-            }
-        };
+        const done = () => { if (!rel) {
+            rel = true;
+            free();
+        } };
         try {
             if (f.del)
                 await ref.delete();
@@ -5174,56 +4870,44 @@ function vttEstado(root) {
             return S.log.find((l) => l.id === id);
         return S[MAP[kind]]?.[id];
     }
-    S.drain = async () => {
-        for (let i = 0; i < 200 && Q.size; i++)
-            await new Promise(r => setTimeout(r, 60));
-    };
+    S.drain = async () => { for (let i = 0; i < 200 && Q.size; i++)
+        await new Promise(r => setTimeout(r, 60)); };
     let saveT = 0, bc = null;
     const lk = (id) => id === MAIN ? 'mesa.local.v1' : 'mesa.local.c.' + id;
-    function saveNow() {
-        clearTimeout(saveT); saveT = 0; if (S.mode !== 'local' || !S.camp || !S.cid)
-            return; const ok = ls.set(lk(S.cid), { camp: S.camp, scenes: S.scenes, chars: S.chars, log: S.log.slice(-80).map((l) => ({ ...l, fx: undefined })), notes: S.notes, books: S.books, pages: S.pages, draws: S.draws }); if (!ok) {
-                S.status = 'O navegador não deixou salvar. Use Exportar para guardar a campanha.';
-                ping('status');
-            }
-        else
-            bc?.postMessage(S.cid);
+    function saveNow() { clearTimeout(saveT); saveT = 0; if (S.mode !== 'local' || !S.camp || !S.cid)
+        return; const ok = ls.set(lk(S.cid), { camp: S.camp, scenes: S.scenes, chars: S.chars, log: S.log.slice(-80).map((l) => ({ ...l, fx: undefined })), notes: S.notes, books: S.books, pages: S.pages, draws: S.draws }); if (!ok) {
+        S.status = 'O navegador não deixou salvar. Use Exportar para guardar a campanha.';
+        ping('status');
     }
-    function saveLocal() {
-        if (S.mode !== 'local' || !S.camp)
-            return; clearTimeout(saveT); saveT = setTimeout(saveNow, 350);
+    else
+        bc?.postMessage(S.cid); }
+    function saveLocal() { if (S.mode !== 'local' || !S.camp)
+        return; clearTimeout(saveT); saveT = setTimeout(saveNow, 350); }
+    const write = (rel, op) => { if (!S.cid)
+        return; if (S.mode === 'db') {
+        if (!S.readonly)
+            push(at(rel), op);
     }
-    const write = (rel, op) => {
-        if (!S.cid)
-            return; if (S.mode === 'db') {
-                if (!S.readonly)
-                    push(at(rel), op);
-            }
-        else
-            saveLocal();
-    };
+    else
+        saveLocal(); };
     /* ---------- desfazer e refazer (Ctrl+Z / Ctrl+Y) ----------
        Guarda o que esta pessoa mudou em fichas, cenas, desenhos e regras: tudo que acontece no mesmo instante vira um passo só.
        doc0 e doc1 são o documento antes e depois; keys, os campos mexidos. S.calado(f) grava sem entrar no histórico (mudanças automáticas). */
     const HK = { char: 1, scene: 1, draw: 1, camp: 1, log: 1 }, FORA = new Set(['playing', 'sounds', 'clock', 'gms', 'name', 'scene', 'by']), hist = S.hist = { volta: [], refaz: [], g: null, preso: 0, mudo: 0 };
     const docDe = (kind, id) => kind === 'camp' ? S.camp : S[MAP[kind]]?.[id] || null;
-    const anota = (kind, id, keys, feito) => {
-        if (hist.mudo || !HK[kind] || !S.cid || S.readonly)
-            return; if (!hist.g) {
-                hist.g = new Map();
-                setTimeout(fecha, 0);
-            } const k = kind + ':' + id; let q = hist.g.get(k); if (!q)
-            hist.g.set(k, q = { kind, id, doc0: docDe(kind, id), doc1: null, keys: new Set() }); for (const x of keys)
-            if (kind !== 'camp' || !FORA.has(x))
-                q.keys.add(x); return q;
-    };
+    const anota = (kind, id, keys, feito) => { if (hist.mudo || !HK[kind] || !S.cid || S.readonly)
+        return; if (!hist.g) {
+        hist.g = new Map();
+        setTimeout(fecha, 0);
+    } const k = kind + ':' + id; let q = hist.g.get(k); if (!q)
+        hist.g.set(k, q = { kind, id, doc0: docDe(kind, id), doc1: null, keys: new Set() }); for (const x of keys)
+        if (kind !== 'camp' || !FORA.has(x))
+            q.keys.add(x); return q; };
     /* registro de uma jogada: desfazer risca a linha, refazer tira o risco */
-    const anotaLog = (id, de, para) => {
-        const q = anota('log', id, []); if (q) {
-            q.doc0 = q.doc0 && q.doc1 ? q.doc0 : de;
-            q.doc1 = para;
-        }
-    };
+    const anotaLog = (id, de, para) => { const q = anota('log', id, []); if (q) {
+        q.doc0 = q.doc0 && q.doc1 ? q.doc0 : de;
+        q.doc1 = para;
+    } };
     function fecha() {
         if (hist.preso || !hist.g)
             return;
@@ -5252,32 +4936,24 @@ function vttEstado(root) {
         hist.refaz.length = 0;
     }
     /* o que valia antes, quando a tela já mostrou a mudança antes de gravar (pincel, luz arrastada) */
-    hist.antes = (sid, p) => {
-        const q = anota('scene', sid, Object.keys(p)); if (q && q.doc0)
-            q.doc0 = { ...q.doc0, ...p };
-    };
+    hist.antes = (sid, p) => { const q = anota('scene', sid, Object.keys(p)); if (q && q.doc0)
+        q.doc0 = { ...q.doc0, ...p }; };
     hist.limpa = () => { hist.volta.length = hist.refaz.length = 0; hist.g = null; hist.preso = 0; };
     hist.prende = () => { hist.preso++; };
-    hist.solta = () => {
-        hist.preso = Math.max(0, hist.preso - 1); if (!hist.preso)
-            fecha();
-    };
-    S.junta = async (f) => {
-        hist.prende(); try {
-            return await f();
-        }
-            finally {
-            hist.solta();
-        }
-    };
-    S.calado = (f) => {
-        hist.mudo++; try {
-            return f();
-        }
-            finally {
-            hist.mudo--;
-        }
-    };
+    hist.solta = () => { hist.preso = Math.max(0, hist.preso - 1); if (!hist.preso)
+        fecha(); };
+    S.junta = async (f) => { hist.prende(); try {
+        return await f();
+    }
+    finally {
+        hist.solta();
+    } };
+    S.calado = (f) => { hist.mudo++; try {
+        return f();
+    }
+    finally {
+        hist.mudo--;
+    } };
     const anda = (de, para, lado) => {
         fecha();
         const g = de.pop();
@@ -5309,39 +4985,31 @@ function vttEstado(root) {
     hist.desfaz = () => !S.readonly && anda(hist.volta, hist.refaz, 0);
     hist.refazer = () => !S.readonly && anda(hist.refaz, hist.volta, 1);
     S.put = (kind, o) => { const m = MAP[kind]; anota(kind, o.id, Object.keys({ ...S[m][o.id], ...o })); S[m] = { ...S[m], [o.id]: o }; write(COL[kind] + '/' + o.id, { set: o }); ping(kind); };
-    S.patch = (kind, id, p) => {
-        const m = MAP[kind], o = S[m][id]; if (!o)
-            return; anota(kind, id, Object.keys(p)); const n = { ...o, ...p }; for (const k in p)
-            if (p[k] === null && k !== 'img' && k !== 'scene')
-                delete n[k]; S[m] = { ...S[m], [id]: n }; write(COL[kind] + '/' + id, { patch: p }); ping(kind);
-    };
+    S.patch = (kind, id, p) => { const m = MAP[kind], o = S[m][id]; if (!o)
+        return; anota(kind, id, Object.keys(p)); const n = { ...o, ...p }; for (const k in p)
+        if (p[k] === null && k !== 'img' && k !== 'scene')
+            delete n[k]; S[m] = { ...S[m], [id]: n }; write(COL[kind] + '/' + id, { patch: p }); ping(kind); };
     S.del = (kind, id) => { anota(kind, id, []); const m = MAP[kind], c = { ...S[m] }; delete c[id]; S[m] = c; write(COL[kind] + '/' + id, { del: true }); ping(kind); };
-    S.setCamp = (p) => {
-        if (Object.keys(p).some(k => !FORA.has(k)))
-            anota('camp', '', Object.keys(p)); S.camp = { ...S.camp, ...p }; const by = {}; for (const k in p)
-            (by[sect(k)] = by[sect(k)] || {})[k] = p[k]; for (const s in by)
-            write('mesa/' + s, { patch: by[s] }); const m = {}; if (p.name !== undefined)
-            m.name = p.name; if (p.gms)
-            m.gms = p.gms; if (Object.keys(m).length && S.index[S.cid])
-            S.metaPatch(S.cid, m); ping('camp');
-    };
+    S.setCamp = (p) => { if (Object.keys(p).some(k => !FORA.has(k)))
+        anota('camp', '', Object.keys(p)); S.camp = { ...S.camp, ...p }; const by = {}; for (const k in p)
+        (by[sect(k)] = by[sect(k)] || {})[k] = p[k]; for (const s in by)
+        write('mesa/' + s, { patch: by[s] }); const m = {}; if (p.name !== undefined)
+        m.name = p.name; if (p.gms)
+        m.gms = p.gms; if (Object.keys(m).length && S.index[S.cid])
+        S.metaPatch(S.cid, m); ping('camp'); };
     S.addLog = (e) => { e = { id: Date.now().toString(36) + E.rid().slice(0, 4), t: Date.now(), by: S.me.id, nick: S.me.nick, ...e }; S.log = [...S.log, e].slice(-200); write('registro/' + e.id, { set: e }); ping('log'); return e; };
     S.patchLog = (id, p) => { S.log = S.log.map((l) => l.id === id ? { ...l, ...p } : l); write('registro/' + id, { patch: p }); ping('log'); };
-    S.clearLog = () => {
-        const l = S.log; S.log = []; for (const e of l)
-            write('registro/' + e.id, { del: true }); if (S.mode === 'local')
-            saveLocal(); ping('log');
-    };
+    S.clearLog = () => { const l = S.log; S.log = []; for (const e of l)
+        write('registro/' + e.id, { del: true }); if (S.mode === 'local')
+        saveLocal(); ping('log'); };
     S.world = () => ({ camp: S.camp, scenes: S.scenes, chars: S.chars });
     /* aplica o resultado do motor e registra */
     S.commit = (p, o = {}) => {
         if (!p || p.err)
             return null;
         const nm = {};
-        const see = (i) => {
-            if (i && !nm[i])
-                nm[i] = S.chars[i]?.name || p.make.find((c) => c.id === i)?.name;
-        };
+        const see = (i) => { if (i && !nm[i])
+            nm[i] = S.chars[i]?.name || p.make.find((c) => c.id === i)?.name; };
         p.lines.forEach((l) => see(l.t));
         p.fx.forEach((l) => { see(l.t); see(l.s); });
         for (const id in p.chars)
@@ -5361,16 +5029,14 @@ function vttEstado(root) {
             anotaLog(e.id, { undone: true, undo: null }, { undone: false, undo: p.undo });
         return e;
     };
-    S.undo = (e) => {
-        const u = e.undo; if (!u || e.undone)
-            return; for (const id of u.del || [])
-            if (S.chars[id])
-                S.del('char', id); for (const c of u.make || [])
-            S.put('char', c); for (const id in u.chars || {})
-            S.patch('char', id, u.chars[id]); for (const id in u.scenes || {})
-            S.patch('scene', id, u.scenes[id]); if (u.combat)
-            S.setCamp({ combat: u.combat }); S.patchLog(e.id, { undone: true, undo: null }); anotaLog(e.id, { undone: false, undo: u }, { undone: true, undo: null });
-    };
+    S.undo = (e) => { const u = e.undo; if (!u || e.undone)
+        return; for (const id of u.del || [])
+        if (S.chars[id])
+            S.del('char', id); for (const c of u.make || [])
+        S.put('char', c); for (const id in u.chars || {})
+        S.patch('char', id, u.chars[id]); for (const id in u.scenes || {})
+        S.patch('scene', id, u.scenes[id]); if (u.combat)
+        S.setCamp({ combat: u.combat }); S.patchLog(e.id, { undone: true, undo: null }); anotaLog(e.id, { undone: false, undo: u }, { undone: true, undo: null }); };
     /* ---------- várias campanhas ---------- */
     const obj = (l) => Array.isArray(l) ? Object.fromEntries(l.map(x => [x.id, x])) : l || {}, vals = (o) => Object.values(o || {});
     S.dump = () => ({ mesa: 1, camp: S.camp, scenes: vals(S.scenes), chars: vals(S.chars), notes: vals(S.notes), books: vals(S.books), pages: vals(S.pages), draws: vals(S.draws) });
@@ -5378,45 +5044,37 @@ function vttEstado(root) {
     S.masterOf = (m, id = S.me.id) => S.mode === 'local' || (m?.by ? m.by === id : id === S.me.id && S.me.owner) || !!m?.gms?.includes(id);
     S.isGM = () => S.masterOf({ by: S.camp?.by, gms: S.camp?.gms });
     S.visible = (m) => S.me.owner || S.masterOf(m) || !m.vis || m.vis === 'todos' || (m.vis === 'lista' && (m.list || []).includes(S.me.id));
-    const metaWrite = (id, op) => {
-        if (S.mode === 'db') {
-            if (!S.readonly)
-                push('campanhas/' + id, op);
-        }
-        else
-            ls.set('mesa.local.idx', S.index);
-    };
+    const metaWrite = (id, op) => { if (S.mode === 'db') {
+        if (!S.readonly)
+            push('campanhas/' + id, op);
+    }
+    else
+        ls.set('mesa.local.idx', S.index); };
     S.metaPut = (m) => { S.index = { ...S.index, [m.id]: m }; metaWrite(m.id, { set: m }); ping('index'); };
-    S.metaPatch = (id, p) => {
-        const o = S.index[id]; if (!o)
-            return; if (o.ghost) {
-                const { ghost, ...n } = o;
-                return S.metaPut({ ...n, ...p });
-            } S.index = { ...S.index, [id]: { ...o, ...p } }; metaWrite(id, { patch: p }); ping('index');
-    };
+    S.metaPatch = (id, p) => { const o = S.index[id]; if (!o)
+        return; if (o.ghost) {
+        const { ghost, ...n } = o;
+        return S.metaPut({ ...n, ...p });
+    } S.index = { ...S.index, [id]: { ...o, ...p } }; metaWrite(id, { patch: p }); ping('index'); };
     /* muda nome, capa ou quem vê; o nome também vai para dentro da campanha */
-    S.editMeta = (id, p) => {
-        S.metaPatch(id, p); if (p.name === undefined || p.name === S.camp?.name && id === S.cid)
-            return; if (id === S.cid)
-            S.setCamp({ name: p.name });
-        else if (S.mode === 'db')
-            push(base(id) + 'mesa/campanha', { patch: { name: p.name } });
-        else {
-            const d = ls.get(lk(id));
-            if (d) {
-                d.camp.name = p.name;
-                ls.set(lk(id), d);
-            }
+    S.editMeta = (id, p) => { S.metaPatch(id, p); if (p.name === undefined || p.name === S.camp?.name && id === S.cid)
+        return; if (id === S.cid)
+        S.setCamp({ name: p.name });
+    else if (S.mode === 'db')
+        push(base(id) + 'mesa/campanha', { patch: { name: p.name } });
+    else {
+        const d = ls.get(lk(id));
+        if (d) {
+            d.camp.name = p.name;
+            ls.set(lk(id), d);
         }
-    };
-    S.setGm = async (id, on) => {
-        let g = S.index[id]?.gms || []; g = on ? [...new Set([...g, S.me.id])] : g.filter((q) => q !== S.me.id); if (id === S.cid)
-            S.setCamp({ gms: g });
-        else {
-            push(base(id) + 'mesa/campanha', { patch: { gms: g } });
-            S.metaPatch(id, { gms: g });
-        }
-    };
+    } };
+    S.setGm = async (id, on) => { let g = S.index[id]?.gms || []; g = on ? [...new Set([...g, S.me.id])] : g.filter((q) => q !== S.me.id); if (id === S.cid)
+        S.setCamp({ gms: g });
+    else {
+        push(base(id) + 'mesa/campanha', { patch: { gms: g } });
+        S.metaPatch(id, { gms: g });
+    } };
     const COLS = ['cenas', 'fichas', 'diario', 'livros', 'paginas', 'desenhos'];
     /* lê uma campanha inteira sem abrir */
     S.fetch = async (id) => {
@@ -5435,59 +5093,49 @@ function vttEstado(root) {
     };
     /* exportar leva junto figuras e PDFs; importar guarda cada um no lugar certo */
     const kindOf = (b) => { const s = String.fromCharCode(...b.slice(0, 4)); return s === '%PDF' ? 'application/pdf' : s === 'RIFF' ? 'image/webp' : s === 'GIF8' ? 'image/gif' : b[0] === 0xFF ? 'image/jpeg' : 'image/png'; };
-    const asData = async (id) => {
-        if (!id || /^data:/.test(id))
-            return id; try {
-                const b = new Uint8Array(await S.getFile(id));
-                let s = '';
-                for (let i = 0; i < b.length; i += 32768)
-                    s += String.fromCharCode(...b.subarray(i, i + 32768));
-                return 'data:' + kindOf(b) + ';base64,' + btoa(s);
-            }
-        catch {
-            S.missed++;
-            return null;
-        }
-    };
-    const asBlob = (u) => {
-        const i = u.indexOf(','), s = atob(u.slice(i + 1)), a = new Uint8Array(s.length); for (let j = 0; j < s.length; j++)
-            a[j] = s.charCodeAt(j); return new Blob([a], { type: /^data:([^;,]*)/.exec(u)?.[1] || '' });
-    };
-    const swapImgs = async (t, re, f) => {
-        let o = '', i = 0; for (const m of String(t || '').matchAll(re)) {
-            const n = await f(m[2]);
-            o += t.slice(i, m.index) + (n ? '![' + m[1] + '](' + n + ')' : '');
-            i = m.index + m[0].length;
-        } return o + String(t || '').slice(i);
-    };
+    const asData = async (id) => { if (!id || /^data:/.test(id))
+        return id; try {
+        const b = new Uint8Array(await S.getFile(id));
+        let s = '';
+        for (let i = 0; i < b.length; i += 32768)
+            s += String.fromCharCode(...b.subarray(i, i + 32768));
+        return 'data:' + kindOf(b) + ';base64,' + btoa(s);
+    }
+    catch {
+        S.missed++;
+        return null;
+    } };
+    const asBlob = (u) => { const i = u.indexOf(','), s = atob(u.slice(i + 1)), a = new Uint8Array(s.length); for (let j = 0; j < s.length; j++)
+        a[j] = s.charCodeAt(j); return new Blob([a], { type: /^data:([^;,]*)/.exec(u)?.[1] || '' }); };
+    const swapImgs = async (t, re, f) => { let o = '', i = 0; for (const m of String(t || '').matchAll(re)) {
+        const n = await f(m[2]);
+        o += t.slice(i, m.index) + (n ? '![' + m[1] + '](' + n + ')' : '');
+        i = m.index + m[0].length;
+    } return o + String(t || '').slice(i); };
     /* tudo que guarda figura no campo img: cenas, fichas (com os estágios) e páginas do diário */
     const comFig = (d) => [...d.scenes || [], ...(d.chars || []).flatMap((c) => [c, ...c.fases || [], ...(c.fase0 ? [c.fase0] : [])]), ...d.notes || []];
     S.missed = 0;
-    S.pack = async () => {
-        S.missed = 0; const d = E.clone(S.dump()); for (const x of comFig(d))
-            if (x.img)
-                x.img = await asData(x.img); for (const s of d.scenes)
-            if (s.camadas) {
-                for (const c of s.camadas)
-                    c.img = await asData(c.img);
-                s.camadas = s.camadas.filter((c) => c.img);
-            } for (const p of d.pages)
-            if (/!\[[^\]]*\]\([\w-]{8,}\)/.test(p.text || ''))
-                p.text = await swapImgs(p.text, /!\[([^\]]*)\]\(([\w-]{8,})\)/g, asData); for (const b of d.books)
-            if (b.pdf)
-                b.pdf = await asData(b.pdf); d.books = d.books.filter((b) => b.pdf !== null); return d;
-    };
+    S.pack = async () => { S.missed = 0; const d = E.clone(S.dump()); for (const x of comFig(d))
+        if (x.img)
+            x.img = await asData(x.img); for (const s of d.scenes)
+        if (s.camadas) {
+            for (const c of s.camadas)
+                c.img = await asData(c.img);
+            s.camadas = s.camadas.filter((c) => c.img);
+        } for (const p of d.pages)
+        if (/!\[[^\]]*\]\([\w-]{8,}\)/.test(p.text || ''))
+            p.text = await swapImgs(p.text, /!\[([^\]]*)\]\(([\w-]{8,})\)/g, asData); for (const b of d.books)
+        if (b.pdf)
+            b.pdf = await asData(b.pdf); d.books = d.books.filter((b) => b.pdf !== null); return d; };
     const unpack = async (d) => {
         d = E.clone(d);
-        const put = async (u, ref) => {
-            if (!assets)
-                return u.length < 2e5 ? u : null; try {
-                    return (await assets.upload(asBlob(u), ...(root.REDE ? [{ ref }] : []))).id;
-                }
-            catch {
-                return null;
-            }
-        };
+        const put = async (u, ref) => { if (!assets)
+            return u.length < 2e5 ? u : null; try {
+            return (await assets.upload(asBlob(u), ...(root.REDE ? [{ ref }] : []))).id;
+        }
+        catch {
+            return null;
+        } };
         if (S.mode === 'db') {
             for (const x of comFig(d))
                 if (/^data:image\//.test(x.img || ''))
@@ -5569,30 +5217,24 @@ function vttEstado(root) {
     /* arquivos grandes (PDF): armazenamento do artefato ou banco do navegador no modo local */
     const idb = () => new Promise((r, x) => { const q = indexedDB.open('mesa', 1); q.onupgradeneeded = () => q.result.createObjectStore('arquivos'); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); });
     const tx1 = async (m, f) => { const d = await idb(); return new Promise((r, x) => { const q = f(d.transaction('arquivos', m).objectStore('arquivos')); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); }); };
-    S.putFile = async (file, type) => {
-        if (file.size > 32 * 1048576)
-            throw Error('O arquivo passa de 32 MB. Divida o livro em partes.'); if (S.mode === 'db') {
-                if (!assets)
-                    throw Error('Só o dono e os Editores podem enviar arquivos.');
-                return (await assets.upload(file, { type })).id;
-            } const id = 'idb-' + E.rid(); await tx1('readwrite', (s) => s.put(file, id)); return id;
-    };
-    S.getFile = async (id) => {
-        if (String(id).startsWith('idb-')) {
-            const f = await tx1('readonly', (s) => s.get(id));
-            if (!f)
-                throw Error('sumiu');
-            return f.arrayBuffer();
-        } if (root.REDE)
-            return assets.read(id); const r = await fetch('/_blob/' + encodeURIComponent(id)); if (!r.ok)
-            throw Error('HTTP ' + r.status); return r.arrayBuffer();
-    };
+    S.putFile = async (file, type) => { if (file.size > 32 * 1048576)
+        throw Error('O arquivo passa de 32 MB. Divida o livro em partes.'); if (S.mode === 'db') {
+        if (!assets)
+            throw Error('Só o dono e os Editores podem enviar arquivos.');
+        return (await assets.upload(file, { type })).id;
+    } const id = 'idb-' + E.rid(); await tx1('readwrite', (s) => s.put(file, id)); return id; };
+    S.getFile = async (id) => { if (String(id).startsWith('idb-')) {
+        const f = await tx1('readonly', (s) => s.get(id));
+        if (!f)
+            throw Error('sumiu');
+        return f.arrayBuffer();
+    } if (root.REDE)
+        return assets.read(id); const r = await fetch('/_blob/' + encodeURIComponent(id)); if (!r.ok)
+        throw Error('HTTP ' + r.status); return r.arrayBuffer(); };
     /* ---------- presença, sinais, trava ---------- */
     S.pres = (p) => { room?.presence(p).catch(() => { }); };
-    S.signal = (d) => {
-        if (room)
-            room.emit('sinal', { ...d, cid: S.cid }).catch(() => { });
-    };
+    S.signal = (d) => { if (room)
+        room.emit('sinal', { ...d, cid: S.cid }).catch(() => { }); };
     S.onSignal = null;
     S.others = () => S.peers.filter((p) => !p.sameTab && p.presence?.cid === S.cid);
     /* quem está dentro de uma campanha agora */
@@ -5635,39 +5277,31 @@ function vttEstado(root) {
         return cv.toDataURL('image/webp', .8);
     };
     /* tira uma imagem de dentro da ficha ou cena e guarda à parte, para não viajar de novo a cada mudança */
-    S.imgSolta = async (v) => {
-        if (S.mode !== 'db' || !assets || !root.REDE || !/^data:image\//.test(v || ''))
-            return v; try {
-                return (await assets.upload(asBlob(v), { ref: true })).id;
-            }
-        catch {
-            return v;
-        }
-    };
-    S.download = async (name, text) => {
-        if (dl)
-            return dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) }); throw Error('sem download');
-    };
+    S.imgSolta = async (v) => { if (S.mode !== 'db' || !assets || !root.REDE || !/^data:image\//.test(v || ''))
+        return v; try {
+        return (await assets.upload(asBlob(v), { ref: true })).id;
+    }
+    catch {
+        return v;
+    } };
+    S.download = async (name, text) => { if (dl)
+        return dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) }); throw Error('sem download'); };
     /* nome na mesa: o da conta do site, até a pessoa escolher outro à mão. conta:true marca o nome que veio da conta;
        sem v, é um nome de antes desta regra e também dá lugar ao da conta */
     const segue = (z) => !z?.nick || !!z.conta || !z.v;
     S.nickConta = () => segue(ls.get('mesa.nick'));
-    S.nomeConta = (n) => {
-        if (!n || !S.nickConta())
-            return false; S.me = { ...S.me, nick: n }; ls.set('mesa.nick', { nick: n, color: S.me.color, v: 2, conta: true }); return true;
-    };
-    S.setNick = (nick, color, conta) => {
-        const z = ls.get('mesa.nick'); if (conta == null)
-            conta = !!z && z.nick === nick && (!!z.conta || !z.v); S.me = { ...S.me, nick, color: color || S.me.color }; ls.set('mesa.nick', { nick, color: S.me.color, v: 2, ...(conta ? { conta: true } : {}) }); const o = { id: S.me.id, nick, color: S.me.color, seen: Date.now() }; if (S.mode === 'db') {
-                if (S.cid)
-                    S.put('player', o);
-                S.people = { ...S.people, [o.id]: o };
-                if (!S.readonly)
-                    push('pessoas/' + o.id, { set: { id: o.id, nick, color: S.me.color } });
-            }
-        else
-            S.players = { [o.id]: o }; S.pres({ n: nick, c: S.me.color }); ping('player');
-    };
+    S.nomeConta = (n) => { if (!n || !S.nickConta())
+        return false; S.me = { ...S.me, nick: n }; ls.set('mesa.nick', { nick: n, color: S.me.color, v: 2, conta: true }); return true; };
+    S.setNick = (nick, color, conta) => { const z = ls.get('mesa.nick'); if (conta == null)
+        conta = !!z && z.nick === nick && (!!z.conta || !z.v); S.me = { ...S.me, nick, color: color || S.me.color }; ls.set('mesa.nick', { nick, color: S.me.color, v: 2, ...(conta ? { conta: true } : {}) }); const o = { id: S.me.id, nick, color: S.me.color, seen: Date.now() }; if (S.mode === 'db') {
+        if (S.cid)
+            S.put('player', o);
+        S.people = { ...S.people, [o.id]: o };
+        if (!S.readonly)
+            push('pessoas/' + o.id, { set: { id: o.id, nick, color: S.me.color } });
+    }
+    else
+        S.players = { [o.id]: o }; S.pres({ n: nick, c: S.me.color }); ping('player'); };
     /* ---------- início ---------- */
     const later = (p, ms, v) => Promise.race([p, new Promise(r => setTimeout(() => r(v), ms))]);
     const PARTS = ['camp', 'scene', 'char', 'log', 'note', 'book', 'page', 'draw', 'player', 'status'];
@@ -5692,35 +5326,29 @@ function vttEstado(root) {
         }
         try {
             bc = new BroadcastChannel('mesa.local');
-            bc.onmessage = (e) => {
-                S.index = ls.get('mesa.local.idx') || S.index; ping('index'); if (e.data !== S.cid)
-                    return; const n = ls.get(lk(S.cid)); if (n?.camp) {
-                        fill(n);
-                        PARTS.forEach(ping);
-                    }
-            };
+            bc.onmessage = (e) => { S.index = ls.get('mesa.local.idx') || S.index; ping('index'); if (e.data !== S.cid)
+                return; const n = ls.get(lk(S.cid)); if (n?.camp) {
+                fill(n);
+                PARTS.forEach(ping);
+            } };
         }
         catch { }
         S.idxReady = true;
         ['index', 'status'].forEach(ping);
     }
-    const cache = new WeakMap(), decode = (d) => {
-        let v = cache.get(d); if (!v) {
-            v = { ...dec(d.data()), id: d.id };
-            cache.set(d, v);
-        } return v;
-    };
+    const cache = new WeakMap(), decode = (d) => { let v = cache.get(d); if (!v) {
+        v = { ...dec(d.data()), id: d.id };
+        cache.set(d, v);
+    } return v; };
     const lost = (e) => { S.status = e?.code === 'revoked' ? 'O acesso a esta mesa mudou. Recarregue a página para entrar de novo.' : 'A conexão com a mesa caiu. Recarregue a página para voltar.'; ping('status'); };
     /* lista de campanhas e de pessoas, sempre ligada */
     function startDb() {
         S.mode = 'db';
         let docs = null, main, ppl = false;
-        const SLOW = 'A mesa compartilhada está demorando para responder. Continuo tentando.', slow = setTimeout(() => {
-            if (!S.idxReady) {
-                S.status = SLOW;
-                ping('status');
-            }
-        }, 10000);
+        const SLOW = 'A mesa compartilhada está demorando para responder. Continuo tentando.', slow = setTimeout(() => { if (!S.idxReady) {
+            S.status = SLOW;
+            ping('status');
+        } }, 10000);
         const mix = () => {
             if (!docs)
                 return;
@@ -5736,28 +5364,22 @@ function vttEstado(root) {
             ping('index');
         };
         let gotIdx = false, gotMain = false;
-        const ok = () => {
-            if (!S.idxReady && gotIdx && gotMain) {
-                S.idxReady = true;
-                clearTimeout(slow);
-                if (S.status === SLOW)
-                    S.status = '';
-                ping('index');
-            }
-        };
-        db.collection('campanhas').onSnapshot((s) => {
-            docs = s.docs; mix(); if (!s.metadata.fromCache) {
-                gotIdx = true;
-                ok();
-            }
-        }, lost);
-        db.collection('mesa').onSnapshot((s) => {
-            const d = s.docs.find((x) => x.id === 'campanha'), n = d ? decode(d) : null, ch = n?.name !== main?.name || String(n?.gms) !== String(main?.gms) || !n !== !main; main = n; if (ch)
-                mix(); if (!s.metadata.fromCache) {
-                    gotMain = true;
-                    ok();
-                }
-        }, lost);
+        const ok = () => { if (!S.idxReady && gotIdx && gotMain) {
+            S.idxReady = true;
+            clearTimeout(slow);
+            if (S.status === SLOW)
+                S.status = '';
+            ping('index');
+        } };
+        db.collection('campanhas').onSnapshot((s) => { docs = s.docs; mix(); if (!s.metadata.fromCache) {
+            gotIdx = true;
+            ok();
+        } }, lost);
+        db.collection('mesa').onSnapshot((s) => { const d = s.docs.find((x) => x.id === 'campanha'), n = d ? decode(d) : null, ch = n?.name !== main?.name || String(n?.gms) !== String(main?.gms) || !n !== !main; main = n; if (ch)
+            mix(); if (!s.metadata.fromCache) {
+            gotMain = true;
+            ok();
+        } }, lost);
         db.collection('pessoas').onSnapshot((s) => { S.people = Object.fromEntries(s.docs.map((d) => [d.id, decode(d)])); ping('index'); }, () => { });
     }
     let offs = [], turn = 0;
@@ -5787,23 +5409,19 @@ function vttEstado(root) {
             PARTS.forEach(ping);
             return;
         }
-        const got = new Set(), need = ['mesa', 'cenas', 'fichas', 'jogadores'], b = base(id), live = (f) => (s) => {
-            if (my === turn)
-                f(s);
-        };
-        const done = (k, snap) => {
-            if (!snap.metadata.fromCache)
-                got.add(k); if (!S.ready && need.every(n => got.has(n))) {
-                    if (!S.camp) {
-                        ping('gone');
-                        return;
-                    }
-                    S.ready = true;
-                    ping('ready');
-                }
-            else if (S.ready && !S.camp)
+        const got = new Set(), need = ['mesa', 'cenas', 'fichas', 'jogadores'], b = base(id), live = (f) => (s) => { if (my === turn)
+            f(s); };
+        const done = (k, snap) => { if (!snap.metadata.fromCache)
+            got.add(k); if (!S.ready && need.every(n => got.has(n))) {
+            if (!S.camp) {
                 ping('gone');
-        };
+                return;
+            }
+            S.ready = true;
+            ping('ready');
+        }
+        else if (S.ready && !S.camp)
+            ping('gone'); };
         offs.push(db.collection(b + 'mesa').onSnapshot(live((s) => {
             const c = {};
             let any = false;
@@ -5832,13 +5450,11 @@ function vttEstado(root) {
             done('mesa', s);
             ping('camp');
         }), lost));
-        const col = (name, kind) => offs.push(db.collection(b + name).onSnapshot(live((s) => {
-            const m = {}; for (const d of s.docs) {
-                const v = overlay(b + name + '/' + d.id, decode(d));
-                if (v)
-                    m[d.id] = v;
-            } S[MAP[kind]] = m; done(name, s); ping(kind);
-        }), lost));
+        const col = (name, kind) => offs.push(db.collection(b + name).onSnapshot(live((s) => { const m = {}; for (const d of s.docs) {
+            const v = overlay(b + name + '/' + d.id, decode(d));
+            if (v)
+                m[d.id] = v;
+        } S[MAP[kind]] = m; done(name, s); ping(kind); }), lost));
         col('cenas', 'scene');
         col('fichas', 'char');
         col('jogadores', 'player');
@@ -5848,15 +5464,13 @@ function vttEstado(root) {
         col('desenhos', 'draw');
         offs.push(db.collection(b + 'registro').orderBy('t', 'desc').limit(150).onSnapshot(live((s) => { S.log = s.docs.map((d) => overlay(b + 'registro/' + d.id, decode(d))).filter(Boolean).sort((a, b) => a.t - b.t); ping('log'); }), lost));
     };
-    S.prune = async () => {
-        if (S.mode !== 'db' || S.readonly || !S.cid)
-            return; const b = base(S.cid); try {
-                const s = await db.collection(b + 'registro').orderBy('t', 'desc').limit(1000).get();
-                for (const d of s.docs.slice(300, 400))
-                    await db.doc(b + 'registro/' + d.id).delete();
-            }
-        catch { }
-    };
+    S.prune = async () => { if (S.mode !== 'db' || S.readonly || !S.cid)
+        return; const b = base(S.cid); try {
+        const s = await db.collection(b + 'registro').orderBy('t', 'desc').limit(1000).get();
+        for (const d of s.docs.slice(300, 400))
+            await db.doc(b + 'registro/' + d.id).delete();
+    }
+    catch { } };
     S.goLocal = () => startLocal('As campanhas abertas assim ficam só neste navegador.');
     S.init = async () => {
         const n = ls.get('mesa.nick');
@@ -5866,13 +5480,11 @@ function vttEstado(root) {
         }
         if (!root.claude?.use)
             return startLocal('');
-        const tooSlow = setTimeout(() => {
-            if (!S.idxReady) {
-                S.status = 'Ainda conectando à mesa compartilhada.';
-                S.slow = true;
-                ping('status');
-            }
-        }, 12000);
+        const tooSlow = setTimeout(() => { if (!S.idxReady) {
+            S.status = 'Ainda conectando à mesa compartilhada.';
+            S.slow = true;
+            ping('status');
+        } }, 12000);
         const dbp = root.claude.use('db').catch(() => null);
         user = await later(root.claude.use('user').catch(() => null), 20000, null);
         db = await dbp;
@@ -5902,13 +5514,9 @@ function vttEstado(root) {
         startDb();
         root.claude.use('assets').then((a) => { assets = a; S.canUpload = !!a; ping('status'); }).catch(() => { });
         root.claude.use('downloads').then((a) => { dl = a; }).catch(() => { });
-        root.claude.use('room').then((r) => {
-            room = r; if (!r)
-                return; r.presence({ n: S.me.nick, c: S.me.color, cid: S.cid }); r.onPeers((c) => { S.peers = c.peers; ping('peers'); }, () => { S.peers = []; ping('peers'); }); r.on('sinal', (m) => {
-                    if (!m.sameTab && m.data?.cid === S.cid)
-                        S.onSignal?.(m);
-                }, () => { });
-        }).catch(() => { });
+        root.claude.use('room').then((r) => { room = r; if (!r)
+            return; r.presence({ n: S.me.nick, c: S.me.color, cid: S.cid }); r.onPeers((c) => { S.peers = c.peers; ping('peers'); }, () => { S.peers = []; ping('peers'); }); r.on('sinal', (m) => { if (!m.sameTab && m.data?.cid === S.cid)
+            S.onSignal?.(m); }, () => { }); }).catch(() => { });
     };
     S.hasDownload = () => !!dl;
     root.S = S;
@@ -5925,10 +5533,8 @@ function vttMapa(root) {
     const onScene = () => { const s = scene(); return s ? Object.values(S.chars).filter((c) => c.scene === s.id && !c.tpl) : []; };
     M.onScene = onScene;
     M.touch = () => { ver++; kick(); };
-    const kick = M.kick = () => {
-        dirty = true; if (!raf)
-            raf = requestAnimationFrame(frame);
-    };
+    const kick = M.kick = () => { dirty = true; if (!raf)
+        raf = requestAnimationFrame(frame); };
     const sx = (x) => (x - cam.x) * cam.z, sy = (y) => (y - cam.y) * cam.z, wx = (px) => px / cam.z + cam.x, wy = (py) => py / cam.z + cam.y;
     M.toScreen = (x, y) => [sx(x), sy(y)];
     M.tela = () => ({ x0: wx(0), y0: wy(0), x1: wx(W), y1: wy(H) });
@@ -5968,10 +5574,8 @@ function vttMapa(root) {
         cam.y = (y0 + y1) / 2 - (pt + vh / 2) / cam.z;
         kick();
     };
-    M.center = (id) => {
-        const c = S.chars[id]; if (!c)
-            return; const p = G.center(c); cam.x = p.x - W / 2 / cam.z; cam.y = p.y - H / 2 / cam.z; kick();
-    };
+    M.center = (id) => { const c = S.chars[id]; if (!c)
+        return; const p = G.center(c); cam.x = p.x - W / 2 / cam.z; cam.y = p.y - H / 2 / cam.z; kick(); };
     M.zoom = (k, px = W / 2, py = H / 2) => { const x = wx(px), y = wy(py); cam.z = E.clamp(cam.z * k, 10, 140); cam.x = x - px / cam.z; cam.y = y - py / cam.z; kick(); };
     /* ---------- piso gravado ---------- */
     const TILES = M.TILES = { p: ['Pedra', '#6d665e', '#625b54', '#3b3630'], t: ['Terra', '#9b7752', '#8f6d4a', '#5c452e'], m: ['Madeira', '#99683f', '#8b5c37', '#4d3220'], g: ['Grama', '#6e9a5b', '#658f53', '#3d5c36'], c: ['Calçada', '#b5a68c', '#a99a80', '#6b604d'], a: ['Água', '#397b9c', '#33708f', '#a9d4e2'], s: ['Areia', '#d6ba82', '#ccaf76', '#98804f'], n: ['Neve', '#dbe3e6', '#cfd9dd', '#93a5ad'], l: ['Lava', '#c4401b', '#b43816', '#ffc04d'], '.': ['Imagem ou piso liso', '#7c756d', '#7c756d', '#5d574f'], ' ': ['Vazio', '#000', '#000', '#000'] };
@@ -5980,14 +5584,12 @@ function vttMapa(root) {
     const tom = (c, k) => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7c756d').slice(1), 16), q = (v) => Math.round(k <= 1 ? v * k : v + (255 - v) * (k - 1)); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => q(v).toString(16).padStart(2, '0')).join(''); };
     const pisoArte = M.pisoArte = (k) => [k.name, tom(k.color, 1), tom(k.color, .93), tom(k.color, 'al'.includes(k.look) ? 1.55 : .58), k.look || '.'];
     let pisosC = null;
-    const pisos = M.pisos = () => {
-        const ks = S.camp?.kinds; if (pisosC?.ks !== ks || !pisosC) {
-            const own = (ks || []).filter((k) => k.own && k.tile), m = { ...TILES };
-            for (const k of own)
-                m[k.tile] = pisoArte(k);
-            pisosC = { ks, m, sig: own.map((k) => [k.tile, k.color, k.look].join()).join('|') };
-        } return pisosC.m;
-    };
+    const pisos = M.pisos = () => { const ks = S.camp?.kinds; if (pisosC?.ks !== ks || !pisosC) {
+        const own = (ks || []).filter((k) => k.own && k.tile), m = { ...TILES };
+        for (const k of own)
+            m[k.tile] = pisoArte(k);
+        pisosC = { ks, m, sig: own.map((k) => [k.tile, k.color, k.look].join()).join('|') };
+    } return pisosC.m; };
     const tileArt = M.tileArt = function (g, ch, x, y, T, plain, even, arte) {
         const P = arte || pisos()[ch], t = P || TILES.p;
         if (ch === '.' && plain && !arte)
@@ -6087,42 +5689,34 @@ function vttMapa(root) {
     };
     let floor = null, floorKey = null;
     const imgs = new Map();
-    const image = M.image = (src) => {
-        if (!src)
-            return null; let i = imgs.get(src); if (!i) {
-                i = new Image();
-                i.onload = () => { i.ok = true; floorKey = null; kick(); };
-                i.src = src;
-                imgs.set(src, i);
-            } return i.ok ? i : null;
-    };
+    const image = M.image = (src) => { if (!src)
+        return null; let i = imgs.get(src); if (!i) {
+        i = new Image();
+        i.onload = () => { i.ok = true; floorKey = null; kick(); };
+        i.src = src;
+        imgs.set(src, i);
+    } return i.ok ? i : null; };
     /* camadas de imagem da cena, de baixo para cima: {id, name, img, on, op (0 a 1), pos:'baixo'|'cima', x, y, w, h em casas}. Sem w, ocupa o mapa todo.
        Cenas de antes só têm s.img: vale como a primeira camada, até alguém mexer nas camadas */
     const camadas = M.camadas = (s) => Array.isArray(s?.camadas) ? s.camadas : s?.img ? [{ id: 'fundo', name: 'Imagem de fundo', img: s.img }] : [];
     const camBox = M.camBox = (s, l) => +l.w > 0 && +l.h > 0 ? { x: +l.x || 0, y: +l.y || 0, w: +l.w, h: +l.h } : { x: 0, y: 0, w: s.w, h: s.h };
     /* a figura pronta para desenhar, ou null. As guardadas à parte (arq-) chegam depois */
     const figs = new Map();
-    const figura = M.figura = (v) => {
-        if (!/^arq-/.test(v || '') || !root.REDE)
-            return image(S.imgUrl(v)); let f = figs.get(v); if (!f) {
-                figs.set(v, f = {});
-                root.REDE.img(v).then((u) => {
-                    if (u)
-                        f.u = u;
-                    else {
-                        f.falta = true;
-                        floorKey = null;
-                        if (U.tool === 'camada')
-                            U.onTool?.();
-                        if (root.REDE.role !== 'mestre')
-                            setTimeout(() => {
-                                if (figs.get(v) === f)
-                                    figs.delete(v); kick();
-                            }, 15000);
-                    } kick();
-                });
-            } return f.u ? image(f.u) : null;
-    };
+    const figura = M.figura = (v) => { if (!/^arq-/.test(v || '') || !root.REDE)
+        return image(S.imgUrl(v)); let f = figs.get(v); if (!f) {
+        figs.set(v, f = {});
+        root.REDE.img(v).then((u) => { if (u)
+            f.u = u;
+        else {
+            f.falta = true;
+            floorKey = null;
+            if (U.tool === 'camada')
+                U.onTool?.();
+            if (root.REDE.role !== 'mestre')
+                setTimeout(() => { if (figs.get(v) === f)
+                    figs.delete(v); kick(); }, 15000);
+        } kick(); });
+    } return f.u ? image(f.u) : null; };
     const figFalta = M.figFalta = (v) => !v || /^falta-/.test(v) || !!figs.get(v)?.falta;
     /* transparência da cena: s.pisoT e s.blocoT vão de 0 (ou ausente) a 1. Com a ferramenta de pintar na mão, o mestre sempre vê um pouco do que pinta */
     const opac = (s, k, ...tl) => Math.max(1 - E.clamp(+s[k] || 0, 0, 1), U.gm && !U.view && tl.includes(U.tool) ? .3 : 0);
@@ -6192,34 +5786,28 @@ function vttMapa(root) {
         return s ? l.filter((c) => !c.down || ids.includes(c.id)) : [];
     };
     let vis = { ver: -1 }, polyC = new Map(), polySeg = null;
-    const poly = (x, y, R, sg, s) => {
-        if (polySeg !== sg) {
-            polySeg = sg;
+    const poly = (x, y, R, sg, s) => { if (polySeg !== sg) {
+        polySeg = sg;
+        polyC.clear();
+    } const k = x.toFixed(2) + '_' + y.toFixed(2) + '_' + R.toFixed(1); let p = polyC.get(k); if (!p) {
+        if (polyC.size > 300)
             polyC.clear();
-        } const k = x.toFixed(2) + '_' + y.toFixed(2) + '_' + R.toFixed(1); let p = polyC.get(k); if (!p) {
-            if (polyC.size > 300)
-                polyC.clear();
-            p = G.visPoly(x, y, R, sg, s.w, s.h);
-            polyC.set(k, p);
-        } return p;
-    };
+        p = G.visPoly(x, y, R, sg, s.w, s.h);
+        polyC.set(k, p);
+    } return p; };
     const expl = new Map(), VK = (s) => 'mesa.vista.' + (S.cid && S.cid !== S.MAIN ? S.cid + '.' : '') + s.id;
-    function explored(s) {
-        let e = expl.get(s.id); if (!e || e.length !== s.w * s.h) {
-            e = new Uint8Array(s.w * s.h);
-            const o = S.ls.get(VK(s));
-            if (o?.n === e.length)
-                for (const i of o.c)
-                    e[i] = 1;
-            expl.set(s.id, e);
-        } return e;
-    }
+    function explored(s) { let e = expl.get(s.id); if (!e || e.length !== s.w * s.h) {
+        e = new Uint8Array(s.w * s.h);
+        const o = S.ls.get(VK(s));
+        if (o?.n === e.length)
+            for (const i of o.c)
+                e[i] = 1;
+        expl.set(s.id, e);
+    } return e; }
     let exT = 0;
     const saveEx = (s, e) => { clearTimeout(exT); const key = VK(s); exT = setTimeout(() => { const c = []; e.forEach((v, i) => v && c.push(i)); S.ls.set(key, { n: e.length, c }); }, 1500); };
-    M.forget = () => {
-        const s = scene(); if (!s)
-            return; expl.set(s.id, new Uint8Array(s.w * s.h)); S.ls.set(VK(s), { n: 0, c: [] }); M.touch();
-    };
+    M.forget = () => { const s = scene(); if (!s)
+        return; expl.set(s.id, new Uint8Array(s.w * s.h)); S.ls.set(VK(s), { n: 0, c: [] }); M.touch(); };
     function vision(s) {
         if (vis.ver === ver && vis.s === s)
             return vis;
@@ -6269,18 +5857,14 @@ function vttMapa(root) {
         return vis;
     }
     M.met = new Set();
-    M.sees = (id) => {
-        const s = scene(); if (!s)
-            return false; const c = S.chars[id]; if (!c)
-            return true; if (c.scene !== s.id)
-            return false; const v = vision(s); return !v.see || v.see.has(id);
-    };
+    M.sees = (id) => { const s = scene(); if (!s)
+        return false; const c = S.chars[id]; if (!c)
+        return true; if (c.scene !== s.id)
+        return false; const v = vision(s); return !v.see || v.see.has(id); };
     /* ---------- desenho ---------- */
     const mask = document.createElement('canvas'), los = document.createElement('canvas'), blF = document.createElement('canvas');
-    const pathOf = (g, p) => {
-        g.beginPath(); for (let i = 0; i < p.length; i += 2)
-            i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]); g.closePath();
-    };
+    const pathOf = (g, p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2)
+        i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]); g.closePath(); };
     const rgba = (h, a) => { h = root.corTema(h); const n = parseInt((/^#[0-9a-f]{6}$/i.test(h || '') ? h : '#ffffff').slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
     M.rgba = rgba;
     const pos = new Map(), hpShow = new Map(), hold = new Map(), anims = [];
@@ -6451,12 +6035,10 @@ function vttMapa(root) {
     }
     function token(g, c, t, z) {
         const P = pos.get(c.id) || c, s = c.size || 1, x = P.x + s / 2, y = P.y + s / 2, r = s * .44, col = teamColor(c), sq = c.kind === 'totem' || c.kind === 'objeto', ch = c.forma === 'cheia';
-        const shape = (q, rr) => {
-            q.beginPath(); if (sq)
-                q.roundRect(x - rr, y - rr, rr * 2, rr * 2, rr * .28);
-            else
-                q.arc(x, y, rr, 0, 7);
-        };
+        const shape = (q, rr) => { q.beginPath(); if (sq)
+            q.roundRect(x - rr, y - rr, rr * 2, rr * 2, rr * .28);
+        else
+            q.arc(x, y, rr, 0, 7); };
         const al = +c.alt || 0, sb = al > 0 ? .1 + Math.min(al, 14) * .03 : 0;
         g.save();
         if (c.hidden)
@@ -6705,16 +6287,14 @@ function vttMapa(root) {
         return false;
     }
     /* tira os pontos que quase não mudam a linha, para o traço ficar leve de mandar e guardar */
-    const enxuga = (l, eps) => {
-        if (l.length < 3)
-            return l; const a = l[0], b = l[l.length - 1]; let k = 0, mx = 0; for (let i = 1; i < l.length - 1; i++) {
-                const d = segD({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, ...l[i]);
-                if (d > mx) {
-                    mx = d;
-                    k = i;
-                }
-            } return mx <= eps ? [a, b] : [...enxuga(l.slice(0, k + 1), eps).slice(0, -1), ...enxuga(l.slice(k), eps)];
-    };
+    const enxuga = (l, eps) => { if (l.length < 3)
+        return l; const a = l[0], b = l[l.length - 1]; let k = 0, mx = 0; for (let i = 1; i < l.length - 1; i++) {
+        const d = segD({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, ...l[i]);
+        if (d > mx) {
+            mx = d;
+            k = i;
+        }
+    } return mx <= eps ? [a, b] : [...enxuga(l.slice(0, k + 1), eps).slice(0, -1), ...enxuga(l.slice(k), eps)]; };
     const trMeu = (d) => U.gm && !U.view || d.by === S.me.id;
     M.trMeu = trMeu;
     M.trCena = trCena;
@@ -6771,28 +6351,24 @@ function vttMapa(root) {
         else
             risco.d = { ...d, p: [d.p[0], d.p[1], ...(p.shift ? [p.vx, p.vy] : [r2(p.x), r2(p.y)])] };
     }
-    function desUp() {
-        if (apagados) {
-            apagados = null;
-            S.hist.solta();
-            return;
-        } const q = risco; risco = null; if (!q)
-            return; let d = q.d; if (d.k === 'livre') {
-                let e = .025, l = enxuga(q.l, e);
-                while (l.length > 500)
-                    l = enxuga(l, e *= 1.6);
-                d = { ...d, p: l.flat().map(r2) };
-            }
-        else if (d.p.length < 4 || Math.hypot(d.p[2] - d.p[0], d.p[3] - d.p[1]) < .12)
-            return; desPoe(d);
+    function desUp() { if (apagados) {
+        apagados = null;
+        S.hist.solta();
+        return;
+    } const q = risco; risco = null; if (!q)
+        return; let d = q.d; if (d.k === 'livre') {
+        let e = .025, l = enxuga(q.l, e);
+        while (l.length > 500)
+            l = enxuga(l, e *= 1.6);
+        d = { ...d, p: l.flat().map(r2) };
     }
-    function desApaga(p) {
-        const s = scene(); for (const d of trCena(s, U.gm && !U.view))
-            if (trMeu(d) && trToca(d, p.x, p.y)) {
-                apagados.push(d);
-                S.del('draw', d.id);
-            }
-    }
+    else if (d.p.length < 4 || Math.hypot(d.p[2] - d.p[0], d.p[3] - d.p[1]) < .12)
+        return; desPoe(d); }
+    function desApaga(p) { const s = scene(); for (const d of trCena(s, U.gm && !U.view))
+        if (trMeu(d) && trToca(d, p.x, p.y)) {
+            apagados.push(d);
+            S.del('draw', d.id);
+        } }
     /* contorno do que está a até R casas de uma peça, na forma de medir da cena */
     const zoneC = new Map();
     function zone(g, s, c, R) {
@@ -6869,20 +6445,18 @@ function vttMapa(root) {
         else
             g.arc(cx, cy, sh.r + .1, 0, 7);
     }
-    const memory = (m, s, e) => {
-        m.beginPath(); for (let y = 0; y < s.h; y++) {
-            let a = -1;
-            for (let x = 0; x <= s.w; x++) {
-                const o = x < s.w && e[y * s.w + x];
-                if (o && a < 0)
-                    a = x;
-                if (!o && a >= 0) {
-                    m.rect(a - .08, y, x - a + .16, 1);
-                    a = -1;
-                }
+    const memory = (m, s, e) => { m.beginPath(); for (let y = 0; y < s.h; y++) {
+        let a = -1;
+        for (let x = 0; x <= s.w; x++) {
+            const o = x < s.w && e[y * s.w + x];
+            if (o && a < 0)
+                a = x;
+            if (!o && a >= 0) {
+                m.rect(a - .08, y, x - a + .16, 1);
+                a = -1;
             }
-        } m.fill();
-    };
+        }
+    } m.fill(); };
     function frame(t) {
         raf = 0;
         const s = scene();
@@ -7090,15 +6664,13 @@ function vttMapa(root) {
     function overlay(g, s, t, v, gmv) {
         let live = false;
         const px = 1 / cam.z, sel = S.chars[U.sel], w = S.world();
-        const ring = (c, col, wd, dash, grow = .06) => {
-            const z = c.size || 1, P = pos.get(c.id) || c, ch = c.forma === 'cheia', r = z * (ch ? .48 : .44) + grow, x = P.x + z / 2, y = P.y + z / 2; g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash || []); if (dash && !calm.matches) {
-                g.lineDashOffset = -t / 900;
-                live = true;
-            } g.beginPath(); if (ch || c.kind === 'totem' || c.kind === 'objeto')
-                g.roundRect(x - r, y - r, 2 * r, 2 * r, r * (ch ? .14 : .28));
-            else
-                g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]);
-        };
+        const ring = (c, col, wd, dash, grow = .06) => { const z = c.size || 1, P = pos.get(c.id) || c, ch = c.forma === 'cheia', r = z * (ch ? .48 : .44) + grow, x = P.x + z / 2, y = P.y + z / 2; g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash || []); if (dash && !calm.matches) {
+            g.lineDashOffset = -t / 900;
+            live = true;
+        } g.beginPath(); if (ch || c.kind === 'totem' || c.kind === 'objeto')
+            g.roundRect(x - r, y - r, 2 * r, 2 * r, r * (ch ? .14 : .28));
+        else
+            g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]); };
         /* camada escolhida: contorno, alça para mudar o tamanho e a prévia enquanto arrasta */
         if (gmv && U.tool === 'camada') {
             const l = camadas(s).find((q) => q.id === U.opt.camada);
@@ -7201,34 +6773,32 @@ function vttMapa(root) {
                     g.stroke();
                 }
             }
-        const cells = (l, fill, line) => {
-            g.fillStyle = fill; g.beginPath(); for (const [x, y] of l)
-                g.rect(x + .03, y + .03, .94, .94); g.fill(); if (line) {
-                    const k = new Set(l.map((c) => c.join()));
-                    g.strokeStyle = line;
-                    g.lineWidth = 2.5 * px;
-                    g.beginPath();
-                    for (const [x, y] of l) {
-                        if (!k.has(x + ',' + (y - 1))) {
-                            g.moveTo(x, y);
-                            g.lineTo(x + 1, y);
-                        }
-                        if (!k.has(x + ',' + (y + 1))) {
-                            g.moveTo(x, y + 1);
-                            g.lineTo(x + 1, y + 1);
-                        }
-                        if (!k.has((x - 1) + ',' + y)) {
-                            g.moveTo(x, y);
-                            g.lineTo(x, y + 1);
-                        }
-                        if (!k.has((x + 1) + ',' + y)) {
-                            g.moveTo(x + 1, y);
-                            g.lineTo(x + 1, y + 1);
-                        }
-                    }
-                    g.stroke();
+        const cells = (l, fill, line) => { g.fillStyle = fill; g.beginPath(); for (const [x, y] of l)
+            g.rect(x + .03, y + .03, .94, .94); g.fill(); if (line) {
+            const k = new Set(l.map((c) => c.join()));
+            g.strokeStyle = line;
+            g.lineWidth = 2.5 * px;
+            g.beginPath();
+            for (const [x, y] of l) {
+                if (!k.has(x + ',' + (y - 1))) {
+                    g.moveTo(x, y);
+                    g.lineTo(x + 1, y);
                 }
-        };
+                if (!k.has(x + ',' + (y + 1))) {
+                    g.moveTo(x, y + 1);
+                    g.lineTo(x + 1, y + 1);
+                }
+                if (!k.has((x - 1) + ',' + y)) {
+                    g.moveTo(x, y);
+                    g.lineTo(x, y + 1);
+                }
+                if (!k.has((x + 1) + ',' + y)) {
+                    g.moveTo(x + 1, y);
+                    g.lineTo(x + 1, y + 1);
+                }
+            }
+            g.stroke();
+        } };
         if (drag?.k === 'token' && drag.moved) {
             const c = S.chars[drag.id];
             if (c) {
@@ -7444,190 +7014,122 @@ function vttMapa(root) {
     const add = (dur, draw, o = {}) => new Promise(r => { anims.push({ t0: performance.now(), dur: calm.matches ? Math.min(dur, 350) : dur, draw, end: r, ...o }); kick(); });
     const at = (id) => { const c = S.chars[id], P = pos.get(id) || c; return P ? { x: P.x + (c?.size || 1) / 2, y: P.y + (c?.size || 1) / 2 } : null; };
     M.at = at;
-    M.float = (id, txt, col, big) => {
-        const p = at(id); if (!p || (S.chars[id] && !M.sees(id)))
-            return; const off = (Math.random() - .5) * .4; add(1150, (g, k, z) => { const f = (big ? 32 : 23) / z, y = p.y - .25 - k * .95; g.globalAlpha = k > .65 ? 1 - (k - .65) / .35 : 1; const e = k < .12 ? .6 + k / .12 * .55 : k < .2 ? 1.15 - (k - .12) * 1.9 : 1; g.translate(p.x + off, y); g.scale(e, e); g.font = `${f}px "Alfa Slab One",serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = f * .26; g.strokeStyle = INK; g.strokeText(txt, 0, 0); g.fillStyle = col; g.fillText(txt, 0, 0); });
-    };
+    M.float = (id, txt, col, big) => { const p = at(id); if (!p || (S.chars[id] && !M.sees(id)))
+        return; const off = (Math.random() - .5) * .4; add(1150, (g, k, z) => { const f = (big ? 32 : 23) / z, y = p.y - .25 - k * .95; g.globalAlpha = k > .65 ? 1 - (k - .65) / .35 : 1; const e = k < .12 ? .6 + k / .12 * .55 : k < .2 ? 1.15 - (k - .12) * 1.9 : 1; g.translate(p.x + off, y); g.scale(e, e); g.font = `${f}px "Alfa Slab One",serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = f * .26; g.strokeStyle = INK; g.strokeText(txt, 0, 0); g.fillStyle = col; g.fillText(txt, 0, 0); }); };
     /* efeitos visuais de ataque. Cada um: n (nome), t (grupo), cor (própria; sem ela vale a do tipo de dano), dur(d) em ms e
        draw(g, k de 0 a 1, c), com c = {p: origem, q: alvo, d: distância, an: ângulo, col: cor, r: números sorteados}.
        A ação guarda a escolha em "anim" (vazio = corte de perto, linha de longe) e a cor em "animCor". */
     const noMeio = (c, u) => ({ x: c.p.x + (c.q.x - c.p.x) * u, y: c.p.y + (c.q.y - c.p.y) * u }), fim = (k) => E.clamp((1 - k) * 3, 0, 1);
-    const risca = (g, col, w, pts, borda = true) => {
-        g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (borda) {
-            g.strokeStyle = INK;
-            g.lineWidth = w + .09;
-            g.stroke();
-        } g.strokeStyle = col; g.lineWidth = w; g.stroke();
-    };
-    const bola = (g, x, y, r, col, a = 1) => {
-        if (r <= 0 || a <= 0)
-            return; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,' + a + ')'); q.addColorStop(.35, rgba(col, a)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-    };
-    const onda = (g, x, y, r, col, a, w = .1) => {
-        if (a <= 0)
-            return; g.strokeStyle = rgba(col, a); g.lineWidth = w; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.stroke();
-    };
+    const risca = (g, col, w, pts, borda = true) => { g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (borda) {
+        g.strokeStyle = INK;
+        g.lineWidth = w + .09;
+        g.stroke();
+    } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
+    const bola = (g, x, y, r, col, a = 1) => { if (r <= 0 || a <= 0)
+        return; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,' + a + ')'); q.addColorStop(.35, rgba(col, a)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const onda = (g, x, y, r, col, a, w = .1) => { if (a <= 0)
+        return; g.strokeStyle = rgba(col, a); g.lineWidth = w; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.stroke(); };
     const noAlvo = (g, c) => { g.translate(c.q.x, c.q.y); g.rotate(c.an); };
     /* voa até o alvo na primeira parte (V) e bate na segunda */
     const V = .6, voa = (k, ida, bate) => k < V ? ida(k / V) : bate((k - V) / (1 - V)), durVoo = (d) => Math.min(520, 190 + d * 32) / V;
     const zigue = (c, vez, n = 7) => Array.from({ length: n + 1 }, (_, i) => { const p = noMeio(c, i / n), o = i && i < n ? (c.r[(i * 3 + vez * 5) % c.r.length] - .5) * .75 : 0; return [p.x - Math.sin(c.an) * o, p.y + Math.cos(c.an) * o]; });
     const EFX = M.EFX = {
         corte: { n: 'Corte', t: 'Corpo a corpo', dur: () => 230, draw: (g, k, c) => { g.translate(c.q.x, c.q.y); g.rotate(c.an - .9 + k * 1.8); g.strokeStyle = c.col; g.lineWidth = .13 * (1 - k); g.lineCap = 'round'; g.beginPath(); g.arc(-.5, 0, .75, -.9, .9 * Math.min(1, k * 2)); g.stroke(); } },
-        cruz: {
-            n: 'Corte duplo em X', t: 'Corpo a corpo', dur: () => 420, draw: (g, k, c) => {
-                noAlvo(g, c); g.globalAlpha = fim(k); for (const [s, i] of [[1, 0], [-1, .3]]) {
-                    const u = E.clamp((k - i) / .3, 0, 1);
-                    if (u > 0)
-                        risca(g, c.col, .12 * (1 - k * .6), [[-.5, -.5 * s], [-.5 + u, (-.5 + u) * s]]);
+        cruz: { n: 'Corte duplo em X', t: 'Corpo a corpo', dur: () => 420, draw: (g, k, c) => { noAlvo(g, c); g.globalAlpha = fim(k); for (const [s, i] of [[1, 0], [-1, .3]]) {
+                const u = E.clamp((k - i) / .3, 0, 1);
+                if (u > 0)
+                    risca(g, c.col, .12 * (1 - k * .6), [[-.5, -.5 * s], [-.5 + u, (-.5 + u) * s]]);
+            } } },
+        estocada: { n: 'Estocada', t: 'Corpo a corpo', dur: () => 340, draw: (g, k, c) => { noAlvo(g, c); const u = k < .4 ? k / .4 : 1, x = -1.1 + u * 1.35; g.globalAlpha = fim(k); risca(g, c.col, .09, [[x - .8, 0], [x, 0]]); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .04; g.beginPath(); g.moveTo(x + .22, 0); g.lineTo(x - .1, -.13); g.lineTo(x - .1, .13); g.closePath(); g.fill(); g.stroke(); if (k > .4)
+                onda(g, .15, 0, (k - .4) * .9, c.col, 1 - k, .07); } },
+        pancada: { n: 'Pancada', t: 'Corpo a corpo', dur: () => 430, draw: (g, k, c) => { noAlvo(g, c); onda(g, 0, 0, .1 + k * .75, c.col, 1 - k, .16 * (1 - k) + .02); const e = k < .25 ? k / .25 : 1; g.globalAlpha = fim(k); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .05; g.beginPath(); for (let i = 0; i < 16; i++) {
+                const a = i * Math.PI / 8, r = (i % 2 ? .2 : .38 + c.r[i] * .16) * e;
+                g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            } g.closePath(); g.fill(); g.stroke(); } },
+        garras: { n: 'Garras', t: 'Corpo a corpo', dur: () => 440, draw: (g, k, c) => { noAlvo(g, c); g.rotate(.5); g.globalAlpha = fim(k); for (let i = -1; i <= 1; i++) {
+                const u = E.clamp((k - (i + 1) * .08) / .35, 0, 1);
+                if (!u)
+                    continue;
+                const l = [];
+                for (let j = 0; j <= 8; j++) {
+                    const v = j / 8 * u;
+                    l.push([i * .24 + Math.sin(v * Math.PI) * .12, -.55 + v * 1.1]);
                 }
-            }
-        },
-        estocada: {
-            n: 'Estocada', t: 'Corpo a corpo', dur: () => 340, draw: (g, k, c) => {
-                noAlvo(g, c); const u = k < .4 ? k / .4 : 1, x = -1.1 + u * 1.35; g.globalAlpha = fim(k); risca(g, c.col, .09, [[x - .8, 0], [x, 0]]); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .04; g.beginPath(); g.moveTo(x + .22, 0); g.lineTo(x - .1, -.13); g.lineTo(x - .1, .13); g.closePath(); g.fill(); g.stroke(); if (k > .4)
-                    onda(g, .15, 0, (k - .4) * .9, c.col, 1 - k, .07);
-            }
-        },
-        pancada: {
-            n: 'Pancada', t: 'Corpo a corpo', dur: () => 430, draw: (g, k, c) => {
-                noAlvo(g, c); onda(g, 0, 0, .1 + k * .75, c.col, 1 - k, .16 * (1 - k) + .02); const e = k < .25 ? k / .25 : 1; g.globalAlpha = fim(k); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .05; g.beginPath(); for (let i = 0; i < 16; i++) {
-                    const a = i * Math.PI / 8, r = (i % 2 ? .2 : .38 + c.r[i] * .16) * e;
-                    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-                } g.closePath(); g.fill(); g.stroke();
-            }
-        },
-        garras: {
-            n: 'Garras', t: 'Corpo a corpo', dur: () => 440, draw: (g, k, c) => {
-                noAlvo(g, c); g.rotate(.5); g.globalAlpha = fim(k); for (let i = -1; i <= 1; i++) {
-                    const u = E.clamp((k - (i + 1) * .08) / .35, 0, 1);
-                    if (!u)
-                        continue;
-                    const l = [];
-                    for (let j = 0; j <= 8; j++) {
-                        const v = j / 8 * u;
-                        l.push([i * .24 + Math.sin(v * Math.PI) * .12, -.55 + v * 1.1]);
-                    }
-                    risca(g, c.col, .09 * (1 - k * .4), l);
+                risca(g, c.col, .09 * (1 - k * .4), l);
+            } } },
+        mordida: { n: 'Mordida', t: 'Corpo a corpo', dur: () => 460, draw: (g, k, c) => { g.translate(c.q.x, c.q.y); const a = k < .45 ? .55 * (1 - k / .45) : 0; g.globalAlpha = fim(k); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .04; for (const s of [-1, 1]) {
+                g.beginPath();
+                g.moveTo(-.5, s * (a + .36));
+                for (let i = 0; i < 4; i++) {
+                    g.lineTo(-.5 + i * .25 + .125, s * (a - .04));
+                    g.lineTo(-.5 + (i + 1) * .25, s * (a + .26));
                 }
-            }
-        },
-        mordida: {
-            n: 'Mordida', t: 'Corpo a corpo', dur: () => 460, draw: (g, k, c) => {
-                g.translate(c.q.x, c.q.y); const a = k < .45 ? .55 * (1 - k / .45) : 0; g.globalAlpha = fim(k); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .04; for (const s of [-1, 1]) {
-                    g.beginPath();
-                    g.moveTo(-.5, s * (a + .36));
-                    for (let i = 0; i < 4; i++) {
-                        g.lineTo(-.5 + i * .25 + .125, s * (a - .04));
-                        g.lineTo(-.5 + (i + 1) * .25, s * (a + .26));
-                    }
-                    g.lineTo(.5, s * (a + .36));
-                    g.quadraticCurveTo(0, s * (a + .56), -.5, s * (a + .36));
-                    g.fill();
-                    g.stroke();
-                }
-            }
-        },
+                g.lineTo(.5, s * (a + .36));
+                g.quadraticCurveTo(0, s * (a + .56), -.5, s * (a + .36));
+                g.fill();
+                g.stroke();
+            } } },
         linha: { n: 'Linha', t: 'À distância', dur: (d) => Math.min(420, 120 + d * 28), draw: (g, k, c) => { const a = noMeio(c, Math.max(0, k - .22)), b = noMeio(c, k); g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = .22; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.strokeStyle = c.col; g.lineWidth = .11; g.stroke(); } },
-        flecha: {
-            n: 'Flecha', t: 'À distância', dur: durVoo, draw: (g, k, c) => {
-                const b = noMeio(c, Math.min(1, k / V)); g.translate(b.x, b.y); g.rotate(c.an + (k > V ? Math.sin((k - V) * 60) * .12 * (1 - k) : 0)); g.globalAlpha = fim(k); risca(g, '#c99b62', .05, [[-.75, 0], [0, 0]]); for (const s of [-1, 1])
-                    risca(g, c.col, .05, [[-.62, 0], [-.8, s * .12]], false); g.fillStyle = '#eef3fb'; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.moveTo(.16, 0); g.lineTo(-.08, -.1); g.lineTo(-.08, .1); g.closePath(); g.fill(); g.stroke();
+        flecha: { n: 'Flecha', t: 'À distância', dur: durVoo, draw: (g, k, c) => { const b = noMeio(c, Math.min(1, k / V)); g.translate(b.x, b.y); g.rotate(c.an + (k > V ? Math.sin((k - V) * 60) * .12 * (1 - k) : 0)); g.globalAlpha = fim(k); risca(g, '#c99b62', .05, [[-.75, 0], [0, 0]]); for (const s of [-1, 1])
+                risca(g, c.col, .05, [[-.62, 0], [-.8, s * .12]], false); g.fillStyle = '#eef3fb'; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.moveTo(.16, 0); g.lineTo(-.08, -.1); g.lineTo(-.08, .1); g.closePath(); g.fill(); g.stroke(); } },
+        tiro: { n: 'Tiro', t: 'À distância', cor: '#ffd166', dur: (d) => Math.min(420, 240 + d * 14), draw: (g, k, c) => { if (k < .35) {
+                const x = c.p.x + Math.cos(c.an) * .45, y = c.p.y + Math.sin(c.an) * .45;
+                bola(g, x, y, .5 * (1 - k), c.col, 1 - k / .35);
+            } if (k < .5) {
+                const a = noMeio(c, Math.max(0, k * 2 - .18)), b = noMeio(c, k * 2);
+                risca(g, c.col, .06, [[a.x, a.y], [b.x, b.y]]);
             }
-        },
-        tiro: {
-            n: 'Tiro', t: 'À distância', cor: '#ffd166', dur: (d) => Math.min(420, 240 + d * 14), draw: (g, k, c) => {
-                if (k < .35) {
-                    const x = c.p.x + Math.cos(c.an) * .45, y = c.p.y + Math.sin(c.an) * .45;
-                    bola(g, x, y, .5 * (1 - k), c.col, 1 - k / .35);
-                } if (k < .5) {
-                    const a = noMeio(c, Math.max(0, k * 2 - .18)), b = noMeio(c, k * 2);
-                    risca(g, c.col, .06, [[a.x, a.y], [b.x, b.y]]);
+            else {
+                const e = (k - .5) * 2;
+                for (let i = 0; i < 6; i++) {
+                    const a = c.an + Math.PI + (c.r[i] - .5) * 2.4, r = e * .7;
+                    risca(g, rgba(c.col, 1 - e), .05, [[c.q.x + Math.cos(a) * r * .5, c.q.y + Math.sin(a) * r * .5], [c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r]], false);
                 }
-                else {
-                    const e = (k - .5) * 2;
-                    for (let i = 0; i < 6; i++) {
-                        const a = c.an + Math.PI + (c.r[i] - .5) * 2.4, r = e * .7;
-                        risca(g, rgba(c.col, 1 - e), .05, [[c.q.x + Math.cos(a) * r * .5, c.q.y + Math.sin(a) * r * .5], [c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r]], false);
-                    }
-                }
-            }
-        },
+            } } },
         arremesso: { n: 'Arma arremessada', t: 'À distância', dur: durVoo, draw: (g, k, c) => { const b = noMeio(c, Math.min(1, k / V)); g.translate(b.x, b.y); g.rotate(c.an + Math.min(k, V) * 22); g.globalAlpha = fim(k); risca(g, '#a9774a', .08, [[-.34, 0], [.3, 0]]); g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .045; g.beginPath(); g.moveTo(.12, -.05); g.quadraticCurveTo(.05, -.32, .14, -.36); g.quadraticCurveTo(.4, -.28, .38, -.05); g.closePath(); g.fill(); g.stroke(); } },
-        fogo: {
-            n: 'Bola de fogo', t: 'Magia', cor: '#ff7a2f', dur: (d) => durVoo(d) + 120, draw: (g, k, c) => voa(k, (u) => {
-                for (let i = 7; i >= 0; i--) {
-                    const b = noMeio(c, Math.max(0, u - i * .035));
-                    bola(g, b.x + (c.r[i] - .5) * .03 * i, b.y + (c.r[i + 8] - .5) * .03 * i, .4 - i * .035, i > 3 ? '#ff3b1f' : c.col, 1 - i * .11);
-                }
-            }, (e) => {
-                bola(g, c.q.x, c.q.y, .4 + e * .9, c.col, 1 - e); onda(g, c.q.x, c.q.y, .2 + e * .9, '#ffd166', 1 - e, .1); for (let i = 0; i < 9; i++) {
-                    const a = i * .7 + c.r[i], r = .2 + e * (.6 + c.r[i + 9] * .5);
-                    bola(g, c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r - e * .2, .16 * (1 - e), c.col, 1 - e);
-                }
-            })
-        },
-        gelo: {
-            n: 'Estilhaço de gelo', t: 'Magia', cor: '#8fdcff', dur: (d) => durVoo(d) + 80, draw: (g, k, c) => {
-                const caco = (x, y, a, z, al) => { g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = al; g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.moveTo(z, 0); g.lineTo(0, -z * .32); g.lineTo(-z * .7, 0); g.lineTo(0, z * .32); g.closePath(); g.fill(); g.stroke(); g.restore(); }; voa(k, (u) => { const b = noMeio(c, u); bola(g, b.x, b.y, .42, c.col, .45); caco(b.x, b.y, c.an, .42, 1); }, (e) => {
-                    onda(g, c.q.x, c.q.y, .2 + e * .6, c.col, 1 - e, .08); for (let i = 0; i < 8; i++) {
-                        const a = i * Math.PI / 4 + c.r[i] * .5, r = .12 + e * .7;
-                        caco(c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r, a, .24 * (1 - e * .5), 1 - e);
-                    }
-                });
-            }
-        },
+        fogo: { n: 'Bola de fogo', t: 'Magia', cor: '#ff7a2f', dur: (d) => durVoo(d) + 120, draw: (g, k, c) => voa(k, (u) => { for (let i = 7; i >= 0; i--) {
+                const b = noMeio(c, Math.max(0, u - i * .035));
+                bola(g, b.x + (c.r[i] - .5) * .03 * i, b.y + (c.r[i + 8] - .5) * .03 * i, .4 - i * .035, i > 3 ? '#ff3b1f' : c.col, 1 - i * .11);
+            } }, (e) => { bola(g, c.q.x, c.q.y, .4 + e * .9, c.col, 1 - e); onda(g, c.q.x, c.q.y, .2 + e * .9, '#ffd166', 1 - e, .1); for (let i = 0; i < 9; i++) {
+                const a = i * .7 + c.r[i], r = .2 + e * (.6 + c.r[i + 9] * .5);
+                bola(g, c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r - e * .2, .16 * (1 - e), c.col, 1 - e);
+            } }) },
+        gelo: { n: 'Estilhaço de gelo', t: 'Magia', cor: '#8fdcff', dur: (d) => durVoo(d) + 80, draw: (g, k, c) => { const caco = (x, y, a, z, al) => { g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = al; g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.moveTo(z, 0); g.lineTo(0, -z * .32); g.lineTo(-z * .7, 0); g.lineTo(0, z * .32); g.closePath(); g.fill(); g.stroke(); g.restore(); }; voa(k, (u) => { const b = noMeio(c, u); bola(g, b.x, b.y, .42, c.col, .45); caco(b.x, b.y, c.an, .42, 1); }, (e) => { onda(g, c.q.x, c.q.y, .2 + e * .6, c.col, 1 - e, .08); for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4 + c.r[i] * .5, r = .12 + e * .7;
+                caco(c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r, a, .24 * (1 - e * .5), 1 - e);
+            } }); } },
         raio: { n: 'Relâmpago', t: 'Magia', cor: '#9fc4ff', dur: () => 480, draw: (g, k, c) => { const vez = Math.floor(k * 5), l = zigue(c, vez); g.globalAlpha = fim(k); risca(g, rgba(c.col, .35), .34, l, false); risca(g, c.col, .12, l); risca(g, '#ffffff', .045, l, false); bola(g, c.q.x, c.q.y, .55, c.col, .8); } },
-        feixe: {
-            n: 'Feixe contínuo', t: 'Magia', cor: '#c08bff', dur: () => 560, draw: (g, k, c) => {
-                const b = noMeio(c, Math.min(1, k * 4)), w = .2 * Math.min(1, (1 - k) * 3) * (1 + Math.sin(k * 50) * .12), l = [[c.p.x, c.p.y], [b.x, b.y]]; risca(g, rgba(c.col, .3), w * 2.4, l, false); risca(g, c.col, w, l, false); risca(g, '#ffffff', w * .4, l, false); if (k > .25)
-                    bola(g, c.q.x, c.q.y, .6 * fim(k), c.col, .9);
-            }
-        },
-        misseis: {
-            n: 'Mísseis mágicos', t: 'Magia', cor: '#b792ff', dur: (d) => durVoo(d) + 200, draw: (g, k, c) => {
-                for (let i = 0; i < 3; i++) {
-                    const u = (k - i * .12) / .62;
-                    if (u <= 0)
-                        continue;
-                    if (u < 1)
-                        for (let j = 4; j >= 0; j--) {
-                            const v = Math.max(0, u - j * .04), b = noMeio(c, v), o = Math.sin(v * Math.PI) * (i - 1 || .35) * .8;
-                            bola(g, b.x - Math.sin(c.an) * o, b.y + Math.cos(c.an) * o, .24 - j * .03, c.col, 1 - j * .18);
-                        }
-                    else {
-                        const e = Math.min(1, (u - 1) * 3);
-                        onda(g, c.q.x + (i - 1) * .15, c.q.y, .1 + e * .45, c.col, 1 - e, .07);
+        feixe: { n: 'Feixe contínuo', t: 'Magia', cor: '#c08bff', dur: () => 560, draw: (g, k, c) => { const b = noMeio(c, Math.min(1, k * 4)), w = .2 * Math.min(1, (1 - k) * 3) * (1 + Math.sin(k * 50) * .12), l = [[c.p.x, c.p.y], [b.x, b.y]]; risca(g, rgba(c.col, .3), w * 2.4, l, false); risca(g, c.col, w, l, false); risca(g, '#ffffff', w * .4, l, false); if (k > .25)
+                bola(g, c.q.x, c.q.y, .6 * fim(k), c.col, .9); } },
+        misseis: { n: 'Mísseis mágicos', t: 'Magia', cor: '#b792ff', dur: (d) => durVoo(d) + 200, draw: (g, k, c) => { for (let i = 0; i < 3; i++) {
+                const u = (k - i * .12) / .62;
+                if (u <= 0)
+                    continue;
+                if (u < 1)
+                    for (let j = 4; j >= 0; j--) {
+                        const v = Math.max(0, u - j * .04), b = noMeio(c, v), o = Math.sin(v * Math.PI) * (i - 1 || .35) * .8;
+                        bola(g, b.x - Math.sin(c.an) * o, b.y + Math.cos(c.an) * o, .24 - j * .03, c.col, 1 - j * .18);
                     }
+                else {
+                    const e = Math.min(1, (u - 1) * 3);
+                    onda(g, c.q.x + (i - 1) * .15, c.q.y, .1 + e * .45, c.col, 1 - e, .07);
                 }
-            }
-        },
-        veneno: {
-            n: 'Ácido ou veneno', t: 'Magia', cor: '#8fd14f', dur: (d) => durVoo(d) + 220, draw: (g, k, c) => {
-                const gota = (x, y, r, a) => { g.globalAlpha = a; g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.stroke(); }; voa(k, (u) => {
-                    for (let i = 3; i >= 0; i--) {
-                        const v = Math.max(0, u - i * .06), b = noMeio(c, v);
-                        gota(b.x, b.y - Math.sin(v * Math.PI) * .5, .2 - i * .04, 1);
-                    }
-                }, (e) => {
-                    for (let i = 0; i < 10; i++) {
-                        const a = c.r[i] * 6.28, r = .15 + c.r[i + 10] * .45;
-                        gota(c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r - e * .35 * c.r[i], (.07 + c.r[i + 5] * .1) * (1 - e * .6), 1 - e);
-                    }
-                });
-            }
-        },
-        sombra: {
-            n: 'Sombras', t: 'Magia', cor: '#7b4fd0', dur: () => 720, draw: (g, k, c) => {
-                const e = Math.min(1, k * 2.2); g.translate(c.q.x, c.q.y); g.globalAlpha = fim(k); const q = g.createRadialGradient(0, 0, 0, 0, 0, .8); q.addColorStop(0, 'rgba(8,4,20,.8)'); q.addColorStop(1, 'rgba(8,4,20,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, .8, 0, 7); g.fill(); for (let i = 0; i < 7; i++) {
-                    const a0 = i * .9 + c.r[i], l = [];
-                    for (let j = 0; j <= 8; j++) {
-                        const r = .95 - j / 8 * .85 * e, a = a0 + j * .16 + k * 1.5;
-                        l.push([Math.cos(a) * r, Math.sin(a) * r]);
-                    }
-                    risca(g, c.col, .08, l);
+            } } },
+        veneno: { n: 'Ácido ou veneno', t: 'Magia', cor: '#8fd14f', dur: (d) => durVoo(d) + 220, draw: (g, k, c) => { const gota = (x, y, r, a) => { g.globalAlpha = a; g.fillStyle = c.col; g.strokeStyle = INK; g.lineWidth = .035; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.stroke(); }; voa(k, (u) => { for (let i = 3; i >= 0; i--) {
+                const v = Math.max(0, u - i * .06), b = noMeio(c, v);
+                gota(b.x, b.y - Math.sin(v * Math.PI) * .5, .2 - i * .04, 1);
+            } }, (e) => { for (let i = 0; i < 10; i++) {
+                const a = c.r[i] * 6.28, r = .15 + c.r[i + 10] * .45;
+                gota(c.q.x + Math.cos(a) * r, c.q.y + Math.sin(a) * r - e * .35 * c.r[i], (.07 + c.r[i + 5] * .1) * (1 - e * .6), 1 - e);
+            } }); } },
+        sombra: { n: 'Sombras', t: 'Magia', cor: '#7b4fd0', dur: () => 720, draw: (g, k, c) => { const e = Math.min(1, k * 2.2); g.translate(c.q.x, c.q.y); g.globalAlpha = fim(k); const q = g.createRadialGradient(0, 0, 0, 0, 0, .8); q.addColorStop(0, 'rgba(8,4,20,.8)'); q.addColorStop(1, 'rgba(8,4,20,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, .8, 0, 7); g.fill(); for (let i = 0; i < 7; i++) {
+                const a0 = i * .9 + c.r[i], l = [];
+                for (let j = 0; j <= 8; j++) {
+                    const r = .95 - j / 8 * .85 * e, a = a0 + j * .16 + k * 1.5;
+                    l.push([Math.cos(a) * r, Math.sin(a) * r]);
                 }
-            }
-        },
+                risca(g, c.col, .08, l);
+            } } },
         luz: { n: 'Luz sagrada', t: 'Magia', cor: '#ffe28a', dur: () => 720, draw: (g, k, c) => { const w = .42 * Math.min(1, k * 5) * fim(k), x = c.q.x, y = c.q.y, q = g.createLinearGradient(0, y - 3, 0, y + .4); q.addColorStop(0, rgba(c.col, 0)); q.addColorStop(1, rgba(c.col, .85)); g.fillStyle = q; g.beginPath(); g.moveTo(x - w * .6, y - 3); g.lineTo(x + w * .6, y - 3); g.lineTo(x + w, y + .3); g.lineTo(x - w, y + .3); g.closePath(); g.fill(); bola(g, x, y, .7 * fim(k), c.col, .8); onda(g, x, y, .2 + k * .8, c.col, 1 - k, .08); } },
         nada: { n: 'Sem animação', t: 'Outros', dur: () => 0, draw: () => { } }
     };
@@ -7683,15 +7185,13 @@ function vttMapa(root) {
         };
         setTimeout(() => passo(performance.now()));
     };
-    M.flash = (cells, col, sh) => add(520, (g, k) => {
-        if (sh && scene()?.free) {
-            shape(g, scene(), sh);
-            g.fillStyle = rgba(col, .55 * (1 - k));
-            g.fill();
-            return;
-        } g.fillStyle = rgba(col, .55 * (1 - k)); g.beginPath(); for (const [x, y] of cells)
-            g.rect(x, y, 1, 1); g.fill();
-    });
+    M.flash = (cells, col, sh) => add(520, (g, k) => { if (sh && scene()?.free) {
+        shape(g, scene(), sh);
+        g.fillStyle = rgba(col, .55 * (1 - k));
+        g.fill();
+        return;
+    } g.fillStyle = rgba(col, .55 * (1 - k)); g.beginPath(); for (const [x, y] of cells)
+        g.rect(x, y, 1, 1); g.fill(); });
     /* efeito em área: a onda sai do centro (ou de quem usou, em cones, linhas e auras) e deixa faíscas subindo */
     M.area = (cells, col, an, sh) => {
         const s = scene();
@@ -7744,50 +7244,38 @@ function vttMapa(root) {
         });
     };
     /* golpe que acerta: riscos saindo da peça. cura: cruzinhas subindo */
-    M.burst = (id, col) => {
-        const p = at(id); if (!p || calm.matches || (S.chars[id] && !M.sees(id)))
-            return; const n = 9, a0 = Math.random() * 6.3; add(380, (g, k) => {
-                g.strokeStyle = rgba(col, 1 - k); g.lineWidth = .09 * (1 - k) + .02; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < n; i++) {
-                    const a = a0 + i * 6.283 / n, r1 = .25 + k * .55, r2 = r1 + .28 * (1 - k);
-                    g.moveTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
-                    g.lineTo(p.x + Math.cos(a) * r2, p.y + Math.sin(a) * r2);
-                } g.stroke();
-            });
-    };
-    M.sparkle = (id, col) => {
-        const p = at(id); if (!p || calm.matches || (S.chars[id] && !M.sees(id)))
-            return; const l = Array.from({ length: 8 }, () => ({ x: (Math.random() - .5) * .9, y: (Math.random() - .2) * .6, d: Math.random() * .4, s: .09 + Math.random() * .08 })); add(1000, (g, k) => {
-                g.strokeStyle = rgba(col, 1); g.lineCap = 'round'; g.lineWidth = .05; for (const q of l) {
-                    const u = (k - q.d) / (1 - q.d);
-                    if (u < 0 || u > 1)
-                        continue;
-                    g.globalAlpha = 1 - u;
-                    const x = p.x + q.x, y = p.y + q.y - u * .8, z = q.s * (1 - u * .4);
-                    g.beginPath();
-                    g.moveTo(x - z, y);
-                    g.lineTo(x + z, y);
-                    g.moveTo(x, y - z);
-                    g.lineTo(x, y + z);
-                    g.stroke();
-                }
-            });
-    };
-    M.shake = () => {
-        if (!calm.matches)
-            add(260, null, { shake: true });
-    };
-    M.ping = (x, y, col) => add(1700, (g, k) => {
-        for (let i = 0; i < 3; i++) {
-            const q = (k * 2.2 - i * .3);
-            if (q < 0 || q > 1)
-                continue;
-            g.strokeStyle = rgba(col, 1 - q);
-            g.lineWidth = .1;
-            g.beginPath();
-            g.arc(x, y, .2 + q * 1.6, 0, 7);
-            g.stroke();
-        } g.fillStyle = rgba(col, 1 - k); g.beginPath(); g.arc(x, y, .16, 0, 7); g.fill();
-    });
+    M.burst = (id, col) => { const p = at(id); if (!p || calm.matches || (S.chars[id] && !M.sees(id)))
+        return; const n = 9, a0 = Math.random() * 6.3; add(380, (g, k) => { g.strokeStyle = rgba(col, 1 - k); g.lineWidth = .09 * (1 - k) + .02; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < n; i++) {
+        const a = a0 + i * 6.283 / n, r1 = .25 + k * .55, r2 = r1 + .28 * (1 - k);
+        g.moveTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
+        g.lineTo(p.x + Math.cos(a) * r2, p.y + Math.sin(a) * r2);
+    } g.stroke(); }); };
+    M.sparkle = (id, col) => { const p = at(id); if (!p || calm.matches || (S.chars[id] && !M.sees(id)))
+        return; const l = Array.from({ length: 8 }, () => ({ x: (Math.random() - .5) * .9, y: (Math.random() - .2) * .6, d: Math.random() * .4, s: .09 + Math.random() * .08 })); add(1000, (g, k) => { g.strokeStyle = rgba(col, 1); g.lineCap = 'round'; g.lineWidth = .05; for (const q of l) {
+        const u = (k - q.d) / (1 - q.d);
+        if (u < 0 || u > 1)
+            continue;
+        g.globalAlpha = 1 - u;
+        const x = p.x + q.x, y = p.y + q.y - u * .8, z = q.s * (1 - u * .4);
+        g.beginPath();
+        g.moveTo(x - z, y);
+        g.lineTo(x + z, y);
+        g.moveTo(x, y - z);
+        g.lineTo(x, y + z);
+        g.stroke();
+    } }); };
+    M.shake = () => { if (!calm.matches)
+        add(260, null, { shake: true }); };
+    M.ping = (x, y, col) => add(1700, (g, k) => { for (let i = 0; i < 3; i++) {
+        const q = (k * 2.2 - i * .3);
+        if (q < 0 || q > 1)
+            continue;
+        g.strokeStyle = rgba(col, 1 - q);
+        g.lineWidth = .1;
+        g.beginPath();
+        g.arc(x, y, .2 + q * 1.6, 0, 7);
+        g.stroke();
+    } g.fillStyle = rgba(col, 1 - k); g.beginPath(); g.arc(x, y, .16, 0, 7); g.fill(); });
     /* ---------- entrada ---------- */
     let hover = null, drag = null, cur = null, chain = null, meas = null, paint = null, hoverT = 0;
     M.reset = () => { chain = null; meas = null; paint = null; risco = null; kick(); };
@@ -7801,49 +7289,39 @@ function vttMapa(root) {
     const segD = (w, x, y) => { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, q = E.clamp(((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(w.x1 + dx * q - x, w.y1 + dy * q - y); };
     const edgeAt = (x, y) => { const cx = Math.floor(x), cy = Math.floor(y), fx = x - cx, fy = y - cy, o = [[fy, [cx, cy, cx + 1, cy]], [1 - fy, [cx, cy + 1, cx + 1, cy + 1]], [fx, [cx, cy, cx, cy + 1]], [1 - fx, [cx + 1, cy, cx + 1, cy + 1]]]; return o.sort((a, b) => a[0] - b[0])[0][1]; };
     /* tira uma borda de 1 casa das paredes retas que passam por ela */
-    const cut = (walls, e) => {
-        const o = []; for (const w of walls) {
-            const hz = w.y1 === w.y2 && e[1] === e[3] && w.y1 === e[1], vt = w.x1 === w.x2 && e[0] === e[2] && w.x1 === e[0];
-            if (!hz && !vt) {
-                o.push(w);
-                continue;
-            }
-            const k = hz ? 'x' : 'y', a = Math.min(w[k + 1], w[k + 2]), b = Math.max(w[k + 1], w[k + 2]), p = hz ? e[0] : e[1], q = p + 1;
-            if (q <= a || p >= b) {
-                o.push(w);
-                continue;
-            }
-            const mk = (u, v) => hz ? { ...w, x1: u, x2: v } : { ...w, y1: u, y2: v };
-            if (p > a)
-                o.push(mk(a, p));
-            if (q < b)
-                o.push(mk(q, b));
-        } return o;
-    };
-    const brush = (x, y) => {
-        const n = U.opt.brush, o = [], k = Math.floor((n - 1) / 2), s = scene(); for (let j = 0; j < n; j++)
-            for (let i = 0; i < n; i++) {
-                const u = x - k + i, v = y - k + j;
-                if (u >= 0 && v >= 0 && u < s.w && v < s.h)
-                    o.push([u, v]);
-            } return o;
-    };
-    const rectCells = (a, b, c, d) => {
-        const o = [], s = scene(); for (let y = Math.max(0, Math.min(b, d)); y <= Math.min(s.h - 1, Math.max(b, d)); y++)
-            for (let x = Math.max(0, Math.min(a, c)); x <= Math.min(s.w - 1, Math.max(a, c)); x++)
-                o.push([x, y]); return o;
-    };
-    const setTiles = (l) => {
-        const s = scene(), t = s.tiles.slice(); for (const [x, y] of l)
-            t[y] = (t[y] || '').padEnd(s.w, '.').slice(0, x) + U.opt.tile + (t[y] || '').padEnd(s.w, '.').slice(x + 1); return t;
-    };
+    const cut = (walls, e) => { const o = []; for (const w of walls) {
+        const hz = w.y1 === w.y2 && e[1] === e[3] && w.y1 === e[1], vt = w.x1 === w.x2 && e[0] === e[2] && w.x1 === e[0];
+        if (!hz && !vt) {
+            o.push(w);
+            continue;
+        }
+        const k = hz ? 'x' : 'y', a = Math.min(w[k + 1], w[k + 2]), b = Math.max(w[k + 1], w[k + 2]), p = hz ? e[0] : e[1], q = p + 1;
+        if (q <= a || p >= b) {
+            o.push(w);
+            continue;
+        }
+        const mk = (u, v) => hz ? { ...w, x1: u, x2: v } : { ...w, y1: u, y2: v };
+        if (p > a)
+            o.push(mk(a, p));
+        if (q < b)
+            o.push(mk(q, b));
+    } return o; };
+    const brush = (x, y) => { const n = U.opt.brush, o = [], k = Math.floor((n - 1) / 2), s = scene(); for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+            const u = x - k + i, v = y - k + j;
+            if (u >= 0 && v >= 0 && u < s.w && v < s.h)
+                o.push([u, v]);
+        } return o; };
+    const rectCells = (a, b, c, d) => { const o = [], s = scene(); for (let y = Math.max(0, Math.min(b, d)); y <= Math.min(s.h - 1, Math.max(b, d)); y++)
+        for (let x = Math.max(0, Math.min(a, c)); x <= Math.min(s.w - 1, Math.max(a, c)); x++)
+            o.push([x, y]); return o; };
+    const setTiles = (l) => { const s = scene(), t = s.tiles.slice(); for (const [x, y] of l)
+        t[y] = (t[y] || '').padEnd(s.w, '.').slice(0, x) + U.opt.tile + (t[y] || '').padEnd(s.w, '.').slice(x + 1); return t; };
     function stroke(l) {
         const s = scene();
         if (U.tool === 'piso')
-            paint.tiles = S.scenes[s.id].tiles = (() => {
-                const t = (paint.tiles || s.tiles).slice(); for (const [x, y] of l)
-                    t[y] = t[y].slice(0, x) + U.opt.tile + t[y].slice(x + 1); return t;
-            })();
+            paint.tiles = S.scenes[s.id].tiles = (() => { const t = (paint.tiles || s.tiles).slice(); for (const [x, y] of l)
+                t[y] = t[y].slice(0, x) + U.opt.tile + t[y].slice(x + 1); return t; })();
         else {
             const k = new Set(l.map((c) => c.join())), b = (paint.blocks || s.blocks || []).filter((q) => !k.has(q.x + ',' + q.y));
             if (U.tool === 'bloco')
@@ -7909,12 +7387,10 @@ function vttMapa(root) {
         if (nao)
             U.toast(nao > 1 ? nao + ' peças não puderam ir até lá.' : 'Uma peça não pôde ir até lá.');
     };
-    M.limitaGrupo = (l, dx, dy) => {
-        const s = scene(); for (const c of l) {
-            dx = E.clamp(dx, -c.x, s.w - (c.size || 1) - c.x);
-            dy = E.clamp(dy, -c.y, s.h - (c.size || 1) - c.y);
-        } return [dx, dy];
-    };
+    M.limitaGrupo = (l, dx, dy) => { const s = scene(); for (const c of l) {
+        dx = E.clamp(dx, -c.x, s.w - (c.size || 1) - c.x);
+        dy = E.clamp(dy, -c.y, s.h - (c.size || 1) - c.y);
+    } return [dx, dy]; };
     M.sobre = () => hover && S.chars[hover.id] ? hover.id : null;
     M.arrasta = () => !!drag || levando;
     function down(e) {
@@ -7950,12 +7426,10 @@ function vttMapa(root) {
         }
         clearTimeout(longT);
         if (e.pointerType === 'touch' && U.tool === 'cursor' && !U.aim)
-            longT = setTimeout(() => {
-                if (drag && !drag.moved) {
-                    sinal(p.x, p.y);
-                    drag = null;
-                }
-            }, 600);
+            longT = setTimeout(() => { if (drag && !drag.moved) {
+                sinal(p.x, p.y);
+                drag = null;
+            } }, 600);
         const gm = U.gm && !U.view;
         if (U.aim) {
             drag = { k: 'aim', ...start };
@@ -8087,25 +7561,21 @@ function vttMapa(root) {
         kick();
     }
     /* até onde dá para ir em linha reta, para o desenho do alcance de movimento */
-    function fan(c, wk, max, mt) {
-        const h = (c.size || 1) / 2, o = []; for (let i = 0; i < 72; i++) {
-            const a = i * Math.PI / 36, u = Math.cos(a), v = Math.sin(a), t = max / (mt.fn(Math.abs(u) * 99.99, Math.abs(v) * 99.99) / 99.99 || 1);
-            let d = 0;
-            for (let q = Math.min(.25, t); q <= t + 1e-6; q += .25) {
-                if (!wk.seg(c.x, c.y, c.x + u * q, c.y + v * q))
-                    break;
-                d = q;
-            }
-            if (d && t - d < .25 && wk.seg(c.x, c.y, c.x + u * t, c.y + v * t))
-                d = t;
-            o.push([c.x + h + u * d, c.y + h + v * d]);
-        } return o;
-    }
+    function fan(c, wk, max, mt) { const h = (c.size || 1) / 2, o = []; for (let i = 0; i < 72; i++) {
+        const a = i * Math.PI / 36, u = Math.cos(a), v = Math.sin(a), t = max / (mt.fn(Math.abs(u) * 99.99, Math.abs(v) * 99.99) / 99.99 || 1);
+        let d = 0;
+        for (let q = Math.min(.25, t); q <= t + 1e-6; q += .25) {
+            if (!wk.seg(c.x, c.y, c.x + u * q, c.y + v * q))
+                break;
+            d = q;
+        }
+        if (d && t - d < .25 && wk.seg(c.x, c.y, c.x + u * t, c.y + v * t))
+            d = t;
+        o.push([c.x + h + u * d, c.y + h + v * d]);
+    } return o; }
     /* olhe: o mestre também leva a visão de todos até o ponto (Shift + Alt + clique) */
-    function sinal(x, y, olhe) {
-        M.ping(x, y, S.me.color); S.signal({ x, y, s: scene().id, c: S.me.color, ...(olhe && U.gm && !U.view ? { olhe: 1, by: S.me.id } : {}) }); if (olhe && U.gm && !U.view)
-            U.toast('Todos foram levados até este ponto.');
-    }
+    function sinal(x, y, olhe) { M.ping(x, y, S.me.color); S.signal({ x, y, s: scene().id, c: S.me.color, ...(olhe && U.gm && !U.view ? { olhe: 1, by: S.me.id } : {}) }); if (olhe && U.gm && !U.view)
+        U.toast('Todos foram levados até este ponto.'); }
     M.signalAt = sinal;
     let presT = 0;
     function move(e) {
@@ -8319,12 +7789,10 @@ function vttMapa(root) {
             S.patch('scene', s.id, { lights: S.scenes[s.id].lights });
         }
         else if (d.k === 'meas') {
-            setTimeout(() => {
-                if (!drag) {
-                    meas = null;
-                    kick();
-                }
-            }, 1600);
+            setTimeout(() => { if (!drag) {
+                meas = null;
+                kick();
+            } }, 1600);
         }
         else if (d.k === 'paint' && paint) {
             const q = paint;
@@ -8379,73 +7847,53 @@ function vttMapa(root) {
     /* limpa tudo que pertencia à campanha anterior */
     M.fresh = () => { expl.clear(); M.met.clear(); pos.clear(); hpShow.clear(); hold.clear(); anims.length = 0; M.vfx?.limpa(); hover = null; drag = null; M.reset(); M.touch(); };
     M.cut = cut;
-    M.endChain = () => {
-        if (chain) {
-            chain = null;
-            kick();
-            return true;
-        } return false;
-    };
+    M.endChain = () => { if (chain) {
+        chain = null;
+        kick();
+        return true;
+    } return false; };
     M.init = (el) => {
         cv = el;
         cx = cv.getContext('2d');
-        const size = () => {
-            const r = cv.parentElement.getBoundingClientRect(), first = !W; const ow = W, oh = H; W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (first && S.ready)
-                M.fit();
-            else if (!first) {
-                cam.x -= (W - ow) / 2 / cam.z;
-                cam.y -= (H - oh) / 2 / cam.z;
-            } kick();
-        };
+        const size = () => { const r = cv.parentElement.getBoundingClientRect(), first = !W; const ow = W, oh = H; W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (first && S.ready)
+            M.fit();
+        else if (!first) {
+            cam.x -= (W - ow) / 2 / cam.z;
+            cam.y -= (H - oh) / 2 / cam.z;
+        } kick(); };
         const ro = new ResizeObserver(size);
         ro.observe(cv.parentElement);
         size();
         cv.addEventListener('pointerdown', down);
         cv.addEventListener('pointermove', move);
         cv.addEventListener('pointerup', up);
-        cv.addEventListener('pointercancel', (e) => {
-            ptrs.delete(e.pointerId); if (apagados)
-                desUp(); drag = null; if (!ptrs.size)
-                pinch = null; paint = null; risco = null; kick();
-        });
-        cv.addEventListener('pointerleave', () => {
-            if (hover) {
-                hover = null;
-                U.onHover?.(null);
-            } cur = null; kick();
-        });
+        cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); if (apagados)
+            desUp(); drag = null; if (!ptrs.size)
+            pinch = null; paint = null; risco = null; kick(); });
+        cv.addEventListener('pointerleave', () => { if (hover) {
+            hover = null;
+            U.onHover?.(null);
+        } cur = null; kick(); });
         cv.addEventListener('contextmenu', (e) => e.preventDefault());
-        cv.addEventListener('dblclick', (e) => {
-            const p = where(e); if (chain) {
-                chain = null;
-                return;
-            } const c = pick(p.x, p.y); if (c && U.tool === 'cursor' && !U.aim)
-                U.onOpen?.(c.id);
-        });
-        cv.addEventListener('wheel', (e) => {
-            e.preventDefault(); const r = cv.getBoundingClientRect(); if (e.ctrlKey || !e.shiftKey)
-                M.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014)), e.clientX - r.left, e.clientY - r.top);
-        }, { passive: false });
-        addEventListener('keydown', e => {
-            if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName)) {
-                space = true;
-                e.preventDefault();
-            }
-        });
-        addEventListener('keyup', e => {
-            if (e.code === 'Space')
-                space = false;
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden)
-                kick();
-        });
+        cv.addEventListener('dblclick', (e) => { const p = where(e); if (chain) {
+            chain = null;
+            return;
+        } const c = pick(p.x, p.y); if (c && U.tool === 'cursor' && !U.aim)
+            U.onOpen?.(c.id); });
+        cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); if (e.ctrlKey || !e.shiftKey)
+            M.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+        addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName)) {
+            space = true;
+            e.preventDefault();
+        } });
+        addEventListener('keyup', e => { if (e.code === 'Space')
+            space = false; });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden)
+            kick(); });
         document.fonts?.ready.then(kick);
     };
-    M.drop = (id, clientX, clientY) => {
-        const r = cv.getBoundingClientRect(); if (clientX < r.left || clientY < r.top || clientX > r.right || clientY > r.bottom)
-            return null; return { x: Math.floor(wx(clientX - r.left)), y: Math.floor(wy(clientY - r.top)) };
-    };
+    M.drop = (id, clientX, clientY) => { const r = cv.getBoundingClientRect(); if (clientX < r.left || clientY < r.top || clientX > r.right || clientY > r.bottom)
+        return null; return { x: Math.floor(wx(clientX - r.left)), y: Math.floor(wy(clientY - r.top)) }; };
     M.middle = () => ({ x: Math.floor(wx(W / 2)), y: Math.floor(wy(H / 2)) });
     M.view = () => ({ ...cam });
     M.setView = (v) => { Object.assign(cam, v); kick(); };
@@ -8457,10 +7905,8 @@ function vttMapa(root) {
             return;
         const ok = (n) => Number.isFinite(n) && n > 0, z1 = ok(v.w) && ok(v.h) ? E.clamp(Math.min(W / v.w, H / v.h), 10, 140) : cam.z, z0 = cam.z, c0 = { x: cam.x + W / 2 / z0, y: cam.y + H / 2 / z0 }, t0 = performance.now(), dur = calm.matches ? 0 : 700;
         cancelAnimationFrame(olharF);
-        const st = () => {
-            const k = dur ? Math.min(1, (performance.now() - t0) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, z = z0 + (z1 - z0) * e; cam.z = z; cam.x = c0.x + (v.x - c0.x) * e - W / 2 / z; cam.y = c0.y + (v.y - c0.y) * e - H / 2 / z; kick(); if (k < 1)
-                olharF = requestAnimationFrame(st);
-        };
+        const st = () => { const k = dur ? Math.min(1, (performance.now() - t0) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, z = z0 + (z1 - z0) * e; cam.z = z; cam.x = c0.x + (v.x - c0.x) * e - W / 2 / z; cam.y = c0.y + (v.y - c0.y) * e - H / 2 / z; kick(); if (k < 1)
+            olharF = requestAnimationFrame(st); };
         st();
     };
     root.M = M;
@@ -8498,78 +7944,54 @@ function vttEfeitos(root) {
         return m;
     };
     const alfa = (g, c, a) => { g.globalAlpha = cl(a, 0, 1) * c.o; };
-    const brilho = (g, c, x, y, r, col, a, cheia) => {
-        if (a <= .01 || r <= 0)
-            return; alfa(g, c, a); const soma = c.E.luz && !cheia; if (soma)
-            g.globalCompositeOperation = 'lighter'; g.drawImage(mancha(col, cheia), x - r, y - r, 2 * r, 2 * r); if (soma)
-            g.globalCompositeOperation = 'source-over';
-    };
-    const poli = (g, l) => {
-        g.beginPath(); for (let i = 0; i < l.length; i += 2)
-            i ? g.lineTo(l[i], l[i + 1]) : g.moveTo(l[0], l[1]); g.closePath();
-    };
+    const brilho = (g, c, x, y, r, col, a, cheia) => { if (a <= .01 || r <= 0)
+        return; alfa(g, c, a); const soma = c.E.luz && !cheia; if (soma)
+        g.globalCompositeOperation = 'lighter'; g.drawImage(mancha(col, cheia), x - r, y - r, 2 * r, 2 * r); if (soma)
+        g.globalCompositeOperation = 'source-over'; };
+    const poli = (g, l) => { g.beginPath(); for (let i = 0; i < l.length; i += 2)
+        i ? g.lineTo(l[i], l[i + 1]) : g.moveTo(l[0], l[1]); g.closePath(); };
     /* uma partícula do elemento: r é o tamanho, u a vida (0 a 1), s o sorteio dela */
-    const part = (g, c, x, y, r, a, u, s, gira = 0) => {
-        if (a <= .02 || r <= .004)
-            return; g.save(); alfa(g, c, a); g.translate(x, y); if (gira)
-            g.rotate(gira); c.E.p(g, c.C, r, cl(u, 0, 1), s, c); g.restore();
-    };
+    const part = (g, c, x, y, r, a, u, s, gira = 0) => { if (a <= .02 || r <= .004)
+        return; g.save(); alfa(g, c, a); g.translate(x, y); if (gira)
+        g.rotate(gira); c.E.p(g, c.C, r, cl(u, 0, 1), s, c); g.restore(); };
     const ELEM = V.ELEM = {}, TIPOS = V.TIPOS = {};
     V.elemento = (id, o) => { ELEM[id] = { luz: 0, ...o }; };
     V.tipo = (id, o) => { TIPOS[id] = { dur: 1, ...o }; };
     const lum = (g, col, r) => { g.globalCompositeOperation = 'lighter'; g.drawImage(mancha(col), -r, -r, 2 * r, 2 * r); g.globalCompositeOperation = 'source-over'; }, fumo = (g, col, r) => g.drawImage(mancha(col, 1), -r, -r, 2 * r, 2 * r);
     /* ---------- elementos ---------- */
-    V.elemento('fogo', {
-        n: 'Fogo', de: 'de fogo', c: ['#ffe28a', '#ff7a2f', '#c4261a'], luz: 1, p(g, C, r, u) {
-            fumo(g, u < .55 ? C[1] : C[2], r * 1.5); if (u < .7)
-                lum(g, u < .3 ? C[0] : C[1], r * 1.25);
-        }
-    });
+    V.elemento('fogo', { n: 'Fogo', de: 'de fogo', c: ['#ffe28a', '#ff7a2f', '#c4261a'], luz: 1, p(g, C, r, u) { fumo(g, u < .55 ? C[1] : C[2], r * 1.5); if (u < .7)
+            lum(g, u < .3 ? C[0] : C[1], r * 1.25); } });
     V.elemento('agua', { n: 'Água', de: 'de água', c: ['#d8f4ff', '#3f9fe0', '#1d5fa8'], p(g, C, r) { g.fillStyle = C[1]; g.strokeStyle = C[2]; g.lineWidth = r * .22; g.beginPath(); g.arc(0, 0, r * .75, 0, TAU); g.fill(); g.stroke(); g.fillStyle = C[0]; g.beginPath(); g.arc(-r * .22, -r * .25, r * .25, 0, TAU); g.fill(); } });
     V.elemento('gelo', { n: 'Gelo', de: 'de gelo', c: ['#f2fcff', '#8fdcff', '#3f8fd0'], luz: 1, p(g, C, r, u, s) { g.rotate(s * 6); g.fillStyle = C[1]; g.strokeStyle = C[2]; g.lineWidth = r * .18; poli(g, [r * 1.3, 0, 0, -r * .5, -r * .9, 0, 0, r * .5]); g.fill(); g.stroke(); g.fillStyle = C[0]; poli(g, [r * 1.1, 0, 0, -r * .4, -r * .2, 0]); g.fill(); } });
     V.elemento('eletricidade', { n: 'Eletricidade', de: 'de eletricidade', c: ['#ffffff', '#7fb4ff', '#4a5cff'], luz: 1, p(g, C, r, u, s, c) { lum(g, C[1], r * 1.6); const j = Math.floor(c.t * 16) % 5; g.rotate(s * 6 + j); g.strokeStyle = C[0]; g.lineWidth = r * .24; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(-r * 1.4, 0); g.lineTo(-r * .4, -r * .6); g.lineTo(r * .2, r * .5); g.lineTo(r * 1.4, -r * .2); g.stroke(); } });
     V.elemento('terra', { n: 'Terra', de: 'de terra', c: ['#d9b98a', '#9b7752', '#4d3a28'], p(g, C, r, u, s) { g.rotate(s * 6 + u * 4); g.fillStyle = s > .5 ? C[1] : C[0]; g.strokeStyle = C[2]; g.lineWidth = r * .24; poli(g, [r * .9, -r * .1, r * .35, -r * .8, -r * .55, -r * .65, -r * .9, r * .1, -r * .3, r * .8, r * .55, r * .6]); g.fill(); g.stroke(); } });
     V.elemento('vento', { n: 'Vento', de: 'de vento', c: ['#ffffff', '#cfe9e4', '#7fb8ae'], p(g, C, r, u, s) { g.rotate(s * 6 + u * 3); g.strokeStyle = s > .5 ? C[0] : C[1]; g.lineWidth = r * .3; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r * 1.2, 0, 2.4); g.stroke(); } });
     V.elemento('luz', { n: 'Luz', de: 'de luz', c: ['#ffffff', '#ffe28a', '#ffb52e'], luz: 1, p(g, C, r, u, s) { lum(g, C[1], r * 1.5); g.rotate(s); g.fillStyle = C[0]; const q = r * 1.25, z = r * .2; poli(g, [q, 0, z, z, 0, q, -z, z, -q, 0, -z, -z, 0, -q, z, -z]); g.fill(); } });
-    V.elemento('trevas', {
-        n: 'Trevas', de: 'de trevas', c: ['#b98cff', '#6a3fc0', '#12081f'], p(g, C, r, u, s) {
-            fumo(g, C[2], r * 1.9); if (s > .45)
-                fumo(g, C[1], r * .95); if (s > .8) {
-                    g.fillStyle = C[0];
-                    g.beginPath();
-                    g.arc(0, 0, r * .2, 0, TAU);
-                    g.fill();
-                }
-        }
-    });
-    V.elemento('veneno', {
-        n: 'Veneno', de: 'de veneno', c: ['#e2ff9a', '#8fd14f', '#3f7a1e'], p(g, C, r, u, s) {
-            if (s < .35)
-                return fumo(g, C[1], r * 1.7); g.globalAlpha *= .85; g.fillStyle = C[1]; g.strokeStyle = C[2]; g.lineWidth = r * .2; g.beginPath(); g.arc(0, 0, r * .8, 0, TAU); g.fill(); g.stroke(); g.fillStyle = C[0]; g.beginPath(); g.arc(-r * .25, -r * .28, r * .2, 0, TAU); g.fill();
-        }
-    });
+    V.elemento('trevas', { n: 'Trevas', de: 'de trevas', c: ['#b98cff', '#6a3fc0', '#12081f'], p(g, C, r, u, s) { fumo(g, C[2], r * 1.9); if (s > .45)
+            fumo(g, C[1], r * .95); if (s > .8) {
+            g.fillStyle = C[0];
+            g.beginPath();
+            g.arc(0, 0, r * .2, 0, TAU);
+            g.fill();
+        } } });
+    V.elemento('veneno', { n: 'Veneno', de: 'de veneno', c: ['#e2ff9a', '#8fd14f', '#3f7a1e'], p(g, C, r, u, s) { if (s < .35)
+            return fumo(g, C[1], r * 1.7); g.globalAlpha *= .85; g.fillStyle = C[1]; g.strokeStyle = C[2]; g.lineWidth = r * .2; g.beginPath(); g.arc(0, 0, r * .8, 0, TAU); g.fill(); g.stroke(); g.fillStyle = C[0]; g.beginPath(); g.arc(-r * .25, -r * .28, r * .2, 0, TAU); g.fill(); } });
     V.elemento('arcana', { n: 'Energia arcana', de: 'de energia arcana', c: ['#ffffff', '#c08bff', '#6d3df0'], luz: 1, p(g, C, r, u, s) { lum(g, C[1], r * 1.5); g.rotate(s * 6 + u * 3); g.strokeStyle = C[0]; g.lineWidth = r * .2; g.strokeRect(-r * .5, -r * .5, r, r); } });
     /* ---------- ajudas dos tipos ----------
        c: k (0 a 1), t (segundos já com a velocidade), o (opacidade), C (cores), E (elemento), R(i) sorteio fixo, n(q) quantidade,
        ang e ab (direção e abertura, em radianos), s (tamanho em casas), w(v) espessura. Em ponto e peça, 1 = raio do efeito.
        Em trajetos (c.traj), as medidas são casas do mapa: c.p origem, c.q destino, c.d distância, c.an ângulo. */
     const dir = (c, i) => c.ab >= TAU ? c.R(i) * TAU : c.ang + (c.R(i) - .5) * c.ab;
-    const arco = (g, c, r) => {
-        g.beginPath(); r = Math.max(0, r); if (c.ab >= TAU)
-            g.arc(0, 0, r, 0, TAU);
-        else
-            g.arc(0, 0, r, c.ang - c.ab / 2, c.ang + c.ab / 2);
-    };
-    const anel = (g, c, r, w, col, a) => {
-        if (a <= .01 || w <= 0)
-            return; alfa(g, c, a); g.strokeStyle = col; g.lineWidth = w; arco(g, c, r); g.stroke();
-    };
+    const arco = (g, c, r) => { g.beginPath(); r = Math.max(0, r); if (c.ab >= TAU)
+        g.arc(0, 0, r, 0, TAU);
+    else
+        g.arc(0, 0, r, c.ang - c.ab / 2, c.ang + c.ab / 2); };
+    const anel = (g, c, r, w, col, a) => { if (a <= .01 || w <= 0)
+        return; alfa(g, c, a); g.strokeStyle = col; g.lineWidth = w; arco(g, c, r); g.stroke(); };
     const no = (c, u) => [c.p.x + (c.q.x - c.p.x) * u, c.p.y + (c.q.y - c.p.y) * u];
     /* desenha outro tipo num ponto, para o fim de um projétil, por exemplo */
-    const dentro = (g, c, nome, camada, p, k, s) => {
-        const f = TIPOS[nome][camada]; if (!f || k < 0 || k > 1)
-            return; const v = { k: c.k, s: c.s, ab: c.ab, traj: c.traj }; Object.assign(c, { k, s, ab: TAU, traj: false }); g.save(); g.translate(p.x, p.y); g.scale(s, s); f(g, c); g.restore(); Object.assign(c, v);
-    };
+    const dentro = (g, c, nome, camada, p, k, s) => { const f = TIPOS[nome][camada]; if (!f || k < 0 || k > 1)
+        return; const v = { k: c.k, s: c.s, ab: c.ab, traj: c.traj }; Object.assign(c, { k, s, ab: TAU, traj: false }); g.save(); g.translate(p.x, p.y); g.scale(s, s); f(g, c); g.restore(); Object.assign(c, v); };
     /* círculo com símbolos: ab de abertura (0 a 1) e giro */
     const selo = (g, c, r, a, giro) => {
         const w = c.w(.035), col = c.C[1], cla = c.C[0];
@@ -8630,12 +8052,10 @@ function vttEfeitos(root) {
         g.stroke();
         g.restore();
     };
-    const sobe = (g, c, n, r, alt, a, t) => {
-        for (let i = 0; i < n; i++) {
-            const u = (c.R(i) + t * (.35 + c.R(i + 40) * .4)) % 1, b = c.R(i + 80) * TAU, q = Math.sqrt(c.R(i + 20)) * r;
-            part(g, c, Math.cos(b) * q, Math.sin(b) * q - u * alt, c.w(.075) * (1 - u * .5), a * Math.sin(u * Math.PI), u, c.R(i + 60));
-        }
-    };
+    const sobe = (g, c, n, r, alt, a, t) => { for (let i = 0; i < n; i++) {
+        const u = (c.R(i) + t * (.35 + c.R(i + 40) * .4)) % 1, b = c.R(i + 80) * TAU, q = Math.sqrt(c.R(i + 20)) * r;
+        part(g, c, Math.cos(b) * q, Math.sin(b) * q - u * alt, c.w(.075) * (1 - u * .5), a * Math.sin(u * Math.PI), u, c.R(i + 60));
+    } };
     /* ---------- tipos ---------- */
     V.tipo('explosao', {
         n: 'Explosão', usos: ['ponto', 'peca', 'traj'], soFim: 1, dur: 1.1, s: 2, foto: .3, cima(g, c) {
@@ -8680,12 +8100,10 @@ function vttEfeitos(root) {
         n: 'Raio ou feixe', usos: ['traj'], dur: 1, sust: 1, s: 1, foto: .5, cima(g, c) {
             const z = c.s, vai = Math.min(1, c.t * 7), q = no(c, vai), ele = c.el === 'eletricidade', esc = c.el === 'trevas', pul = 1 + Math.sin(c.t * 38) * .13, w = .2 * z * pul;
             g.lineCap = g.lineJoin = 'round';
-            const N = Math.max(4, Math.min(40, Math.round(c.d * 2))), vez = Math.floor(c.t * 18), sx = -Math.sin(c.an), sy = Math.cos(c.an), linha = (amp, f) => {
-                g.beginPath(); for (let i = 0; i <= N; i++) {
-                    const v = i / N * vai, [x, y] = no(c, v), b = i && i < N ? (ele ? (c.R(i * 3 + vez * 7 + f) - .5) * amp : Math.sin(i * .9 + c.t * 14 + f) * amp * .22) : 0;
-                    i ? g.lineTo(x + sx * b, y + sy * b) : g.moveTo(x, y);
-                }
-            };
+            const N = Math.max(4, Math.min(40, Math.round(c.d * 2))), vez = Math.floor(c.t * 18), sx = -Math.sin(c.an), sy = Math.cos(c.an), linha = (amp, f) => { g.beginPath(); for (let i = 0; i <= N; i++) {
+                const v = i / N * vai, [x, y] = no(c, v), b = i && i < N ? (ele ? (c.R(i * 3 + vez * 7 + f) - .5) * amp : Math.sin(i * .9 + c.t * 14 + f) * amp * .22) : 0;
+                i ? g.lineTo(x + sx * b, y + sy * b) : g.moveTo(x, y);
+            } };
             const tr = (amp, f, col, e, a) => { alfa(g, c, a); g.strokeStyle = col; g.lineWidth = e; linha(amp, f); g.stroke(); };
             const A = ele ? .8 * z : c.el === 'terra' || c.el === 'gelo' ? .1 * z : .35 * z;
             tr(A, 0, c.C[2], w * 3, .28);
@@ -8735,25 +8153,21 @@ function vttEfeitos(root) {
         }
     });
     V.tipo('onda', {
-        n: 'Onda de choque', usos: ['ponto', 'peca', 'traj'], soFim: 1, dur: 1.2, s: 3, foto: .5, chao(g, c) {
-            for (let i = 0; i < 3; i++) {
-                const u = (c.k - i * .16) / .68;
-                if (u <= 0 || u >= 1)
-                    continue;
-                const e = sai(u);
-                if (!i && c.ab >= TAU)
-                    brilho(g, c, 0, 0, e, c.C[1], (1 - u) * .45, true);
-                anel(g, c, e, c.w(.2) * (1 - u) + c.w(.03), c.C[2], (1 - u) * .8);
-                anel(g, c, e, c.w(.11) * (1 - u) + c.w(.02), c.C[i ? 1 : 0], 1 - u);
-            }
-        },
-        cima(g, c) {
-            const u = c.k / .68; if (u >= 1)
-                return; const e = sai(u), n = c.n(26); for (let i = 0; i < n; i++) {
-                    const b = dir(c, i), q = e * (.86 + c.R(i + 30) * .2);
-                    part(g, c, Math.cos(b) * q, Math.sin(b) * q - Math.sin(u * Math.PI) * c.w(.2) * c.R(i + 90), c.w(.1) * (.6 + c.R(i + 60) * .7), 1 - u, u, c.R(i + 120), b);
-                }
-        }
+        n: 'Onda de choque', usos: ['ponto', 'peca', 'traj'], soFim: 1, dur: 1.2, s: 3, foto: .5, chao(g, c) { for (let i = 0; i < 3; i++) {
+            const u = (c.k - i * .16) / .68;
+            if (u <= 0 || u >= 1)
+                continue;
+            const e = sai(u);
+            if (!i && c.ab >= TAU)
+                brilho(g, c, 0, 0, e, c.C[1], (1 - u) * .45, true);
+            anel(g, c, e, c.w(.2) * (1 - u) + c.w(.03), c.C[2], (1 - u) * .8);
+            anel(g, c, e, c.w(.11) * (1 - u) + c.w(.02), c.C[i ? 1 : 0], 1 - u);
+        } },
+        cima(g, c) { const u = c.k / .68; if (u >= 1)
+            return; const e = sai(u), n = c.n(26); for (let i = 0; i < n; i++) {
+            const b = dir(c, i), q = e * (.86 + c.R(i + 30) * .2);
+            part(g, c, Math.cos(b) * q, Math.sin(b) * q - Math.sin(u * Math.PI) * c.w(.2) * c.R(i + 90), c.w(.1) * (.6 + c.R(i + 60) * .7), 1 - u, u, c.R(i + 120), b);
+        } }
     });
     V.tipo('circulo', { n: 'Círculo mágico', usos: ['ponto', 'peca'], dur: 5, sust: 1, s: 2, foto: .5, chao(g, c) { const ab = sai(Math.min(1, c.t / .7)); selo(g, c, ab, 1, c.ang + c.t * .35 + (1 - ab) * 2); }, cima(g, c) { sobe(g, c, c.n(12), .9, .5, .9, c.t); } });
     V.tipo('invocacao', {
@@ -8945,14 +8359,10 @@ function vttEfeitos(root) {
         }
         g.restore();
     };
-    V.tipo('teleporte', {
-        n: 'Teletransporte', usos: ['traj', 'ponto', 'peca'], dur: 1.5, s: 1, foto: .36, cima(g, c) {
-            const p = c.traj ? c.p : { x: 0, y: 0 }, q = c.traj ? c.q : p; if (c.k < .5)
-                vortice(g, c, p.x, p.y, c.k * 2);
-            else
-                vortice(g, c, q.x, q.y, c.k * 2 - 1, true);
-        }
-    });
+    V.tipo('teleporte', { n: 'Teletransporte', usos: ['traj', 'ponto', 'peca'], dur: 1.5, s: 1, foto: .36, cima(g, c) { const p = c.traj ? c.p : { x: 0, y: 0 }, q = c.traj ? c.q : p; if (c.k < .5)
+            vortice(g, c, p.x, p.y, c.k * 2);
+        else
+            vortice(g, c, q.x, q.y, c.k * 2 - 1, true); } });
     /* os golpes das ações, reaproveitados */
     V.tipo('golpe', {
         n: 'Golpe ou disparo', usos: ['traj', 'ponto', 'peca'], dur: .5, s: 1, foto: .42, golpe: 1, mundo: 1, cima(g, c) {
@@ -8983,31 +8393,25 @@ function vttEfeitos(root) {
     const nomeDe = (i) => { const p = parteId(i); return !p ? '' : TIPOS[p[0]].golpe ? M.EFX[p[1]].n : TIPOS[p[0]].n + ' ' + ELEM[p[1]].de; };
     V.nomeDe = nomeDe;
     V.PRONTOS = [['sopro', 'Sopro de dragão', { i: 'explosao.fogo', s: 5, ab: 55, v: .8, n: 1.5 }], ['geada', 'Sopro de geada', { i: 'explosao.gelo', s: 5, ab: 60, v: .8, n: 1.5 }], ['corrente', 'Corrente elétrica', { i: 'raio.eletricidade', d: 1.6, n: 1.6 }], ['muralha', 'Muralha de gelo', { i: 'barreira.gelo', s: 2, l: 1 }], ['chamas', 'Muralha de chamas', { i: 'barreira.fogo', s: 2.4, l: 1, n: 1.8 }], ['escudo', 'Escudo arcano', { i: 'barreira.arcana', l: 1 }], ['nevoa', 'Névoa venenosa', { i: 'aura.veneno', s: 3, l: 1, n: 1.6, v: .6 }], ['ritual', 'Ritual sombrio', { i: 'circulo.trevas', s: 3, l: 1 }], ['tremor', 'Terremoto', { i: 'onda.terra', s: 7, n: 2, d: 2.4 }], ['bencao', 'Bênção', { i: 'cura.luz', s: 1.4, n: 1.6 }], ['nova', 'Nova de gelo', { i: 'onda.gelo', s: 4, n: 1.7 }], ['passo', 'Passo sombrio', { i: 'teleporte.trevas' }]].map(([id, n, e]) => ({ id: 'pronto.' + id, n, e, g: 'Prontos' }));
-    V.itens = () => {
-        const l = V.PRONTOS.slice(); for (const t in TIPOS)
-            for (const e of Object.keys(TIPOS[t].golpe ? M.EFX : ELEM)) {
-                const i = t + '.' + e;
-                if (parteId(i))
-                    l.push({ id: i, n: nomeDe(i), e: { i }, g: TIPOS[t].n });
-            } return l;
-    };
+    V.itens = () => { const l = V.PRONTOS.slice(); for (const t in TIPOS)
+        for (const e of Object.keys(TIPOS[t].golpe ? M.EFX : ELEM)) {
+            const i = t + '.' + e;
+            if (parteId(i))
+                l.push({ id: i, n: nomeDe(i), e: { i }, g: TIPOS[t].n });
+        } return l; };
     /* o que é de cada um: do mestre fica na campanha; do jogador, no navegador dele */
     const dono = () => U.gm && !U.view;
     V.gm = dono;
     const chaveLs = (k) => 'mesa.' + k + '.' + S.cid;
     V.meus = (k) => { const c = (S.camp?.[k] || []).filter((q) => q && (dono() || q.todos)), l = dono() ? [] : S.ls.get(chaveLs(k)) || []; return [...c, ...l.map((q) => ({ ...q, local: true }))]; };
-    V.guarda = (k, o) => {
-        const { local, ...x } = o, p = (l) => l.some((q) => q.id === x.id) ? l.map((q) => q.id === x.id ? x : q) : [...l, x]; if (dono() && !S.readonly)
-            S.setCamp({ [k]: p(S.camp[k] || []) });
-        else
-            S.ls.set(chaveLs(k), p(S.ls.get(chaveLs(k)) || []));
-    };
-    V.tira = (k, o) => {
-        const f = (l) => (l || []).filter((q) => q.id !== o.id); if (o.local)
-            S.ls.set(chaveLs(k), f(S.ls.get(chaveLs(k))));
-        else if (dono())
-            S.setCamp({ [k]: f(S.camp[k]) });
-    };
+    V.guarda = (k, o) => { const { local, ...x } = o, p = (l) => l.some((q) => q.id === x.id) ? l.map((q) => q.id === x.id ? x : q) : [...l, x]; if (dono() && !S.readonly)
+        S.setCamp({ [k]: p(S.camp[k] || []) });
+    else
+        S.ls.set(chaveLs(k), p(S.ls.get(chaveLs(k)) || [])); };
+    V.tira = (k, o) => { const f = (l) => (l || []).filter((q) => q.id !== o.id); if (o.local)
+        S.ls.set(chaveLs(k), f(S.ls.get(chaveLs(k))));
+    else if (dono())
+        S.setCamp({ [k]: f(S.camp[k]) }); };
     V.item = (id) => { const m = [...V.meus('vfxs'), ...(S.camp?.vfxs || [])].find(q => q.id === id); return m ? { ...m, g: 'Meus' } : V.PRONTOS.find((q) => q.id === id) || (parteId(id) ? { id, n: nomeDe(id), e: { i: id } } : null); };
     /* confere e limita tudo o que chega: pode vir de outra pessoa */
     V.limpa = (e) => {
@@ -9044,38 +8448,30 @@ function vttEfeitos(root) {
     };
     /* onde estão as pontas agora: peças levam o efeito junto. Devolve falso se não dá para desenhar */
     const pontas = (c, s) => {
-        const e = c.e, pega = (id, x, y) => {
-            if (id) {
-                const q = S.chars[id];
-                return q && q.scene === s.id && !q.tpl ? M.at(id) : null;
-            } return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
-        }, a = pega(e.tk, e.x, e.y), dois = !!e.tk2 || Number.isFinite(e.x2), b = dois ? pega(e.tk2, e.x2, e.y2) : null;
+        const e = c.e, pega = (id, x, y) => { if (id) {
+            const q = S.chars[id];
+            return q && q.scene === s.id && !q.tpl ? M.at(id) : null;
+        } return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null; }, a = pega(e.tk, e.x, e.y), dois = !!e.tk2 || Number.isFinite(e.x2), b = dois ? pega(e.tk2, e.x2, e.y2) : null;
         if (!a || (dois && !b))
             return false;
         poe(c, a, b, e.tk && !dois ? ((S.chars[e.tk].size || 1) - 1) / 2 : 0);
         return true;
     };
-    const poe = (c, a, b, mais = 0) => {
-        c.par = !!b; c.traj = !!b && !c.T.soFim; c.q = b && !(c.T.soFim && c.ab < TAU) ? b : a; c.p = a; if (b) {
-            c.d = Math.hypot(b.x - a.x, b.y - a.y);
-            c.an = Math.atan2(b.y - a.y, b.x - a.x);
-            if (c.T.soFim)
-                c.ang = c.an + c.e.a * Math.PI / 180;
-        } c.s = c.e.s + mais;
-    };
-    const ciclo = (c) => {
-        if (c.ci)
-            return c.ci; const b = c.T.golpe ? M.EFX[c.el].dur(c.d || 1) / 1000 : typeof c.T.dur === 'function' ? c.T.dur(c.d || 1) : c.T.dur; return c.ci = Math.max(.05, b / c.e.v);
-    };
+    const poe = (c, a, b, mais = 0) => { c.par = !!b; c.traj = !!b && !c.T.soFim; c.q = b && !(c.T.soFim && c.ab < TAU) ? b : a; c.p = a; if (b) {
+        c.d = Math.hypot(b.x - a.x, b.y - a.y);
+        c.an = Math.atan2(b.y - a.y, b.x - a.x);
+        if (c.T.soFim)
+            c.ang = c.an + c.e.a * Math.PI / 180;
+    } c.s = c.e.s + mais; };
+    const ciclo = (c) => { if (c.ci)
+        return c.ci; const b = c.T.golpe ? M.EFX[c.el].dur(c.d || 1) / 1000 : typeof c.T.dur === 'function' ? c.T.dur(c.d || 1) : c.T.dur; return c.ci = Math.max(.05, b / c.e.v); };
     /* quanto dura ao todo, em segundos. Rápidos com duração maior se repetem */
-    const total = (c) => {
-        const b = ciclo(c), d = c.e.d; if (c.e.l)
-            return Infinity; if (c.T.sust || c.T.liga && c.e.tk && !c.par)
-            return d || (c.T.liga ? 8 : b * c.e.v); if (d && d < b) {
-                c.ci = d;
-                return d;
-            } return Math.max(1, Math.round(d / b)) * b;
-    };
+    const total = (c) => { const b = ciclo(c), d = c.e.d; if (c.e.l)
+        return Infinity; if (c.T.sust || c.T.liga && c.e.tk && !c.par)
+        return d || (c.T.liga ? 8 : b * c.e.v); if (d && d < b) {
+        c.ci = d;
+        return d;
+    } return Math.max(1, Math.round(d / b)) * b; };
     const passo = (c, el) => {
         const T = c.tot ?? (c.tot = total(c)), parado = calm.matches;
         if (parado && !c.e.l && el >= Math.min(T, .35))
@@ -9098,38 +8494,34 @@ function vttEfeitos(root) {
         }
         return true;
     };
-    const pinta = (g, c, camada) => {
-        const f = c.T[camada]; if (!f || c.mau)
-            return; g.save(); if (!c.traj && !c.T.mundo) {
-                g.translate(c.q.x, c.q.y);
-                g.scale(c.s, c.s);
-            } /* um tipo com defeito some sozinho, sem parar o mapa */ /* um tipo com defeito some sozinho, sem parar o mapa */ try {
-                f(g, c);
-            }
-        catch (e) {
-            c.mau = true;
-            console.warn('Efeito ' + c.e.i + ':', e);
-        } g.restore();
-    };
+    const pinta = (g, c, camada) => { const f = c.T[camada]; if (!f || c.mau)
+        return; g.save(); if (!c.traj && !c.T.mundo) {
+        g.translate(c.q.x, c.q.y);
+        g.scale(c.s, c.s);
+    } /* um tipo com defeito some sozinho, sem parar o mapa */ /* um tipo com defeito some sozinho, sem parar o mapa */ try {
+        f(g, c);
+    }
+    catch (e) {
+        c.mau = true;
+        console.warn('Efeito ' + c.e.i + ':', e);
+    } g.restore(); };
     const fora = (c, v) => { const m = c.s * 1.3 + 3, x0 = Math.min(c.p.x, c.q.x), x1 = Math.max(c.p.x, c.q.x), y0 = Math.min(c.p.y, c.q.y), y1 = Math.max(c.p.y, c.q.y); return x1 + m < v.x0 || x0 - m > v.x1 || y1 + m < v.y0 || y0 - m > v.y1; };
     /* ---------- no mapa ---------- */
     const MAX = 60, vivos = [], fixos = new Map();
     let fixoDe = null, quadro = [], movendo = false, ligado = false, antes = 0;
     V.vivos = () => vivos.length;
     V.naTela = () => quadro.length;
-    const novos = () => {
-        if (fixoDe === S.draws)
-            return; fixoDe = S.draws; const l = Object.values(S.draws).filter((d) => d.k === 'vfx'); for (const id of fixos.keys())
-            if (!S.draws[id])
-                fixos.delete(id); for (const d of l) {
-                    const x = JSON.stringify(d.e), o = fixos.get(d.id);
-                    if (o?.x === x)
-                        continue;
-                    const e = V.limpa(d.e);
-                    if (e)
-                        fixos.set(d.id, { x, c: cria({ ...e, l: 1 }, performance.now()), scene: d.scene });
-                }
-    };
+    const novos = () => { if (fixoDe === S.draws)
+        return; fixoDe = S.draws; const l = Object.values(S.draws).filter((d) => d.k === 'vfx'); for (const id of fixos.keys())
+        if (!S.draws[id])
+            fixos.delete(id); for (const d of l) {
+        const x = JSON.stringify(d.e), o = fixos.get(d.id);
+        if (o?.x === x)
+            continue;
+        const e = V.limpa(d.e);
+        if (e)
+            fixos.set(d.id, { x, c: cria({ ...e, l: 1 }, performance.now()), scene: d.scene });
+    } };
     /* os que ficam ligados nesta cena; presos a uma peça, vão com ela de uma cena para outra */
     V.ligados = () => { const s = M.scene(); return s ? Object.values(S.draws).filter((d) => d.k === 'vfx' && d.e && (d.e.tk ? S.chars[d.e.tk]?.scene === s.id : d.scene === s.id)).sort((a, b) => (a.t || 0) - (b.t || 0)) : []; };
     /* junta o que aparece neste quadro e mede se o computador está acompanhando */
@@ -9184,37 +8576,33 @@ function vttEfeitos(root) {
     };
     /* o jogador só vê efeitos onde os personagens dele enxergam agora: o que toca atrás da parede não aparece nem apagado */
     let olhos = null;
-    const camada = (g, q) => {
-        if (!quadro.length)
-            return; g.save(); if (olhos) {
-                g.beginPath();
-                for (const { poly: p } of olhos) {
-                    for (let i = 0; i < p.length; i += 2)
-                        i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]);
-                    g.closePath();
-                }
-                g.clip();
-            } for (const c of quadro)
-            pinta(g, c, q); g.restore();
-    };
+    const camada = (g, q) => { if (!quadro.length)
+        return; g.save(); if (olhos) {
+        g.beginPath();
+        for (const { poly: p } of olhos) {
+            for (let i = 0; i < p.length; i += 2)
+                i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]);
+            g.closePath();
+        }
+        g.clip();
+    } for (const c of quadro)
+        pinta(g, c, q); g.restore(); };
     M.vfx = {
         chao(g, s, t, v, gmv) { prepara(s, t, v, gmv); olhos = v.vw; camada(g, 'chao'); },
         cima(g) { camada(g, 'cima'); },
         /* efeitos que brilham clareiam um pouco o escuro em volta */
-        luz(m) {
-            for (const c of quadro) {
-                if (!c.E.luz)
-                    continue;
-                const l = c.traj ? [c.p, no2(c, .5), c.q] : [c.q], r = c.traj ? 1.2 + c.s : c.s * 1.5;
-                for (const p of l) {
-                    const q = m.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-                    q.addColorStop(0, 'rgba(0,0,0,' + .75 * c.o + ')');
-                    q.addColorStop(1, 'rgba(0,0,0,0)');
-                    m.fillStyle = q;
-                    m.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
-                }
+        luz(m) { for (const c of quadro) {
+            if (!c.E.luz)
+                continue;
+            const l = c.traj ? [c.p, no2(c, .5), c.q] : [c.q], r = c.traj ? 1.2 + c.s : c.s * 1.5;
+            for (const p of l) {
+                const q = m.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+                q.addColorStop(0, 'rgba(0,0,0,' + .75 * c.o + ')');
+                q.addColorStop(1, 'rgba(0,0,0,0)');
+                m.fillStyle = q;
+                m.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
             }
-        },
+        } },
         vivo: () => movendo, ligado: () => ligado && !calm.matches && !document.hidden, limpa() { vivos.length = 0; fixos.clear(); fixoDe = null; quadro = []; },
         /* para as ações: "v:" + id da biblioteca ou de um efeito salvo */
         efx(id) {
@@ -9226,31 +8614,21 @@ function vttEfeitos(root) {
             delete e.l;
             const T = TIPOS[parteId(e.i)[0]];
             let ul = null, c = null;
-            const monta = (x) => {
-                if (ul === x)
-                    return c; ul = x; c = cria({ ...e, ...(x.col && x.col !== ef.cor ? { c: x.col } : {}), z: Math.floor(x.r[0] * 1e6) }, 0); const dois = T.usos.includes('traj') && x.d > .3; poe(c, dois ? x.p : x.q, dois ? x.q : null); c.tot = null; return c;
-            };
+            const monta = (x) => { if (ul === x)
+                return c; ul = x; c = cria({ ...e, ...(x.col && x.col !== ef.cor ? { c: x.col } : {}), z: Math.floor(x.r[0] * 1e6) }, 0); const dois = T.usos.includes('traj') && x.d > .3; poe(c, dois ? x.p : x.q, dois ? x.q : null); c.tot = null; return c; };
             const seg = (d) => { const q = cria(e, 0); q.d = d; return Math.min(T.sust ? 1.3 : 2.8, e.d || 9, total(q)); };
-            const ef = {
-                n: it.n, t: 'Biblioteca', cor: e.c || (T.golpe ? M.EFX[parteId(e.i)[1]].cor : ELEM[parteId(e.i)[1]].c[1]) || '#eef3fb', dur: (d) => seg(d) * 1000, draw(g, k, x) {
-                    const c = monta(x), d = seg(x.d); c.tot = d; if (!passo(c, Math.min(k, .999) * d))
-                        return; pinta(g, c, 'chao'); pinta(g, c, 'cima');
-                }
-            };
+            const ef = { n: it.n, t: 'Biblioteca', cor: e.c || (T.golpe ? M.EFX[parteId(e.i)[1]].cor : ELEM[parteId(e.i)[1]].c[1]) || '#eef3fb', dur: (d) => seg(d) * 1000, draw(g, k, x) { const c = monta(x), d = seg(x.d); c.tot = d; if (!passo(c, Math.min(k, .999) * d))
+                    return; pinta(g, c, 'chao'); pinta(g, c, 'cima'); } };
             return ef;
         },
-        grupos() {
-            const m = V.meus('vfxs'), g = []; if (m.length)
-                g.push(['Meus efeitos', m.map((q) => ['v:' + q.id, q.n])]); g.push(['Prontos', V.PRONTOS.map((q) => ['v:' + q.id, q.n])]); for (const t in TIPOS)
-                if (!TIPOS[t].golpe)
-                    g.push([TIPOS[t].n, Object.keys(ELEM).map(e => ['v:' + t + '.' + e, nomeDe(t + '.' + e)])]); return g;
-        }
+        grupos() { const m = V.meus('vfxs'), g = []; if (m.length)
+            g.push(['Meus efeitos', m.map((q) => ['v:' + q.id, q.n])]); g.push(['Prontos', V.PRONTOS.map((q) => ['v:' + q.id, q.n])]); for (const t in TIPOS)
+            if (!TIPOS[t].golpe)
+                g.push([TIPOS[t].n, Object.keys(ELEM).map(e => ['v:' + t + '.' + e, nomeDe(t + '.' + e)])]); return g; }
     };
     const no2 = (c, u) => ({ x: c.p.x + (c.q.x - c.p.x) * u, y: c.p.y + (c.q.y - c.p.y) * u });
-    const toca = (e, sid) => {
-        if (vivos.length >= MAX)
-            vivos.shift(); vivos.push({ c: cria(e, performance.now()), s: sid }); M.kick();
-    };
+    const toca = (e, sid) => { if (vivos.length >= MAX)
+        vivos.shift(); vivos.push({ c: cria(e, performance.now()), s: sid }); M.kick(); };
     /* ---------- tocar para todos ---------- */
     V.pode = () => !S.readonly && (dono() || S.camp?.settings?.playersVfx !== false);
     const LIGMAX = 40;
@@ -9297,69 +8675,49 @@ function vttEfeitos(root) {
         return true;
     };
     /* só neste navegador: usado quando o efeito já veio pelo registro */
-    V.soAqui = (e, sid) => {
-        e = V.limpa({ ...e, z: Math.floor(Math.random() * 1e6) }); if (e && !e.l && !document.hidden)
-            toca(e, sid || M.scene()?.id);
-    };
-    V.sinal = (d, mestre) => {
-        if (d.k === 'vfxfim') {
-            if (mestre) {
-                vivos.length = 0;
-                M.kick();
-            }
-            return;
-        } if (!mestre && S.camp?.settings?.playersVfx === false)
-            return; const e = V.limpa(d.e); if (e && !e.l && typeof d.s === 'string' && !document.hidden)
-            toca(e, d.s);
-    };
-    V.desliga = (l) => {
-        for (const d of l)
-            if (S.draws[d.id] && (dono() || d.by === S.me.id))
-                S.del('draw', d.id);
-    };
-    V.para = () => {
-        vivos.length = 0; if (dono()) {
-            S.signal({ k: 'vfxfim', s: M.scene()?.id, by: S.me.id });
-        } V.desliga(V.ligados()); M.kick();
-    };
+    V.soAqui = (e, sid) => { e = V.limpa({ ...e, z: Math.floor(Math.random() * 1e6) }); if (e && !e.l && !document.hidden)
+        toca(e, sid || M.scene()?.id); };
+    V.sinal = (d, mestre) => { if (d.k === 'vfxfim') {
+        if (mestre) {
+            vivos.length = 0;
+            M.kick();
+        }
+        return;
+    } if (!mestre && S.camp?.settings?.playersVfx === false)
+        return; const e = V.limpa(d.e); if (e && !e.l && typeof d.s === 'string' && !document.hidden)
+        toca(e, d.s); };
+    V.desliga = (l) => { for (const d of l)
+        if (S.draws[d.id] && (dono() || d.by === S.me.id))
+            S.del('draw', d.id); };
+    V.para = () => { vivos.length = 0; if (dono()) {
+        S.signal({ k: 'vfxfim', s: M.scene()?.id, by: S.me.id });
+    } V.desliga(V.ligados()); M.kick(); };
     /* efeito preso a uma ficha apagada não tem mais onde aparecer */
     let varre = 0;
-    V.varre = () => {
-        if (varre || !S.ready || S.readonly || !dono())
-            return; const orf = () => Object.values(S.draws).filter((d) => d.k === 'vfx' && (d.e?.tk && !S.chars[d.e.tk] || d.e?.tk2 && !S.chars[d.e.tk2])); if (!orf().length)
-            return; const cid = S.cid; varre = setTimeout(() => {
-                varre = 0; if (S.ready && S.cid === cid)
-                    S.calado(() => {
-                        for (const d of orf())
-                            S.del('draw', d.id);
-                    });
-            }, 4000);
-    };
+    V.varre = () => { if (varre || !S.ready || S.readonly || !dono())
+        return; const orf = () => Object.values(S.draws).filter((d) => d.k === 'vfx' && (d.e?.tk && !S.chars[d.e.tk] || d.e?.tk2 && !S.chars[d.e.tk2])); if (!orf().length)
+        return; const cid = S.cid; varre = setTimeout(() => { varre = 0; if (S.ready && S.cid === cid)
+        S.calado(() => { for (const d of orf())
+            S.del('draw', d.id); }); }, 4000); };
     /* ---------- prévia ---------- */
     /* desenha a configuração num quadro: parada (foto) ou em movimento enquanto ele estiver na tela. le() devolve {e, traj} */
-    const montaPrev = (cv, e, traj) => {
-        const c = cria(e, 0), Z0 = cv.width, H0 = cv.height; c.traj = false; if (traj) {
-            const Z = cl(H0 / (2.6 + Math.max(0, e.s - 1) * 1.4), 12, 60), w = Z0 / Z, h = H0 / Z;
-            poe(c, { x: Math.min(1.15, w * .27), y: h / 2 }, { x: w - Math.min(TIPOS[parteId(e.i)[0]].soFim ? w * .45 : 1.2, w * .45), y: h / 2 });
-            c.Z = Z;
-        }
-        else {
-            const Z = Math.min(Z0, H0) / (2 * e.s * 1.12 + .5);
-            poe(c, { x: Z0 / Z / 2, y: H0 / Z / 2 }, null);
-            c.Z = Z;
-        } return c;
-    };
-    const quadroPrev = (cv, c, fundo = true) => {
-        const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#1b2540'; g.fillRect(0, 0, cv.width, cv.height); g.scale(c.Z, c.Z); const peca = (p, cor) => { g.globalAlpha = 1; g.fillStyle = INK; g.beginPath(); g.arc(p.x, p.y, .44, 0, TAU); g.fill(); g.fillStyle = cor; g.beginPath(); g.arc(p.x, p.y, .38, 0, TAU); g.fill(); }; pinta(g, c, 'chao'); if (fundo) {
-            if (c.par)
-                peca(c.p, '#6ea8fe');
-            peca(c.q, c.par ? '#ff8a75' : '#6ea8fe');
-        } pinta(g, c, 'cima');
-    };
-    V.foto = (cv, e) => {
-        e = V.limpa({ ...e, z: 7 }); if (!e)
-            return; const T = TIPOS[parteId(e.i)[0]], c = montaPrev(cv, e, T.usos[0] === 'traj'); c.k = T.foto ?? .5; c.t = T.sust ? 1.3 : c.k * 2; c.rel = c.t; c.o = 1; quadroPrev(cv, c, false);
-    };
+    const montaPrev = (cv, e, traj) => { const c = cria(e, 0), Z0 = cv.width, H0 = cv.height; c.traj = false; if (traj) {
+        const Z = cl(H0 / (2.6 + Math.max(0, e.s - 1) * 1.4), 12, 60), w = Z0 / Z, h = H0 / Z;
+        poe(c, { x: Math.min(1.15, w * .27), y: h / 2 }, { x: w - Math.min(TIPOS[parteId(e.i)[0]].soFim ? w * .45 : 1.2, w * .45), y: h / 2 });
+        c.Z = Z;
+    }
+    else {
+        const Z = Math.min(Z0, H0) / (2 * e.s * 1.12 + .5);
+        poe(c, { x: Z0 / Z / 2, y: H0 / Z / 2 }, null);
+        c.Z = Z;
+    } return c; };
+    const quadroPrev = (cv, c, fundo = true) => { const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#1b2540'; g.fillRect(0, 0, cv.width, cv.height); g.scale(c.Z, c.Z); const peca = (p, cor) => { g.globalAlpha = 1; g.fillStyle = INK; g.beginPath(); g.arc(p.x, p.y, .44, 0, TAU); g.fill(); g.fillStyle = cor; g.beginPath(); g.arc(p.x, p.y, .38, 0, TAU); g.fill(); }; pinta(g, c, 'chao'); if (fundo) {
+        if (c.par)
+            peca(c.p, '#6ea8fe');
+        peca(c.q, c.par ? '#ff8a75' : '#6ea8fe');
+    } pinta(g, c, 'cima'); };
+    V.foto = (cv, e) => { e = V.limpa({ ...e, z: 7 }); if (!e)
+        return; const T = TIPOS[parteId(e.i)[0]], c = montaPrev(cv, e, T.usos[0] === 'traj'); c.k = T.foto ?? .5; c.t = T.sust ? 1.3 : c.k * 2; c.rel = c.t; c.o = 1; quadroPrev(cv, c, false); };
     V.previa = (cv, le) => {
         let chave = '', c = null, t0 = 0, z = 1;
         const f = (t) => {
@@ -9438,16 +8796,12 @@ function vttEditores(root) {
     /* janelas soltas podem ser arrastadas pelo título e deixam o mapa livre; as outras pedem uma resposta */
     let topZ = 1;
     /* área onde a janela fica (começa embaixo do banner): left e top da janela contam a partir dela, não do canto da tela */
-    D.area = (box) => {
-        const p = box.offsetParent; if (!p)
-            return { x: 0, y: 0, w: innerWidth, h: innerHeight }; const r = p.getBoundingClientRect(); return { x: r.left + p.clientLeft, y: r.top + p.clientTop, w: p.clientWidth, h: p.clientHeight };
-    };
+    D.area = (box) => { const p = box.offsetParent; if (!p)
+        return { x: 0, y: 0, w: innerWidth, h: innerHeight }; const r = p.getBoundingClientRect(); return { x: r.left + p.clientLeft, y: r.top + p.clientTop, w: p.clientWidth, h: p.clientHeight }; };
     D.drag = (box, handle, o = {}) => {
         const place = (x, y) => { const a = D.area(box), w = box.offsetWidth; x = E.clamp(x, 70 - w, a.w - 70); y = E.clamp(y, 0, a.h - 44); box.style.left = x + 'px'; box.style.top = y + 'px'; o.moved?.(x, y); };
-        handle.addEventListener('pointerdown', (e) => {
-            o.raise?.(); if (e.button || e.target.closest('button,input,select'))
-                return; e.preventDefault(); const r = box.getBoundingClientRect(), a = D.area(box), ox = e.clientX - r.left + a.x, oy = e.clientY - r.top + a.y; handle.setPointerCapture(e.pointerId); box.classList.add('mv'); const mv = (q) => place(q.clientX - ox, q.clientY - oy), up = () => { box.classList.remove('mv'); handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); o.done?.(); }; handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
-        });
+        handle.addEventListener('pointerdown', (e) => { o.raise?.(); if (e.button || e.target.closest('button,input,select'))
+            return; e.preventDefault(); const r = box.getBoundingClientRect(), a = D.area(box), ox = e.clientX - r.left + a.x, oy = e.clientY - r.top + a.y; handle.setPointerCapture(e.pointerId); box.classList.add('mv'); const mv = (q) => place(q.clientX - ox, q.clientY - oy), up = () => { box.classList.remove('mv'); handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); o.done?.(); }; handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up); });
         return place;
     };
     /* canto que muda o tamanho de uma janela */
@@ -9462,19 +8816,17 @@ function vttEditores(root) {
                 e.preventDefault();
                 b.setPointerCapture(e.pointerId);
                 const X = box.offsetLeft, Y = box.offsetTop, W = box.offsetWidth, H = box.offsetHeight, a = D.area(box), lim = (v, lo, hi) => E.clamp(v, lo, Math.max(lo, hi));
-                const mv = (q) => {
-                    const dx = q.clientX - e.clientX, dy = q.clientY - e.clientY, s = box.style; if (l.includes('e'))
-                        s.width = lim(W + dx, 290, a.w - X) + 'px'; if (l.includes('w')) {
-                            const w = lim(W - dx, 290, X + W);
-                            s.width = w + 'px';
-                            s.left = X + W - w + 'px';
-                        } if (l.includes('s'))
-                        s.height = lim(H + dy, 200, a.h - Y) + 'px'; if (l[0] === 'n') {
-                            const w = lim(H - dy, 200, Y + H);
-                            s.height = w + 'px';
-                            s.top = Y + H - w + 'px';
-                        }
-                };
+                const mv = (q) => { const dx = q.clientX - e.clientX, dy = q.clientY - e.clientY, s = box.style; if (l.includes('e'))
+                    s.width = lim(W + dx, 290, a.w - X) + 'px'; if (l.includes('w')) {
+                    const w = lim(W - dx, 290, X + W);
+                    s.width = w + 'px';
+                    s.left = X + W - w + 'px';
+                } if (l.includes('s'))
+                    s.height = lim(H + dy, 200, a.h - Y) + 'px'; if (l[0] === 'n') {
+                    const w = lim(H - dy, 200, Y + H);
+                    s.height = w + 'px';
+                    s.top = Y + H - w + 'px';
+                } };
                 const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); done?.(); };
                 b.addEventListener('pointermove', mv);
                 b.addEventListener('pointerup', up);
@@ -9498,26 +8850,16 @@ function vttEditores(root) {
         }
         const back = document.activeElement, m = { ...o, draft: o.draft, base: JSON.stringify(o.draft ?? null), n: ++nwin };
         const bodyEl = h('div', { class: 'mb' }), sub = h('div', { class: 'sub', role: 'tablist', hidden: !o.tabs }), foot = h('div', { class: 'mf' }), head = h('div', { class: 'mh' }, h('h2', {}, o.title), h('button', { type: 'button', title: 'Fechar', 'aria-label': 'Fechar', onclick: () => m.close(true) }, ic('x')));
-        const box = h('form', {
-            style: '--w:' + (o.w || 560) + 'px', onsubmit: (e) => {
-                e.preventDefault(); if (o.save)
-                    m.save();
-            }, novalidate: true, role: 'dialog', 'aria-modal': o.float ? null : 'true', 'aria-label': o.title
-        }, head, sub, bodyEl, foot);
+        const box = h('form', { style: '--w:' + (o.w || 560) + 'px', onsubmit: (e) => { e.preventDefault(); if (o.save)
+                m.save(); }, novalidate: true, role: 'dialog', 'aria-modal': o.float ? null : 'true', 'aria-label': o.title }, head, sub, bodyEl, foot);
         if (o.cls)
             box.classList.add(o.cls);
-        const el = h('div', {
-            class: 'md' + (o.float ? ' fl' : ''), onpointerdown: (e) => {
-                if (e.target === el && !o.float)
-                    m.close(true);
-            }
-        }, box);
+        const el = h('div', { class: 'md' + (o.float ? ' fl' : ''), onpointerdown: (e) => { if (e.target === el && !o.float)
+                m.close(true); } }, box);
         m.el = el;
         m.tab = o.tab || 0;
-        m.raise = () => {
-            if (o.float)
-                el.style.zIndex = 20 + (++topZ % 9000);
-        };
+        m.raise = () => { if (o.float)
+            el.style.zIndex = 20 + (++topZ % 9000); };
         if (o.size && !small()) {
             box.style.width = Math.min(o.size[0], innerWidth - 16) + 'px';
             box.style.height = Math.min(o.size[1], innerHeight - 16) + 'px';
@@ -9536,12 +8878,8 @@ function vttEditores(root) {
             nid = m.n * 1000;
             const y = bodyEl.scrollTop, fo = document.activeElement?.id;
             if (o.tabs) {
-                sub.replaceChildren(...o.tabs.map((t, i) => h('button', {
-                    type: 'button', role: 'tab', 'aria-selected': String(i === m.tab), onclick: () => {
-                        const same = JSON.stringify(m.draft ?? null) === m.base; m.tab = i; m.refresh(); bodyEl.scrollTop = 0; if (same)
-                            m.base = JSON.stringify(m.draft ?? null);
-                    }
-                }, t[0])));
+                sub.replaceChildren(...o.tabs.map((t, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === m.tab), onclick: () => { const same = JSON.stringify(m.draft ?? null) === m.base; m.tab = i; m.refresh(); bodyEl.scrollTop = 0; if (same)
+                        m.base = JSON.stringify(m.draft ?? null); } }, t[0])));
                 bodyEl.replaceChildren(...[o.tabs[m.tab][1](m.draft, m.refresh)].flat(9).filter(Boolean));
             }
             else
@@ -9557,19 +8895,15 @@ function vttEditores(root) {
                     box.style.top = Math.max(8, box.offsetTop - over) + 'px';
             }
         };
-        m.close = (ask) => {
-            if (ask && o.save && JSON.stringify(m.draft ?? null) !== m.base)
-                return D.ask('Descartar as mudanças?', 'O que você editou em “' + o.title + '” não foi salvo.', 'Descartar', () => m.close()); const i = stack.indexOf(m); if (i >= 0)
-                stack.splice(i, 1); el.remove(); o.onclose?.(); if (back?.isConnected)
-                back.focus?.({ preventScroll: true });
-        };
-        m.save = () => {
-            const er = o.check?.(m.draft); if (er) {
-                U.toast(er);
-                return;
-            } const r = o.save(m.draft); if (r !== false)
-                m.close();
-        };
+        m.close = (ask) => { if (ask && o.save && JSON.stringify(m.draft ?? null) !== m.base)
+            return D.ask('Descartar as mudanças?', 'O que você editou em “' + o.title + '” não foi salvo.', 'Descartar', () => m.close()); const i = stack.indexOf(m); if (i >= 0)
+            stack.splice(i, 1); el.remove(); o.onclose?.(); if (back?.isConnected)
+            back.focus?.({ preventScroll: true }); };
+        m.save = () => { const er = o.check?.(m.draft); if (er) {
+            U.toast(er);
+            return;
+        } const r = o.save(m.draft); if (r !== false)
+            m.close(); };
         stack.push(m);
         document.getElementById('modals').append(el);
         m.refresh();
@@ -9585,74 +8919,62 @@ function vttEditores(root) {
     };
     let nwin = 0;
     /* devolve o foco e o cursor ao mesmo campo depois de redesenhar */
-    const refocus = D.refocus = (box, id, a, b) => {
-        if (!id)
-            return; const f = document.getElementById(id); if (!f || !box.contains(f))
-            return; f.focus({ preventScroll: true }); if (a != null)
-            try {
-                f.setSelectionRange(a, b);
-            }
-            catch { }
-    };
-    D.ask = (title, text, yes, fn, no) => D.open({ title, w: 420, draft: null, body: () => h('p', {}, text), foot: (m) => [btn(no || 'Voltar', () => m.close()), h('span', { class: 'sp' }), btn(yes, () => { m.close(); fn(); }, { c: 'go' })] });
-    addEventListener('keydown', e => {
-        const m = D.modal() || stack.find((q) => q.el.contains(document.activeElement)); if (!m)
-            return; if (e.key === 'Escape') {
-                e.stopImmediatePropagation();
-                m.close(true);
-            }
-        else if (e.key === 'Tab' && !m.float) {
-            const f = [...m.el.querySelectorAll('button,input,select,textarea,a[href]')].filter(x => !x.disabled && x.offsetParent);
-            if (!f.length)
-                return;
-            const a = f[0], z = f[f.length - 1];
-            if (e.shiftKey && document.activeElement === a) {
-                z.focus();
-                e.preventDefault();
-            }
-            else if (!e.shiftKey && document.activeElement === z) {
-                a.focus();
-                e.preventDefault();
-            }
+    const refocus = D.refocus = (box, id, a, b) => { if (!id)
+        return; const f = document.getElementById(id); if (!f || !box.contains(f))
+        return; f.focus({ preventScroll: true }); if (a != null)
+        try {
+            f.setSelectionRange(a, b);
         }
-    }, true);
+        catch { } };
+    D.ask = (title, text, yes, fn, no) => D.open({ title, w: 420, draft: null, body: () => h('p', {}, text), foot: (m) => [btn(no || 'Voltar', () => m.close()), h('span', { class: 'sp' }), btn(yes, () => { m.close(); fn(); }, { c: 'go' })] });
+    addEventListener('keydown', e => { const m = D.modal() || stack.find((q) => q.el.contains(document.activeElement)); if (!m)
+        return; if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        m.close(true);
+    }
+    else if (e.key === 'Tab' && !m.float) {
+        const f = [...m.el.querySelectorAll('button,input,select,textarea,a[href]')].filter(x => !x.disabled && x.offsetParent);
+        if (!f.length)
+            return;
+        const a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === a) {
+            z.focus();
+            e.preventDefault();
+        }
+        else if (!e.shiftKey && document.activeElement === z) {
+            a.focus();
+            e.preventDefault();
+        }
+    } }, true);
     D.ids = (n) => { nid = n; };
     D.newWin = () => ++nwin;
     /* ---------- campos ligados ao rascunho ---------- */
     const f = D.f = (label, input, hint) => { const id = input.id || (input.id = fid()); return h('label', { class: 'f', htmlFor: id }, h('span', {}, label), input, hint && h('small', {}, hint)); };
     const inp = D.inp = (o, k, p = {}) => h('input', { id: fid(), type: p.type || (p.num ? 'number' : 'text'), value: o[k] ?? '', placeholder: p.ph, min: p.min, max: p.max, step: p.step || (p.num ? 'any' : undefined), class: p.c, inputmode: p.num ? 'decimal' : undefined, 'aria-label': p.t, maxLength: p.num ? undefined : p.len || 200, oninput: (e) => { o[k] = p.num ? (e.target.value === '' ? (p.blank ? '' : 0) : +e.target.value) : e.target.value; p.on?.(e); } });
     const area = (o, k, p = {}) => h('textarea', { id: fid(), value: o[k] ?? '', placeholder: p.ph, maxLength: 4000, oninput: (e) => { o[k] = e.target.value; } });
-    const sel = D.sel = (o, k, opts, on, p = {}) => {
-        const s = h('select', { id: fid(), 'aria-label': p.t, class: p.c, onchange: (e) => { o[k] = p.num ? +e.target.value : e.target.value; on?.(); } }, ...opts.map((q) => Array.isArray(q[1]) ? h('optgroup', { label: q[0] }, ...q[1].map(z => h('option', { value: z[0] }, z[1]))) : h('option', { value: q[0] }, q[1]))); s.value = o[k] ?? ''; if (s.selectedIndex < 0 && opts.length && !Array.isArray(opts[0][1])) {
-            if (p.req) {
-                o[k] = opts[0][0];
-                s.selectedIndex = 0;
-            }
-            else {
-                s.prepend(h('option', { value: o[k] ?? '' }, p.none || 'Escolha'));
-                s.selectedIndex = 0;
-            }
-        } return s;
-    };
+    const sel = D.sel = (o, k, opts, on, p = {}) => { const s = h('select', { id: fid(), 'aria-label': p.t, class: p.c, onchange: (e) => { o[k] = p.num ? +e.target.value : e.target.value; on?.(); } }, ...opts.map((q) => Array.isArray(q[1]) ? h('optgroup', { label: q[0] }, ...q[1].map(z => h('option', { value: z[0] }, z[1]))) : h('option', { value: q[0] }, q[1]))); s.value = o[k] ?? ''; if (s.selectedIndex < 0 && opts.length && !Array.isArray(opts[0][1])) {
+        if (p.req) {
+            o[k] = opts[0][0];
+            s.selectedIndex = 0;
+        }
+        else {
+            s.prepend(h('option', { value: o[k] ?? '' }, p.none || 'Escolha'));
+            s.selectedIndex = 0;
+        }
+    } return s; };
     const chk = D.chk = (o, k, label, on) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: fid(), checked: !!o[k], onchange: (e) => { o[k] = e.target.checked; on?.(); } }), label);
     const col = (o, k) => h('input', { type: 'color', id: fid(), value: /^#[0-9a-f]{6}$/i.test(o[k] || '') ? o[k] : '#6ea8fe', oninput: (e) => { o[k] = e.target.value; } });
     let lastF = null;
     const form = (o, k, p = {}) => { const i = inp(o, k, { ph: p.ph || 'ex.: 2d6+for', on: () => v(), c: p.c, t: p.t }), er = h('small', { class: 'err' }); const v = () => { const e = E.formulaError(o[k], camp()); er.textContent = e; er.hidden = !e; i.setAttribute('aria-invalid', e ? 'true' : 'false'); }; i.addEventListener('focus', () => { lastF = [i, o, k]; }); v(); return p.bare ? h('span', { style: 'flex:1 1 110px;display:grid' }, i, er) : [i, er]; };
     const ff = (label, o, k, hint, p) => { const [i, er] = form(o, k, p); return h('label', { class: 'f', htmlFor: i.id }, h('span', {}, label), i, er, hint && h('small', {}, hint)); };
-    const nameBar = () => h('details', {}, h('summary', { class: 'lk' }, 'Nomes que você pode usar nas fórmulas'), h('div', { class: 'names', style: 'margin-top:7px' }, ...E.names(camp()).map(([id, n]) => h('button', {
-        type: 'button', title: 'Inserir ' + id, onpointerdown: (e) => e.preventDefault(), onclick: () => {
-            if (!lastF?.[0].isConnected)
-                return U.toast('Clique antes no campo da fórmula.'); const [i, o, k] = lastF, a = i.selectionStart ?? i.value.length; i.setRangeText(id, a, i.selectionEnd ?? a, 'end'); o[k] = i.value; i.dispatchEvent(new Event('input')); i.focus();
-        }
-    }, n + ' = ' + id))), h('small', {}, 'Para ler o alvo, ponha “alvo.” antes: alvo.vida. Também valem min(), max(), piso(), teto() e 4d6kh3 (fica com os 3 maiores).'));
+    const nameBar = () => h('details', {}, h('summary', { class: 'lk' }, 'Nomes que você pode usar nas fórmulas'), h('div', { class: 'names', style: 'margin-top:7px' }, ...E.names(camp()).map(([id, n]) => h('button', { type: 'button', title: 'Inserir ' + id, onpointerdown: (e) => e.preventDefault(), onclick: () => { if (!lastF?.[0].isConnected)
+            return U.toast('Clique antes no campo da fórmula.'); const [i, o, k] = lastF, a = i.selectionStart ?? i.value.length; i.setRangeText(id, a, i.selectionEnd ?? a, 'end'); o[k] = i.value; i.dispatchEvent(new Event('input')); i.focus(); } }, n + ' = ' + id))), h('small', {}, 'Para ler o alvo, ponha “alvo.” antes: alvo.vida. Também valem min(), max(), piso(), teto() e 4d6kh3 (fica com os 3 maiores).'));
     const fs = (t, ...k) => h('fieldset', {}, h('legend', {}, t), ...k);
     const iconPick = (o, k, rf, list = root.ACTION_ICONS) => h('div', { class: 'icp', role: 'group', 'aria-label': 'Ícone' }, ...list.map((n) => h('button', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': String(o[k] === n), onclick: () => { o[k] = n; rf(); } }, ic(n))));
     const opt = (l) => (l || []).map((x) => [x.id, x.name]);
     const delb = (l, i, rf) => btn('', () => { l.splice(i, 1); rf(); }, { c: 'sm ic', i: 'x', t: 'Tirar' });
-    const newId = (name, list) => {
-        let b = E.slug(name).slice(0, 18), i = b, n = 2; const used = new Set([...(list || []).map((x) => x.id), ...E.names(camp()).map((x) => x[0])]); while (used.has(i) || /^d\d/.test(i))
-            i = b + n++; return i;
-    };
+    const newId = (name, list) => { let b = E.slug(name).slice(0, 18), i = b, n = 2; const used = new Set([...(list || []).map((x) => x.id), ...E.names(camp()).map((x) => x[0])]); while (used.has(i) || /^d\d/.test(i))
+        i = b + n++; return i; };
     /* ---------- condições, bônus, gatilhos ---------- */
     const keyOpts = (t) => ({ var: opt(camp().vars), attr: opt(camp().attrs), eff: opt(camp().effects), kind: camp().kinds.map((k) => [k.id, k.tile ? 'Piso: ' + k.name : k.name]), trait: opt(camp().traits), team: opt(camp().teams), field: opt(E.fieldList(camp())), ...Object.fromEntries(Object.entries(E.chaves(camp())).map(([k, l]) => [k, opt(l)])) }[t] || []);
     const conds = D.conds = (o, k, rf, p = {}) => {
@@ -9664,31 +8986,21 @@ function vttEditores(root) {
     const triggers = D.triggers = (o, k, rf) => { const l = o[k] || (o[k] = []); return h('div', { class: 'col' }, ...l.map((t, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'A cada'), inp(t, 'per', { num: 1, c: 'n', min: 1, t: 'Quantidade' }), sel(t, 'on', evOpts(), () => { delete t.so; rf(); }, { t: 'Acontecimento' }), E.FILTRO[t.on] && inp(t, 'so', { t: 'Só com este nome', ph: 'qualquer ' + E.FILTRO[t.on][0] }), sel(t, 'once', [['', 'sem limite'], ['turno', '1 vez por turno'], ['combate', '1 vez por combate']], null, { t: 'Limite' }), delb(l, i, rf)), conds(t, 'conds', rf), h('small', {}, 'Então (o alvo é quem estava do outro lado do acontecimento):'), steps(t, 'blocks', rf, { plain: 1 }))), h('div', {}, btn('Gatilho', () => { l.push({ id: E.rid(), on: 'turnStart', per: 1, once: '', blocks: [] }); rf(); }, { c: 'sm', i: 'mais' }))); };
     /* ---------- desenho de blocos ---------- */
     const PW = 9, PH = 7;
-    const grow = (p) => {
-        const g = Array.from({ length: PH }, () => Array(PW).fill('0')), H = p.length, W = p[0].length, ox = 4 - Math.floor(W / 2), oy = 3 - Math.floor(H / 2); p.forEach((r, j) => [...r].forEach((v, i) => {
-            if (v === '1' && g[j + oy] && i + ox >= 0 && i + ox < PW)
-                g[j + oy][i + ox] = '1';
-        })); return g;
-    };
+    const grow = (p) => { const g = Array.from({ length: PH }, () => Array(PW).fill('0')), H = p.length, W = p[0].length, ox = 4 - Math.floor(W / 2), oy = 3 - Math.floor(H / 2); p.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1' && g[j + oy] && i + ox >= 0 && i + ox < PW)
+        g[j + oy][i + ox] = '1'; })); return g; };
     const PRE = { 'Linha': ['11111'], 'Curva': ['11111', '10001'], 'Fechado': ['11111', '10001', '10001', '10001', '11111'], 'Cruz': ['00100', '00100', '11111', '00100', '00100'], 'Cheio': ['111', '111', '111'], 'Roda': ['01110', '10001', '10001', '10001', '01110'], 'Xadrez': ['10101', '01010', '10101'] };
     const pattern = (b, rf) => {
         const g = grow(b.pat || ['1']), kind = E.byId(camp().kinds, b.kind);
         let on = null;
         const save = () => { b.pat = g.map(r => r.join('')); };
-        const el = h('div', { class: 'pat', style: '--c:' + M.rgba(kind?.color, 1) + ';grid-template-columns:repeat(' + PW + ',30px)' }, ...g.flatMap((r, j) => r.map((v, i) => h('button', {
-            type: 'button', 'data-c': i + ',' + j, 'aria-label': 'Casa ' + (i + 1) + ', ' + (j + 1), class: v === '1' ? 'on' : '', onclick: (e) => {
-                if (e.detail === 0) {
-                    g[j][i] = g[j][i] === '1' ? '0' : '1';
-                    e.currentTarget.classList.toggle('on', g[j][i] === '1');
-                    save();
-                }
-            }
-        }, i === 4 && j === 3 ? '•' : ''))));
-        const hit = (e) => {
-            const q = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-c]'); if (!q || !el.contains(q))
-                return; const [i, j] = q.dataset.c.split(',').map(Number); if (on === null)
-                on = g[j][i] === '1' ? '0' : '1'; g[j][i] = on; q.classList.toggle('on', on === '1'); save();
-        };
+        const el = h('div', { class: 'pat', style: '--c:' + M.rgba(kind?.color, 1) + ';grid-template-columns:repeat(' + PW + ',30px)' }, ...g.flatMap((r, j) => r.map((v, i) => h('button', { type: 'button', 'data-c': i + ',' + j, 'aria-label': 'Casa ' + (i + 1) + ', ' + (j + 1), class: v === '1' ? 'on' : '', onclick: (e) => { if (e.detail === 0) {
+                g[j][i] = g[j][i] === '1' ? '0' : '1';
+                e.currentTarget.classList.toggle('on', g[j][i] === '1');
+                save();
+            } } }, i === 4 && j === 3 ? '•' : ''))));
+        const hit = (e) => { const q = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-c]'); if (!q || !el.contains(q))
+            return; const [i, j] = q.dataset.c.split(',').map(Number); if (on === null)
+            on = g[j][i] === '1' ? '0' : '1'; g[j][i] = on; q.classList.toggle('on', on === '1'); save(); };
         el.addEventListener('pointerdown', (e) => { e.preventDefault(); on = null; hit(e); const mv = (x) => hit(x), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); });
         return h('div', { class: 'col' }, el, h('div', { class: 'row' }, ...Object.entries(PRE).map(([n, p]) => btn(n, () => { b.pat = p.slice(); rf(); }, { c: 'sm' })), btn('Limpar', () => { b.pat = ['0']; rf(); }, { c: 'sm' })), h('small', {}, 'Arraste para pintar. O ponto marca onde o jogador clica; ao usar, ele ainda pode girar o desenho.'));
     };
@@ -9725,23 +9037,15 @@ function vttEditores(root) {
                 b.id = E.rid();
             const whens = E.WHEN.map(([a, n]) => [a, test ? ({ hit: 'Se falhar no teste', miss: 'Se passar no teste', always: 'Passando ou não' }[a] || n) : p.hit === 'auto' && a === 'hit' ? 'Em cada alvo' : n]).filter((w) => !(p.hit !== 'ca' && w[0] === 'crit') && !(p.hit === 'auto' && w[0] === 'miss'));
             return h('div', { class: 'st' }, h('div', { class: 'row' }, h('b', { class: 'sp' }, T.n), i > 0 && btn('', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const c = E.clone(b); c.id = E.rid(); l.splice(i + 1, 0, c); rf(); }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), delb(l, i, rf)), h('div', { class: 'rr' }, !p.plain && sel(b, 'when', whens, null, { t: 'Quando', req: 1 }), !T.pt && b.type !== 'say' && sel(b, 'to', E.TO.map((q) => ['self', 'target'].includes(q[0]) ? [q[0], 'afeta ' + q[1]] : [q[0], 'afeta ' + q[1]]), rf, { t: 'Quem', req: 1 }), !T.pt && /allies|enemies/.test(b.to || '') && h('span', {}, 'até'), !T.pt && /allies|enemies/.test(b.to || '') && inp(b, 'r', { num: 1, c: 'n', t: 'Casas, 0 = todos' }), !T.pt && /allies|enemies/.test(b.to || '') && h('span', {}, 'casas (0 = todos)')), h('div', { class: 'gf' }, ...[params(b, rf)].flat().filter(Boolean)), b.type === 'blocks' && b.place !== 'free' && pattern(b, rf), b.type === 'test' && h('div', { class: 'col' }, h('b', {}, 'Se falhar'), steps(b, 'fail', rf, { plain: 1 }), h('b', {}, 'Se passar'), steps(b, 'pass', rf, { plain: 1 })), h('details', { open: +b.chance < 100 || b.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Chance e condições deste passo'), h('div', { class: 'col', style: 'padding-top:7px' }, h('div', { class: 'rr' }, h('span', {}, 'Chance de acontecer (%)'), inp(b, 'chance', { num: 1, c: 'n', min: 1, max: 100, t: 'Chance' })), conds(b, 'conds', rf))));
-        }), h('div', { class: 'rr' }, (() => {
-            const s = sel(add, 't', [['', 'Adicionar um passo'], ...Object.entries(E.TYPES).map(([a, b]) => [a, b.n])], () => {
-                if (add.t) {
-                    l.push(E.newStep(add.t, { ...(p.plain ? { when: 'hit' } : {}), ...(add.t === 'test' && !E.byId(camp().attrs, 'agi') ? { attr: camp().attrs[0]?.id || '' } : {}) }));
-                    rf();
-                }
-            }, { t: 'Adicionar um passo' }); s.style.flex = '0 1 260px'; s.style.fontWeight = '650'; return s;
-        })()));
+        }), h('div', { class: 'rr' }, (() => { const s = sel(add, 't', [['', 'Adicionar um passo'], ...Object.entries(E.TYPES).map(([a, b]) => [a, b.n])], () => { if (add.t) {
+            l.push(E.newStep(add.t, { ...(p.plain ? { when: 'hit' } : {}), ...(add.t === 'test' && !E.byId(camp().attrs, 'agi') ? { attr: camp().attrs[0]?.id || '' } : {}) }));
+            rf();
+        } }, { t: 'Adicionar um passo' }); s.style.flex = '0 1 260px'; s.style.fontWeight = '650'; return s; })()));
     };
     /* escolha do dado: padrão da mesa, um dos comuns ou qualquer número de faces */
     const DICE = [4, 6, 8, 10, 12, 20, 100];
-    const dieSel = (o, rf, k = 'd', def = 'hit', base = true) => {
-        const v = +o[k] || (base ? 0 : 20), odd = v && !DICE.includes(v), t = { v: odd ? -1 : v }, s = sel(t, 'v', [...(base ? [[0, 'padrão da mesa (d' + E.pool(camp(), def).d + ')']] : []), ...DICE.map(n => [n, 'd' + n]), [-1, 'outro']], () => {
-            o[k] = t.v === -1 ? (odd ? v : 7) : t.v; if ('crit' in o && +o.crit === 20 && o[k] !== 20)
-                o.crit = ''; rf();
-        }, { num: 1 }); return odd ? h('span', { class: 'row nw' }, s, inp(o, k, { num: 1, min: 2, max: 1000, t: 'Faces do dado' })) : s;
-    };
+    const dieSel = (o, rf, k = 'd', def = 'hit', base = true) => { const v = +o[k] || (base ? 0 : 20), odd = v && !DICE.includes(v), t = { v: odd ? -1 : v }, s = sel(t, 'v', [...(base ? [[0, 'padrão da mesa (d' + E.pool(camp(), def).d + ')']] : []), ...DICE.map(n => [n, 'd' + n]), [-1, 'outro']], () => { o[k] = t.v === -1 ? (odd ? v : 7) : t.v; if ('crit' in o && +o.crit === 20 && o[k] !== 20)
+        o.crit = ''; rf(); }, { num: 1 }); return odd ? h('span', { class: 'row nw' }, s, inp(o, k, { num: 1, min: 2, max: 1000, t: 'Faces do dado' })) : s; };
     const hitNote = (x) => {
         const p = h('p', { class: 'note' }), up = () => {
             const df = E.pool(camp(), 'hit'), n = x.n === '' || x.n == null ? df.n : +x.n, d = +x.d || df.d, b = String(x.bonus || 0).trim(), t = E.hitText(camp(), x);
@@ -9749,12 +9053,8 @@ function vttEditores(root) {
                 p.textContent = 'Rola ' + t + ' contra a CA.';
                 return;
             }
-            const k = isNaN(b) ? null : +b, at = (ca) => {
-                let q = 0; const cr = x.crit === '' || x.crit == null ? n * d : +x.crit; E.sumP(n, d).forEach((v, s) => {
-                    if (v && (s >= cr || (s + k >= ca && !(s === n && camp().settings?.crit !== false))))
-                        q += v;
-                }); return Math.round(q * 100) + '%';
-            };
+            const k = isNaN(b) ? null : +b, at = (ca) => { let q = 0; const cr = x.crit === '' || x.crit == null ? n * d : +x.crit; E.sumP(n, d).forEach((v, s) => { if (v && (s >= cr || (s + k >= ca && !(s === n && camp().settings?.crit !== false))))
+                q += v; }); return Math.round(q * 100) + '%'; };
             p.textContent = 'Rola ' + t + (k === null ? '. O bônus depende da ficha.' : ': de ' + (n + k) + ' a ' + (n * d + k) + '. Acerta CA 12 em ' + at(12) + ', CA 15 em ' + at(15) + ' e CA 18 em ' + at(18) + ' das vezes.');
         };
         up();
@@ -9780,14 +9080,12 @@ function vttEditores(root) {
         return D.open({
             float: true, title: k ? 'Tipo de ação: ' + k.name : 'Novo tipo de ação', w: 520, draft: k ? { ...k, n: rea ? (camp().settings?.reacoes ?? 1) || '' : k.n } : { name: '', cor: '#ff7a8a', n: 1, fora: false },
             check: (v) => !v.name.trim() ? 'Dê um nome para o tipo.' : l.some((q) => q.id !== id && E.slug(q.name) === E.slug(v.name)) ? 'Já existe um tipo com este nome.' : '',
-            save: (v) => {
-                const n = { ...v, id: id || 'tp_' + E.rid(), name: v.name.trim(), n: v.n === '' || v.n == null ? '' : Math.max(0, Math.trunc(+v.n || 0)) }, p = { actKinds: k ? l.map((q) => q.id === id ? n : q) : [...l, n] }; if (rea)
-                    p.settings = { ...camp().settings, reacoes: +n.n || 0 }; S.setCamp(p); then?.(n.id);
-            },
+            save: (v) => { const n = { ...v, id: id || 'tp_' + E.rid(), name: v.name.trim(), n: v.n === '' || v.n == null ? '' : Math.max(0, Math.trunc(+v.n || 0)) }, p = { actKinds: k ? l.map((q) => q.id === id ? n : q) : [...l, n] }; if (rea)
+                p.settings = { ...camp().settings, reacoes: +n.n || 0 }; S.setCamp(p); then?.(n.id); },
             del: k && !fixo ? () => S.setCamp({ actKinds: l.filter((q) => q.id !== id) }) : null,
             body: (v) => [h('div', { class: 'g2' }, f('Nome', inp(v, 'name', { len: 30, ph: 'ex.: Ação lendária' })), f('Cor', col(v, 'cor'))),
-            id === 'tp_acao' ? h('p', { class: 'note' }, 'O limite deste tipo é o campo Ações por turno, na ficha de cada personagem.') : id === 'tp_livre' ? h('p', { class: 'note' }, 'Ações deste tipo nunca gastam nada do turno.') : f('Quantas por turno', inp(v, 'n', { num: 1, min: 0, blank: 1, ph: 'sem limite' }), (rea ? 'Vazio ou 0' : 'Vazio') + ' = sem limite. ' + (rea ? '' : '0 = ninguém tem, a não ser que uma classe, item ou efeito dê. ') + 'Volta no começo do turno do personagem.'),
-            !fixo && chk(v, 'fora', 'Pode usar fora do próprio turno'), k && !fixo && h('small', {}, 'Se apagar este tipo, as ações dele passam a gastar ' + E.byId(l, 'tp_acao').name + '.')]
+                id === 'tp_acao' ? h('p', { class: 'note' }, 'O limite deste tipo é o campo Ações por turno, na ficha de cada personagem.') : id === 'tp_livre' ? h('p', { class: 'note' }, 'Ações deste tipo nunca gastam nada do turno.') : f('Quantas por turno', inp(v, 'n', { num: 1, min: 0, blank: 1, ph: 'sem limite' }), (rea ? 'Vazio ou 0' : 'Vazio') + ' = sem limite. ' + (rea ? '' : '0 = ninguém tem, a não ser que uma classe, item ou efeito dê. ') + 'Volta no começo do turno do personagem.'),
+                !fixo && chk(v, 'fora', 'Pode usar fora do próprio turno'), k && !fixo && h('small', {}, 'Se apagar este tipo, as ações dele passam a gastar ' + E.byId(l, 'tp_acao').name + '.')]
         });
     };
     D.actKinds = () => {
@@ -9804,13 +9102,9 @@ function vttEditores(root) {
     /* campo do tipo no editor de ação; só grava cost.k quando a pessoa escolhe */
     const tipoAcao = (x, rf) => {
         const l = E.actKinds(camp()), k = E.kindOf(camp(), x), v = { k: k.id };
-        return fs('Tipo de ação', h('div', { class: 'gf' }, f('Tipo', sel(v, 'k', l.map((q) => [q.id, q.name]), () => {
-            x.cost.k = v.k; if (!+x.cost.act)
-                x.cost.act = 1; rf();
-        }), kTxt(k)), k.id !== 'tp_livre' && !(x.react && !x.cost.k) && f('Quantas gasta', inp(x.cost, 'act', { num: 1, min: 0, max: 20 }))), S.isGM() && !S.readonly && h('div', {}, btn('Criar tipo de ação', () => D.actKindEd(null, (id) => {
-            x.cost.k = id; if (!+x.cost.act)
-                x.cost.act = 1; rf();
-        }), { c: 'sm', i: 'mais' })));
+        return fs('Tipo de ação', h('div', { class: 'gf' }, f('Tipo', sel(v, 'k', l.map((q) => [q.id, q.name]), () => { x.cost.k = v.k; if (!+x.cost.act)
+            x.cost.act = 1; rf(); }), kTxt(k)), k.id !== 'tp_livre' && !(x.react && !x.cost.k) && f('Quantas gasta', inp(x.cost, 'act', { num: 1, min: 0, max: 20 }))), S.isGM() && !S.readonly && h('div', {}, btn('Criar tipo de ação', () => D.actKindEd(null, (id) => { x.cost.k = id; if (!+x.cost.act)
+            x.cost.act = 1; rf(); }), { c: 'sm', i: 'mais' })));
     };
     D.action = (a, save, del) => {
         const N = { cost: { act: 1, vars: [] }, target: { mode: 'single' }, hit: { mode: 'ca' }, conds: { mode: 'all', list: [] }, steps: [] };
@@ -9837,59 +9131,49 @@ function vttEditores(root) {
             }
         });
     };
-    D.badFormula = (x) => {
-        const w = camp(); let bad = ''; const go = (o, k) => {
-            if (typeof o[k] === 'string' && o[k] !== '') {
-                const e = E.formulaError(o[k], w);
-                if (e && !bad)
-                    bad = o[k] + ' (' + e + ')';
-            }
-        }; const st = (l) => {
-            for (const b of l || []) {
-                for (const k of ['f', 'dc', 'stacks'])
-                    go(b, k);
-                st(b.pass);
-                st(b.fail);
-            }
-        }; go(x, 'repeat'); if (x.hit?.mode === 'ca') {
-            go(x.hit, 'bonus');
-            go(x.hit, 'n');
-        } if (x.hit?.mode === 'test')
-            go(x.hit, 'dc'); st(x.steps); st(x.blocks); st(x.onEnter); st(x.onTurn); for (const t of x.triggers || [])
-            st(t.blocks); return bad;
-    };
+    D.badFormula = (x) => { const w = camp(); let bad = ''; const go = (o, k) => { if (typeof o[k] === 'string' && o[k] !== '') {
+        const e = E.formulaError(o[k], w);
+        if (e && !bad)
+            bad = o[k] + ' (' + e + ')';
+    } }; const st = (l) => { for (const b of l || []) {
+        for (const k of ['f', 'dc', 'stacks'])
+            go(b, k);
+        st(b.pass);
+        st(b.fail);
+    } }; go(x, 'repeat'); if (x.hit?.mode === 'ca') {
+        go(x.hit, 'bonus');
+        go(x.hit, 'n');
+    } if (x.hit?.mode === 'test')
+        go(x.hit, 'dc'); st(x.steps); st(x.blocks); st(x.onEnter); st(x.onTurn); for (const t of x.triggers || [])
+        st(t.blocks); return bad; };
     /* ---------- biblioteca de regras ---------- */
-    const lib = (key, fn) => (it, then) => fn(it ? E.clone(it) : null, (x) => {
-        const l = camp()[key].slice(); if (!x.id)
-            x.id = newId(x.name, l); const i = l.findIndex((q) => q.id === x.id); if (i >= 0)
-            l[i] = x;
-        else
-            l.push(x); S.setCamp({ [key]: l }); then?.(x);
-    }, it ? () => S.setCamp({ [key]: camp()[key].filter((q) => q.id !== it.id) }) : null);
+    const lib = (key, fn) => (it, then) => fn(it ? E.clone(it) : null, (x) => { const l = camp()[key].slice(); if (!x.id)
+        x.id = newId(x.name, l); const i = l.findIndex((q) => q.id === x.id); if (i >= 0)
+        l[i] = x;
+    else
+        l.push(x); S.setCamp({ [key]: l }); then?.(x); }, it ? () => S.setCamp({ [key]: camp()[key].filter((q) => q.id !== it.id) }) : null);
     D.libAction = lib('actions', (a, s, d) => D.action(a || E.newAction({ hit: { mode: 'ca', bonus: '0', adv: 0, crit: 20, mult: 2, attr: camp().attrs[0]?.id, dc: '13' } }), s, d));
     D.effect = lib('effects', (x, save, del) => D.open({
         float: true, title: x ? 'Editar efeito' : 'Novo efeito', w: 760, draft: x || { name: '', icon: 'veneno', color: '#9bd84a', good: false, stack: false, maxStacks: 5, rounds: 3, mods: [], triggers: [], flags: {}, desc: '' }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para o efeito.' : D.badFormula(v), body: (v, rf) => {
             v.flags = v.flags || {};
             return [h('div', { class: 'g2' }, f('Nome', inp(v, 'name')), f('Descrição', inp(v, 'desc'))), h('div', { class: 'gf' }, f('Cor', col(v, 'color')), f('Tipo', h('select', { id: fid(), onchange: (e) => { v.good = e.target.value === '1'; } }, h('option', { value: '0', selected: !v.good }, 'Ruim'), h('option', { value: '1', selected: !!v.good }, 'Bom'))), f('Dura quantas rodadas', inp(v, 'rounds', { num: 1, min: 0 }), '0 = até alguém tirar'), v.stack && f('Acúmulo máximo', inp(v, 'maxStacks', { num: 1, min: 1 }))),
-            h('div', { class: 'row' }, chk(v, 'stack', 'Acumula com ele mesmo', rf)), iconPick(v, 'icon', rf), fs('Enquanto dura, muda', mods(v, 'mods', rf)),
-            fs('Também faz', h('div', { class: 'row' }, ...[['stun', 'Perde o turno'], ['root', 'Não sai do lugar'], ['silence', 'Não usa magia'], ['taunt', 'Só ataca quem aplicou'], ['invisible', 'Fica invisível para inimigos'], ['undying', 'Não cai abaixo de 1 de vida'], ['semreac', 'Inimigos não reagem a ele']].map(([k, n]) => chk(v.flags, k, n)))),
-            fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()), fs('Fim antecipado', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.end, onchange: (e) => { v.end = e.target.checked ? { attr: camp().attrs[0]?.id, dc: 13 } : null; rf(); } }), 'Faz um teste no fim de cada turno e, se passar, o efeito acaba'), v.end && h('div', { class: 'rr' }, sel(v.end, 'attr', opt(camp().attrs), null, { req: 1, t: 'Atributo' }), h('span', {}, 'CD'), inp(v.end, 'dc', { num: 1, c: 'n', t: 'CD' })))];
+                h('div', { class: 'row' }, chk(v, 'stack', 'Acumula com ele mesmo', rf)), iconPick(v, 'icon', rf), fs('Enquanto dura, muda', mods(v, 'mods', rf)),
+                fs('Também faz', h('div', { class: 'row' }, ...[['stun', 'Perde o turno'], ['root', 'Não sai do lugar'], ['silence', 'Não usa magia'], ['taunt', 'Só ataca quem aplicou'], ['invisible', 'Fica invisível para inimigos'], ['undying', 'Não cai abaixo de 1 de vida'], ['semreac', 'Inimigos não reagem a ele']].map(([k, n]) => chk(v.flags, k, n)))),
+                fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()), fs('Fim antecipado', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.end, onchange: (e) => { v.end = e.target.checked ? { attr: camp().attrs[0]?.id, dc: 13 } : null; rf(); } }), 'Faz um teste no fim de cada turno e, se passar, o efeito acaba'), v.end && h('div', { class: 'rr' }, sel(v.end, 'attr', opt(camp().attrs), null, { req: 1, t: 'Atributo' }), h('span', {}, 'CD'), inp(v.end, 'dc', { num: 1, c: 'n', t: 'CD' })))];
         }
     }));
     D.traitForm = (x, save, del, o = {}) => D.open({
         float: true, title: x ? 'Editar característica' : 'Nova vantagem ou desvantagem', w: 760, draft: { name: '', good: true, desc: '', mods: [], triggers: [], ...x }, save, del, delText: o.delText, check: (v) => !v.name.trim() ? 'Dê um nome.' : D.badFormula(v), body: (v, rf) => [o.nota && h('p', { class: 'note' }, o.nota), h('div', { class: 'g2' }, f('Nome', inp(v, 'name')), f('Tipo', h('select', { id: fid(), onchange: (e) => { v.good = e.target.value === '1'; } }, h('option', { value: '1', selected: !!v.good }, 'Vantagem'), h('option', { value: '0', selected: !v.good }, 'Desvantagem')))), f('Descrição', inp(v, 'desc')), fs('Muda', mods(v, 'mods', rf)), fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()),
-        fs('Escolha no início do combate', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.pick, onchange: (e) => { v.pick = e.target.checked ? { n: 1, options: [] } : null; rf(); } }), 'O jogador escolhe habilidades quando o combate começa'), v.pick && f('Quantas pode escolher', inp(v.pick, 'n', { num: 1, min: 1 })), v.pick && h('div', { class: 'row' }, ...camp().actions.map((a) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.pick.options.includes(a.id), onchange: (e) => { v.pick.options = e.target.checked ? [...v.pick.options, a.id] : v.pick.options.filter((q) => q !== a.id); } }), a.name))), v.pick && !camp().actions.length && h('small', {}, 'Crie primeiro as opções em Mestre, Habilidades.'))]
+            fs('Escolha no início do combate', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.pick, onchange: (e) => { v.pick = e.target.checked ? { n: 1, options: [] } : null; rf(); } }), 'O jogador escolhe habilidades quando o combate começa'), v.pick && f('Quantas pode escolher', inp(v.pick, 'n', { num: 1, min: 1 })), v.pick && h('div', { class: 'row' }, ...camp().actions.map((a) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.pick.options.includes(a.id), onchange: (e) => { v.pick.options = e.target.checked ? [...v.pick.options, a.id] : v.pick.options.filter((q) => q !== a.id); } }), a.name))), v.pick && !camp().actions.length && h('small', {}, 'Crie primeiro as opções em Mestre, Habilidades.'))]
     });
     D.trait = lib('traits', (x, save, del) => D.traitForm(x, save, del));
     /* na ficha, a vantagem é {ref} (a da campanha) ou uma própria, inteira. Editar uma da campanha cria a versão desta ficha, com o mesmo id, para as condições que falam dela continuarem valendo */
-    D.editTrait = (t, set, del) => {
-        const b = t.ref ? E.byId(camp().traits, t.ref) : t; if (!b)
-            return D.ask('Tirar esta característica?', 'Ela não existe mais na campanha.', 'Tirar', del); D.traitForm(E.clone(b), (n) => set({ ...n, id: b.id }), del, { delText: 'Tirar da ficha', nota: t.ref ? 'O que você mudar aqui vale só para esta ficha.' + (U.gm && !U.view ? ' Para mudar em todas, use Mestre, Vantagens e desvantagens.' : '') : '' });
-    };
+    D.editTrait = (t, set, del) => { const b = t.ref ? E.byId(camp().traits, t.ref) : t; if (!b)
+        return D.ask('Tirar esta característica?', 'Ela não existe mais na campanha.', 'Tirar', del); D.traitForm(E.clone(b), (n) => set({ ...n, id: b.id }), del, { delText: 'Tirar da ficha', nota: t.ref ? 'O que você mudar aqui vale só para esta ficha.' + (U.gm && !U.view ? ' Para mudar em todas, use Mestre, Vantagens e desvantagens.' : '') : '' }); };
     D.addTrait = (l, poe, gm) => D.pickFrom('Vantagens e desvantagens', () => camp().traits.filter((t) => !l.some((q) => (q.ref || q.id) === t.id)), (t) => poe({ ref: t.id }), ['Criar nova', () => gm ? D.trait(null, (t) => poe({ ref: t.id })) : D.traitForm(null, (t) => poe({ ...t, id: 't' + E.rid() }))]);
     D.variable = lib('vars', (x, save, del) => D.open({
         float: true, title: x ? 'Editar variável' : 'Nova variável', w: 760, draft: x || { name: '', color: '#6ea8fe', scope: 'all', min: 0, max: '10', start: 0, reset: 'combate', desc: '', rules: [] }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para a variável.' : v.max !== '' && E.formulaError(v.max, camp()), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Cor', col(v, 'color')), f('Quem tem', sel(v, 'scope', [['all', 'todos os personagens'], ['some', 'só quem eu escolher na ficha']])), f('Começa em', inp(v, 'start', { num: 1 })), f('Ao renovar', h('select', { id: fid(), onchange: (e) => { v.cheio = e.target.value === '1'; } }, h('option', { value: '0', selected: !v.cheio }, 'volta ao valor inicial'), h('option', { value: '1', selected: !!v.cheio }, 'enche até o máximo'))), f('Mínimo', inp(v, 'min', { num: 1, blank: 1 })), ff('Máximo', v, 'max', 'Aceita fórmula, vazio = sem limite'), f('Volta ao início', sel(v, 'reset', E.resetOpts(camp())))), f('Descrição', inp(v, 'desc')),
-        fs('Quando sobe e desce', ...v.rules.map((r, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'Muda'), inp(r, 'gain', { num: 1, c: 'n', t: 'Quanto muda' }), h('span', {}, 'a cada'), inp(r, 'per', { num: 1, c: 'n', min: 1, t: 'A cada quanto' }), sel(r, 'on', evOpts(), null, { t: 'Acontecimento' }), sel(r, 'to', [['self', 'para ele mesmo'], ['allies', 'para o time todo']], null, { req: 1, t: 'Para quem' }), delb(v.rules, i, rf)), h('details', { open: r.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Só em certas condições'), h('div', { style: 'padding-top:7px' }, conds(r, 'conds', rf))))), h('div', {}, btn('Regra', () => { v.rules.push({ id: E.rid().slice(0, 5), on: 'dmgDealt', per: 50, gain: 1, to: 'self' }); rf(); }, { c: 'sm', i: 'mais' })), h('small', {}, 'O que sobra fica guardado: 30 de dano mais 30 de dano já contam um ganho de “a cada 50”. Para acelerar ou frear o ganho, use “Ganho de ' + (v.name || 'variável') + '” em vantagens, efeitos, itens ou auras.'))]
+            fs('Quando sobe e desce', ...v.rules.map((r, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'Muda'), inp(r, 'gain', { num: 1, c: 'n', t: 'Quanto muda' }), h('span', {}, 'a cada'), inp(r, 'per', { num: 1, c: 'n', min: 1, t: 'A cada quanto' }), sel(r, 'on', evOpts(), null, { t: 'Acontecimento' }), sel(r, 'to', [['self', 'para ele mesmo'], ['allies', 'para o time todo']], null, { req: 1, t: 'Para quem' }), delb(v.rules, i, rf)), h('details', { open: r.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Só em certas condições'), h('div', { style: 'padding-top:7px' }, conds(r, 'conds', rf))))), h('div', {}, btn('Regra', () => { v.rules.push({ id: E.rid().slice(0, 5), on: 'dmgDealt', per: 50, gain: 1, to: 'self' }); rf(); }, { c: 'sm', i: 'mais' })), h('small', {}, 'O que sobra fica guardado: 30 de dano mais 30 de dano já contam um ganho de “a cada 50”. Para acelerar ou frear o ganho, use “Ganho de ' + (v.name || 'variável') + '” em vantagens, efeitos, itens ou auras.'))]
     }));
     D.kind = lib('kinds', (x, save, del) => D.open({ float: true, title: x ? 'Editar bloco' : 'Novo tipo de bloco', w: 720, draft: x || { name: '', color: '#8d8478', look: 'pedra', solid: true, opaque: false }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para o bloco.' : D.badFormula(v), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Aparência', sel(v, 'look', [['pedra', 'Pedra'], ['cristal', 'Cristal ou gelo'], ['chama', 'Chama'], ['espinho', 'Espinhos'], ['nevoa', 'Névoa'], ['agua', 'Água'], ['aura', 'Marca no chão']], null, { req: 1 })), f('Cor', col(v, 'color')), f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }))), h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))] }));
     /* efeito de um piso. "l" é a letra dele em M.TILES */
@@ -9897,26 +9181,20 @@ function vttEditores(root) {
     const pisoLuz = (v) => f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }));
     D.piso = (l) => { const [nome, cor] = root.M.TILES[l], tem = camp().kinds.find((k) => k.tile === l); return lib('kinds', (x, save, del) => D.open({ float: true, title: 'Efeito do piso: ' + nome, w: 720, draft: x, save, del: tem ? del : null, check: D.badFormula, body: (v, rf) => [h('p', {}, 'Vale para toda casa com este piso, em todas as cenas da campanha.'), h('div', { class: 'gf' }, pisoLuz(v)), ...pisoRegras(v, rf)] }))(tem || { id: 'piso_' + l, tile: l, name: nome, color: cor }); };
     /* uma letra que nenhum piso nem cena da campanha usa */
-    const letraPiso = () => {
-        const u = new Set([...Object.keys(root.M.TILES), ...camp().kinds.map((k) => k.tile), ...Object.values(S.scenes).flatMap((s) => [...(s.tiles || []).join('')])]); for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789bdefhijkoqruvwxyz')
-            if (!u.has(c))
-                return c; let n = 0x100; while (u.has(String.fromCharCode(n)))
-            n++; return String.fromCharCode(n);
-    };
+    const letraPiso = () => { const u = new Set([...Object.keys(root.M.TILES), ...camp().kinds.map((k) => k.tile), ...Object.values(S.scenes).flatMap((s) => [...(s.tiles || []).join('')])]); for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789bdefhijkoqruvwxyz')
+        if (!u.has(c))
+            return c; let n = 0x100; while (u.has(String.fromCharCode(n)))
+        n++; return String.fromCharCode(n); };
     /* piso criado pelo mestre. Ao apagar, as casas pintadas com ele voltam a um piso comum */
     D.meuPiso = (k, then) => lib('kinds', (x, save, del) => D.open({
         float: true, title: x ? 'Editar piso' : 'Novo piso', w: 720, draft: x || { name: '', color: '#7a5fa8', look: 'p', own: true }, save: (v) => { v.name = v.name.trim(); v.tile = v.tile || letraPiso(); save(v); },
-        del: del && (() => {
-            for (const s of Object.values(S.scenes))
-                if ((s.tiles || []).some((q) => q.includes(x.tile)))
-                    S.patch('scene', s.id, { tiles: s.tiles.map((q) => q.split(x.tile).join(root.M.camadas(s).length ? '.' : 'p')) }); del();
-        }),
+        del: del && (() => { for (const s of Object.values(S.scenes))
+            if ((s.tiles || []).some((q) => q.includes(x.tile)))
+                S.patch('scene', s.id, { tiles: s.tiles.map((q) => q.split(x.tile).join(root.M.camadas(s).length ? '.' : 'p')) }); del(); }),
         check: (v) => !v.name.trim() ? 'Dê um nome para o piso.' : D.badFormula(v), body: (v, rf) => {
-            const cv = h('canvas', { width: 288, height: 96, style: 'width:288px;max-width:100%;border-radius:8px;border:1px solid var(--line)', role: 'img', 'aria-label': 'Como o piso vai ficar' }), pinta = () => {
-                const g = cv.getContext('2d'), a = root.M.pisoArte(v); for (let y = 0; y < 2; y++)
-                    for (let x = 0; x < 6; x++)
-                        root.M.tileArt(g, '', x, y, 48, false, false, a);
-            };
+            const cv = h('canvas', { width: 288, height: 96, style: 'width:288px;max-width:100%;border-radius:8px;border:1px solid var(--line)', role: 'img', 'aria-label': 'Como o piso vai ficar' }), pinta = () => { const g = cv.getContext('2d'), a = root.M.pisoArte(v); for (let y = 0; y < 2; y++)
+                for (let x = 0; x < 6; x++)
+                    root.M.tileArt(g, '', x, y, 48, false, false, a); };
             pinta();
             return [h('div', { class: 'col', oninput: pinta, onchange: pinta }, h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Desenho', sel(v, 'look', [...Object.entries(root.M.TILES).filter(q => !'. '.includes(q[0])).map(([l, q]) => [l, q[0]]), ['.', 'Liso']], null, { req: 1 })), f('Cor', col(v, 'color')), pisoLuz(v)), cv), ...pisoRegras(v, rf)];
         }
@@ -9926,22 +9204,14 @@ function vttEditores(root) {
     D.pisoTxt = (l) => { const k = camp().kinds.find((k) => k.tile === l), p = (q) => q.map((b) => E.stepText(camp(), b)).join(', '); return k && [k.solid && 'impede a passagem', k.opaque && 'tapa a visão', k.slow && 'custa o dobro para andar', +k.light > 0 && 'ilumina ' + k.light + ' casas', k.onEnter?.length && 'quem entra: ' + p(k.onEnter), k.onTurn?.length && 'quem começa o turno em cima: ' + p(k.onTurn)].filter(Boolean).join('; ') || 'nenhum, só visual'; };
     D.itemEd = (x, save, del) => D.open({
         float: true, title: x ? 'Editar item' : 'Novo item', w: 760, draft: { name: '', icon: 'pocao', kind: 'consumivel', price: 10, cur: camp().currencies[0]?.id, qty: 1, desc: '', mods: [], triggers: [], ...x }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para o item.' : D.badFormula(v), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Tipo', sel(v, 'kind', [['consumivel', 'Consumível'], ['arma', 'Arma'], ['armadura', 'Armadura'], ['acessorio', 'Acessório'], ['tesouro', 'Tesouro']], rf)), f('Preço', inp(v, 'price', { num: 1, min: 0 })), f('Moeda', sel(v, 'cur', opt(camp().currencies), null, { req: 1 })), f('Quantidade', inp(v, 'qty', { num: 1, min: 0, blank: 1 }), 'Na loja, vazio = sem fim')), f('Descrição', inp(v, 'desc')), iconPick(v, 'icon', rf), h('div', { class: 'row' }, chk(v, 'equip', 'Precisa equipar para funcionar')), fs('Bônus', mods(v, 'mods', rf)),
-        fs('Ação do item', v.act ? h('div', { class: 'row' }, h('b', {}, v.act.name), btn('Editar ação', () => D.action(v.act, (a) => { v.act = a; rf(); }), { c: 'sm', i: 'editar' }), btn('Tirar', () => { v.act = null; rf(); }, { c: 'sm' })) : h('div', {}, btn('Dar uma ação ao item', () => D.action(E.newAction({ name: 'Usar ' + (v.name || 'item'), icon: v.icon }), (a) => { v.act = a; rf(); }), { c: 'sm', i: 'mais' })), h('small', {}, v.kind === 'consumivel' ? 'Cada uso gasta uma unidade.' : 'Aparece na barra do personagem enquanto o item estiver com ele' + (v.equip ? ' e equipado.' : '.'))), fs('Gatilhos', triggers(v, 'triggers', rf)), D.itemConteudo?.(v, rf)]
+            fs('Ação do item', v.act ? h('div', { class: 'row' }, h('b', {}, v.act.name), btn('Editar ação', () => D.action(v.act, (a) => { v.act = a; rf(); }), { c: 'sm', i: 'editar' }), btn('Tirar', () => { v.act = null; rf(); }, { c: 'sm' })) : h('div', {}, btn('Dar uma ação ao item', () => D.action(E.newAction({ name: 'Usar ' + (v.name || 'item'), icon: v.icon }), (a) => { v.act = a; rf(); }), { c: 'sm', i: 'mais' })), h('small', {}, v.kind === 'consumivel' ? 'Cada uso gasta uma unidade.' : 'Aparece na barra do personagem enquanto o item estiver com ele' + (v.equip ? ' e equipado.' : '.'))), fs('Gatilhos', triggers(v, 'triggers', rf)), D.itemConteudo?.(v, rf)]
     });
     D.item = lib('items', D.itemEd);
     /* ---------- listas do mestre ---------- */
     const LISTS = D.LISTS = { vars: ['Variáveis', D.variable, 'moeda', (v) => (v.rules || []).map(E.ruleText).join('; ') || 'sem regras ainda', 'Contadores que sobem e descem sozinhos, como o Ciclo.'], effects: ['Efeitos', D.effect, null, (e) => (e.good ? 'Bom' : 'Ruim') + (e.rounds ? ', ' + e.rounds + ' rodadas' : '') + (e.stack ? ', acumula' : ''), 'Veneno, resistência, força e tudo que gruda em alguém.'], traits: ['Vantagens e desvantagens', D.trait, 'estrela', (t) => t.desc || '', 'O que muda um personagem para sempre.'], actions: ['Habilidades', D.libAction, null, (a) => E.actionText(camp(), a), 'Ações prontas para copiar para fichas, escolher no início do combate ou encadear.'], items: ['Itens', D.item, null, (i) => i.price + ' ' + (E.byId(camp().currencies, i.cur)?.short || '') + (i.desc ? ', ' + i.desc : ''), 'Modelos para inventários e lojas.'], kinds: ['Blocos', D.kind, 'bloco', (k) => [k.solid && 'impede passagem', k.opaque && 'tapa a visão', k.slow && 'terreno difícil', k.onEnter?.length && 'afeta quem entra', k.light && 'ilumina'].filter(Boolean).join(', ') || 'só enfeite', 'Tudo que ataques podem erguer no mapa.'] };
     D.list = (key) => { const [title, ed, di, txt, why] = LISTS[key]; const m = D.open({ float: true, key: 'list:' + key, title, w: 600, draft: null, body: () => [h('p', {}, why), h('div', {}, ...camp()[key].filter((x) => !x.tile).map((x) => h('button', { type: 'button', class: 'li', onclick: () => ed(x) }, x.color ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);flex:none;background:' + M.rgba(x.color, 1) }) : ic(x.icon || di || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, txt(x))), ic('editar')))), !camp()[key].some((x) => !x.tile) && h('p', { class: 'note' }, 'Nada aqui ainda.')], foot: () => btn('Criar', () => ed(null), { c: 'go', i: 'mais' }) }); m.live = true; return m; };
-    D.pickFrom = (title, list, fn, make) => {
-        const st = { q: '' }; D.open({
-            title, w: 520, draft: null, body: (_, rf, m) => {
-                const box = h('div', {}); const draw = () => {
-                    const l = list().filter((x) => E.slug(x.name).includes(st.q ? E.slug(st.q) : '')); box.replaceChildren(...l.map((x) => h('button', { type: 'button', class: 'li', onclick: () => { m.close(); fn(x); } }, x.art ? disc(x) : x.color && !x.icon ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid;background:' + M.rgba(x.color, 1) }) : ic(x.icon || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.desc || (x.target ? E.actionText(camp(), x) : '') || ''))))); if (!l.length)
-                        box.append(h('p', { class: 'note' }, 'Nada encontrado.'));
-                }; draw(); return [h('input', { type: 'search', id: 'pickq', placeholder: 'Procurar', 'aria-label': 'Procurar', value: st.q, oninput: (e) => { st.q = e.target.value; draw(); } }), box];
-            }, foot: (m) => make ? btn(make[0], () => { m.close(); make[1](); }, { c: 'go', i: 'mais' }) : []
-        });
-    };
+    D.pickFrom = (title, list, fn, make) => { const st = { q: '' }; D.open({ title, w: 520, draft: null, body: (_, rf, m) => { const box = h('div', {}); const draw = () => { const l = list().filter((x) => E.slug(x.name).includes(st.q ? E.slug(st.q) : '')); box.replaceChildren(...l.map((x) => h('button', { type: 'button', class: 'li', onclick: () => { m.close(); fn(x); } }, x.art ? disc(x) : x.color && !x.icon ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid;background:' + M.rgba(x.color, 1) }) : ic(x.icon || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.desc || (x.target ? E.actionText(camp(), x) : '') || ''))))); if (!l.length)
+            box.append(h('p', { class: 'note' }, 'Nada encontrado.')); }; draw(); return [h('input', { type: 'search', id: 'pickq', placeholder: 'Procurar', 'aria-label': 'Procurar', value: st.q, oninput: (e) => { st.q = e.target.value; draw(); } }), box]; }, foot: (m) => make ? btn(make[0], () => { m.close(); make[1](); }, { c: 'go', i: 'mais' }) : [] }); };
     /* ---------- times ---------- */
     D.teams = () => {
         const era = camp().teams, vai = {}, gente = (id) => Object.values(S.chars).filter((c) => c.team === id).length;
@@ -9962,45 +9232,37 @@ function vttEditores(root) {
         });
     };
     /* ---------- personagem ---------- */
-    const upload = (o, k, rf, max) => h('label', { class: 'b sm', style: S.canUpload ? '' : 'display:none' }, ic('subir'), 'Enviar imagem', h('input', {
-        type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e) => {
-            const q = e.target.files[0]; if (!q)
-                return; try {
-                    U.toast('Enviando imagem');
-                    o[k] = await S.upload(q, max);
-                    rf();
-                }
-            catch (x) {
-                U.toast(x?.message || 'Não consegui enviar a imagem.');
-            }
+    const upload = (o, k, rf, max) => h('label', { class: 'b sm', style: S.canUpload ? '' : 'display:none' }, ic('subir'), 'Enviar imagem', h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e) => { const q = e.target.files[0]; if (!q)
+            return; try {
+            U.toast('Enviando imagem');
+            o[k] = await S.upload(q, max);
+            rf();
         }
-    }));
-    D.saveChar = (id, p) => {
-        const cur = S.chars[id]; if (!cur || !Object.keys(p).length)
-            return; const old = E.stat(S.world(), cur, 'hpMax'); S.patch('char', id, p); const n = S.chars[id], mx = E.stat(S.world(), n, 'hpMax'); if (!('hp' in p) && (n.hp > mx || (mx !== old && n.hp === old && !n.down)))
-            S.patch('char', id, { hp: mx });
-    };
+        catch (x) {
+            U.toast(x?.message || 'Não consegui enviar a imagem.');
+        } } }));
+    D.saveChar = (id, p) => { const cur = S.chars[id]; if (!cur || !Object.keys(p).length)
+        return; const old = E.stat(S.world(), cur, 'hpMax'); S.patch('char', id, p); const n = S.chars[id], mx = E.stat(S.world(), n, 'hpMax'); if (!('hp' in p) && (n.hp > mx || (mx !== old && n.hp === old && !n.down)))
+        S.patch('char', id, { hp: mx }); };
     D.char = (c, o = {}) => {
         const neu = !S.chars[c.id];
         const d = E.clone({ ...E.newChar({}), ...c });
         const gm = U.gm && !U.view;
         let tm = null;
-        const save = (x) => {
-            x.actions = x.actions || []; if (neu) {
-                x.hp = x.hpMax;
-                S.put('char', x);
-                x.hp = E.stat(S.world(), x, 'hpMax');
-                S.patch('char', x.id, { hp: x.hp });
-                o.then?.(x);
-            }
-            else {
-                const p = {}, b0 = JSON.parse(tm.base);
-                for (const k in x)
-                    if (JSON.stringify(x[k]) !== JSON.stringify(b0[k]))
-                        p[k] = x[k] === undefined ? null : x[k];
-                D.saveChar(x.id, p);
-            }
-        };
+        const save = (x) => { x.actions = x.actions || []; if (neu) {
+            x.hp = x.hpMax;
+            S.put('char', x);
+            x.hp = E.stat(S.world(), x, 'hpMax');
+            S.patch('char', x.id, { hp: x.hp });
+            o.then?.(x);
+        }
+        else {
+            const p = {}, b0 = JSON.parse(tm.base);
+            for (const k in x)
+                if (JSON.stringify(x[k]) !== JSON.stringify(b0[k]))
+                    p[k] = x[k] === undefined ? null : x[k];
+            D.saveChar(x.id, p);
+        } };
         const tabs = D.charTabs(gm, neu);
         tm = D.open({ float: true, title: neu ? 'Novo personagem' : d.name, w: 820, draft: d, tab: o.tab, tabs, save, check: (x) => x.name.trim() ? '' : 'Dê um nome ao personagem.' });
         return tm;
@@ -10008,86 +9270,62 @@ function vttEditores(root) {
     /* abas de edição da ficha: usadas ao criar e na janela solta, que salva sozinha */
     D.charTabs = (gm, neu) => [
         ['Geral', (x, rf) => [h('div', { class: 'g2' }, f('Nome', inp(x, 'name', { len: 60 })), f('Tipo', sel(x, 'kind', [['pj', 'Personagem de jogador'], ['npc', 'Personagem do mestre'], ['totem', 'Totem ou máquina'], ['objeto', 'Objeto'], ['invocado', 'Invocado']]))),
-        h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf(); } }, disc({ ...x, art: n, img: null, forma: '', down: false })))), h('div', { class: 'row' }, upload(x, 'img', rf, 360), x.img && disc(x), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })),
-        gm && camp().pastas?.length > 0 && f('Pasta no Elenco', sel(x, 'pasta', [['', 'Sem pasta'], ...D.pastaOpts()])),
-        f('Formato no mapa', sel(x, 'forma', [['', 'Com círculo em volta'], ['cheia', 'Imagem inteira, sem círculo']], rf)),
-        h('div', { class: 'gf' }, gm && f('Time', sel(x, 'team', opt(camp().teams), rf)), f('Nível', inp(x, 'level', { num: 1 }), x.cont?.ents?.length ? 'com classes, vale a soma delas' : null), f('Vida máxima', inp(x, 'hpMax', { num: 1, min: 1 }), 'sem contar bônus'), !neu && gm && f('Vida atual', inp(x, 'hp', { num: 1, min: 0 })), f('CA', inp(x, 'ca', { num: 1 })), f('Deslocamento', inp(x, 'move', { num: 1 }), 'em casas'), f('Iniciativa', inp(x, 'init', { num: 1 })), gm && f('Tamanho', sel(x, 'size', [...new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, +x.size || 1])].sort((a, b) => a - b).map(n => [n, n === 1 ? '1 casa' : M.num(n) + ' × ' + M.num(n)]), null, { num: 1 })), f('Giro', inp(x, 'rot', { num: 1, min: 0, max: 359 }), 'em graus'), gm && f('Alcance da visão', inp(x, 'vision', { num: 1 }), 'em casas'), f('Enxerga no escuro até', inp(x, 'dark', { num: 1 }), '0 = não enxerga')),
-        f('Modelo de ficha', sel(x, 'sheet', root.SH.options(x), rf), gm ? 'Crie os seus em Mestre, Modelos de ficha.' : null),
-        fs('Luz que carrega', h('div', { class: 'row' }, chk(x.light, 'on', 'Acesa'), chk(x.light, 'flick', 'Tremula como fogo')), h('div', { class: 'gf' }, f('Luz forte', inp(x.light, 'bright', { num: 1 })), f('Luz fraca até', inp(x.light, 'dim', { num: 1 })), f('Cor', col(x.light, 'color')))),
-        gm && fs('Controle', h('p', {}, 'Quem pode mover e agir com esta ficha, além do mestre:'), h('div', { class: 'row' }, ...Object.values(S.players).map((p) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.controllers || []).includes(p.id), onchange: (e) => { x.controllers = e.target.checked ? [...(x.controllers || []), p.id] : x.controllers.filter((q) => q !== p.id); } }), p.nick || 'Sem nome')), !Object.keys(S.players).length && h('small', {}, 'Os jogadores aparecem aqui depois de entrar na mesa.')), h('div', { class: 'row' }, chk(x, 'tpl', 'É um modelo (para invocar ou copiar)'), chk(x, 'hidden', 'Escondido dos jogadores'), chk(x, 'noTurn', 'Fora da iniciativa'), chk(x, 'immortal', 'Não pode ser atacado'), chk(x, 'vanish', 'Some do mapa ao cair'))),
-        f(gm ? 'Anotações do mestre' : 'Anotações', area(x, 'notes'))]],
-        ['Atributos', (x, rf) => {
-            const on = root.SH.attrsOf(camp(), x), out = camp().attrs.filter((a) => !on.includes(a)), one = (a) => f(a.name, inp(x.attrs, a.id, { num: 1 })); return [h('div', { class: 'gf' }, ...on.map(one)), h('small', {}, 'O número é somado direto no dado.' + (gm ? ' Para mudar quais existem, edite o modelo de ficha ou as Regras da mesa.' : '')), out.length > 0 && h('details', {}, h('summary', { class: 'lk' }, 'Outros atributos da campanha'), h('div', { class: 'gf', style: 'margin-top:8px' }, ...out.map(one))), fs('Dano que recebe, em %', h('div', { class: 'gf' }, ...camp().dtypes.map((t) => f(t.name, (() => {
-                const i = inp(x.res, t.id, { num: 1, ph: '100', blank: 1 }); i.addEventListener('input', () => {
-                    if (x.res[t.id] === '')
-                        delete x.res[t.id];
-                }); return i;
-            })()))), h('small', {}, '100 é normal, 50 é resistência, 0 é imunidade, 150 é fraqueza.')), fs('Imune aos efeitos', h('div', { class: 'row' }, ...camp().effects.filter((e) => !e.good).map((e) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.immune || []).includes(e.id), onchange: (q) => { x.immune = q.target.checked ? [...(x.immune || []), e.id] : (x.immune || []).filter((z) => z !== e.id); } }), e.name))))];
-        }],
-        ['Ações', (x, rf) => [h('div', {}, ...x.actions.map((a, i) => h('div', { class: 'li' }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', {}, E.actionText(camp(), a) + '. ' + (a.steps || []).map((s) => E.stepText(camp(), s)).join(', '))), i > 0 && btn('', () => { x.actions.splice(i - 1, 0, x.actions.splice(i, 1)[0]); rf(); }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const n = E.clone(a); n.id = 'a' + E.rid(); n.name += ' (cópia)'; x.actions.splice(i + 1, 0, n); rf(); }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), btn('', () => D.action(a, (n) => {
-            const j = x.actions.findIndex((q) => q.id === a.id); if (j < 0)
-                x.actions.push(n);
-            else
-                x.actions[j] = n; rf();
-        }, () => { x.actions = x.actions.filter((q) => q.id !== a.id); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name }))), !x.actions.length && h('p', { class: 'note' }, 'Sem ações ainda. Crie um ataque ou copie da biblioteca.')), h('div', { class: 'row' }, btn('Criar ação', () => D.action(null, (n) => { x.actions.push(n); rf(); }), { c: 'go', i: 'mais' }), btn('Copiar da biblioteca', () => D.pickFrom('Habilidades', () => camp().actions, (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); x.actions.push(n); rf(); })), btn('Copiar de outra ficha', () => D.pickFrom('Ações de outras fichas', () => Object.values(S.chars).filter((c2) => c2.id !== x.id && (gm || U.can(c2))).flatMap((c2) => (c2.actions || []).map((a) => ({ ...a, desc: 'de ' + c2.name }))), (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); n.desc = ''; x.actions.push(n); rf(); })))]],
-        ['Vantagens', (x, rf) => [h('div', {}, ...x.traits.map((t, i) => {
-            const q = t.ref ? E.byId(camp().traits, t.ref) : t; return h('div', { class: 'li' }, ic(q?.good === false ? 'quebra' : 'estrela'), h('span', { class: 't' }, h('b', {}, q?.name || 'Removida'), h('small', {}, q?.desc || '')), q && btn('', () => D.editTrait(t, (n) => {
-                const k = x.traits.findIndex((z) => (z.ref || z.id) === (t.ref || t.id)); if (k >= 0)
-                    x.traits[k] = n; rf();
-            }, () => { x.traits = x.traits.filter((z) => (z.ref || z.id) !== (t.ref || t.id)); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name }), delb(x.traits, i, rf));
-        }), !x.traits.length && h('p', { class: 'note' }, 'Nenhuma vantagem ou desvantagem.')), btn('Adicionar', () => D.addTrait(x.traits, (t) => { x.traits.push(t); rf(); }, gm), { i: 'mais' }),
-        fs('Auras', h('p', {}, 'Enquanto está de pé no mapa, muda quem estiver por perto. É assim que um totem funciona.'), ...(x.auras || []).map((a, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome da aura', ph: 'Nome da aura' }), sel(a, 'who', [['allies', 'aliados'], ['enemies', 'inimigos'], ['any', 'todos']], null, { req: 1, t: 'Quem' }), h('span', {}, 'até'), inp(a, 'r', { num: 1, c: 'n', t: 'Raio' }), h('span', {}, 'casas'), delb(x.auras, i, rf)), chk(a, 'notSelf', 'Não vale para ele mesmo'), mods(a, 'mods', rf), triggers(a, 'triggers', rf))), h('div', {}, btn('Aura', () => { (x.auras = x.auras || []).push({ id: E.rid().slice(0, 5), name: '', r: 4, who: 'allies', mods: [{ s: camp().vars[0] ? 'gain:' + camp().vars[0].id : 'dmg', op: '%', v: 50 }], triggers: [] }); rf(); }, { c: 'sm', i: 'mais' })))]],
+                h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf(); } }, disc({ ...x, art: n, img: null, forma: '', down: false })))), h('div', { class: 'row' }, upload(x, 'img', rf, 360), x.img && disc(x), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })),
+                gm && camp().pastas?.length > 0 && f('Pasta no Elenco', sel(x, 'pasta', [['', 'Sem pasta'], ...D.pastaOpts()])),
+                f('Formato no mapa', sel(x, 'forma', [['', 'Com círculo em volta'], ['cheia', 'Imagem inteira, sem círculo']], rf)),
+                h('div', { class: 'gf' }, gm && f('Time', sel(x, 'team', opt(camp().teams), rf)), f('Nível', inp(x, 'level', { num: 1 }), x.cont?.ents?.length ? 'com classes, vale a soma delas' : null), f('Vida máxima', inp(x, 'hpMax', { num: 1, min: 1 }), 'sem contar bônus'), !neu && gm && f('Vida atual', inp(x, 'hp', { num: 1, min: 0 })), f('CA', inp(x, 'ca', { num: 1 })), f('Deslocamento', inp(x, 'move', { num: 1 }), 'em casas'), f('Iniciativa', inp(x, 'init', { num: 1 })), gm && f('Tamanho', sel(x, 'size', [...new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, +x.size || 1])].sort((a, b) => a - b).map(n => [n, n === 1 ? '1 casa' : M.num(n) + ' × ' + M.num(n)]), null, { num: 1 })), f('Giro', inp(x, 'rot', { num: 1, min: 0, max: 359 }), 'em graus'), gm && f('Alcance da visão', inp(x, 'vision', { num: 1 }), 'em casas'), f('Enxerga no escuro até', inp(x, 'dark', { num: 1 }), '0 = não enxerga')),
+                f('Modelo de ficha', sel(x, 'sheet', root.SH.options(x), rf), gm ? 'Crie os seus em Mestre, Modelos de ficha.' : null),
+                fs('Luz que carrega', h('div', { class: 'row' }, chk(x.light, 'on', 'Acesa'), chk(x.light, 'flick', 'Tremula como fogo')), h('div', { class: 'gf' }, f('Luz forte', inp(x.light, 'bright', { num: 1 })), f('Luz fraca até', inp(x.light, 'dim', { num: 1 })), f('Cor', col(x.light, 'color')))),
+                gm && fs('Controle', h('p', {}, 'Quem pode mover e agir com esta ficha, além do mestre:'), h('div', { class: 'row' }, ...Object.values(S.players).map((p) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.controllers || []).includes(p.id), onchange: (e) => { x.controllers = e.target.checked ? [...(x.controllers || []), p.id] : x.controllers.filter((q) => q !== p.id); } }), p.nick || 'Sem nome')), !Object.keys(S.players).length && h('small', {}, 'Os jogadores aparecem aqui depois de entrar na mesa.')), h('div', { class: 'row' }, chk(x, 'tpl', 'É um modelo (para invocar ou copiar)'), chk(x, 'hidden', 'Escondido dos jogadores'), chk(x, 'noTurn', 'Fora da iniciativa'), chk(x, 'immortal', 'Não pode ser atacado'), chk(x, 'vanish', 'Some do mapa ao cair'))),
+                f(gm ? 'Anotações do mestre' : 'Anotações', area(x, 'notes'))]],
+        ['Atributos', (x, rf) => { const on = root.SH.attrsOf(camp(), x), out = camp().attrs.filter((a) => !on.includes(a)), one = (a) => f(a.name, inp(x.attrs, a.id, { num: 1 })); return [h('div', { class: 'gf' }, ...on.map(one)), h('small', {}, 'O número é somado direto no dado.' + (gm ? ' Para mudar quais existem, edite o modelo de ficha ou as Regras da mesa.' : '')), out.length > 0 && h('details', {}, h('summary', { class: 'lk' }, 'Outros atributos da campanha'), h('div', { class: 'gf', style: 'margin-top:8px' }, ...out.map(one))), fs('Dano que recebe, em %', h('div', { class: 'gf' }, ...camp().dtypes.map((t) => f(t.name, (() => { const i = inp(x.res, t.id, { num: 1, ph: '100', blank: 1 }); i.addEventListener('input', () => { if (x.res[t.id] === '')
+                    delete x.res[t.id]; }); return i; })()))), h('small', {}, '100 é normal, 50 é resistência, 0 é imunidade, 150 é fraqueza.')), fs('Imune aos efeitos', h('div', { class: 'row' }, ...camp().effects.filter((e) => !e.good).map((e) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.immune || []).includes(e.id), onchange: (q) => { x.immune = q.target.checked ? [...(x.immune || []), e.id] : (x.immune || []).filter((z) => z !== e.id); } }), e.name))))]; }],
+        ['Ações', (x, rf) => [h('div', {}, ...x.actions.map((a, i) => h('div', { class: 'li' }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', {}, E.actionText(camp(), a) + '. ' + (a.steps || []).map((s) => E.stepText(camp(), s)).join(', '))), i > 0 && btn('', () => { x.actions.splice(i - 1, 0, x.actions.splice(i, 1)[0]); rf(); }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const n = E.clone(a); n.id = 'a' + E.rid(); n.name += ' (cópia)'; x.actions.splice(i + 1, 0, n); rf(); }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), btn('', () => D.action(a, (n) => { const j = x.actions.findIndex((q) => q.id === a.id); if (j < 0)
+                    x.actions.push(n);
+                else
+                    x.actions[j] = n; rf(); }, () => { x.actions = x.actions.filter((q) => q.id !== a.id); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name }))), !x.actions.length && h('p', { class: 'note' }, 'Sem ações ainda. Crie um ataque ou copie da biblioteca.')), h('div', { class: 'row' }, btn('Criar ação', () => D.action(null, (n) => { x.actions.push(n); rf(); }), { c: 'go', i: 'mais' }), btn('Copiar da biblioteca', () => D.pickFrom('Habilidades', () => camp().actions, (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); x.actions.push(n); rf(); })), btn('Copiar de outra ficha', () => D.pickFrom('Ações de outras fichas', () => Object.values(S.chars).filter((c2) => c2.id !== x.id && (gm || U.can(c2))).flatMap((c2) => (c2.actions || []).map((a) => ({ ...a, desc: 'de ' + c2.name }))), (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); n.desc = ''; x.actions.push(n); rf(); })))]],
+        ['Vantagens', (x, rf) => [h('div', {}, ...x.traits.map((t, i) => { const q = t.ref ? E.byId(camp().traits, t.ref) : t; return h('div', { class: 'li' }, ic(q?.good === false ? 'quebra' : 'estrela'), h('span', { class: 't' }, h('b', {}, q?.name || 'Removida'), h('small', {}, q?.desc || '')), q && btn('', () => D.editTrait(t, (n) => { const k = x.traits.findIndex((z) => (z.ref || z.id) === (t.ref || t.id)); if (k >= 0)
+                    x.traits[k] = n; rf(); }, () => { x.traits = x.traits.filter((z) => (z.ref || z.id) !== (t.ref || t.id)); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name }), delb(x.traits, i, rf)); }), !x.traits.length && h('p', { class: 'note' }, 'Nenhuma vantagem ou desvantagem.')), btn('Adicionar', () => D.addTrait(x.traits, (t) => { x.traits.push(t); rf(); }, gm), { i: 'mais' }),
+                fs('Auras', h('p', {}, 'Enquanto está de pé no mapa, muda quem estiver por perto. É assim que um totem funciona.'), ...(x.auras || []).map((a, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome da aura', ph: 'Nome da aura' }), sel(a, 'who', [['allies', 'aliados'], ['enemies', 'inimigos'], ['any', 'todos']], null, { req: 1, t: 'Quem' }), h('span', {}, 'até'), inp(a, 'r', { num: 1, c: 'n', t: 'Raio' }), h('span', {}, 'casas'), delb(x.auras, i, rf)), chk(a, 'notSelf', 'Não vale para ele mesmo'), mods(a, 'mods', rf), triggers(a, 'triggers', rf))), h('div', {}, btn('Aura', () => { (x.auras = x.auras || []).push({ id: E.rid().slice(0, 5), name: '', r: 4, who: 'allies', mods: [{ s: camp().vars[0] ? 'gain:' + camp().vars[0].id : 'dmg', op: '%', v: 50 }], triggers: [] }); rf(); }, { c: 'sm', i: 'mais' })))]],
         ['Variáveis', (x, rf) => [h('p', {}, 'Marque quais variáveis este personagem acumula.'), ...camp().vars.map((v) => { const has = E.hasVar(x, v); return h('div', { class: 'rr' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', checked: has, onchange: (e) => { x.vars = { ...x.vars }; x.vars[v.id] = e.target.checked ? +v.start || 0 : null; rf(); } }), h('span', {}, h('b', {}, v.name), ' ', h('small', {}, (v.rules || []).map(E.ruleText).join('; ')))), has && inp(x.vars, v.id, { num: 1, c: 'n', t: 'Valor de ' + v.name })); }), gm && h('div', {}, btn('Criar variável', () => D.variable(null, () => rf()), { c: 'sm', i: 'mais' }))]],
         ['Itens e loja', (x, rf) => {
-            const own = (l, shop) => h('div', {}, ...l.map((it, i) => h('div', { class: 'li' }, ic(it.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, it.name + (it.qty === '' || it.qty == null ? '' : ' ×' + it.qty)), h('small', {}, (shop ? it.price + ' ' + (E.byId(camp().currencies, it.cur)?.short || '') + ', ' : '') + (it.desc || ''))), btn('', () => D.itemEd(it, (n) => {
-                const j = l.findIndex((q) => q.id === it.id); if (j < 0)
+                const own = (l, shop) => h('div', {}, ...l.map((it, i) => h('div', { class: 'li' }, ic(it.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, it.name + (it.qty === '' || it.qty == null ? '' : ' ×' + it.qty)), h('small', {}, (shop ? it.price + ' ' + (E.byId(camp().currencies, it.cur)?.short || '') + ', ' : '') + (it.desc || ''))), btn('', () => D.itemEd(it, (n) => { const j = l.findIndex((q) => q.id === it.id); if (j < 0)
                     l.push(n);
                 else
-                    l[j] = n; rf();
-            }, () => {
-                const j = l.findIndex((q) => q.id === it.id); if (j >= 0)
-                    l.splice(j, 1); rf();
-            }), { c: 'sm ic', i: 'editar', t: 'Editar ' + it.name }), delb(l, i, rf))));
-            const add = (l) => h('div', { class: 'row' }, btn('Da lista de itens', () => D.pickFrom('Itens', () => camp().items, (it) => { l.push({ ...E.clone(it), id: E.rid() }); rf(); }), { c: 'sm', i: 'mais' }), btn('Criar item', () => D.itemEd(null, (it) => { l.push({ ...it, id: E.rid() }); rf(); }), { c: 'sm' }));
-            return [h('div', { class: 'gf' }, ...camp().currencies.map((m) => f(m.name, inp(x.coins, m.id, { num: 1, min: 0 })))), fs('Inventário', own(x.inv), add(x.inv)), gm && fs('Loja', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!x.shop?.open, onchange: (e) => { x.shop = { rate: 50, endless: true, stock: [], ...x.shop, open: e.target.checked }; rf(); } }), 'Vende itens para outros personagens'), x.shop?.open && h('div', { class: 'col' }, h('div', { class: 'rr' }, h('span', {}, 'Compra dos jogadores por'), inp(x.shop, 'rate', { num: 1, c: 'n', t: 'Percentual de compra' }), h('span', {}, '% do preço')), chk(x.shop, 'endless', 'Sempre tem moedas para comprar'), own(x.shop.stock, 1), add(x.shop.stock)))];
-        }],
+                    l[j] = n; rf(); }, () => { const j = l.findIndex((q) => q.id === it.id); if (j >= 0)
+                    l.splice(j, 1); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + it.name }), delb(l, i, rf))));
+                const add = (l) => h('div', { class: 'row' }, btn('Da lista de itens', () => D.pickFrom('Itens', () => camp().items, (it) => { l.push({ ...E.clone(it), id: E.rid() }); rf(); }), { c: 'sm', i: 'mais' }), btn('Criar item', () => D.itemEd(null, (it) => { l.push({ ...it, id: E.rid() }); rf(); }), { c: 'sm' }));
+                return [h('div', { class: 'gf' }, ...camp().currencies.map((m) => f(m.name, inp(x.coins, m.id, { num: 1, min: 0 })))), fs('Inventário', own(x.inv), add(x.inv)), gm && fs('Loja', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!x.shop?.open, onchange: (e) => { x.shop = { rate: 50, endless: true, stock: [], ...x.shop, open: e.target.checked }; rf(); } }), 'Vende itens para outros personagens'), x.shop?.open && h('div', { class: 'col' }, h('div', { class: 'rr' }, h('span', {}, 'Compra dos jogadores por'), inp(x.shop, 'rate', { num: 1, c: 'n', t: 'Percentual de compra' }), h('span', {}, '% do preço')), chk(x.shop, 'endless', 'Sempre tem moedas para comprar'), own(x.shop.stock, 1), add(x.shop.stock)))];
+            }],
         ...(D.fasesAba ? [['Estágios', D.fasesAba]] : [])
     ];
     /* ---------- grade, movimento livre e formas de medir ---------- */
     D.metricOpts = () => [['', 'padrão da mesa (' + (E.byId(E.metricList(camp()), camp().settings?.metric || 'dnd5')?.name || 'D&D 5e') + ')'], ...E.metricList(camp()).map((m) => [m.id, m.name])];
     /* ao voltar para a grade, cada peça vai para a casa livre mais próxima */
-    D.setFree = (sid, on) => {
-        S.patch('scene', sid, { free: on }); if (on)
-            return; const s = S.scenes[sid], done = []; for (const c0 of Object.values(S.chars).filter((c) => c.scene === sid && !c.tpl)) {
-                const c = { ...c0, size: Math.max(1, Math.round(c0.size || 1)) }, p = { ...c, x: E.clamp(Math.round(c.x), 0, s.w - (c.size || 1)), y: E.clamp(Math.round(c.y), 0, s.h - (c.size || 1)) }, q = c.down ? p : E.freeSpot(s, camp().kinds, p, done) || p;
-                if (!c.down)
-                    done.push({ ...c, x: q.x, y: q.y });
-                if (q.x !== c.x || q.y !== c.y || c.size !== c0.size)
-                    S.patch('char', c.id, { x: q.x, y: q.y, size: c.size });
-            }
-    };
+    D.setFree = (sid, on) => { S.patch('scene', sid, { free: on }); if (on)
+        return; const s = S.scenes[sid], done = []; for (const c0 of Object.values(S.chars).filter((c) => c.scene === sid && !c.tpl)) {
+        const c = { ...c0, size: Math.max(1, Math.round(c0.size || 1)) }, p = { ...c, x: E.clamp(Math.round(c.x), 0, s.w - (c.size || 1)), y: E.clamp(Math.round(c.y), 0, s.h - (c.size || 1)) }, q = c.down ? p : E.freeSpot(s, camp().kinds, p, done) || p;
+        if (!c.down)
+            done.push({ ...c, x: q.x, y: q.y });
+        if (q.x !== c.x || q.y !== c.y || c.size !== c0.size)
+            S.patch('char', c.id, { x: q.x, y: q.y, size: c.size });
+    } };
     /* tabela de exemplo: quanto custa ir do canto até cada casa */
-    const metricGrid = (def) => {
-        const t = h('div', { class: 'mgrid' }), m = E.metric({ ...def }); for (let y = 0; y < 5; y++)
-            for (let x = 0; x < 8; x++)
-                t.append(h('span', { class: !x && !y ? 'o' : x === y ? 'd' : '' }, !x && !y ? '' : M.num(m.fn(x, y)))); return t;
-    };
+    const metricGrid = (def) => { const t = h('div', { class: 'mgrid' }), m = E.metric({ ...def }); for (let y = 0; y < 5; y++)
+        for (let x = 0; x < 8; x++)
+            t.append(h('span', { class: !x && !y ? 'o' : x === y ? 'd' : '' }, !x && !y ? '' : M.num(m.fn(x, y)))); return t; };
     const MN = [['reto', 'casas em linha reta que sobram'], ['diag', 'casas na diagonal'], ['maior', 'maior lado'], ['menor', 'menor lado'], ['linha', 'distância real'], ['dx', 'colunas'], ['dy', 'linhas']];
     const metricErr = (v) => v.mode === 'formula' ? E.formulaError(v.f || '') || ([...String(v.f).toLowerCase().matchAll(/[a-z_][a-z_0-9]*/g)].map(q => q[0]).find(w => !MN.some(n => n[0] === w) && !['min', 'max', 'piso', 'teto', 'floor', 'ceil', 'abs', 'round'].includes(w))?.replace(/^/, 'não conheço o nome ')) || '' : '';
     D.metricEd = (x, then) => D.open({
         float: true, title: x?.id && E.byId(camp().metrics, x.id) ? 'Forma de medir: ' + x.name : 'Nova forma de medir', w: 620, draft: E.clone({ name: '', mode: 'passo', step: 1, diag: [1], f: 'reto+diag*1.5', round: 'baixo', slow: 2, ...x }), check: (v) => !v.name.trim() ? 'Dê um nome para a forma de medir.' : metricErr(v) && 'Corrija a fórmula: ' + metricErr(v) + '.',
-        save: (v) => {
-            const l = (camp().metrics || []).slice(); v.name = v.name.trim(); if (!v.id)
-                v.id = 'm' + E.rid().slice(0, 6); const i = l.findIndex((q) => q.id === v.id); if (i >= 0)
-                l[i] = v;
-            else
-                l.push(v); S.setCamp({ metrics: l }); then?.(v);
-        }, del: x?.id && E.byId(camp().metrics, x.id) ? () => {
-            S.setCamp({ metrics: camp().metrics.filter((q) => q.id !== x.id) }); if (camp().settings.metric === x.id)
-                S.setCamp({ settings: { ...camp().settings, metric: 'dnd5' } }); for (const s of Object.values(S.scenes))
-                if (s.metric === x.id)
-                    S.patch('scene', s.id, { metric: '' });
-        } : null,
+        save: (v) => { const l = (camp().metrics || []).slice(); v.name = v.name.trim(); if (!v.id)
+            v.id = 'm' + E.rid().slice(0, 6); const i = l.findIndex((q) => q.id === v.id); if (i >= 0)
+            l[i] = v;
+        else
+            l.push(v); S.setCamp({ metrics: l }); then?.(v); }, del: x?.id && E.byId(camp().metrics, x.id) ? () => { S.setCamp({ metrics: camp().metrics.filter((q) => q.id !== x.id) }); if (camp().settings.metric === x.id)
+            S.setCamp({ settings: { ...camp().settings, metric: 'dnd5' } }); for (const s of Object.values(S.scenes))
+            if (s.metric === x.id)
+                S.patch('scene', s.id, { metric: '' }); } : null,
         body: (v, rf) => {
             const pv = h('div', {}), er = h('small', { class: 'err' }), up = () => { const e = metricErr(v); er.textContent = e; pv.replaceChildren(metricGrid(e ? { diag: '1' } : v)); };
             up();
@@ -10095,9 +9333,9 @@ function vttEditores(root) {
             if (!Array.isArray(v.diag))
                 v.diag = String(v.diag).split(/[ ,]+/).map(Number);
             return [h('div', { class: 'g2' }, f('Nome', inp(v, 'name', { len: 40 })), f('Como calcular', sel(v, 'mode', [['passo', 'custo de cada casa'], ['formula', 'uma fórmula']], rf))),
-            v.mode === 'passo' ? [h('div', { class: 'rr' }, h('span', {}, 'Cada casa reta custa'), num(v, 'step', 'Custo da casa reta')), h('div', { class: 'rr' }, h('span', {}, 'As diagonais custam, em ordem'), ...v.diag.map((_, i) => h('span', { class: 'row nw', style: 'gap:3px' }, num(v.diag, i, 'Custo da ' + (i + 1) + 'ª diagonal'), v.diag.length > 1 && delb(v.diag, i, rf))), v.diag.length < 6 && btn('', () => { v.diag.push(2); rf(); }, { c: 'sm ic', i: 'mais', t: 'Mais uma diagonal na sequência' })), h('small', {}, 'Com mais de um número a sequência se repete: 1 e 2 é a contagem do D&D 3.5.'), chk(v, 'nodiag', 'Não pode andar na diagonal')]
-                : [h('label', { class: 'f' }, h('span', {}, 'Distância em casas'), inp(v, 'f', { on: up, ph: 'reto+diag*1.5' }), er, h('small', {}, MN.map(n => n[0] + ' = ' + n[1]).join(', ') + '. Também valem min(), max(), piso() e teto().')), f('Arredondar', sel(v, 'round', [['', 'não arredondar'], ['baixo', 'para baixo'], ['cima', 'para cima'], ['perto', 'para o mais próximo']], up))],
-            h('div', { class: 'rr' }, h('span', {}, 'Terreno difícil multiplica por'), inp(v, 'slow', { num: 1, min: 1, step: .5, c: 'n', t: 'Multiplicador do terreno difícil' })), fs('Quanto custa chegar em cada casa', pv)];
+                v.mode === 'passo' ? [h('div', { class: 'rr' }, h('span', {}, 'Cada casa reta custa'), num(v, 'step', 'Custo da casa reta')), h('div', { class: 'rr' }, h('span', {}, 'As diagonais custam, em ordem'), ...v.diag.map((_, i) => h('span', { class: 'row nw', style: 'gap:3px' }, num(v.diag, i, 'Custo da ' + (i + 1) + 'ª diagonal'), v.diag.length > 1 && delb(v.diag, i, rf))), v.diag.length < 6 && btn('', () => { v.diag.push(2); rf(); }, { c: 'sm ic', i: 'mais', t: 'Mais uma diagonal na sequência' })), h('small', {}, 'Com mais de um número a sequência se repete: 1 e 2 é a contagem do D&D 3.5.'), chk(v, 'nodiag', 'Não pode andar na diagonal')]
+                    : [h('label', { class: 'f' }, h('span', {}, 'Distância em casas'), inp(v, 'f', { on: up, ph: 'reto+diag*1.5' }), er, h('small', {}, MN.map(n => n[0] + ' = ' + n[1]).join(', ') + '. Também valem min(), max(), piso() e teto().')), f('Arredondar', sel(v, 'round', [['', 'não arredondar'], ['baixo', 'para baixo'], ['cima', 'para cima'], ['perto', 'para o mais próximo']], up))],
+                h('div', { class: 'rr' }, h('span', {}, 'Terreno difícil multiplica por'), inp(v, 'slow', { num: 1, min: 1, step: .5, c: 'n', t: 'Multiplicador do terreno difícil' })), fs('Quanto custa chegar em cada casa', pv)];
         }
     });
     D.metrics = () => { const m = D.open({ float: true, key: 'metrics', title: 'Formas de medir', w: 560, draft: null, body: (_, rf) => { const cur = camp().settings?.metric || 'dnd5'; return [h('p', {}, 'A escolhida vale para movimento, alcance, auras e régua em toda a mesa. Cada cena pode usar outra. Corpo a corpo sempre alcança as casas vizinhas.'), h('div', {}, ...E.metricList(camp()).map((x) => { const own = !!E.byId(camp().metrics, x.id); return h('div', { class: 'li' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'radio', name: 'metric', checked: cur === x.id, onchange: () => S.setCamp({ settings: { ...camp().settings, metric: x.id } }) }), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.desc || (x.mode === 'formula' ? x.f : 'Reta ' + M.num(x.step) + ', diagonal ' + [].concat(x.diag).map(M.num).join(' e ')) + (+x.slow && +x.slow !== 2 ? ', terreno difícil × ' + M.num(x.slow) : '')))), btn('', () => own ? D.metricEd(x) : D.metricEd({ name: x.name + ' (minha)', mode: x.euc ? 'formula' : 'passo', f: 'linha', round: '', diag: x.euc ? [1] : String(x.diag).split(/, */).map(Number), nodiag: !!x.nodiag }), { c: 'sm ic', i: own ? 'editar' : 'copiar', t: own ? 'Editar ' + x.name : 'Criar uma a partir de ' + x.name })); }))]; }, foot: () => btn('Criar forma de medir', () => D.metricEd(null), { c: 'go', i: 'mais' }) }); m.live = true; return m; };
@@ -10107,38 +9345,32 @@ function vttEditores(root) {
         return D.open({
             float: true, title: r ? 'Descanso: ' + r.name : 'Novo tipo de descanso', w: 680, draft: E.clone({ name: '', desc: '', hp: 50, f: '', clear: 'none', revive: true, tmp: false, free: false, coins: 0, item: '', steps: [], hrs: id === 'longo' ? 8 : id === 'curto' ? 1 : 0, ...r, inc: r?.inc || (id === 'longo' ? ['curto'] : []).filter(k => camp().rest[k]) }),
             check: (v) => !v.name.trim() ? 'Dê um nome para o descanso.' : v.f && E.formulaError(v.f, camp()) ? 'Corrija a fórmula de cura.' : D.badFormula({ steps: v.steps }) ? 'Corrija a fórmula marcada: ' + D.badFormula({ steps: v.steps }) : '',
-            save: (v) => { const k = id || 'd' + E.rid().slice(0, 6); v.name = v.name.trim(); S.setCamp({ rest: { ...camp().rest, [k]: v } }); then?.(k); }, del: r && all.length > 1 ? () => {
-                const n = { ...camp().rest }; delete n[id]; for (const k in n)
-                    if (n[k].inc?.includes(id))
-                        n[k] = { ...n[k], inc: n[k].inc.filter((q) => q !== id) }; S.setCamp({ rest: n });
-            } : null,
+            save: (v) => { const k = id || 'd' + E.rid().slice(0, 6); v.name = v.name.trim(); S.setCamp({ rest: { ...camp().rest, [k]: v } }); then?.(k); }, del: r && all.length > 1 ? () => { const n = { ...camp().rest }; delete n[id]; for (const k in n)
+                if (n[k].inc?.includes(id))
+                    n[k] = { ...n[k], inc: n[k].inc.filter((q) => q !== id) }; S.setCamp({ rest: n }); } : null,
             body: (v, rf) => [h('div', { class: 'g2' }, f('Nome', inp(v, 'name', { len: 40, ph: 'Noite na fogueira' })), f('Descrição', inp(v, 'desc', { ph: '8 horas de sono com vigia' }))),
-            f('Horas que passam no relógio do mundo', inp(v, 'hrs', { num: 1, min: 0, max: 240 }), 'só conta com o relógio ligado, na aba Mestre'),
-            fs('Recupera', h('div', { class: 'gf' }, f('Parte da vida (%)', inp(v, 'hp', { num: 1, min: 0, max: 100 })), ff('Mais esta quantidade', v, 'f', 'Fórmula, ex.: nivel*2 ou 2d8+vig', { ph: 'nada' }), f('Remove efeitos', sel(v, 'clear', [['none', 'nenhum'], ['bad', 'os ruins'], ['all', 'todos']]))), h('div', { class: 'row' }, chk(v, 'revive', 'Levanta quem está caído'), chk(v, 'tmp', 'Tira a vida temporária')), nameBar()),
-            all.some((q) => q.id !== id) && fs('Também renova o que volta com', h('div', { class: 'row' }, ...all.filter((q) => q.id !== id).map((q) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.inc.includes(q.id), onchange: (e) => { v.inc = e.target.checked ? [...v.inc, q.id] : v.inc.filter((z) => z !== q.id); } }), q.name))), h('small', {}, 'Usos de habilidades e variáveis escolhem com qual descanso voltam, na edição de cada uma.')),
-            fs('Também faz em cada personagem', steps(v, 'steps', rf, { plain: 1 }), h('small', {}, 'Por exemplo: dar o efeito Força, mudar uma variável ou pedir um teste.')),
-            fs('Custo e permissão', h('div', { class: 'gf' }, f('Moedas por pessoa', inp(v, 'coins', { num: 1, min: 0 })), f('Gasta um item', sel(v, 'item', [['', 'nenhum'], ...camp().items.map((i) => [i.name, i.name])]))), chk(v, 'free', 'Jogadores podem usar sem pedir ao mestre'))]
+                f('Horas que passam no relógio do mundo', inp(v, 'hrs', { num: 1, min: 0, max: 240 }), 'só conta com o relógio ligado, na aba Mestre'),
+                fs('Recupera', h('div', { class: 'gf' }, f('Parte da vida (%)', inp(v, 'hp', { num: 1, min: 0, max: 100 })), ff('Mais esta quantidade', v, 'f', 'Fórmula, ex.: nivel*2 ou 2d8+vig', { ph: 'nada' }), f('Remove efeitos', sel(v, 'clear', [['none', 'nenhum'], ['bad', 'os ruins'], ['all', 'todos']]))), h('div', { class: 'row' }, chk(v, 'revive', 'Levanta quem está caído'), chk(v, 'tmp', 'Tira a vida temporária')), nameBar()),
+                all.some((q) => q.id !== id) && fs('Também renova o que volta com', h('div', { class: 'row' }, ...all.filter((q) => q.id !== id).map((q) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.inc.includes(q.id), onchange: (e) => { v.inc = e.target.checked ? [...v.inc, q.id] : v.inc.filter((z) => z !== q.id); } }), q.name))), h('small', {}, 'Usos de habilidades e variáveis escolhem com qual descanso voltam, na edição de cada uma.')),
+                fs('Também faz em cada personagem', steps(v, 'steps', rf, { plain: 1 }), h('small', {}, 'Por exemplo: dar o efeito Força, mudar uma variável ou pedir um teste.')),
+                fs('Custo e permissão', h('div', { class: 'gf' }, f('Moedas por pessoa', inp(v, 'coins', { num: 1, min: 0 })), f('Gasta um item', sel(v, 'item', [['', 'nenhum'], ...camp().items.map((i) => [i.name, i.name])]))), chk(v, 'free', 'Jogadores podem usar sem pedir ao mestre'))]
         });
     };
     D.rests = () => { const m = D.open({ float: true, key: 'rests', title: 'Tipos de descanso', w: 560, draft: null, body: () => [h('p', {}, 'Crie quantos quiser: cochilo, acampamento, estalagem, treino. Cada um diz o que recupera e o que renova.'), h('div', {}, ...E.restList(camp()).map((r) => h('button', { type: 'button', class: 'li', onclick: () => D.restEd(r.id) }, ic('cama'), h('span', { class: 't' }, h('b', {}, r.name), h('small', {}, (r.desc ? r.desc + '. ' : '') + E.restText(camp(), r))), ic('editar'))))], foot: () => btn('Criar tipo de descanso', () => D.restEd(null), { c: 'go', i: 'mais' }) }); m.live = true; return m; };
     /* ---------- cena ---------- */
     /* tamanho de verdade da imagem de uma camada, em pixels (a guardada pode ter sido reduzida), ou null se ela ainda não chegou */
-    const camPx = (c) => {
-        if (+c.pw > 0 && +c.ph > 0)
-            return [+c.pw, +c.ph]; const im = M.figura(c.img); return im ? [im.naturalWidth, im.naturalHeight] : null;
-    };
+    const camPx = (c) => { if (+c.pw > 0 && +c.ph > 0)
+        return [+c.pw, +c.ph]; const im = M.figura(c.img); return im ? [im.naturalWidth, im.naturalHeight] : null; };
     /* caixa centrada no mapa, na proporção k da imagem, ocupando até "parte" dele */
     const camCabe = (W, H, k, parte) => { const w = Math.min(W * parte, H * parte * k), a = (v) => Math.round(v * 100) / 100; return { x: a((W - w) / 2), y: a((H - w / k) / 2), w: a(w), h: a(w / k) }; };
     /* casas inteiras que combinam com uma imagem de proporção k. salaDe: a partir do lado maior; salaBoa: a que menos estica dentro da faixa */
     const SALA = 80, salaDe = (L, k) => k >= 1 ? [L, E.clamp(Math.round(L / k), 1, SALA)] : [E.clamp(Math.round(L * k), 1, SALA), L];
     const estica = (W, H, k) => { const q = W / H / k; return Math.max(q, 1 / q) - 1; };
-    const salaBoa = (a, b, k) => {
-        let m = null; for (let L = a; L <= b; L++) {
-            const [W, H] = salaDe(L, k), e = estica(W, H, k);
-            if (!m || e < m[2] - 1e-9)
-                m = [W, H, e];
-        } return m;
-    };
+    const salaBoa = (a, b, k) => { let m = null; for (let L = a; L <= b; L++) {
+        const [W, H] = salaDe(L, k), e = estica(W, H, k);
+        if (!m || e < m[2] - 1e-9)
+            m = [W, H, e];
+    } return m; };
     /* janela "Ajustar a sala": aplica recebe só o que muda na cena */
     D.ajusta = (s, c, aplica) => {
         const px = camPx(c);
@@ -10182,17 +9414,13 @@ function vttEditores(root) {
                     }
                     g.stroke();
                 };
-                const num = (q, fn) => campo[q] = h('input', {
-                    type: 'number', id: 'aj-' + q, min: 1, step: 1, oninput: (e) => {
-                        const n = Math.round(+e.target.value); if (!(n >= 1))
-                            return; const l = (x) => E.clamp(Math.round(x), 1, SALA); fn(n, l); pinta(q);
-                    }, onchange: () => pinta()
-                });
+                const num = (q, fn) => campo[q] = h('input', { type: 'number', id: 'aj-' + q, min: 1, step: 1, oninput: (e) => { const n = Math.round(+e.target.value); if (!(n >= 1))
+                        return; const l = (x) => E.clamp(Math.round(x), 1, SALA); fn(n, l); pinta(q); }, onchange: () => pinta() });
                 const el = [h('p', {}, '“' + (c.name || 'Imagem') + '” tem ' + pw + ' × ' + ph + ' pixels. A sala fica com a mesma proporção.'),
-                h('div', { class: 'row' }, ...[['Pequena', 12, 18], ['Média', 22, 32], ['Grande', 40, 60]].map(([n, a, b]) => { const q = salaBoa(a, b, k); return btn(n + ' (' + q[0] + ' × ' + q[1] + ')', () => { v.W = q[0]; v.H = q[1]; pinta(); }, { c: 'sm' }); })),
-                h('div', { class: 'g2' }, f('Largura em casas', num('W', (n, l) => { v.W = l(n); v.H = l(v.W / k); })), f('Altura em casas', num('H', (n, l) => { v.H = l(n); v.W = l(v.H * k); }))),
-                f('Pixels de cada casa na imagem', num('P', (n, l) => { v.W = l(pw / n); v.H = l(ph / n); }), 'Use este campo se a imagem já tem uma grade desenhada.'), out, cv,
-                chk(v, 'limpa', 'Tirar o piso pintado, para a imagem aparecer inteira'), (s.walls || []).length > 0 && chk(v, 'semPar', 'Tirar também as paredes, portas e janelas antigas'), h('small', {}, 'Paredes, luzes e blocos que ficarem fora da sala nova são apagados.')];
+                    h('div', { class: 'row' }, ...[['Pequena', 12, 18], ['Média', 22, 32], ['Grande', 40, 60]].map(([n, a, b]) => { const q = salaBoa(a, b, k); return btn(n + ' (' + q[0] + ' × ' + q[1] + ')', () => { v.W = q[0]; v.H = q[1]; pinta(); }, { c: 'sm' }); })),
+                    h('div', { class: 'g2' }, f('Largura em casas', num('W', (n, l) => { v.W = l(n); v.H = l(v.W / k); })), f('Altura em casas', num('H', (n, l) => { v.H = l(n); v.W = l(v.H * k); }))),
+                    f('Pixels de cada casa na imagem', num('P', (n, l) => { v.W = l(pw / n); v.H = l(ph / n); }), 'Use este campo se a imagem já tem uma grade desenhada.'), out, cv,
+                    chk(v, 'limpa', 'Tirar o piso pintado, para a imagem aparecer inteira'), (s.walls || []).length > 0 && chk(v, 'semPar', 'Tirar também as paredes, portas e janelas antigas'), h('small', {}, 'Paredes, luzes e blocos que ficarem fora da sala nova são apagados.')];
                 pinta();
                 return el.filter(Boolean);
             }
@@ -10209,14 +9437,10 @@ function vttEditores(root) {
     };
     /* lista de camadas, da de cima para a de baixo. l: camadas; muda(lista nova); o: {s: tamanho da cena, sel, escolhe(id)} */
     D.camadas = (l, muda, o) => {
-        const troca = (id, p) => muda(l.map((q) => q.id === id ? { ...q, ...p } : q)), anda = (i, d) => { const n = l.slice();[n[i], n[i + d]] = [n[i + d], n[i]]; muda(n); }, num = (c, k, n, min) => f(n, h('input', {
-            type: 'number', id: 'cam-' + k, step: 'any', min, value: c[k] ?? 0, onchange: (e) => {
-                const v = +e.target.value; if (Number.isFinite(v) && (min == null || v >= min))
-                    troca(c.id, { [k]: v });
-                else
-                    e.target.value = c[k] ?? 0;
-            }
-        }));
+        const troca = (id, p) => muda(l.map((q) => q.id === id ? { ...q, ...p } : q)), anda = (i, d) => { const n = l.slice(); [n[i], n[i + d]] = [n[i + d], n[i]]; muda(n); }, num = (c, k, n, min) => f(n, h('input', { type: 'number', id: 'cam-' + k, step: 'any', min, value: c[k] ?? 0, onchange: (e) => { const v = +e.target.value; if (Number.isFinite(v) && (min == null || v >= min))
+                troca(c.id, { [k]: v });
+            else
+                e.target.value = c[k] ?? 0; } }));
         const envia = async (fl, c) => {
             const novas = [];
             let erro = '';
@@ -10239,12 +9463,8 @@ function vttEditores(root) {
             if (erro)
                 U.toast(erro);
         };
-        const arq = (txt, c) => h('label', { class: 'b sm', style: S.canUpload ? '' : 'display:none' }, ic('subir'), txt, h('input', {
-            type: 'file', accept: 'image/*', multiple: !c, style: 'display:none', onchange: (e) => {
-                const fl = [...e.target.files]; if (fl.length)
-                    envia(fl, c);
-            }
-        }));
+        const arq = (txt, c) => h('label', { class: 'b sm', style: S.canUpload ? '' : 'display:none' }, ic('subir'), txt, h('input', { type: 'file', accept: 'image/*', multiple: !c, style: 'display:none', onchange: (e) => { const fl = [...e.target.files]; if (fl.length)
+                envia(fl, c); } }));
         return h('div', { class: 'col camadas' }, h('div', {}, arq('Adicionar imagens')), !l.length && h('small', {}, 'Nenhuma imagem ainda. Dá para escolher várias de uma vez: cada uma vira uma camada.'), ...l.map((c, i) => {
             const s = o.sel === c.id, on = c.on !== false, n = c.name || 'Imagem';
             return h('div', { class: 'st' + (s ? ' on' : '') }, h('div', { class: 'row nw' }, btn('', () => troca(c.id, { on: !on }), { c: 'sm ic', i: on ? 'olho' : 'x', t: (on ? 'Esconder ' : 'Mostrar ') + n }), h('button', { type: 'button', class: 'cn', 'aria-expanded': String(s), onclick: () => o.escolhe(s ? null : c.id, true) }, h('b', {}, (i + 1) + '. ' + n), h('small', {}, M.figFalta(c.img) ? 'imagem não está neste navegador' : !on ? 'escondida' : c.pos === 'cima' ? 'por cima das peças' : '')), i < l.length - 1 && btn('', () => anda(i, 1), { c: 'sm ic', i: 'subir', t: 'Subir ' + n }), i > 0 && btn('', () => anda(i, -1), { c: 'sm ic vira', i: 'subir', t: 'Descer ' + n })), s && h('div', { class: 'col' }, f('Nome', h('input', { type: 'text', id: 'cam-name', maxLength: 40, value: n, onchange: (e) => troca(c.id, { name: e.target.value.trim() || 'Imagem' }) })), (() => { const v = Math.round((1 - (c.op ?? 1)) * 100), out = h('output', {}, v + '%'); return h('label', { class: 'f' }, h('span', {}, 'Transparência: ', out), h('input', { type: 'range', id: 'cam-op', min: 0, max: 100, step: 5, value: v, oninput: (e) => { out.textContent = e.target.value + '%'; }, onchange: (e) => troca(c.id, { op: 1 - e.target.value / 100 }) })); })(), f('Onde fica', (() => { const q = h('select', { id: 'cam-pos', onchange: (e) => troca(c.id, { pos: e.target.value }) }, h('option', { value: 'baixo' }, 'Embaixo de tudo'), h('option', { value: 'cima' }, 'Por cima das peças')); q.value = c.pos === 'cima' ? 'cima' : 'baixo'; return q; })()), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'cam-todo', checked: !(+c.w > 0), onchange: (e) => troca(c.id, e.target.checked ? { w: 0, h: 0, x: 0, y: 0 } : (q => q ? camCabe(o.s.w, o.s.h, q[0] / q[1], 1) : { x: 0, y: 0, w: o.s.w, h: o.s.h })(camPx(c))) }), 'Ocupar o mapa todo'), +c.w > 0 && h('div', { class: 'g2' }, num(c, 'x', 'Coluna'), num(c, 'y', 'Linha'), num(c, 'w', 'Largura', .5), num(c, 'h', 'Altura', .5)), btn('Ajustar a sala a esta imagem', () => o.ajusta(c), { c: 'sm', i: 'grade' }), h('div', { class: 'row' }, arq('Trocar', c), btn('Tirar', () => muda(l.filter((q) => q.id !== c.id)), { c: 'sm no', i: 'lixo' }))));
@@ -10257,63 +9477,49 @@ function vttEditores(root) {
         const d = E.clone(s || { id: 'c' + E.rid(), name: 'Nova cena', w: 26, h: 18, ambient: .15, tiles: Array(18).fill('p'.repeat(26)), img: null, walls: [], blocks: [], lights: [], grid: true });
         const size = { w: d.w, h: d.h };
         return D.open({
-            float: true, title: neu ? 'Nova cena' : 'Cena: ' + s.name, w: 600, draft: d, save: (x) => {
-                const W = E.clamp(Math.round(size.w) || 10, 1, 80), H = E.clamp(Math.round(size.h) || 10, 1, 80); if (W !== x.w || H !== x.h) {
-                    const fill = M.camadas(x).length ? '.' : (x.tiles[0]?.replace(/ /g, '')[0] || 'p');
-                    x.tiles = Array.from({ length: H }, (_, y) => (x.tiles[y] || fill.repeat(W)).slice(0, W).padEnd(W, neu ? fill : ' '));
-                    x.w = W;
-                    x.h = H;
-                } if (neu) {
-                    S.put('scene', x);
-                    U.goScene(x.id);
-                }
-                else
-                    S.patch('scene', x.id, { name: x.name, w: x.w, h: x.h, ambient: x.ambient, tiles: x.tiles, ...(mexeu ? { img: null, camadas: x.camadas } : {}), ...(ajustou ? { blocks: x.blocks || [], lights: x.lights || [] } : {}), walls: x.walls, grid: x.grid, pisoT: +x.pisoT || 0, blocoT: +x.blocoT || 0, metric: x.metric || '' }); if (!neu && !!x.free !== !!s.free)
-                    D.setFree(x.id, !!x.free); if (!neu)
-                    D.cabe(x.id); setTimeout(M.fit, 60);
-            }, del: !neu && Object.keys(S.scenes).length > 1 ? () => {
-                for (const c of Object.values(S.chars))
-                    if (c.scene === s.id)
-                        S.patch('char', c.id, { scene: null }); for (const d of Object.values(S.draws))
-                    if (d.scene === s.id)
-                        S.del('draw', d.id); S.del('scene', s.id); const n = Object.keys(S.scenes)[0]; U.goScene(n);
-            } : null,
+            float: true, title: neu ? 'Nova cena' : 'Cena: ' + s.name, w: 600, draft: d, save: (x) => { const W = E.clamp(Math.round(size.w) || 10, 1, 80), H = E.clamp(Math.round(size.h) || 10, 1, 80); if (W !== x.w || H !== x.h) {
+                const fill = M.camadas(x).length ? '.' : (x.tiles[0]?.replace(/ /g, '')[0] || 'p');
+                x.tiles = Array.from({ length: H }, (_, y) => (x.tiles[y] || fill.repeat(W)).slice(0, W).padEnd(W, neu ? fill : ' '));
+                x.w = W;
+                x.h = H;
+            } if (neu) {
+                S.put('scene', x);
+                U.goScene(x.id);
+            }
+            else
+                S.patch('scene', x.id, { name: x.name, w: x.w, h: x.h, ambient: x.ambient, tiles: x.tiles, ...(mexeu ? { img: null, camadas: x.camadas } : {}), ...(ajustou ? { blocks: x.blocks || [], lights: x.lights || [] } : {}), walls: x.walls, grid: x.grid, pisoT: +x.pisoT || 0, blocoT: +x.blocoT || 0, metric: x.metric || '' }); if (!neu && !!x.free !== !!s.free)
+                D.setFree(x.id, !!x.free); if (!neu)
+                D.cabe(x.id); setTimeout(M.fit, 60); }, del: !neu && Object.keys(S.scenes).length > 1 ? () => { for (const c of Object.values(S.chars))
+                if (c.scene === s.id)
+                    S.patch('char', c.id, { scene: null }); for (const d of Object.values(S.draws))
+                if (d.scene === s.id)
+                    S.del('draw', d.id); S.del('scene', s.id); const n = Object.keys(S.scenes)[0]; U.goScene(n); } : null,
             body: (x, rf) => [f('Nome', inp(x, 'name')), h('div', { class: 'g2' }, f('Largura em casas', inp(size, 'w', { num: 1, min: 1, max: 80 })), f('Altura em casas', inp(size, 'h', { num: 1, min: 1, max: 80 }))),
-            f('Luz do ambiente', (() => { const o = h('output', {}, ''); const i = h('input', { type: 'range', id: fid(), min: 0, max: 100, value: Math.round((x.ambient || 0) * 100), oninput: (e) => { x.ambient = e.target.value / 100; o.textContent = t(x.ambient); } }); const t = (v) => v < .03 ? 'Escuridão total' : v < .35 ? 'Noite' : v < .75 ? 'Penumbra' : v < .98 ? 'Fim de tarde' : 'Dia claro'; o.textContent = t(x.ambient || 0); return h('span', { class: 'row nw' }, i, o); })()),
-            h('div', { class: 'row' }, chk(x, 'grid', 'Mostrar a grade'), chk(x, 'free', 'Movimento livre, sem encaixar nas casas')), f('Distância medida por', sel(x, 'metric', D.metricOpts())), fs('Camadas de imagem', D.camadas(M.camadas(x), (l, add) => {
-                if (neu && add && !M.camadas(x).length)
-                    x.tiles = x.tiles.map((r) => '.'.repeat(r.length)); x.camadas = l; x.img = null; mexeu = true; rf();
-            }, {
-                s: { w: +size.w || x.w, h: +size.h || x.h }, atual: () => M.camadas(x), ajusta: (c) => D.ajusta(x, c, (p) => { Object.assign(x, p); size.w = p.w; size.h = p.h; mexeu = ajustou = true; rf(); U.toast('Sala ajustada. Salve a cena para aplicar.'); }), sel: est.sel, escolhe: (id, ja) => {
-                    est.sel = id; if (ja)
-                        rf();
-                }
-            })),
-            h('div', { class: 'g2' }, M.camadas(x).length > 0 && D.transp(x, 'pisoT', 'Transparência do piso'), D.transp(x, 'blocoT', 'Transparência dos blocos')), M.camadas(x).length > 0 && h('small', {}, 'Em 100%, só as imagens aparecem. Paredes, blocos e casas vazias continuam barrando do mesmo jeito.'),
-            !neu && h('div', { class: 'row' }, btn('Gerar paredes nas bordas do piso', () => {
-                const keep = x.walls.filter((w) => w.t !== 'parede'); let l = G.autoWalls(x.tiles); for (const w of keep)
+                f('Luz do ambiente', (() => { const o = h('output', {}, ''); const i = h('input', { type: 'range', id: fid(), min: 0, max: 100, value: Math.round((x.ambient || 0) * 100), oninput: (e) => { x.ambient = e.target.value / 100; o.textContent = t(x.ambient); } }); const t = (v) => v < .03 ? 'Escuridão total' : v < .35 ? 'Noite' : v < .75 ? 'Penumbra' : v < .98 ? 'Fim de tarde' : 'Dia claro'; o.textContent = t(x.ambient || 0); return h('span', { class: 'row nw' }, i, o); })()),
+                h('div', { class: 'row' }, chk(x, 'grid', 'Mostrar a grade'), chk(x, 'free', 'Movimento livre, sem encaixar nas casas')), f('Distância medida por', sel(x, 'metric', D.metricOpts())), fs('Camadas de imagem', D.camadas(M.camadas(x), (l, add) => { if (neu && add && !M.camadas(x).length)
+                    x.tiles = x.tiles.map((r) => '.'.repeat(r.length)); x.camadas = l; x.img = null; mexeu = true; rf(); }, { s: { w: +size.w || x.w, h: +size.h || x.h }, atual: () => M.camadas(x), ajusta: (c) => D.ajusta(x, c, (p) => { Object.assign(x, p); size.w = p.w; size.h = p.h; mexeu = ajustou = true; rf(); U.toast('Sala ajustada. Salve a cena para aplicar.'); }), sel: est.sel, escolhe: (id, ja) => { est.sel = id; if (ja)
+                        rf(); } })),
+                h('div', { class: 'g2' }, M.camadas(x).length > 0 && D.transp(x, 'pisoT', 'Transparência do piso'), D.transp(x, 'blocoT', 'Transparência dos blocos')), M.camadas(x).length > 0 && h('small', {}, 'Em 100%, só as imagens aparecem. Paredes, blocos e casas vazias continuam barrando do mesmo jeito.'),
+                !neu && h('div', { class: 'row' }, btn('Gerar paredes nas bordas do piso', () => { const keep = x.walls.filter((w) => w.t !== 'parede'); let l = G.autoWalls(x.tiles); for (const w of keep)
                     if (w.x1 === w.x2 || w.y1 === w.y2)
-                        l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); x.walls = [...l, ...keep]; U.toast('Paredes prontas. Salve para aplicar.');
-            }, { c: 'sm', i: 'parede' }), btn('Tirar todas as paredes', () => { x.walls = []; U.toast('Salve para aplicar.'); }, { c: 'sm' })), !neu && h('small', {}, 'Pinte o piso com a ferramenta Piso e deixe o resto como Vazio: as paredes nascem na borda.')]
+                        l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); x.walls = [...l, ...keep]; U.toast('Paredes prontas. Salve para aplicar.'); }, { c: 'sm', i: 'parede' }), btn('Tirar todas as paredes', () => { x.walls = []; U.toast('Salve para aplicar.'); }, { c: 'sm' })), !neu && h('small', {}, 'Pinte o piso com a ferramenta Piso e deixe o resto como Vazio: as paredes nascem na borda.')]
         });
     };
     /* ---------- regras gerais ---------- */
     const simple = (l, rf, mk, extra) => h('div', { class: 'col' }, ...l.map((a, i) => h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome' }), extra?.(a), l.length > 1 && delb(l, i, rf))), h('div', {}, btn('Adicionar', () => { l.push(mk()); rf(); }, { c: 'sm', i: 'mais' })));
     D.settings = () => D.open({
-        float: true, key: 'settings', title: 'Regras da mesa', w: 680, draft: E.clone({ name: camp().name, unit: camp().unit, cell: camp().cell, settings: { playersDraw: true, playersVfx: true, reacoes: 1, reageSeg: 15, ...camp().settings }, attrs: camp().attrs, dtypes: camp().dtypes, currencies: camp().currencies }), save: (d) => {
-            for (const [k, l] of [['attrs', d.attrs], ['dtypes', d.dtypes], ['currencies', d.currencies]])
-                for (const a of l)
-                    if (!a.id) {
-                        a.id = newId(a.name, l.filter((q) => q.id));
-                        if (k === 'currencies')
-                            a.short = a.short || a.name.slice(0, 3).toLowerCase();
-                    } d.settings.metric = camp().settings.metric || 'dnd5'; S.setCamp(d);
-        }, body: (d, rf) => [h('div', { class: 'g3' }, f('Nome da campanha', inp(d, 'name')), f('Cada casa mede', inp(d, 'cell', { num: 1 })), f('Unidade', inp(d, 'unit', { len: 6 }))),
-        fs('Durante o combate', chk(d.settings, 'turns', 'Jogadores só agem no próprio turno'), chk(d.settings, 'moves', 'Limitar o movimento pelo deslocamento'), chk(d.settings, 'crit', 'Tirar o mínimo nos dados sempre erra (1 no d20)'), h('div', { class: 'gf' }, f('Reações por rodada', inp(d.settings, 'reacoes', { num: 1, min: 0 }), 'de cada personagem; 0 = sem limite'), f('Tempo para reagir', inp(d.settings, 'reageSeg', { num: 1, min: 0 }), 'em segundos; 0 = espera a resposta'))),
-        fs('Dados', h('div', { class: 'gf' }, f('Ataque: quantos', inp(d.settings, 'hitN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Ataque: tipo', dieSel(d.settings, rf, 'hitD', 'hit', false)), f('Testes: quantos', inp(d.settings, 'testN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Testes: tipo', dieSel(d.settings, rf, 'testD', 'test', false))), h('small', {}, 'Cada ataque pode usar outros dados na própria ação. Os testes incluem a iniciativa.')),
-        fs('Jogadores', chk(d.settings, 'shared', 'O time enxerga pelos olhos de todos os aliados'), chk(d.settings, 'playersCreate', 'Podem criar os próprios personagens'), chk(d.settings, 'playersEdit', 'Podem editar a própria ficha'), chk(d.settings, 'playersRest', 'Podem descansar sem pedir'), chk(d.settings, 'playersDraw', 'Podem desenhar no mapa'), chk(d.settings, 'playersVfx', 'Podem usar efeitos visuais'), f('Barra de vida dos inimigos', sel(d.settings, 'npcHp', [['barra', 'aparece'], ['oculta', 'fica escondida']], null, { req: 1 })), h('div', { class: 'rr' }, h('span', {}, 'Loja funciona a até'), inp(d.settings, 'shopRange', { num: 1, c: 'n', t: 'Casas' }), h('span', {}, 'casas do vendedor (0 = qualquer lugar)'))),
-        fs('Atributos', simple(d.attrs, rf, () => ({ id: '', name: '' }))), fs('Tipos de dano', simple(d.dtypes, rf, () => ({ id: '', name: '', color: '#ffffff' }), (a) => col(a, 'color'))), fs('Moedas', simple(d.currencies, rf, () => ({ id: '', name: '', short: '' }), (a) => inp(a, 'short', { c: 'n', ph: 'sigla', t: 'Sigla', len: 4 }))),
-        fs('Ações, movimento e descanso', h('div', { class: 'row' }, btn('Tipos de ação', D.actKinds, { c: 'sm', i: 'raio' }), btn('Formas de medir', D.metrics, { c: 'sm', i: 'regua' }), btn('Tipos de descanso', D.rests, { c: 'sm', i: 'cama' })))]
+        float: true, key: 'settings', title: 'Regras da mesa', w: 680, draft: E.clone({ name: camp().name, unit: camp().unit, cell: camp().cell, settings: { playersDraw: true, playersVfx: true, reacoes: 1, reageSeg: 15, ...camp().settings }, attrs: camp().attrs, dtypes: camp().dtypes, currencies: camp().currencies }), save: (d) => { for (const [k, l] of [['attrs', d.attrs], ['dtypes', d.dtypes], ['currencies', d.currencies]])
+            for (const a of l)
+                if (!a.id) {
+                    a.id = newId(a.name, l.filter((q) => q.id));
+                    if (k === 'currencies')
+                        a.short = a.short || a.name.slice(0, 3).toLowerCase();
+                } d.settings.metric = camp().settings.metric || 'dnd5'; S.setCamp(d); }, body: (d, rf) => [h('div', { class: 'g3' }, f('Nome da campanha', inp(d, 'name')), f('Cada casa mede', inp(d, 'cell', { num: 1 })), f('Unidade', inp(d, 'unit', { len: 6 }))),
+            fs('Durante o combate', chk(d.settings, 'turns', 'Jogadores só agem no próprio turno'), chk(d.settings, 'moves', 'Limitar o movimento pelo deslocamento'), chk(d.settings, 'crit', 'Tirar o mínimo nos dados sempre erra (1 no d20)'), h('div', { class: 'gf' }, f('Reações por rodada', inp(d.settings, 'reacoes', { num: 1, min: 0 }), 'de cada personagem; 0 = sem limite'), f('Tempo para reagir', inp(d.settings, 'reageSeg', { num: 1, min: 0 }), 'em segundos; 0 = espera a resposta'))),
+            fs('Dados', h('div', { class: 'gf' }, f('Ataque: quantos', inp(d.settings, 'hitN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Ataque: tipo', dieSel(d.settings, rf, 'hitD', 'hit', false)), f('Testes: quantos', inp(d.settings, 'testN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Testes: tipo', dieSel(d.settings, rf, 'testD', 'test', false))), h('small', {}, 'Cada ataque pode usar outros dados na própria ação. Os testes incluem a iniciativa.')),
+            fs('Jogadores', chk(d.settings, 'shared', 'O time enxerga pelos olhos de todos os aliados'), chk(d.settings, 'playersCreate', 'Podem criar os próprios personagens'), chk(d.settings, 'playersEdit', 'Podem editar a própria ficha'), chk(d.settings, 'playersRest', 'Podem descansar sem pedir'), chk(d.settings, 'playersDraw', 'Podem desenhar no mapa'), chk(d.settings, 'playersVfx', 'Podem usar efeitos visuais'), f('Barra de vida dos inimigos', sel(d.settings, 'npcHp', [['barra', 'aparece'], ['oculta', 'fica escondida']], null, { req: 1 })), h('div', { class: 'rr' }, h('span', {}, 'Loja funciona a até'), inp(d.settings, 'shopRange', { num: 1, c: 'n', t: 'Casas' }), h('span', {}, 'casas do vendedor (0 = qualquer lugar)'))),
+            fs('Atributos', simple(d.attrs, rf, () => ({ id: '', name: '' }))), fs('Tipos de dano', simple(d.dtypes, rf, () => ({ id: '', name: '', color: '#ffffff' }), (a) => col(a, 'color'))), fs('Moedas', simple(d.currencies, rf, () => ({ id: '', name: '', short: '' }), (a) => inp(a, 'short', { c: 'n', ph: 'sigla', t: 'Sigla', len: 4 }))),
+            fs('Ações, movimento e descanso', h('div', { class: 'row' }, btn('Tipos de ação', D.actKinds, { c: 'sm', i: 'raio' }), btn('Formas de medir', D.metrics, { c: 'sm', i: 'regua' }), btn('Tipos de descanso', D.rests, { c: 'sm', i: 'cama' })))]
     });
     D.F = { h, f, inp, sel, chk, col, area, form, ff, fs, upload, delb, nameBar, iconPick, opt };
 }
@@ -10623,11 +9829,11 @@ function vttPacotes(root) {
                         f("caminho", 3, "Caminho primitivo", "Escolha a sua subclasse.", [{ t: "esc", tipo: "ent", cat: "subclasse", n: "1", obrig: true, name: "Caminho primitivo" }]),
                         f("instinto", 3, "Instinto selvagem", "Reage antes de todos.", [mod("init", 2)]),
                         f("atributo", 4, "Aumento de atributo", "Distribua 2 pontos ou pegue um talento.", [{
-                            t: "esc", tipo: "opcao", n: "1", obrig: true, name: "Aumento de atributo", opts: [
-                                { id: "o_pontos", name: "Dois pontos de atributo", desc: "", g: [{ id: "g_pts", t: "esc", tipo: "pontos", n: "2", obrig: true, name: "Pontos de atributo" }] },
-                                { id: "o_talento", name: "Um talento", desc: "", g: [{ id: "g_tal", t: "esc", tipo: "ent", cat: "talento", n: "1", obrig: true, name: "Talento" }] }
-                            ]
-                        }]),
+                                t: "esc", tipo: "opcao", n: "1", obrig: true, name: "Aumento de atributo", opts: [
+                                    { id: "o_pontos", name: "Dois pontos de atributo", desc: "", g: [{ id: "g_pts", t: "esc", tipo: "pontos", n: "2", obrig: true, name: "Pontos de atributo" }] },
+                                    { id: "o_talento", name: "Um talento", desc: "", g: [{ id: "g_tal", t: "esc", tipo: "ent", cat: "talento", n: "1", obrig: true, name: "Talento" }] }
+                                ]
+                            }]),
                         f("extra", 5, "Ataque extra", "Ataca duas vezes na mesma ação.", [{ t: "melhora", alvo: "*ca", what: "repeat", v: "1" }], { unica: "Ataque extra" }),
                         f("rapido", 5, "Passo ligeiro", "", [mod("move", 2)]),
                         f("brutal", 9, "Crítico brutal", "", [mod("critDmg", 1)]),
@@ -10735,13 +9941,11 @@ function vttEditor(root) {
         const o = [];
         for (const q of [e, e.pai ? C.ent(camp(), e.pai) : null])
             for (const z of q?.feats || []) {
-                const anda = (l) => {
-                    for (const g of l)
-                        if (g.t === "esc") {
-                            o.push({ g, nome: C.escNome(camp(), g) + " (" + (z.name || q.name) + ")" });
-                            (g.opts || []).forEach((p) => anda(p.g || []));
-                        }
-                };
+                const anda = (l) => { for (const g of l)
+                    if (g.t === "esc") {
+                        o.push({ g, nome: C.escNome(camp(), g) + " (" + (z.name || q.name) + ")" });
+                        (g.opts || []).forEach((p) => anda(p.g || []));
+                    } };
                 anda(z.g);
             }
         return o;
@@ -10769,21 +9973,17 @@ function vttEditor(root) {
             g.tipo === "acao" && lista(camp().actions, "ações"),
             g.tipo === "pontos" && [h("div", { class: "gf" }, f("Máximo em cada atributo", inp(g, "cada", { num: 1, min: 0, blank: 1 }), "vazio = sem limite"), f("Atributo não passa de", inp(g, "teto", { num: 1, blank: 1 }), "vazio = sem limite")), f("Só nestes atributos", caixas(g, "attrs", camp().attrs), "nenhum marcado = todos")],
             g.tipo === "opcao" && [...(g.opts = g.opts || []).map((o, i) => h("div", { class: "st" }, h("div", { class: "rr" }, inp(o, "name", { t: "Nome da opção", ph: "Nome da opção" }), delb(g.opts, i, rf)), inp(o, "desc", { t: "Descrição da opção", ph: "Descrição" }), concessoes(o, "g", rf, x), h("details", { open: o.req?.list?.length > 0 }, h("summary", { class: "lk" }, "Pré-requisitos desta opção"), h("div", { style: "padding-top:7px" }, requisitos(o, "req", rf))))),
-            h("div", {}, btn("Opção", () => { g.opts.push({ id: "o" + E.rid(), name: "", desc: "", g: [] }); rf(); }, { c: "sm", i: "mais" }))],
+                h("div", {}, btn("Opção", () => { g.opts.push({ id: "o" + E.rid(), name: "", desc: "", g: [] }); rf(); }, { c: "sm", i: "mais" }))],
             h("div", { class: "row" }, chk(g, "obrig", "Obrigatória"), chk(g, "troca", "O jogador pode trocar depois")),
         ];
     };
     /** Lista de ações de uma característica (ou de uma opção de escolha). */
     const concessoes = (o, k, rf, x) => {
         const l = o[k] || (o[k] = []);
-        const novo = h("select", {
-            "aria-label": "Adicionar ação", onchange: (e) => {
-                if (e.target.value) {
-                    l.push(C.novaConc(e.target.value));
-                    rf();
-                }
-            }
-        }, h("option", { value: "" }, "Adicionar o que ela faz"), ...Object.entries(C.CONCEDE).map(([t, q]) => h("option", { value: t }, q.n)));
+        const novo = h("select", { "aria-label": "Adicionar ação", onchange: (e) => { if (e.target.value) {
+                l.push(C.novaConc(e.target.value));
+                rf();
+            } } }, h("option", { value: "" }, "Adicionar o que ela faz"), ...Object.entries(C.CONCEDE).map(([t, q]) => h("option", { value: t }, q.n)));
         return h("div", { class: "col" }, ...l.map((g, i) => h("div", { class: "st" }, h("div", { class: "row nw" }, h("b", { style: "flex:1" }, C.CONCEDE[g.t]?.n || "?"), i > 0 && btn("", () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: "sm ic", i: "subir", t: "Subir" }), delb(l, i, rf)), C.FORMAS[g.t]?.(g, rf, x))), h("div", {}, novo));
     };
     C.concessoes = concessoes;
@@ -10819,12 +10019,8 @@ function vttEditor(root) {
         return [
             cat.niveis && h("div", { class: "gf" }, f("Quantidade de níveis", h("input", { type: "number", id: "ctniv", min: 1, max: 200, value: max, onchange: (x) => { e.niveis = E.clamp(Math.round(+x.target.value) || 1, 1, 200); rf(); } }))),
             cat.niveis && fs("Vida por nível", h("div", { class: "gf" }, ...[["d", "Dado de vida", "1d8"], ["f", "Mais, em todo nível", "con"], ["p", "No primeiro nível de todos", "8+con"]].map(([k, n, ph]) => ff(n, (e.vida = e.vida || { d: "", f: "", p: "" }), k, "", { ph }))), h("small", {}, "Tudo vazio: a classe não mexe na vida. Se rola o dado ou usa a média é escolha sua, em Regras do sistema.")),
-            h("div", { class: "scroll" }, h("table", { class: "tb cttab" }, h("thead", {}, h("tr", {}, h("th", {}, "Nível"), h("th", {}, "Características"), ...cols.map((c, i) => h("th", {}, h("span", { class: "row nw", style: "gap:4px" }, inp(c, "name", { t: "Nome da coluna", len: 40 }), delb(cols, i, rf)))))), h("tbody", {}, ...Array.from({ length: max }, (_, i) => i + 1).map((n) => h("tr", {}, h("th", { scope: "row" }, n), h("td", {}, h("div", { class: "row" }, ...e.feats.filter((q) => q.n === n).map((q) => chip(e, q, rf)), btn("", () => abreFeat(e, null, n, rf), { c: "sm ic", i: "mais", t: "Nova característica no nível " + n }))), ...cols.map((c) => h("td", {}, h("input", {
-                type: "number", step: "any", class: "n", "aria-label": c.name + " no nível " + n, value: c.v[n - 1] ?? "", placeholder: n > 1 ? String(C.coluna(e, c.id, n - 1) || "") : "", onchange: (x) => {
-                    while (c.v.length < n)
-                        c.v.push(""); c.v[n - 1] = x.target.value === "" ? "" : +x.target.value; rf();
-                }
-            })))))))),
+            h("div", { class: "scroll" }, h("table", { class: "tb cttab" }, h("thead", {}, h("tr", {}, h("th", {}, "Nível"), h("th", {}, "Características"), ...cols.map((c, i) => h("th", {}, h("span", { class: "row nw", style: "gap:4px" }, inp(c, "name", { t: "Nome da coluna", len: 40 }), delb(cols, i, rf)))))), h("tbody", {}, ...Array.from({ length: max }, (_, i) => i + 1).map((n) => h("tr", {}, h("th", { scope: "row" }, n), h("td", {}, h("div", { class: "row" }, ...e.feats.filter((q) => q.n === n).map((q) => chip(e, q, rf)), btn("", () => abreFeat(e, null, n, rf), { c: "sm ic", i: "mais", t: "Nova característica no nível " + n }))), ...cols.map((c) => h("td", {}, h("input", { type: "number", step: "any", class: "n", "aria-label": c.name + " no nível " + n, value: c.v[n - 1] ?? "", placeholder: n > 1 ? String(C.coluna(e, c.id, n - 1) || "") : "", onchange: (x) => { while (c.v.length < n)
+                    c.v.push(""); c.v[n - 1] = x.target.value === "" ? "" : +x.target.value; rf(); } })))))))),
             fora.length > 0 && h("p", { class: "note" }, "Acima do último nível: ", ...fora.map((q) => chip(e, q, rf))),
             h("div", { class: "row" }, btn("Coluna de números", () => { (e.cols = e.cols || []).push({ id: "n" + E.rid().slice(0, 4), name: "Nova coluna", v: [] }); rf(); }, { c: "sm", i: "mais" }), h("small", {}, "Para limites que crescem, como fúrias ou espaços de magia. Casa vazia repete a de cima. Use o nome da coluna nas fórmulas.")),
         ];
@@ -10887,30 +10083,28 @@ function vttEditor(root) {
             const cat = C.cat(camp(), v.cat), prog = cat.niveis || cat.exigePai;
             return [
                 ["Geral", (x, rf) => {
-                    const filhas = C.cats(camp()).filter((q) => q.pai === x.cat);
-                    const grupos = [...new Set(C.lista(camp()).map((q) => q.grupo).filter(Boolean))];
-                    return [
-                        h("div", { class: "g2" }, f("Nome", inp(x, "name")), f("Categoria", sel(x, "cat", opt(C.cats(camp())), () => {
-                            if (C.cat(camp(), x.cat).niveis && !x.niveis)
-                                x.niveis = 20; op.tabs = abas(x); rf();
-                        }))),
-                        cat.pai && f(C.cat(camp(), cat.pai).um + " a que pertence", sel(x, "pai", [["", cat.exigePai ? "Escolha" : "nenhuma"], ...opt(C.lista(camp()).filter((q) => q.cat === cat.pai))], rf), cat.exigePai ? "O personagem continua com tudo da principal, e soma o que estiver aqui." : "Quem receber esta também recebe as características da principal."),
-                        f("Descrição", area(x, "desc")),
-                        f("Grupo, para organizar", h("input", { id: "ctgr", value: x.grupo || "", list: "ctgrl", maxLength: 60, placeholder: "ex.: Magias de mago, 1º círculo", oninput: (z) => { x.grupo = z.target.value; } }), "Também serve para limitar escolhas a um grupo."),
-                        h("datalist", { id: "ctgrl" }, ...grupos.map((q) => h("option", { value: q }))),
-                        fs("Ícone", iconPick(x, "icon", rf), imagem(x, rf)),
-                        chk(x, "repete", "Pode ser escolhido mais de uma vez pelo mesmo personagem"),
-                        ...filhas.map((q) => fs(q.name, novo ? h("small", {}, "Salve primeiro para criar as que pertencem a este conteúdo.") : [
-                            h("div", { class: "row" }, ...C.lista(camp()).filter((z) => z.pai === x.id && z.cat === q.id).map((z) => h("button", { type: "button", class: "ctchip", onclick: () => C.editar(z, rf) }, z.name))),
-                            h("div", {}, btn("Criar " + q.um.toLowerCase(), () => novaDe(q.id, { pai: x.id }, rf), { c: "sm", i: "mais" }))
-                        ])),
-                    ];
-                }],
+                        const filhas = C.cats(camp()).filter((q) => q.pai === x.cat);
+                        const grupos = [...new Set(C.lista(camp()).map((q) => q.grupo).filter(Boolean))];
+                        return [
+                            h("div", { class: "g2" }, f("Nome", inp(x, "name")), f("Categoria", sel(x, "cat", opt(C.cats(camp())), () => { if (C.cat(camp(), x.cat).niveis && !x.niveis)
+                                x.niveis = 20; op.tabs = abas(x); rf(); }))),
+                            cat.pai && f(C.cat(camp(), cat.pai).um + " a que pertence", sel(x, "pai", [["", cat.exigePai ? "Escolha" : "nenhuma"], ...opt(C.lista(camp()).filter((q) => q.cat === cat.pai))], rf), cat.exigePai ? "O personagem continua com tudo da principal, e soma o que estiver aqui." : "Quem receber esta também recebe as características da principal."),
+                            f("Descrição", area(x, "desc")),
+                            f("Grupo, para organizar", h("input", { id: "ctgr", value: x.grupo || "", list: "ctgrl", maxLength: 60, placeholder: "ex.: Magias de mago, 1º círculo", oninput: (z) => { x.grupo = z.target.value; } }), "Também serve para limitar escolhas a um grupo."),
+                            h("datalist", { id: "ctgrl" }, ...grupos.map((q) => h("option", { value: q }))),
+                            fs("Ícone", iconPick(x, "icon", rf), imagem(x, rf)),
+                            chk(x, "repete", "Pode ser escolhido mais de uma vez pelo mesmo personagem"),
+                            ...filhas.map((q) => fs(q.name, novo ? h("small", {}, "Salve primeiro para criar as que pertencem a este conteúdo.") : [
+                                h("div", { class: "row" }, ...C.lista(camp()).filter((z) => z.pai === x.id && z.cat === q.id).map((z) => h("button", { type: "button", class: "ctchip", onclick: () => C.editar(z, rf) }, z.name))),
+                                h("div", {}, btn("Criar " + q.um.toLowerCase(), () => novaDe(q.id, { pai: x.id }, rf), { c: "sm", i: "mais" }))
+                            ])),
+                        ];
+                    }],
                 [prog ? "Progressão" : "Características", prog ? tabela : listaFeats],
                 ["Pré-requisitos", (x, rf) => [fs("Para receber este conteúdo", requisitos(x, "req", rf)), cat.niveis && fs("Para entrar por multiclasse", requisitos(x, "reqMulti", rf), h("small", {}, "Quando eles são cobrados é escolha sua, em Regras do sistema.")), h("small", {}, "O mestre sempre pode passar por cima de um requisito, na ficha.")]],
                 ...(cat.acao ? [["Ação", (x, rf) => [texto("Se for algo que se usa na mesa, como uma magia ou um golpe, monte a ação aqui. Ela aparece na barra de quem tiver este conteúdo, sem cópias nas fichas."),
-                x.acao ? h("div", { class: "row" }, ic(x.acao.icon), h("span", {}, E.actionText(camp(), x.acao)), btn("Editar ação", () => D.action(x.acao, (a) => { x.acao = a; rf(); }), { c: "sm", i: "editar" }), btn("Tirar", () => { delete x.acao; rf(); }, { c: "sm no" }))
-                    : h("div", { class: "row" }, btn("Criar ação", () => D.action(E.newAction({ name: x.name || "Nova ação", icon: x.icon || "espada", magic: x.cat === "magia" }), (a) => { x.acao = a; rf(); }), { c: "go", i: "mais" }), camp().actions.length > 0 && btn("Copiar da biblioteca", () => D.pickFrom("Ações da biblioteca", () => camp().actions, (a) => { x.acao = E.clone(a); rf(); })))]]] : []),
+                            x.acao ? h("div", { class: "row" }, ic(x.acao.icon), h("span", {}, E.actionText(camp(), x.acao)), btn("Editar ação", () => D.action(x.acao, (a) => { x.acao = a; rf(); }), { c: "sm", i: "editar" }), btn("Tirar", () => { delete x.acao; rf(); }, { c: "sm no" }))
+                                : h("div", { class: "row" }, btn("Criar ação", () => D.action(E.newAction({ name: x.name || "Nova ação", icon: x.icon || "espada", magic: x.cat === "magia" }), (a) => { x.acao = a; rf(); }), { c: "go", i: "mais" }), camp().actions.length > 0 && btn("Copiar da biblioteca", () => D.pickFrom("Ações da biblioteca", () => camp().actions, (a) => { x.acao = E.clone(a); rf(); })))]]] : []),
                 ["Prévia", (x, rf) => previa(x, st)(x, rf)],
             ];
         };
@@ -10918,10 +10112,8 @@ function vttEditor(root) {
         const op = {
             float: true, title: (novo ? "Novo conteúdo: " : "") + (d.name || C.cat(camp(), d.cat).um), w: 900, draft: d, tabs: abas(d),
             check: (v) => (C.cat(camp(), v.cat).exigePai && !v.pai ? "Escolha a que pertence." : C.erro(camp(), v)),
-            save: (v) => {
-                const e = C.normal(v); if (!C.cat(camp(), e.cat).pai)
-                    delete e.pai; guarda(e); then?.(e);
-            },
+            save: (v) => { const e = C.normal(v); if (!C.cat(camp(), e.cat).pai)
+                delete e.pai; guarda(e); then?.(e); },
             onclose: () => { C.abertos = C.abertos.filter((q) => q !== d); },
             del: null,
             foot: (q) => novo ? [] : [btn("Apagar", () => apaga(e0, () => q.close()), { c: "no", i: "lixo" }), btn("Duplicar", () => { const n = C.duplica(C.normal(d)); guarda(n); q.close(); C.editar(n); }, { c: "sm", i: "copiar" })],
@@ -10981,7 +10173,7 @@ function vttEditor(root) {
         return [
             texto("Você decide como o seu sistema funciona. Tudo aqui vale na hora e pode ser mudado depois."),
             fs("Multiclasse", ch("multi", "Um personagem pode ter mais de uma classe"), v.multi && [h("div", { class: "gf" }, nu("multiMax", "Máximo de classes", "0 = sem limite"), se("multiReq", "Requisitos de multiclasse", [["nova", "a partir da segunda classe"], ["sempre", "também na primeira"], ["nunca", "não cobrar"]])),
-            v.multiReq !== "nunca" && ch("multiAtual", "Também precisa cumprir os requisitos das classes que já tem")]),
+                v.multiReq !== "nunca" && ch("multiAtual", "Também precisa cumprir os requisitos das classes que já tem")]),
             fs("Níveis e vida", h("div", { class: "gf" }, nu("nivelMax", "Nível máximo do personagem", "0 = sem limite"), se("vida", "A vida das classes", [["troca", "fica no lugar da vida da ficha"], ["soma", "soma com a vida da ficha"]]), se("hpMode", "Dado de vida ao subir", [["media", "usa a média"], ["rola", "rola o dado"], ["max", "usa o maior valor"]])), ch("nivelAuto", "O nível do personagem é a soma dos níveis de classe"), ch("trava", "Só sobe de nível depois de fazer as escolhas obrigatórias")),
             fs("Pré-requisitos", se("reqPerde", "Se uma opção escolhida deixar de cumprir o requisito", [["mantem", "o personagem continua com ela"], ["suspende", "ela para de funcionar até cumprir de novo"]], "Requisitos escritos dentro de uma característica sempre são conferidos.")),
             fs("Os jogadores podem", ch("jogEscolhe", "Fazer as escolhas pendentes"), ch("jogSobe", "Subir de nível sozinhos"), ch("jogPoe", "Pôr classe, raça e outros conteúdos na própria ficha")),
@@ -10993,12 +10185,10 @@ function vttEditor(root) {
         const edita = (c) => D.open({
             float: true, title: c ? "Categoria: " + c.name : "Nova categoria", w: 620, draft: c ? E.clone(c) : { id: "", name: "", um: "", icon: "totem" },
             check: (v) => (!v.name.trim() || !v.um.trim() ? "Preencha os dois nomes." : v.exigePai && !v.pai ? "Escolha a categoria principal." : ""),
-            save: (v) => {
-                const n = C.normalCat({ ...v, id: v.id || "k" + E.rid() }), k = l.findIndex((q) => q.id === n.id), z = l.slice(); if (k >= 0)
-                    z[k] = n;
-                else
-                    z.push(n); poe(z);
-            },
+            save: (v) => { const n = C.normalCat({ ...v, id: v.id || "k" + E.rid() }), k = l.findIndex((q) => q.id === n.id), z = l.slice(); if (k >= 0)
+                z[k] = n;
+            else
+                z.push(n); poe(z); },
             del: c && l.length > 1 ? () => poe(l.filter((q) => q.id !== c.id)) : null,
             body: (v, r2) => [
                 h("div", { class: "g2" }, f("Nome da lista", inp(v, "name", { len: 40, ph: "Linhagens" })), f("Nome de um só", inp(v, "um", { len: 40, ph: "Linhagem" }))), fs("Ícone", iconPick(v, "icon", r2)),
@@ -11009,8 +10199,8 @@ function vttEditor(root) {
             ],
         });
         return [texto("As partes do seu sistema. Mude os nomes, tire o que não usa e crie outras: linhagens, clãs, patentes, naves."),
-        h("div", {}, ...l.map((c, i) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => edita(c) }, ic(c.icon), h("span", { class: "t" }, h("b", {}, c.name), h("small", {}, [c.niveis && "tem níveis", c.pai && "pertence a " + C.cat(camp(), c.pai).name.toLowerCase(), c.uma && "só uma por personagem", c.acao && "pode ter ação"].filter(Boolean).join(", "))), ic("editar")), i > 0 && btn("", () => { const n = l.slice(); n.splice(i - 1, 0, n.splice(i, 1)[0]); poe(n); }, { c: "sm ic", i: "subir", t: "Subir " + c.name })))),
-        h("div", {}, btn("Criar categoria", () => edita(null), { c: "go", i: "mais" }))];
+            h("div", {}, ...l.map((c, i) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => edita(c) }, ic(c.icon), h("span", { class: "t" }, h("b", {}, c.name), h("small", {}, [c.niveis && "tem níveis", c.pai && "pertence a " + C.cat(camp(), c.pai).name.toLowerCase(), c.uma && "só uma por personagem", c.acao && "pode ter ação"].filter(Boolean).join(", "))), ic("editar")), i > 0 && btn("", () => { const n = l.slice(); n.splice(i - 1, 0, n.splice(i, 1)[0]); poe(n); }, { c: "sm ic", i: "subir", t: "Subir " + c.name })))),
+            h("div", {}, btn("Criar categoria", () => edita(null), { c: "go", i: "mais" }))];
     };
     /* ---------- pacotes ---------- */
     const exportar = (ids, nome, desc = "") => {
@@ -11019,10 +10209,10 @@ function vttEditor(root) {
             float: true, title: "Exportar conteúdo", w: 640, draft: d, saveText: "Baixar pacote", check: (v) => (!v.name.trim() ? "Dê um nome ao pacote." : !v.sel.length && !v.sistema ? "Marque ao menos um conteúdo." : ""),
             save: (v) => { C.baixa(v.name, C.junta(camp(), v.sel, v)).then(() => U().toast("Pacote salvo."), () => U().toast("O arquivo não foi salvo.")); },
             body: (v, rf) => [h("div", { class: "g2" }, f("Nome do pacote", inp(v, "name", { len: 80 })), f("Autor", inp(v, "autor", { len: 60, ph: "opcional" }))), f("Descrição", inp(v, "desc")),
-            chk(v, "sistema", "Levar o sistema completo: atributos, tipos de dano, recursos, condições, modelos de ficha, categorias e regras"),
-            h("div", { class: "row" }, btn("Marcar tudo", () => { v.sel = todos.map((e) => e.id); rf(); }, { c: "sm" }), btn("Desmarcar", () => { v.sel = []; rf(); }, { c: "sm" })),
-            ...C.cats(camp()).map((c) => { const l = todos.filter((e) => e.cat === c.id); return l.length > 0 && fs(c.name, caixas(v, "sel", l)); }),
-            h("small", {}, "O que os conteúdos marcados usam (magias, condições, recursos) vai junto, mesmo sem marcar.")]
+                chk(v, "sistema", "Levar o sistema completo: atributos, tipos de dano, recursos, condições, modelos de ficha, categorias e regras"),
+                h("div", { class: "row" }, btn("Marcar tudo", () => { v.sel = todos.map((e) => e.id); rf(); }, { c: "sm" }), btn("Desmarcar", () => { v.sel = []; rf(); }, { c: "sm" })),
+                ...C.cats(camp()).map((c) => { const l = todos.filter((e) => e.cat === c.id); return l.length > 0 && fs(c.name, caixas(v, "sel", l)); }),
+                h("small", {}, "O que os conteúdos marcados usam (magias, condições, recursos) vai junto, mesmo sem marcar.")]
         });
     };
     const importar = (p) => {
@@ -11032,10 +10222,10 @@ function vttEditor(root) {
             float: true, title: "Importar: " + (p.name || "pacote"), w: 600, draft: { modo: "manter", base: true, sistema: !!p.cfg && !Object.keys(S.chars || {}).length }, saveText: "Importar",
             save: (v) => { const r = C.importa(p, v); U().toast(r.novas + (r.novas === 1 ? " conteúdo novo" : " conteúdos novos") + (r.mudadas ? " e " + r.mudadas + " atualizados" : "") + "."); },
             body: (v) => [p.desc && texto(p.desc), p.autor && h("small", {}, "Por " + p.autor),
-            h("ul", { class: "ctul" }, h("li", {}, d.novas.length + (d.novas.length === 1 ? " conteúdo novo" : " conteúdos novos") + (d.novas.length ? ": " + d.novas.slice(0, 12).map((e) => e.name).join(", ") + (d.novas.length > 12 ? "..." : "") : "")), d.iguais.length > 0 && h("li", {}, d.iguais.length + " já estão na campanha, iguais"), libs > 0 && h("li", {}, libs + (libs > 1 ? " ações, condições, recursos ou itens que faltam" : " ação, condição, recurso ou item que falta"))),
-            d.outras.length > 0 && f("Já existem aqui, mas diferentes: " + d.outras.map((e) => e.name).join(", "), sel(v, "modo", [["manter", "deixar os daqui"], ["atualizar", "trocar pelos do pacote (as fichas acompanham)"], ["copiar", "trazer como cópias separadas"]])),
-            base.length > 0 && chk(v, "base", "Criar os atributos e tipos de dano que faltam: " + base.join(", ")),
-            p.cfg && chk(v, "sistema", "Usar também as regras, os dados e a ficha deste sistema, no lugar dos desta campanha")]
+                h("ul", { class: "ctul" }, h("li", {}, d.novas.length + (d.novas.length === 1 ? " conteúdo novo" : " conteúdos novos") + (d.novas.length ? ": " + d.novas.slice(0, 12).map((e) => e.name).join(", ") + (d.novas.length > 12 ? "..." : "") : "")), d.iguais.length > 0 && h("li", {}, d.iguais.length + " já estão na campanha, iguais"), libs > 0 && h("li", {}, libs + (libs > 1 ? " ações, condições, recursos ou itens que faltam" : " ação, condição, recurso ou item que falta"))),
+                d.outras.length > 0 && f("Já existem aqui, mas diferentes: " + d.outras.map((e) => e.name).join(", "), sel(v, "modo", [["manter", "deixar os daqui"], ["atualizar", "trocar pelos do pacote (as fichas acompanham)"], ["copiar", "trazer como cópias separadas"]])),
+                base.length > 0 && chk(v, "base", "Criar os atributos e tipos de dano que faltam: " + base.join(", ")),
+                p.cfg && chk(v, "sistema", "Usar também as regras, os dados e a ficha deste sistema, no lugar dos desta campanha")]
         });
     };
     C.importarDlg = importar;
@@ -11048,17 +10238,13 @@ function vttEditor(root) {
         });
         return [
             texto("Um pacote junta conteúdos de um sistema ou tema. Desligado, ele some das opções, mas quem já usa continua usando."),
-            h("div", { class: "row" }, h("label", { class: "b go" }, ic("subir"), "Importar pacote", h("input", {
-                type: "file", id: "ctimp", accept: ".json,application/json", style: "display:none", onchange: async (e) => {
-                    const q = e.target.files[0]; e.target.value = ""; if (q)
-                        try {
-                            importar(C.lePacote(await q.text()));
-                        }
-                        catch (x) {
-                            U().toast(x?.message || "Não consegui ler o arquivo.");
-                        }
-                }
-            })), btn("Exportar tudo", () => exportar(null, camp().name || "Meu sistema"), { i: "baixar" }), btn("Escolher o que exportar", () => exportar([], "Meu pacote")), btn("Novo pacote", () => edita(null), { i: "mais" })),
+            h("div", { class: "row" }, h("label", { class: "b go" }, ic("subir"), "Importar pacote", h("input", { type: "file", id: "ctimp", accept: ".json,application/json", style: "display:none", onchange: async (e) => { const q = e.target.files[0]; e.target.value = ""; if (q)
+                    try {
+                        importar(C.lePacote(await q.text()));
+                    }
+                    catch (x) {
+                        U().toast(x?.message || "Não consegui ler o arquivo.");
+                    } } })), btn("Exportar tudo", () => exportar(null, camp().name || "Meu sistema"), { i: "baixar" }), btn("Escolher o que exportar", () => exportar([], "Meu pacote")), btn("Novo pacote", () => edita(null), { i: "mais" })),
             h("div", {}, ...l.map((p) => {
                 const n = todos.filter((e) => e.pac === p.id);
                 return h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => edita(p) }, ic("mochila"), h("span", { class: "t" }, h("b", {}, p.name), h("small", {}, [n.length + (n.length === 1 ? " conteúdo" : " conteúdos"), p.autor && "por " + p.autor, p.desc].filter(Boolean).join(", ")))), h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !p.off, onchange: (e) => poe(l.map((z) => (z.id === p.id ? { ...z, off: !e.target.checked } : z))) }), "Ligado"), btn("", () => exportar(n.map((e) => e.id), p.name, p.desc), { c: "sm ic", i: "baixar", t: "Exportar " + p.name }), btn("", () => D.ask("Apagar “" + p.name + "”?", "Apaga o pacote e os " + n.length + " conteúdos dele. Ctrl+Z traz de volta enquanto a mesa estiver aberta.", "Apagar", () => S.setCamp({ contPacs: l.filter((z) => z.id !== p.id), conteudo: todos.filter((e) => e.pac !== p.id) })), { c: "sm ic", i: "lixo", t: "Apagar " + p.name }));
@@ -11074,15 +10260,11 @@ function vttEditor(root) {
     };
     C.resumo = (c) => { const n = C.lista(c).length; return n ? n + (n > 1 ? " conteúdos" : " conteúdo") + ": classes, raças, magias e regras" : "Crie classes, raças, habilidades e magias"; };
     /* ---------- itens ---------- */
-    D.itemConteudo = (v, rf) => fs("Conteúdo e requisitos", C.lista(camp()).length > 0 && [h("small", {}, "Enquanto está em uso, também dá:"), ...(v.ents || []).map((id, i) => h("div", { class: "row" }, h("span", { style: "flex:1" }, C.nome(camp(), id)), delb(v.ents, i, rf))), escolheEnt({ x: "" }, "x", () => { }, undefined, "Adicionar um conteúdo")].map((q) => {
-        if (q?.tagName === "SELECT")
-            q.addEventListener("change", () => {
-                if (q.value) {
-                    v.ents = [...new Set([...(v.ents || []), q.value])];
-                    rf();
-                }
-            }); return q;
-    }), v.equip ? requisitos(v, "req", rf) : h("small", {}, "Itens de equipar também podem ter pré-requisitos."));
+    D.itemConteudo = (v, rf) => fs("Conteúdo e requisitos", C.lista(camp()).length > 0 && [h("small", {}, "Enquanto está em uso, também dá:"), ...(v.ents || []).map((id, i) => h("div", { class: "row" }, h("span", { style: "flex:1" }, C.nome(camp(), id)), delb(v.ents, i, rf))), escolheEnt({ x: "" }, "x", () => { }, undefined, "Adicionar um conteúdo")].map((q) => { if (q?.tagName === "SELECT")
+        q.addEventListener("change", () => { if (q.value) {
+            v.ents = [...new Set([...(v.ents || []), q.value])];
+            rf();
+        } }); return q; }), v.equip ? requisitos(v, "req", rf) : h("small", {}, "Itens de equipar também podem ter pré-requisitos."));
 }
 /*
  * Conteúdo personalizado: na ficha do personagem.
@@ -11154,13 +10336,13 @@ function vttFicha(root) {
                     mestre() && !livre && ops.some((o) => o.faltas.length) && chk(st, "forca", "Ignorar os requisitos (mestre)", rf)];
             },
             foot: (m) => [h("span", { class: "sp" }), btn("Voltar", () => m.close()), btn("Confirmar", () => {
-                m.close();
-                const v = pontos ? Object.fromEntries(Object.entries(st.v).filter(([, x]) => +x > 0)) : st.v;
-                if (aplica)
-                    aplica(v);
-                else
-                    roda((w) => E.contEscolhe(w, c0.id, q0.key, v, { forca: st.forca || (mestre() && !C.checaEscolha(w, w.chars[c0.id], q0, v).length) }));
-            }, { c: "go", i: "ok" })],
+                    m.close();
+                    const v = pontos ? Object.fromEntries(Object.entries(st.v).filter(([, x]) => +x > 0)) : st.v;
+                    if (aplica)
+                        aplica(v);
+                    else
+                        roda((w) => E.contEscolhe(w, c0.id, q0.key, v, { forca: st.forca || (mestre() && !C.checaEscolha(w, w.chars[c0.id], q0, v).length) }));
+                }, { c: "go", i: "ok" })],
         });
     };
     /* ---------- resumo ---------- */
@@ -11272,26 +10454,24 @@ function vttFicha(root) {
         const m = D.open({
             float: true, key: "cont:" + id, title: "Classes e conteúdos: " + (S.chars[id]?.name || ""), w: 640, draft: null, tabs: [
                 ["Na ficha", () => {
-                    const c = S.chars[id];
-                    if (!c)
-                        return h("p", {}, "Esta ficha não existe mais.");
-                    const w = mundo(), camp = S.camp, r = E.concede(w, c), poe = pode(c, "jogPoe"), sobe = pode(c, "jogSobe"), esc = pode(c, "jogEscolhe"), livres = C.livres(camp);
-                    return [
-                        h("div", {}, ...(c.cont?.ents || []).map((i, k) => {
-                            const e = C.ent(camp, i.id), cat = C.cat(camp, e?.cat || "");
-                            return h("div", { class: "li" }, C.face(e, cat.icon), h("span", { class: "t" }, h("b", {}, e ? e.name + (cat.niveis ? " " + i.n : "") : "Conteúdo apagado"), h("small", {}, e ? cat.um + (cat.niveis ? ", de " + (e.niveis || 20) + " níveis" : "") : "O mestre apagou este conteúdo da campanha.")), e && cat.niveis && sobe && [btn("", () => desceDe(id, e, S.chars[id].cont.ents.find((q) => q.id === i.id)?.n || 1), { c: "sm ic", i: "menos", t: "Voltar um nível de " + e.name }), btn("", () => {
-                                const f = C.podeSubir(mundo(), S.chars[id], e); if (f.length)
-                                    subir(S.chars[id]);
-                                else
-                                    roda((v) => E.contSobe(v, id, i.id));
-                            }, { c: "sm ic", i: "mais", t: "Subir um nível de " + e.name })], e && poe && btn("Trocar", () => adicionar(S.chars[id], i.id), { c: "sm" }), poe && btn("", () => D.ask("Tirar " + (e?.name || "conteúdo apagado") + "?", "Tudo que veio daqui sai da ficha: características, ações, recursos e escolhas.", "Tirar", () => roda((v) => E.contTira(v, id, i.id, k))), { c: "sm ic", i: "lixo", t: "Tirar " + (e?.name || "conteúdo apagado") }));
-                        })),
-                        !c.cont?.ents?.length && h("p", { class: "note" }, "Nada ainda. Comece pela raça ou pela classe."),
-                        poe && h("div", {}, btn("Pôr classe, raça ou outro", () => adicionar(S.chars[id]), { c: "go", i: "mais" })),
-                        r.esc.length > 0 && fs("Escolhas", ...r.esc.map((q) => linhaEsc(w, c, q, esc ? (z) => C.escolher(w, S.chars[id], z) : null))),
-                        livres.length > 0 && mestre() && fs("Requisitos confirmados pelo mestre", ...livres.map((t) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!c.cont?.ok?.[E.slug(t)], onchange: (e) => roda((v) => E.contConfirma(v, id, t, e.target.checked)) }), t))),
-                    ];
-                }],
+                        const c = S.chars[id];
+                        if (!c)
+                            return h("p", {}, "Esta ficha não existe mais.");
+                        const w = mundo(), camp = S.camp, r = E.concede(w, c), poe = pode(c, "jogPoe"), sobe = pode(c, "jogSobe"), esc = pode(c, "jogEscolhe"), livres = C.livres(camp);
+                        return [
+                            h("div", {}, ...(c.cont?.ents || []).map((i, k) => {
+                                const e = C.ent(camp, i.id), cat = C.cat(camp, e?.cat || "");
+                                return h("div", { class: "li" }, C.face(e, cat.icon), h("span", { class: "t" }, h("b", {}, e ? e.name + (cat.niveis ? " " + i.n : "") : "Conteúdo apagado"), h("small", {}, e ? cat.um + (cat.niveis ? ", de " + (e.niveis || 20) + " níveis" : "") : "O mestre apagou este conteúdo da campanha.")), e && cat.niveis && sobe && [btn("", () => desceDe(id, e, S.chars[id].cont.ents.find((q) => q.id === i.id)?.n || 1), { c: "sm ic", i: "menos", t: "Voltar um nível de " + e.name }), btn("", () => { const f = C.podeSubir(mundo(), S.chars[id], e); if (f.length)
+                                        subir(S.chars[id]);
+                                    else
+                                        roda((v) => E.contSobe(v, id, i.id)); }, { c: "sm ic", i: "mais", t: "Subir um nível de " + e.name })], e && poe && btn("Trocar", () => adicionar(S.chars[id], i.id), { c: "sm" }), poe && btn("", () => D.ask("Tirar " + (e?.name || "conteúdo apagado") + "?", "Tudo que veio daqui sai da ficha: características, ações, recursos e escolhas.", "Tirar", () => roda((v) => E.contTira(v, id, i.id, k))), { c: "sm ic", i: "lixo", t: "Tirar " + (e?.name || "conteúdo apagado") }));
+                            })),
+                            !c.cont?.ents?.length && h("p", { class: "note" }, "Nada ainda. Comece pela raça ou pela classe."),
+                            poe && h("div", {}, btn("Pôr classe, raça ou outro", () => adicionar(S.chars[id]), { c: "go", i: "mais" })),
+                            r.esc.length > 0 && fs("Escolhas", ...r.esc.map((q) => linhaEsc(w, c, q, esc ? (z) => C.escolher(w, S.chars[id], z) : null))),
+                            livres.length > 0 && mestre() && fs("Requisitos confirmados pelo mestre", ...livres.map((t) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!c.cont?.ok?.[E.slug(t)], onchange: (e) => roda((v) => E.contConfirma(v, id, t, e.target.checked)) }), t))),
+                        ];
+                    }],
                 ["O que recebe", () => { const c = S.chars[id]; return c ? (E.concede(mundo(), c).posses.length ? C.painel(c, mundo(), { previa: true }) : h("p", { class: "note" }, "Nada ainda.")) : null; }],
                 ["Histórico", () => { const l = [...(S.chars[id]?.cont?.hist || [])].reverse(); return l.length ? h("div", {}, ...l.map((q) => h("div", { class: "li" }, h("span", { class: "t" }, h("span", {}, q.x), h("small", {}, new Date(q.t).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })))))) : h("p", { class: "note" }, "As mudanças de nível, escolhas e conteúdos aparecem aqui."); }],
             ]
@@ -11449,12 +10629,10 @@ function vttFases(root) {
         const poe = (a) => { d.actions.push({ ...E.clone(a), id: "a" + E.rid() }); rf(); };
         return [
             f("Os golpes deste estágio", sel(d, "golpes", [["soma", "somam com os da ficha"], ["so", "ficam no lugar dos da ficha"]], rf)),
-            h("div", {}, ...d.actions.map((a, i) => h("div", { class: "li" }, ic(a.icon || "espada"), h("span", { class: "t" }, h("b", {}, a.name), h("small", {}, E.actionText(S.camp, a))), btn("", () => D.action(a, (n) => {
-                const j = d.actions.findIndex((q) => q.id === a.id); if (j >= 0)
-                    d.actions[j] = n;
-                else
-                    d.actions.push(n); rf();
-            }), { c: "sm ic", i: "editar", t: "Editar " + a.name }), D.F.delb(d.actions, i, rf))), !d.actions.length && h("p", { class: "note" }, "Nenhum golpe novo neste estágio.")),
+            h("div", {}, ...d.actions.map((a, i) => h("div", { class: "li" }, ic(a.icon || "espada"), h("span", { class: "t" }, h("b", {}, a.name), h("small", {}, E.actionText(S.camp, a))), btn("", () => D.action(a, (n) => { const j = d.actions.findIndex((q) => q.id === a.id); if (j >= 0)
+                d.actions[j] = n;
+            else
+                d.actions.push(n); rf(); }), { c: "sm ic", i: "editar", t: "Editar " + a.name }), D.F.delb(d.actions, i, rf))), !d.actions.length && h("p", { class: "note" }, "Nenhum golpe novo neste estágio.")),
             h("div", { class: "row" }, btn("Criar golpe", () => D.action(null, (n) => { d.actions.push(n); rf(); }), { c: "go", i: "mais" }), btn("Copiar da biblioteca", () => D.pickFrom("Habilidades", () => S.camp.actions, poe)), x.actions?.length > 0 && btn("Copiar desta ficha", () => D.pickFrom("Golpes de " + x.name, () => x.actions, poe))),
         ];
     };
@@ -11463,29 +10641,27 @@ function vttFases(root) {
         check: (d) => D.badFormula({ triggers: d.triggers, blocks: d.blocks }),
         tabs: [
             ["Geral", (d, rf) => [
-                h("div", { class: "g2" }, f("Nome do estágio", inp(d, "name", { ph: "ex.: Fúria final", len: 60 })), f("Começa quando", sel(d, "quando", QUANDO, () => {
-                    if (d.quando !== "cai" && d.vida === 100)
+                    h("div", { class: "g2" }, f("Nome do estágio", inp(d, "name", { ph: "ex.: Fúria final", len: 60 })), f("Começa quando", sel(d, "quando", QUANDO, () => { if (d.quando !== "cai" && d.vida === 100)
                         d.vida = "";
                     else if (d.quando === "cai" && d.vida === "")
-                        d.vida = 100; rf();
-                }))),
-                d.quando === "pct" && h("div", { class: "gf" }, f("Vida em % ou menos", inp(d, "pct", { num: 1, min: 1, max: 99 }))),
-                d.quando === "pct" && chk(d, "segura", "Um golpe forte demais não pula este estágio: a vida para no limite"),
-                h("div", { class: "gf" }, f("Vida ao entrar, em %", inp(d, "vida", { num: 1, min: 1, max: 100, blank: 1, ph: "como está" }), "100 = cheia"), f("Vida máxima", inp(d, "hpMax", { num: 1, min: 1, blank: 1, ph: "igual" })), f("CA", inp(d, "ca", { num: 1, blank: 1, ph: "igual" })), f("Deslocamento", inp(d, "move", { num: 1, blank: 1, ph: "igual" }), "em casas")),
-                h("small", {}, "Campo vazio fica igual ao estágio anterior."),
-                chk(d, "limpa", "Perde os efeitos ruins ao entrar"),
-                f("Fala ou narração", inp(d, "fala", { ph: "ex.: Vocês ainda não viram nada!", len: 200 }), "aparece no registro da mesa"),
-            ]],
+                        d.vida = 100; rf(); }))),
+                    d.quando === "pct" && h("div", { class: "gf" }, f("Vida em % ou menos", inp(d, "pct", { num: 1, min: 1, max: 99 }))),
+                    d.quando === "pct" && chk(d, "segura", "Um golpe forte demais não pula este estágio: a vida para no limite"),
+                    h("div", { class: "gf" }, f("Vida ao entrar, em %", inp(d, "vida", { num: 1, min: 1, max: 100, blank: 1, ph: "como está" }), "100 = cheia"), f("Vida máxima", inp(d, "hpMax", { num: 1, min: 1, blank: 1, ph: "igual" })), f("CA", inp(d, "ca", { num: 1, blank: 1, ph: "igual" })), f("Deslocamento", inp(d, "move", { num: 1, blank: 1, ph: "igual" }), "em casas")),
+                    h("small", {}, "Campo vazio fica igual ao estágio anterior."),
+                    chk(d, "limpa", "Perde os efeitos ruins ao entrar"),
+                    f("Fala ou narração", inp(d, "fala", { ph: "ex.: Vocês ainda não viram nada!", len: 200 }), "aparece no registro da mesa"),
+                ]],
             ["Aparência", (d, rf) => [
-                h("div", { class: "row" }, upload(d, "img", rf, 360), d.img && disc({ ...x, img: d.img, down: false }), d.img && btn("Usar a imagem anterior", () => { d.img = null; rf(); }, { c: "sm" })),
-                h("div", { class: "gf" }, f("Nome na mesa", inp(d, "nome", { ph: "igual", len: 60 })), f("Tamanho", sel(d, "size", [["", "igual"], ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n])])), f("Formato no mapa", sel(d, "forma", [["", "igual"], ["circulo", "com círculo em volta"], ["cheia", "imagem inteira"]]))),
-                f("Efeito visual ao entrar", sel(d, "anim", [["", "Explosão de luz (padrão)"], ["nada", "Nenhum"], ...(M.vfx?.grupos() || [])])),
-            ]],
+                    h("div", { class: "row" }, upload(d, "img", rf, 360), d.img && disc({ ...x, img: d.img, down: false }), d.img && btn("Usar a imagem anterior", () => { d.img = null; rf(); }, { c: "sm" })),
+                    h("div", { class: "gf" }, f("Nome na mesa", inp(d, "nome", { ph: "igual", len: 60 })), f("Tamanho", sel(d, "size", [["", "igual"], ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n])])), f("Formato no mapa", sel(d, "forma", [["", "igual"], ["circulo", "com círculo em volta"], ["cheia", "imagem inteira"]]))),
+                    f("Efeito visual ao entrar", sel(d, "anim", [["", "Explosão de luz (padrão)"], ["nada", "Nenhum"], ...(M.vfx?.grupos() || [])])),
+                ]],
             ["Golpes", (d, rf) => acoes(d, x, rf)],
             ["Bônus e regras", (d, rf) => [
-                fs("Enquanto está neste estágio", D.mods(d, "mods", rf)), fs("Gatilhos deste estágio", D.triggers(d, "triggers", rf)),
-                fs("Ao entrar neste estágio", h("small", {}, "Acontece uma vez, na hora da troca. Dá para invocar ajudantes, causar dano em volta ou aplicar efeitos. O alvo é quem causou a troca."), D.steps(d, "blocks", rf, { plain: 1 }), nameBar()),
-            ]],
+                    fs("Enquanto está neste estágio", D.mods(d, "mods", rf)), fs("Gatilhos deste estágio", D.triggers(d, "triggers", rf)),
+                    fs("Ao entrar neste estágio", h("small", {}, "Acontece uma vez, na hora da troca. Dá para invocar ajudantes, causar dano em volta ou aplicar efeitos. O alvo é quem causou a troca."), D.steps(d, "blocks", rf, { plain: 1 }), nameBar()),
+                ]],
         ],
     });
     /** Aba "Estágios" da edição da ficha. */
@@ -11496,15 +10672,11 @@ function vttFases(root) {
         return [
             h("p", {}, "Para chefes que mudam no meio da luta. A ficha é o estágio 1; crie os próximos aqui e a troca acontece sozinha."),
             x.fase > 0 && h("div", { class: "note row" }, h("span", { style: "flex:1" }, "Agora está no estágio " + (x.fase + 1) + ". Para mudar a aparência da ficha, volte antes à forma inicial."), btn("Voltar à forma inicial", volta, { c: "sm" })),
-            h("div", {}, h("div", { class: "li" }, h("b", { class: "ctn" }, "1"), h("span", { class: "t" }, h("b", {}, "Forma inicial"), h("small", {}, "O que está no resto da ficha"))), ...l.map((q, i) => h("div", { class: "li" }, h("b", { class: "ctn" }, i + 2), h("span", { class: "t" }, h("b", {}, q.name || "Estágio " + (i + 2)), h("small", {}, resumo(q))), i > 0 && !x.fase && btn("", () => muda((n) => n.splice(i - 1, 0, n.splice(i, 1)[0])), { c: "sm ic", i: "subir", t: "Subir" }), btn("", () => edita(x, q, i, (n) => muda((z) => {
-                const j = z.findIndex((k) => k.id === q.id); if (j >= 0)
-                    z[j] = n;
-                else
-                    z.push(n);
-            })), { c: "sm ic", i: "editar", t: "Editar estágio " + (i + 2) }), btn("", () => {
-                if (x.fase > i)
-                    E.faseZera(x); muda((n) => n.splice(i, 1));
-            }, { c: "sm ic", i: "lixo", t: "Tirar estágio " + (i + 2) })))),
+            h("div", {}, h("div", { class: "li" }, h("b", { class: "ctn" }, "1"), h("span", { class: "t" }, h("b", {}, "Forma inicial"), h("small", {}, "O que está no resto da ficha"))), ...l.map((q, i) => h("div", { class: "li" }, h("b", { class: "ctn" }, i + 2), h("span", { class: "t" }, h("b", {}, q.name || "Estágio " + (i + 2)), h("small", {}, resumo(q))), i > 0 && !x.fase && btn("", () => muda((n) => n.splice(i - 1, 0, n.splice(i, 1)[0])), { c: "sm ic", i: "subir", t: "Subir" }), btn("", () => edita(x, q, i, (n) => muda((z) => { const j = z.findIndex((k) => k.id === q.id); if (j >= 0)
+                z[j] = n;
+            else
+                z.push(n); })), { c: "sm ic", i: "editar", t: "Editar estágio " + (i + 2) }), btn("", () => { if (x.fase > i)
+                E.faseZera(x); muda((n) => n.splice(i, 1)); }, { c: "sm ic", i: "lixo", t: "Tirar estágio " + (i + 2) })))),
             h("div", {}, btn("Criar estágio", () => edita(x, null, l.length, (n) => muda((z) => z.push(n))), { c: "go", i: "mais" })),
         ];
     };
@@ -11611,12 +10783,10 @@ function vttReacoes(root) {
     R.ocupado = () => ocupado;
     const espera = new Map();
     const segundos = () => Math.max(0, +(S.camp?.settings?.reageSeg ?? 15) || 0);
-    const caixa = () => {
-        let e = document.getElementById("reacoes"); if (!e) {
-            e = h("div", { id: "reacoes", class: "vtt" });
-            document.body.append(e);
-        } return e;
-    };
+    const caixa = () => { let e = document.getElementById("reacoes"); if (!e) {
+        e = h("div", { id: "reacoes", class: "vtt" });
+        document.body.append(e);
+    } return e; };
     /* quem responde por este personagem: o jogador que o controla, se estiver na mesa; senão, o mestre */
     const ehMestre = (id) => /^mestre-/.test(id) || S.masterOf(S.camp, id);
     const dono = (c) => {
@@ -11701,10 +10871,8 @@ function vttReacoes(root) {
         if (!Array.isArray(d.l) || abertas.has(d.q))
             return;
         const w = S.world(), nums = [];
-        const l = d.l.slice(0, 12).map((q, i) => {
-            const c = S.chars[q?.c], act = c && U().can(c) && E.actionsOf(w, c).find((a) => a.id === q.a); if (act)
-                nums.push(i); return act && { ...q, act };
-        }).filter(Boolean);
+        const l = d.l.slice(0, 12).map((q, i) => { const c = S.chars[q?.c], act = c && U().can(c) && E.actionsOf(w, c).find((a) => a.id === q.a); if (act)
+            nums.push(i); return act && { ...q, act }; }).filter(Boolean);
         if (!l.length)
             return S.signal({ k: "reagiu", q: d.q, i: -1 });
         const p = pergunta(l, Math.max(0, +d.seg || 0));
@@ -11720,14 +10888,12 @@ function vttReacoes(root) {
         for (const q of await oferece(l))
             await U().run((w) => E.reage(w, q), { force: true });
     };
-    const preso = async (fn) => {
-        ocupado = true; try {
-            return await fn();
-        }
-            finally {
-            ocupado = false;
-        }
-    };
+    const preso = async (fn) => { ocupado = true; try {
+        return await fn();
+    }
+    finally {
+        ocupado = false;
+    } };
     /* ---------- onde entra ---------- */
     /** A: a mira pronta. faz(extra) executa o ataque. */
     R.ataque = (A, faz) => {
@@ -11799,13 +10965,11 @@ function vttCriador(root) {
     K.opcoes = (camp, cat, sel) => C.lista(camp).filter((e) => e.cat === cat.id && C.ligada(camp, e) && (!cat.pai || !e.pai || Object.values(sel).includes(e.pai)));
     const mundoCom = (w, d) => ({ ...w, chars: { ...w.chars, [d.id]: d } });
     K.mundo = mundoCom;
-    const aplica = (d, plano) => {
-        const p = plano?.chars?.[d.id] || {}; for (const k in p)
-            if (p[k] === null && k !== "img" && k !== "scene")
-                delete d[k];
-            else
-                d[k] = p[k];
-    };
+    const aplica = (d, plano) => { const p = plano?.chars?.[d.id] || {}; for (const k in p)
+        if (p[k] === null && k !== "img" && k !== "scene")
+            delete d[k];
+        else
+            d[k] = p[k]; };
     /** Refaz o conteúdo do zero a partir do que está escolhido, guardando as escolhas que ainda valem. Devolve os erros. */
     K.monta = (w, d, sel) => {
         const camp = w.camp, velhas = d.cont?.esc || {}, erros = [], nivel = Math.max(1, Math.trunc(+K.cfg(camp).nivel || 1));
@@ -11857,10 +11021,8 @@ function vttCriador(root) {
         parados.set(chave, st);
         const d = st.d, w = () => mundoCom(S.world(), d), cfg = () => K.cfg(S.camp);
         const remonta = () => { st.erros = K.monta(S.world(), d, st.sel); };
-        const poeAttrs = () => {
-            const c = cfg(), l = c.metodo === "rola" ? st.rol || [] : K.valores(c); if (c.metodo === "valores" || c.metodo === "rola")
-                d.attrs = Object.fromEntries(S.camp.attrs.map((a) => [a.id, st.val[a.id] == null || l[st.val[a.id]] == null ? 0 : K.final(c, l[st.val[a.id]])]));
-        };
+        const poeAttrs = () => { const c = cfg(), l = c.metodo === "rola" ? st.rol || [] : K.valores(c); if (c.metodo === "valores" || c.metodo === "rola")
+            d.attrs = Object.fromEntries(S.camp.attrs.map((a) => [a.id, st.val[a.id] == null || l[st.val[a.id]] == null ? 0 : K.final(c, l[st.val[a.id]])])); };
         /* ---------- passos ---------- */
         const quem = (rf) => [
             h("div", { class: "g2" }, f("Nome", inp(d, "name", { len: 60, ph: "Como ele se chama?" })), mestre() && Object.keys(S.players).length > 0 && f("Quem vai jogar com ele", (() => { const o = { p: d.controllers?.[0] || "" }; return sel(o, "p", [["", "só o mestre"], ...Object.values(S.players).map((p) => [p.id, p.nick || "Jogador"])], () => { d.controllers = o.p ? [o.p] : []; }); })())),
@@ -11871,23 +11033,23 @@ function vttCriador(root) {
         const escolheCat = (cat) => (rf) => {
             const ops = K.opcoes(S.camp, cat, st.sel);
             return [h("div", {}, ...ops.map((e) => {
-                const on = st.sel[cat.id] === e.id, sem = { ...st.sel, [cat.id]: "" }, prova = E.clone(d);
-                K.monta(S.world(), prova, sem);
-                const faltas = on ? [] : C.podeReceber(mundoCom(S.world(), prova), prova, e);
-                return h("button", {
-                    type: "button", class: "li ctop criop", "aria-pressed": String(on), disabled: faltas.length > 0, onclick: () => {
-                        st.sel[cat.id] = on ? "" : e.id;
-                        /* trocar a raça tira a sub-raça que era dela */
-                        for (const k in st.sel) {
-                            const s = C.ent(S.camp, st.sel[k]);
-                            if (s?.pai && C.cat(S.camp, s.cat).pai === cat.id && s.pai !== st.sel[cat.id])
-                                st.sel[k] = "";
+                    const on = st.sel[cat.id] === e.id, sem = { ...st.sel, [cat.id]: "" }, prova = E.clone(d);
+                    K.monta(S.world(), prova, sem);
+                    const faltas = on ? [] : C.podeReceber(mundoCom(S.world(), prova), prova, e);
+                    return h("button", {
+                        type: "button", class: "li ctop criop", "aria-pressed": String(on), disabled: faltas.length > 0, onclick: () => {
+                            st.sel[cat.id] = on ? "" : e.id;
+                            /* trocar a raça tira a sub-raça que era dela */
+                            for (const k in st.sel) {
+                                const s = C.ent(S.camp, st.sel[k]);
+                                if (s?.pai && C.cat(S.camp, s.cat).pai === cat.id && s.pai !== st.sel[cat.id])
+                                    st.sel[k] = "";
+                            }
+                            remonta();
+                            rf();
                         }
-                        remonta();
-                        rf();
-                    }
-                }, C.face(e, cat.icon), h("span", { class: "t" }, h("b", {}, e.name), h("small", {}, e.desc || e.feats.filter((q) => (q.n || 1) <= 1).map((q) => q.name).filter(Boolean).join(", ")), faltas.length > 0 && h("small", { class: "ctfalta" }, faltas.join("; "))), on && ic("ok"));
-            }))];
+                    }, C.face(e, cat.icon), h("span", { class: "t" }, h("b", {}, e.name), h("small", {}, e.desc || e.feats.filter((q) => (q.n || 1) <= 1).map((q) => q.name).filter(Boolean).join(", ")), faltas.length > 0 && h("small", { class: "ctfalta" }, faltas.join("; "))), on && ic("ok"));
+                }))];
         };
         const atributos = (rf) => {
             const c = cfg(), as = S.camp.attrs, mundo = w(), bonus = (a) => { const t = E.stat(mundo, d, "attr:" + a.id); return t !== (+d.attrs[a.id] || 0) ? h("small", {}, "com bônus: " + comSinal(t)) : null; };
@@ -11910,26 +11072,26 @@ function vttCriador(root) {
                 return [h("p", {}, "Role os dados e depois diga qual número vai em cada atributo. O resultado aparece na conversa para todos."), h("div", {}, btn("Rolar " + as.length + " vezes " + (c.rola || "4d6kh3"), rola, { c: "go", i: "dado" }))];
             const mostra = (v) => (c.metodo === "rola" && c.conv ? v + " (" + comSinal(K.final(c, v)) + ")" : c.metodo === "rola" ? String(v) : comSinal(v));
             return [h("p", {}, "Diga onde vai cada número: " + l.map(mostra).join(", ") + ". Escolher um número já usado troca os dois de lugar."),
-            h("div", { class: "gf" }, ...as.map((a) => {
-                const o = { v: st.val[a.id] ?? "" };
-                return f(a.name, sel(o, "v", [["", "escolha"], ...l.map((v, i) => { const dono = as.find((q) => q.id !== a.id && st.val[q.id] === i); return [i, mostra(v) + (dono ? " (em " + dono.name + ")" : "")]; })], () => {
-                    const i = String(o.v) === "" ? null : +o.v, outro = as.find((q) => q.id !== a.id && i != null && st.val[q.id] === i);
-                    if (outro)
-                        st.val[outro.id] = st.val[a.id] ?? null;
-                    st.val[a.id] = i;
-                    poeAttrs();
-                    remonta();
-                    rf();
-                }), (() => { const t = E.stat(mundo, d, "attr:" + a.id); return t !== (+d.attrs[a.id] || 0) ? "com bônus: " + comSinal(t) : null; })());
-            })),
-            c.metodo === "rola" && mestre() && h("div", {}, btn("Rolar de novo", rola, { c: "sm", i: "dado" }))];
+                h("div", { class: "gf" }, ...as.map((a) => {
+                    const o = { v: st.val[a.id] ?? "" };
+                    return f(a.name, sel(o, "v", [["", "escolha"], ...l.map((v, i) => { const dono = as.find((q) => q.id !== a.id && st.val[q.id] === i); return [i, mostra(v) + (dono ? " (em " + dono.name + ")" : "")]; })], () => {
+                        const i = String(o.v) === "" ? null : +o.v, outro = as.find((q) => q.id !== a.id && i != null && st.val[q.id] === i);
+                        if (outro)
+                            st.val[outro.id] = st.val[a.id] ?? null;
+                        st.val[a.id] = i;
+                        poeAttrs();
+                        remonta();
+                        rf();
+                    }), (() => { const t = E.stat(mundo, d, "attr:" + a.id); return t !== (+d.attrs[a.id] || 0) ? "com bônus: " + comSinal(t) : null; })());
+                })),
+                c.metodo === "rola" && mestre() && h("div", {}, btn("Rolar de novo", rola, { c: "sm", i: "dado" }))];
         };
         const pend = () => (d.cont ? E.concede(w(), d).esc : []);
         const abreEsc = (rf) => (q) => C.escolher(w(), d, q, (v) => { d.cont = { ...d.cont, esc: { ...d.cont.esc, [q.key]: v } }; remonta(); rf(); }, true);
         const escolhas = (rf) => [h("p", {}, "Sua raça e sua classe pedem estas escolhas."), h("div", {}, ...pend().map((q) => {
-            const n = C.escNome(S.camp, q.g), l = Array.isArray(q.val) ? q.val.map((i) => (q.g.tipo === "opcao" ? E.byId(q.g.opts, i) : q.g.tipo === "acao" ? E.byId(S.camp.actions, i) : C.ent(S.camp, i))?.name).filter(Boolean).join(", ") : Object.entries(q.val).map(([a, v]) => (E.byId(S.camp.attrs, a)?.name || a) + " +" + v).join(", ");
-            return h("div", { class: "li" + (q.falta && q.g.obrig !== false ? " ctpend" : "") }, ic(q.falta ? "mao" : "ok"), h("span", { class: "t" }, h("b", {}, n), h("small", {}, l || (q.g.obrig === false ? q.p.e.name + ", se quiser" : q.p.e.name))), btn(q.falta ? "Escolher" : "Trocar", () => abreEsc(rf)(q), { c: "sm" + (q.falta ? " go" : ""), t: (q.falta ? "Escolher " : "Trocar ") + n }));
-        }))];
+                const n = C.escNome(S.camp, q.g), l = Array.isArray(q.val) ? q.val.map((i) => (q.g.tipo === "opcao" ? E.byId(q.g.opts, i) : q.g.tipo === "acao" ? E.byId(S.camp.actions, i) : C.ent(S.camp, i))?.name).filter(Boolean).join(", ") : Object.entries(q.val).map(([a, v]) => (E.byId(S.camp.attrs, a)?.name || a) + " +" + v).join(", ");
+                return h("div", { class: "li" + (q.falta && q.g.obrig !== false ? " ctpend" : "") }, ic(q.falta ? "mao" : "ok"), h("span", { class: "t" }, h("b", {}, n), h("small", {}, l || (q.g.obrig === false ? q.p.e.name + ", se quiser" : q.p.e.name))), btn(q.falta ? "Escolher" : "Trocar", () => abreEsc(rf)(q), { c: "sm" + (q.falta ? " go" : ""), t: (q.falta ? "Escolher " : "Trocar ") + n }));
+            }))];
         const conferir = () => {
             const mundo = w();
             return [
@@ -12065,20 +11227,14 @@ function vttEncontros(root) {
     const ondeNoMapa = (aviso) => new Promise((ok) => {
         document.querySelector(".lugar")?.remove();
         const fim = (p) => { el.remove(); removeEventListener("keydown", tecla, true); ok(p); };
-        const tecla = (e) => {
-            if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                fim(null);
-            }
-        };
-        const el = h("div", {
-            class: "lugar", onclick: (e) => {
-                if (e.target.closest("button"))
-                    return; const p = M.drop(null, e.clientX, e.clientY); if (p)
-                    fim(p);
-            }
-        }, h("p", {}, aviso, btn("Cancelar", () => fim(null), { c: "sm" })));
+        const tecla = (e) => { if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            fim(null);
+        } };
+        const el = h("div", { class: "lugar", onclick: (e) => { if (e.target.closest("button"))
+                return; const p = M.drop(null, e.clientX, e.clientY); if (p)
+                fim(p); } }, h("p", {}, aviso, btn("Cancelar", () => fim(null), { c: "sm" })));
         document.getElementById("stage").append(el);
         addEventListener("keydown", tecla, true);
     });
@@ -12187,14 +11343,12 @@ function vttTabelas(root) {
             let n = Math.random() * soma;
             q = livres.find((z) => (n -= E.tabelaPeso(z)) < 0) || livres[livres.length - 1];
         }
-        let x = String(q.x || "").replace(/\[\[([^\]]+)\]\]/g, (_m, f) => {
-            try {
-                return String(E.roll(f, () => 0).total);
-            }
-            catch {
-                return f;
-            }
-        });
+        let x = String(q.x || "").replace(/\[\[([^\]]+)\]\]/g, (_m, f) => { try {
+            return String(E.roll(f, () => 0).total);
+        }
+        catch {
+            return f;
+        } });
         if (q.t) {
             const r = E.sorteia(w, q.t, [], fundo + 1);
             x = [x, r.err || r.x].filter(Boolean).join(": ");
@@ -12289,15 +11443,9 @@ function vttTabelas(root) {
                 h("div", { class: "g2" }, f("Nome", inp(d, "name", { len: 60 })), f("Descrição", inp(d, "desc"))),
                 h("div", { class: "gf" }, f("Como sorteia", sel(d, "modo", [["peso", "pela chance de cada um"], ["dado", "rolando um dado"]], rf)), dado && f("Dado", inp(d, "dado", { ph: "1d100" }))),
                 h("div", { class: "col tabl" }, ...d.l.map((q, i) => h("div", { class: "rr" }, dado ? [inp(q, "de", { num: 1, c: "n", t: "De" }), h("span", {}, "a"), inp(q, "ate", { num: 1, c: "n", blank: 1, t: "Até" })] : [(() => { const e = inp(q, "p", { num: 1, c: "n", min: 0, t: "Chance" }); e.addEventListener("change", rf); return e; })(), h("small", { style: "min-width:46px" }, pct(q))], h("span", { style: "flex:1 1 200px;display:grid" }, inp(q, "x", { t: "Resultado", ph: "O que aparece. [[2d6]] vira número", len: 400 })), outras.length > 0 && sel(q, "t", [["", "só o texto"], ...outras.map((o) => [o.id, "e rola " + o.name])], null, { t: "Rolar outra tabela junto" }), D.F.delb(d.l, i, rf)))),
-                h("div", { class: "row" }, btn("Resultado", () => { const u = d.l[d.l.length - 1], n = u && dado ? (+u.ate || +u.de || 0) + 1 : 1; d.l.push({ id: "l" + E.rid(), p: 1, de: n, ate: n, x: "", t: "" }); rf(); }, { c: "sm", i: "mais" }), btn("Colar uma lista", () => {
-                    const o = { x: "" }; D.open({
-                        title: "Colar uma lista", w: 520, draft: o, saveText: "Pôr na tabela", save: () => {
-                            const r = E.tabelaTexto(o.x); if (!r.l.length)
-                                return; d.l = [...d.l.filter((q) => String(q.x).trim() || q.t), ...r.l]; if (r.modo === "dado")
-                                d.modo = "dado"; rf();
-                        }, body: () => [h("p", {}, "Um resultado por linha. Se as linhas começarem com números, como “1-4 Lobos”, eles viram as faixas do dado."), (() => { const a = area(o, "x"); a.maxLength = 40000; a.style.minHeight = "200px"; return a; })()]
-                    });
-                }, { c: "sm" })),
+                h("div", { class: "row" }, btn("Resultado", () => { const u = d.l[d.l.length - 1], n = u && dado ? (+u.ate || +u.de || 0) + 1 : 1; d.l.push({ id: "l" + E.rid(), p: 1, de: n, ate: n, x: "", t: "" }); rf(); }, { c: "sm", i: "mais" }), btn("Colar uma lista", () => { const o = { x: "" }; D.open({ title: "Colar uma lista", w: 520, draft: o, saveText: "Pôr na tabela", save: () => { const r = E.tabelaTexto(o.x); if (!r.l.length)
+                        return; d.l = [...d.l.filter((q) => String(q.x).trim() || q.t), ...r.l]; if (r.modo === "dado")
+                        d.modo = "dado"; rf(); }, body: () => [h("p", {}, "Um resultado por linha. Se as linhas começarem com números, como “1-4 Lobos”, eles viram as faixas do dado."), (() => { const a = area(o, "x"); a.maxLength = 40000; a.style.minHeight = "200px"; return a; })()] }); }, { c: "sm" })),
                 !dado && chk(d, "semrep", "Não repetir até todos saírem"), chk(d, "priv", "Quando o mestre rola, só ele vê"), chk(d, "jog", "Os jogadores também podem rolar, com /t " + (d.name || "nome")),
             ];
         },
@@ -12356,19 +11504,15 @@ function vttMostrar(root) {
     /** Campo de figura no editor de páginas do diário. */
     X.campo = (d) => {
         const box = h("div", { class: "row" });
-        const pinta = () => box.replaceChildren(...[d.img && poe(h("img", { class: "figm", alt: "" }), d.img), S.canUpload && h("label", { class: "b sm" }, d.img ? "Trocar imagem" : "Pôr imagem", h("input", {
-            type: "file", accept: "image/*", style: "display:none", onchange: async (e) => {
-                const q = e.target.files[0]; if (!q)
+        const pinta = () => box.replaceChildren(...[d.img && poe(h("img", { class: "figm", alt: "" }), d.img), S.canUpload && h("label", { class: "b sm" }, d.img ? "Trocar imagem" : "Pôr imagem", h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async (e) => { const q = e.target.files[0]; if (!q)
                     return; try {
-                        U().toast("Enviando imagem");
-                        d.img = await sobe(q);
-                        pinta();
-                    }
+                    U().toast("Enviando imagem");
+                    d.img = await sobe(q);
+                    pinta();
+                }
                 catch (x) {
                     U().toast(x?.message || "Não consegui enviar a imagem.");
-                }
-            }
-        })), d.img && btn("Tirar imagem", () => { d.img = null; pinta(); }, { c: "sm" })].filter(Boolean));
+                } } })), d.img && btn("Tirar imagem", () => { d.img = null; pinta(); }, { c: "sm" })].filter(Boolean));
         pinta();
         return box;
     };
@@ -12392,13 +11536,11 @@ function vttMostrar(root) {
         /* o aviso pode chegar antes da página */
         const cid = S.cid;
         let k = 0;
-        const tenta = () => {
-            if (S.cid !== cid)
-                return; const n = S.notes[d.id]; if (n?.img)
-                X.abre(n);
-            else if (k++ < 40)
-                setTimeout(tenta, 250);
-        };
+        const tenta = () => { if (S.cid !== cid)
+            return; const n = S.notes[d.id]; if (n?.img)
+            X.abre(n);
+        else if (k++ < 40)
+            setTimeout(tenta, 250); };
         tenta();
     };
     X.janela = () => {
@@ -12424,10 +11566,8 @@ function vttFichas(root) {
     /* números que a seção de CA e deslocamento pode mostrar; os quatro primeiros são o padrão */
     SH.NUMS = [['ca', 'CA'], ['move', 'Casas'], ['init', 'Iniciativa'], ['dmg', 'Dano'], ['atk', 'Acerto'], ['level', 'Nível'], ['hpMax', 'Vida máxima'], ['actions', 'Ações por turno'], ['vision', 'Visão']];
     /* atributos que a ficha deste personagem mostra */
-    SH.attrsOf = (camp, c) => {
-        const l = (E.sheetOf(camp, c)?.sections || []).filter((q) => q.kind === 'atributos'); if (!l.length || l.some((q) => !q.only))
-            return camp.attrs; const on = new Set(l.flatMap((q) => q.only)), r = camp.attrs.filter((a) => on.has(a.id)); return r.length ? r : camp.attrs;
-    };
+    SH.attrsOf = (camp, c) => { const l = (E.sheetOf(camp, c)?.sections || []).filter((q) => q.kind === 'atributos'); if (!l.length || l.some((q) => !q.only))
+        return camp.attrs; const on = new Set(l.flatMap((q) => q.only)), r = camp.attrs.filter((a) => on.has(a.id)); return r.length ? r : camp.attrs; };
     SH.STD = ['conteudo', 'vida', 'nums', 'vars', 'efeitos', 'atributos', 'acoes', 'vantagens', 'auras', 'bolsa', 'notas'];
     const TYPES = { texto: 'Texto curto', area: 'Texto longo', num: 'Número', cont: 'Contador com máximo', check: 'Marcação', lista: 'Lista de opções', calc: 'Conta automática', rolar: 'Botão de rolagem', tabela: 'Tabela', titulo: 'Texto fixo' };
     const CT = { texto: 'texto', num: 'número', check: 'marcação', atributo: 'atributo', rolar: 'rolagem' };
@@ -12435,18 +11575,14 @@ function vttFichas(root) {
     /* ---------- desenho dos campos ---------- */
     /* o: {can: pode preencher, gm, pre: prefixo de id, demo: prévia do editor} */
     /* rolagem de um campo da ficha: vai para o registro (com o "Para" escolhido na conversa) e os dados rolam na tela */
-    SH.roll = (c, lab, fm, extra) => {
-        const n = S.chars[c.id] || c, r = E.freeRoll(S.world(), n, fm, extra); if (r.err)
-            return U.toast(lab + ': ' + r.err + '.'); U.playRoll(S.addLog({ k: 'roll', f: fm, lab, total: r.total, dice: r.dice, as: n.name, ...(U.privOf?.() || {}) }));
-    };
+    SH.roll = (c, lab, fm, extra) => { const n = S.chars[c.id] || c, r = E.freeRoll(S.world(), n, fm, extra); if (r.err)
+        return U.toast(lab + ': ' + r.err + '.'); U.playRoll(S.addLog({ k: 'roll', f: fm, lab, total: r.total, dice: r.dice, as: n.name, ...(U.privOf?.() || {}) })); };
     /* números de uma linha de tabela que a fórmula da rolagem pode usar */
-    SH.rowExtra = (c, cs, r) => {
-        const ex = {}; for (const z of cs)
-            if (z.type === 'num' || z.type === 'check')
-                ex[z.id] = +r[z.id] || 0;
-            else if (z.type === 'atributo')
-                ex[z.id] = r[z.id] ? E.stat(S.world(), S.chars[c.id] || c, 'attr:' + r[z.id]) : 0; return ex;
-    };
+    SH.rowExtra = (c, cs, r) => { const ex = {}; for (const z of cs)
+        if (z.type === 'num' || z.type === 'check')
+            ex[z.id] = +r[z.id] || 0;
+        else if (z.type === 'atributo')
+            ex[z.id] = r[z.id] ? E.stat(S.world(), S.chars[c.id] || c, 'attr:' + r[z.id]) : 0; return ex; };
     /* tudo que a ficha deixa rolar, para os favoritos da barra. Linhas de tabela pelo número da linha */
     SH.quickList = (c, gm) => {
         const md = E.sheetOf(S.camp, c), l = [];
@@ -12461,25 +11597,19 @@ function vttFichas(root) {
                         l.push({ k: 'f:' + x.id, n: x.label || 'Rolar', f: x.roll });
                     else if (x.type === 'tabela') {
                         const cs = x.cols || [], t = cs.find((z) => z.type === 'texto'), rc = cs.filter((z) => z.type === 'rolar'), rows = c.fields?.[x.id] || x.rows || [];
-                        rows.forEach((r, i) => {
-                            for (const z of rc)
-                                l.push({ k: 't:' + x.id + ':' + z.id + ':' + i, n: String((t && r[t.id]) || x.label || 'Linha ' + (i + 1)) + (rc.length > 1 ? ' (' + z.label + ')' : ''), f: z.f || '1d20', ex: () => SH.rowExtra(c, cs, r) });
-                        });
+                        rows.forEach((r, i) => { for (const z of rc)
+                            l.push({ k: 't:' + x.id + ':' + z.id + ':' + i, n: String((t && r[t.id]) || x.label || 'Linha ' + (i + 1)) + (rc.length > 1 ? ' (' + z.label + ')' : ''), f: z.f || '1d20', ex: () => SH.rowExtra(c, cs, r) }); });
                     }
                 }
         return l;
     };
     SH.fields = (c, sec, o) => {
         const w = o.world || S.world(), cols = E.clamp(+sec.cols || 2, 1, 4);
-        const set = (k, v) => {
-            if (o.demo)
-                return; const n = S.chars[c.id]; if (n)
-                S.patch('char', c.id, { fields: { ...n.fields, [k]: v } });
-        }, raw = (x) => c.fields?.[x.id];
-        const roll = (lab, fm, extra) => {
-            if (o.demo)
-                return U.toast('Na ficha, este botão rola ' + fm + '.'); SH.roll(c, lab, fm, extra);
-        };
+        const set = (k, v) => { if (o.demo)
+            return; const n = S.chars[c.id]; if (n)
+            S.patch('char', c.id, { fields: { ...n.fields, [k]: v } }); }, raw = (x) => c.fields?.[x.id];
+        const roll = (lab, fm, extra) => { if (o.demo)
+            return U.toast('Na ficha, este botão rola ' + fm + '.'); SH.roll(c, lab, fm, extra); };
         const die = (x, extra) => x.roll && btn('', () => roll(x.label, x.roll, extra), { c: 'sm ic', i: 'dado', t: 'Rolar ' + x.label + ': ' + x.roll });
         const one = (x) => {
             const id = o.pre + x.id, ro = !o.can, lab = x.label || '', wrap = (...k) => h('div', { class: 'fd', style: 'grid-column:span ' + Math.min(cols, +x.w || 1) }, ...k), L = (t) => h('label', { class: 'flb', htmlFor: id }, t);
@@ -12517,30 +11647,30 @@ function vttFichas(root) {
     const skills = (names, fm) => ({ id: 'pericias', type: 'tabela', label: '', cols: [{ id: 'nome', label: 'Perícia', type: 'texto' }, { id: 'treino', label: 'Treinada', type: 'check' }, { id: 'bonus', label: 'Bônus', type: 'num' }, { id: 'teste', label: 'Rolar', type: 'rolar', f: fm }], rows: names.map((n) => ({ nome: n, bonus: 0 })) });
     SH.PRESETS = [
         ['D&D 5e', 'Atributos de D&D, salvaguardas, as 18 perícias, magias e história, com abas.', () => {
-            const s = root.DND_SHEET(), have = camp().attrs, used = taken(), map = {}, attrs = [];
-            for (const [i, n] of root.DND_ATTRS) {
-                const a = have.find((z) => same(z.name, n));
-                if (a) {
-                    map[i] = a.id;
-                    continue;
+                const s = root.DND_SHEET(), have = camp().attrs, used = taken(), map = {}, attrs = [];
+                for (const [i, n] of root.DND_ATTRS) {
+                    const a = have.find((z) => same(z.name, n));
+                    if (a) {
+                        map[i] = a.id;
+                        continue;
+                    }
+                    let id = i, k = 2;
+                    while (used.has(id))
+                        id = i + k++;
+                    used.add(id);
+                    map[i] = id;
+                    attrs.push({ id, name: n, k: E.rid() });
                 }
-                let id = i, k = 2;
-                while (used.has(id))
-                    id = i + k++;
-                used.add(id);
-                map[i] = id;
-                attrs.push({ id, name: n, k: E.rid() });
-            }
-            for (const q of s.sections) {
-                if (q.kind === 'atributos')
-                    q.only = root.DND_ATTRS.map(([i]) => map[i]);
-                for (const x of q.fields || [])
-                    for (const r of x.rows || [])
-                        if (r.atributo)
-                            r.atributo = map[r.atributo];
-            }
-            return { sections: s.sections, attrs };
-        }],
+                for (const q of s.sections) {
+                    if (q.kind === 'atributos')
+                        q.only = root.DND_ATTRS.map(([i]) => map[i]);
+                    for (const x of q.fields || [])
+                        for (const r of x.rows || [])
+                            if (r.atributo)
+                                r.atributo = map[r.atributo];
+                }
+                return { sections: s.sections, attrs };
+            }],
         ['Cópia da ficha simples', 'Todas as partes de sempre, para mudar a ordem, os nomes ou tirar o que não usa.', () => SH.STD.map((k) => sys(k, k === 'atributos' ? { edit: true } : null))],
         ['Aventura com perícias', 'Identidade, pontos de mana, perícias que rolam e abas separadas para combate e história.', () => [sys('retrato'), sys('vida', { tab: 'Combate' }), sys('nums', { tab: 'Combate' }), cam('Recursos', 2, [{ id: 'mana', type: 'cont', label: 'Mana', def: 10, max: '10', color: '#8fd6ff' }, { id: 'inspiracao', type: 'check', label: 'Inspiração' }], { tab: 'Combate' }), sys('acoes', { tab: 'Combate' }), sys('efeitos', { tab: 'Combate' }), sys('vars', { tab: 'Combate' }), sys('atributos', { tab: 'Perícias', edit: true }), cam('Perícias', 1, [skills(['Acrobacia', 'Atletismo', 'Enganação', 'Furtividade', 'Intuição', 'Investigação', 'Percepção', 'Persuasão', 'Sobrevivência'], '1d20+bonus+treino*2')], { tab: 'Perícias' }), cam('Quem é', 2, [T('Raça'), T('Classe'), T('Origem'), T('Divindade'), T('Aparência', { type: 'area', w: 2 }), T('História', { type: 'area', w: 2 })], { tab: 'História' }), sys('vantagens', { tab: 'História' }), sys('bolsa', { tab: 'Bolsa' }), sys('notas', { tab: 'Bolsa' })]],
         ['Investigação e horror', 'Sanidade, pistas e perícias em porcentagem.', () => [sys('retrato'), sys('vida'), cam('Estado', 3, [{ id: 'sanidade', type: 'cont', label: 'Sanidade', def: 50, max: '99', color: '#b792e8' }, { id: 'sorte', type: 'num', label: 'Sorte', def: 50, roll: '1d100' }, { id: 'abalado', type: 'check', label: 'Abalado' }]), cam('Quem é', 2, [T('Profissão'), T('Idade', { type: 'num', def: 30 }), T('Medo', { w: 2 })]), cam('Perícias', 1, [{ id: 'pericias', type: 'tabela', label: '', cols: [{ id: 'nome', label: 'Perícia', type: 'texto' }, { id: 'chance', label: '%', type: 'num' }, { id: 'teste', label: 'Rolar', type: 'rolar', f: '1d100' }], rows: ['Biblioteca', 'Escutar', 'Furtividade', 'Medicina', 'Ocultismo', 'Psicologia'].map(n => ({ nome: n, chance: 25 })) }]), cam('Pistas', 1, [{ id: 'pistas', type: 'tabela', label: '', cols: [{ id: 'pista', label: 'O que descobri', type: 'texto' }, { id: 'onde', label: 'Onde', type: 'texto' }], rows: [] }]), sys('acoes'), sys('bolsa'), sys('notas')]],
@@ -12552,25 +11682,23 @@ function vttFichas(root) {
     SH.list = () => {
         const m = D.open({
             float: true, key: 'sheets', title: 'Modelos de ficha', w: 600, draft: null, body: () => [h('p', {}, 'Monte a ficha do seu sistema: escolha as seções, crie campos, contas, tabelas e botões de rolagem. Os números viram nomes nas fórmulas de ataques e efeitos.'),
-            f('Ficha dos personagens de jogador', (() => { const s = h('select', { id: 'shdef', onchange: (e) => S.setCamp({ settings: { ...camp().settings, sheet: e.target.value } }) }, h('option', { value: '' }, 'Ficha simples'), ...camp().sheets.map((x) => h('option', { value: x.id, selected: camp().settings?.sheet === x.id }, x.name))); return s; })(), 'Vale para todos, menos quem tiver outra ficha escolhida em “Geral”.'),
-            h('div', {}, ...camp().sheets.map((x) => { const n = (x.sections || []).reduce((a, q) => a + (q.fields?.length || 0), 0), u = Object.values(S.chars).filter(c => E.sheetOf(camp(), c)?.id === x.id).length; return h('button', { type: 'button', class: 'li', onclick: () => SH.edit(x) }, ic('ficha'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, (x.sections || []).length + ' seções, ' + n + ' campos, ' + (u === 1 ? '1 personagem usa' : u + ' personagens usam'))), ic('editar')); })), !camp().sheets.length && h('p', { class: 'note' }, 'Nenhum modelo ainda. Hoje todos usam a ficha simples.')], foot: () => btn('Criar modelo', SH.create, { c: 'go', i: 'mais' })
+                f('Ficha dos personagens de jogador', (() => { const s = h('select', { id: 'shdef', onchange: (e) => S.setCamp({ settings: { ...camp().settings, sheet: e.target.value } }) }, h('option', { value: '' }, 'Ficha simples'), ...camp().sheets.map((x) => h('option', { value: x.id, selected: camp().settings?.sheet === x.id }, x.name))); return s; })(), 'Vale para todos, menos quem tiver outra ficha escolhida em “Geral”.'),
+                h('div', {}, ...camp().sheets.map((x) => { const n = (x.sections || []).reduce((a, q) => a + (q.fields?.length || 0), 0), u = Object.values(S.chars).filter(c => E.sheetOf(camp(), c)?.id === x.id).length; return h('button', { type: 'button', class: 'li', onclick: () => SH.edit(x) }, ic('ficha'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, (x.sections || []).length + ' seções, ' + n + ' campos, ' + (u === 1 ? '1 personagem usa' : u + ' personagens usam'))), ic('editar')); })), !camp().sheets.length && h('p', { class: 'note' }, 'Nenhum modelo ainda. Hoje todos usam a ficha simples.')], foot: () => btn('Criar modelo', SH.create, { c: 'go', i: 'mais' })
         });
         m.live = true;
         return m;
     };
     SH.create = () => { const m = D.open({ title: 'Começar de onde?', w: 560, draft: null, body: () => h('div', {}, ...SH.PRESETS.map(([n, d, mk]) => h('button', { type: 'button', class: 'li', onclick: () => { m.close(); const r = mk(); SH.edit({ id: '', name: n === 'Em branco' || n[0] === 'C' ? 'Minha ficha' : n, fill: true, ...(Array.isArray(r) ? { sections: r } : r) }); } }, ic('ficha'), h('span', { class: 't' }, h('b', {}, n), h('small', {}, d))))) }); return m; };
-    const uniq = (want, used) => {
-        let b = E.slug(want).slice(0, 22) || 'campo'; if (/^d\d/.test(b) || /^\d/.test(b))
-            b = 'c_' + b; let i = b, n = 2; while (used.has(i))
-            i = b + n++; return i;
-    };
+    const uniq = (want, used) => { let b = E.slug(want).slice(0, 22) || 'campo'; if (/^d\d/.test(b) || /^\d/.test(b))
+        b = 'c_' + b; let i = b, n = 2; while (used.has(i))
+        i = b + n++; return i; };
     /* nomes que um campo não pode repetir: atributos, variáveis e valores do sistema */
     const taken = (d) => new Set(E.names({ ...camp(), attrs: d?.attrs || camp().attrs, sheets: [] }).map((q) => q[0]));
     const same = (a, b) => E.slug(a || '') === E.slug(b || '');
     /* conjuntos de atributos de sistemas conhecidos */
     const SETS = [['D&D e Tormenta20', [['for', 'Força'], ['des', 'Destreza'], ['con', 'Constituição'], ['int', 'Inteligência'], ['sab', 'Sabedoria'], ['car', 'Carisma']]],
-    ['Chamado de Cthulhu', [['for', 'Força'], ['con', 'Constituição'], ['tam', 'Tamanho'], ['des', 'Destreza'], ['apa', 'Aparência'], ['int', 'Inteligência'], ['pod', 'Poder'], ['edu', 'Educação']]],
-    ['Vampiro', [['for', 'Força'], ['des', 'Destreza'], ['vig', 'Vigor'], ['car', 'Carisma'], ['man', 'Manipulação'], ['aut', 'Autocontrole'], ['int', 'Inteligência'], ['rac', 'Raciocínio'], ['det', 'Determinação']]]];
+        ['Chamado de Cthulhu', [['for', 'Força'], ['con', 'Constituição'], ['tam', 'Tamanho'], ['des', 'Destreza'], ['apa', 'Aparência'], ['int', 'Inteligência'], ['pod', 'Poder'], ['edu', 'Educação']]],
+        ['Vampiro', [['for', 'Força'], ['des', 'Destreza'], ['vig', 'Vigor'], ['car', 'Carisma'], ['man', 'Manipulação'], ['aut', 'Autocontrole'], ['int', 'Inteligência'], ['rac', 'Raciocínio'], ['det', 'Determinação']]]];
     /* quantas ações, efeitos, itens e fichas usam um atributo nas contas */
     const TXT = new Set(['name', 'desc', 'notes', 'id', 'icon', 'art', 'img', 'label', 'title', 'text', 'who', 'type', 'dt', 'to', 'when', 'scope', 'color', 'mode', 'shape', 'kind', 'cur', 'unit']);
     const usesOf = (k) => {
@@ -12585,124 +11713,78 @@ function vttFichas(root) {
             return h('div', { class: 'rr' + (i < 0 ? ' off' : '') }, h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pk' + q.id + a.id, checked: i >= 0, 'aria-label': 'Mostrar ' + (a.name || 'atributo novo'), onchange: (e) => put(e.target.checked ? [...now(), a.id] : now().filter((z) => z !== a.id)) }), !extra && h('span', {}, a.name)), extra, p.end?.(a), h('span', { class: 'row nw', style: 'gap:4px;margin-left:auto' }, btn('', () => { const l = now(), j = l.indexOf(a.id); l.splice(j - 1, 0, l.splice(j, 1)[0]); put(l); }, { c: 'sm ic' + (i > 0 ? '' : ' gh'), i: 'subir', t: 'Subir ' + (a.name || 'atributo novo') }), p.del?.(a)));
         }));
     };
-    const each = (d, fn) => {
-        for (const q of d.sections)
-            for (const x of q.fields || [])
-                fn(x, q);
-    };
+    const each = (d, fn) => { for (const q of d.sections)
+        for (const x of q.fields || [])
+            fn(x, q); };
     SH.edit = (x) => {
         const isNew = !x.id, old = new Set(), x0 = E.clone(camp().attrs);
         each(x, (q) => !isNew && old.add(q.id));
         const draftCamp = (d) => ({ ...camp(), attrs: d.attrs || camp().attrs, sheets: [...camp().sheets.filter((s) => s.id !== d.id), { ...d, id: d.id || 'novo' }] });
-        const bad = (d) => {
-            const c = draftCamp(d); let e = ''; each(d, (q) => {
-                const t = (v, extra) => {
-                    const r = E.formulaError(v, extra ? { ...c, vars: [...(c.vars || []), ...extra.map((z) => ({ id: z.id, name: z.label }))] } : c); if (r && !e)
-                        e = (q.label || 'Campo') + ': ' + r;
-                }; if (q.type === 'calc')
-                    t(q.f || '0'); if (q.type === 'cont' && q.max)
-                    t(q.max); if (q.roll && ['num', 'calc', 'rolar', 'cont'].includes(q.type))
-                    t(q.roll); if (q.type === 'tabela')
-                    for (const z of q.cols || [])
-                        if (z.type === 'rolar')
-                            t(z.f || '1d20', q.cols);
-            }); return e;
-        };
+        const bad = (d) => { const c = draftCamp(d); let e = ''; each(d, (q) => { const t = (v, extra) => { const r = E.formulaError(v, extra ? { ...c, vars: [...(c.vars || []), ...extra.map((z) => ({ id: z.id, name: z.label }))] } : c); if (r && !e)
+            e = (q.label || 'Campo') + ': ' + r; }; if (q.type === 'calc')
+            t(q.f || '0'); if (q.type === 'cont' && q.max)
+            t(q.max); if (q.roll && ['num', 'calc', 'rolar', 'cont'].includes(q.type))
+            t(q.roll); if (q.type === 'tabela')
+            for (const z of q.cols || [])
+                if (z.type === 'rolar')
+                    t(z.f || '1d20', q.cols); }); return e; };
         const form = (o, k, d, ph, extra) => { const i = inp(o, k, { ph, on: () => v() }), er = h('small', { class: 'err' }), v = () => { const c = draftCamp(d); const e = o[k] ? E.formulaError(o[k], extra ? { ...c, vars: [...(c.vars || []), ...extra.map((z) => ({ id: z.id, name: z.label }))] } : c) : ''; er.textContent = e; er.hidden = !e; }; v(); return h('span', { style: 'display:grid;gap:2px' }, i, er); };
         const field = (q, l, i, d, rf) => {
             const used = () => { const s = taken(d); each(d, (z) => z !== q && s.add(z.id)); return s; };
-            const li = inp(q, 'label', {
-                t: 'Nome do campo', ph: 'Nome do campo', len: 60, on: () => {
-                    if (!old.has(q.id) && q.label.trim()) {
-                        q.id = uniq(q.label, used());
-                        code.textContent = q.id;
-                    }
-                }
-            }), code = h('code', {}, q.id);
+            const li = inp(q, 'label', { t: 'Nome do campo', ph: 'Nome do campo', len: 60, on: () => { if (!old.has(q.id) && q.label.trim()) {
+                    q.id = uniq(q.label, used());
+                    code.textContent = q.id;
+                } } }), code = h('code', {}, q.id);
             const P = {
                 texto: () => f('Começa com', inp(q, 'def')), area: () => null, titulo: () => f('Texto', area(q, 'text')), num: () => [f('Começa com', inp(q, 'def', { num: 1 })), f('Rolar ao clicar', form(q, 'roll', d, 'nada, ou 1d20+' + q.id))], calc: () => [f('Conta', form(q, 'f', d, 'piso((forca-10)/2)')), f('Rolar ao clicar', form(q, 'roll', d, 'nada, ou 1d20+' + q.id))], cont: () => [f('Começa com', inp(q, 'def', { num: 1 })), f('Máximo', form(q, 'max', d, 'sem limite, ou nivel*4')), f('Cor', D.F.col(q, 'color'))], check: () => null, lista: () => f('Opções, uma por linha', area(q, 'opts', { ph: 'Baixa\nMédia\nAlta' })), rolar: () => f('O que rola', form(q, 'roll', d, '1d20+for')),
-                tabela: () => h('div', { class: 'col', style: 'grid-column:1/-1' }, h('small', {}, 'Colunas. Numa coluna de rolagem, use os nomes das colunas de número, marcação e atributo da mesma linha.'), ...(q.cols = q.cols || []).map((z, j) => h('div', { class: 'rr' }, inp(z, 'label', {
-                    t: 'Nome da coluna', ph: 'Coluna', on: () => {
-                        if (!z.keep) {
-                            const s = new Set(q.cols.filter((y) => y !== z).map((y) => y.id));
-                            z.id = uniq(z.label || 'coluna', s);
-                        }
-                    }
-                }), sel(z, 'type', Object.entries(CT), rf, { t: 'Tipo da coluna' }), z.type === 'rolar' ? form(z, 'f', d, '1d20+bonus', q.cols) : h('small', {}, z.id), D.F.delb(q.cols, j, rf))), h('div', {}, btn('Coluna', () => { const s = new Set(q.cols.map((y) => y.id)); q.cols.push({ id: uniq('coluna', s), label: '', type: 'texto' }); rf(); }, { c: 'sm', i: 'mais' })))
+                tabela: () => h('div', { class: 'col', style: 'grid-column:1/-1' }, h('small', {}, 'Colunas. Numa coluna de rolagem, use os nomes das colunas de número, marcação e atributo da mesma linha.'), ...(q.cols = q.cols || []).map((z, j) => h('div', { class: 'rr' }, inp(z, 'label', { t: 'Nome da coluna', ph: 'Coluna', on: () => { if (!z.keep) {
+                        const s = new Set(q.cols.filter((y) => y !== z).map((y) => y.id));
+                        z.id = uniq(z.label || 'coluna', s);
+                    } } }), sel(z, 'type', Object.entries(CT), rf, { t: 'Tipo da coluna' }), z.type === 'rolar' ? form(z, 'f', d, '1d20+bonus', q.cols) : h('small', {}, z.id), D.F.delb(q.cols, j, rf))), h('div', {}, btn('Coluna', () => { const s = new Set(q.cols.map((y) => y.id)); q.cols.push({ id: uniq('coluna', s), label: '', type: 'texto' }); rf(); }, { c: 'sm', i: 'mais' })))
             }[q.type]?.();
             return h('div', { class: 'st' }, h('div', { class: 'row nw' }, h('span', { style: 'flex:1.4' }, li), h('span', { style: 'flex:1' }, sel(q, 'type', Object.entries(TYPES), rf, { t: 'Tipo do campo' })), i > 0 && btn('', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: 'sm ic', i: 'subir', t: 'Subir' }), D.F.delb(l, i, rf)), h('div', { class: 'gf' }, ...[P].flat().filter(Boolean)), h('div', { class: 'row' }, !['tabela', 'titulo'].includes(q.type) && h('span', { class: 'row nw' }, h('small', {}, 'Largura'), sel(q, 'w', [[1, '1 coluna'], [2, '2 colunas'], [3, '3 colunas'], [4, 'a linha toda']], null, { num: 1, t: 'Largura', req: 1 })), chk(q, 'gm', 'Só o mestre vê'), ['num', 'calc', 'cont', 'check'].includes(q.type) && h('small', {}, 'Nas fórmulas: ', code)));
         };
         /* atributos: valem para a campanha toda; cada seção escolhe quais mostra */
-        const freeId = (d, a, want) => {
-            const s = taken({ attrs: d.attrs.filter((z) => z !== a) }); each(d, (z) => s.add(z.id)); for (const i of E.sheetIndex(camp()).all.keys())
-                s.add(i); return uniq(want || 'atributo', s);
-        };
+        const freeId = (d, a, want) => { const s = taken({ attrs: d.attrs.filter((z) => z !== a) }); each(d, (z) => s.add(z.id)); for (const i of E.sheetIndex(camp()).all.keys())
+            s.add(i); return uniq(want || 'atributo', s); };
         const attrSec = (q, d, rf) => {
-            const swap = (a, b) => {
-                for (const z of d.sections)
-                    if (z.only && z.kind === 'atributos')
-                        z.only = z.only.map((i) => i === a ? b : i);
-            }, drop = (a) => {
-                d.attrs = d.attrs.filter((z) => z !== a); for (const z of d.sections)
-                    if (z.only && z.kind === 'atributos')
-                        z.only = z.only.filter((i) => i !== a.id); rf();
-            }, now = () => q.only || d.attrs.map((a) => a.id);
+            const swap = (a, b) => { for (const z of d.sections)
+                if (z.only && z.kind === 'atributos')
+                    z.only = z.only.map((i) => i === a ? b : i); }, drop = (a) => { d.attrs = d.attrs.filter((z) => z !== a); for (const z of d.sections)
+                if (z.only && z.kind === 'atributos')
+                    z.only = z.only.filter((i) => i !== a.id); rf(); }, now = () => q.only || d.attrs.map((a) => a.id);
             const mk = (name, want, pre) => { const a = { id: '', name, k: E.rid(), pre }; a.id = freeId(d, a, want || name); d.attrs.push(a); return a; };
             return [pick(q, d.attrs, rf, {
-                name: (a) => {
-                    const cd = h('code', { title: 'Nome para usar nas fórmulas' }, a.id), i = inp(a, 'name', {
-                        t: 'Nome do atributo', ph: 'Nome do atributo', len: 40, on: () => {
-                            if (a.k && !a.pre) {
-                                const n = freeId(d, a, a.name.trim());
-                                swap(a.id, n);
-                                a.id = n;
-                                cd.textContent = n;
-                            }
-                        }
-                    }); i.id = 'an' + q.id + (a.k || a.id); return h('span', { class: 'an' }, i, cd);
-                },
-                del: (a) => d.attrs.length > 1 && btn('', () => {
-                    if (a.k)
-                        return drop(a); const n = usesOf(a.id); D.ask('Apagar ' + a.name + ' da campanha?', (n ? (n === 1 ? '1 ataque, efeito ou item usa este atributo e vai' : n + ' ataques, efeitos ou itens usam este atributo e vão') + ' precisar de ajuste. ' : '') + 'Todas as fichas perdem este atributo quando você salvar o modelo. Para tirar só desta ficha, desmarque a caixa.', 'Apagar', () => drop(a));
-                }, { c: 'sm ic', i: 'x', t: 'Apagar ' + (a.name || 'atributo') + ' da campanha' })
-            }),
-            h('div', { class: 'row' }, btn('Criar atributo', () => { const l = now(), a = mk('', ''); q.only = [...l, a.id]; rf(); document.getElementById('an' + q.id + a.k)?.focus(); }, { c: 'sm', i: 'mais' }), (() => {
-                const t = { t: '' }, s = sel(t, 't', [['', 'Usar os atributos de…'], ...SETS.map((x, i) => [String(i), x[0]])], () => {
-                    if (!t.t)
-                        return; const l = SETS[+t.t][1].map(([i, n]) => (d.attrs.find((a) => same(a.name, n)) || mk(n, i, true)).id); q.only = l; const keep = new Set(d.sections.flatMap((z) => z.kind === 'atributos' ? z.only || [] : [])); d.attrs = d.attrs.filter((a) => !a.pre || keep.has(a.id)); rf();
-                }, { t: 'Usar os atributos de um sistema' }); s.style.width = 'auto'; return s;
-            })()),
-            chk(q, 'edit', 'Preencher o valor na própria ficha'), h('small', {}, 'Mudar o nome vale para a campanha toda, e os ataques continuam funcionando. Desmarcar tira só desta ficha.')];
+                    name: (a) => { const cd = h('code', { title: 'Nome para usar nas fórmulas' }, a.id), i = inp(a, 'name', { t: 'Nome do atributo', ph: 'Nome do atributo', len: 40, on: () => { if (a.k && !a.pre) {
+                            const n = freeId(d, a, a.name.trim());
+                            swap(a.id, n);
+                            a.id = n;
+                            cd.textContent = n;
+                        } } }); i.id = 'an' + q.id + (a.k || a.id); return h('span', { class: 'an' }, i, cd); },
+                    del: (a) => d.attrs.length > 1 && btn('', () => { if (a.k)
+                        return drop(a); const n = usesOf(a.id); D.ask('Apagar ' + a.name + ' da campanha?', (n ? (n === 1 ? '1 ataque, efeito ou item usa este atributo e vai' : n + ' ataques, efeitos ou itens usam este atributo e vão') + ' precisar de ajuste. ' : '') + 'Todas as fichas perdem este atributo quando você salvar o modelo. Para tirar só desta ficha, desmarque a caixa.', 'Apagar', () => drop(a)); }, { c: 'sm ic', i: 'x', t: 'Apagar ' + (a.name || 'atributo') + ' da campanha' })
+                }),
+                h('div', { class: 'row' }, btn('Criar atributo', () => { const l = now(), a = mk('', ''); q.only = [...l, a.id]; rf(); document.getElementById('an' + q.id + a.k)?.focus(); }, { c: 'sm', i: 'mais' }), (() => { const t = { t: '' }, s = sel(t, 't', [['', 'Usar os atributos de…'], ...SETS.map((x, i) => [String(i), x[0]])], () => { if (!t.t)
+                    return; const l = SETS[+t.t][1].map(([i, n]) => (d.attrs.find((a) => same(a.name, n)) || mk(n, i, true)).id); q.only = l; const keep = new Set(d.sections.flatMap((z) => z.kind === 'atributos' ? z.only || [] : [])); d.attrs = d.attrs.filter((a) => !a.pre || keep.has(a.id)); rf(); }, { t: 'Usar os atributos de um sistema' }); s.style.width = 'auto'; return s; })()),
+                chk(q, 'edit', 'Preencher o valor na própria ficha'), h('small', {}, 'Mudar o nome vale para a campanha toda, e os ataques continuam funcionando. Desmarcar tira só desta ficha.')];
         };
-        const what = (q, d, rf) => q.kind === 'atributos' ? attrSec(q, d, rf) : q.kind === 'vars' ? [camp().vars.length ? pick(q, camp().vars, rf) : h('small', {}, 'A campanha ainda não tem variáveis.'), h('div', {}, btn('Criar variável', () => D.variable(null, (v) => {
-            if (q.only && v)
-                q.only.push(v.id); rf();
-        }), { c: 'sm', i: 'mais' })), h('small', {}, 'Cada uma só aparece em quem acumula essa variável.')] :
+        const what = (q, d, rf) => q.kind === 'atributos' ? attrSec(q, d, rf) : q.kind === 'vars' ? [camp().vars.length ? pick(q, camp().vars, rf) : h('small', {}, 'A campanha ainda não tem variáveis.'), h('div', {}, btn('Criar variável', () => D.variable(null, (v) => { if (q.only && v)
+                q.only.push(v.id); rf(); }), { c: 'sm', i: 'mais' })), h('small', {}, 'Cada uma só aparece em quem acumula essa variável.')] :
             q.kind === 'nums' ? [pick(q, SH.NUMS.map(([i, name]) => ({ id: i, name })), rf, { def: SH.NUMS.slice(0, 4).map((x) => x[0]), name: (a) => { const n = q.names || (q.names = {}), i = inp(n, a.id, { ph: a.name, t: 'Nome para ' + a.name, len: 20 }); i.id = 'nn' + q.id + a.id; return i; } }), h('small', {}, 'Escreva outro nome se o seu sistema chama de outro jeito, como Defesa no lugar de CA.')] : null;
         const build = (d, rf) => [h('div', { class: 'g2' }, f('Nome do modelo', inp(d, 'name', { len: 50 })), h('div', { class: 'col', style: 'gap:0;align-content:end' }, chk(d, 'fill', 'O jogador preenche os campos'))),
-        ...d.sections.map((q, i) => {
-            const l = d.sections;
-            q.fields = q.fields || [];
-            return h('fieldset', {}, h('legend', {}, q.title || (q.kind === 'campos' ? 'Seção sem título' : SH.KINDS[q.kind])), h('div', { class: 'gf' }, f('Mostra', sel(q, 'kind', Object.entries(SH.KINDS), () => {
-                delete q.only; if (q.kind === 'atributos')
-                    q.edit = true; rf();
-            })), q.kind !== 'retrato' && f('Título', inp(q, 'title', { len: 50, ph: q.kind === 'campos' ? '' : SH.KINDS[q.kind] })), f('Aba', inp(q, 'tab', { len: 24, ph: 'aparece em todas' })), q.kind === 'campos' && f('Colunas', sel(q, 'cols', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], null, { num: 1, req: 1 }))), (w => w && h('div', { class: 'col' }, h('b', { class: 'flb' }, 'O que aparece'), ...w))(what(q, d, rf)), q.kind === 'campos' && h('div', { class: 'col' }, ...q.fields.map((x, j) => field(x, q.fields, j, d, rf)), h('div', { class: 'rr' }, (() => {
-                const t = { t: '' }; const s = sel(t, 't', [['', 'Adicionar um campo'], ...Object.entries(TYPES)], () => {
-                    if (!t.t)
-                        return; const s = taken(d); each(d, (z) => s.add(z.id)); q.fields.push({ id: uniq(t.t === 'cont' ? 'contador' : t.t === 'num' ? 'numero' : 'campo', s), type: t.t, label: '', w: 1, ...(t.t === 'cont' ? { def: 0, max: '10', color: '#6ea8fe' } : t.t === 'num' ? { def: 0 } : t.t === 'rolar' ? { roll: '1d20' } : t.t === 'tabela' ? { cols: [{ id: 'nome', label: 'Nome', type: 'texto' }, { id: 'bonus', label: 'Bônus', type: 'num' }, { id: 'teste', label: 'Rolar', type: 'rolar', f: '1d20+bonus' }], rows: [] } : {}) }); rf();
-                }, { t: 'Adicionar um campo' }); s.style.flex = '0 1 250px'; s.style.fontWeight = '650'; return s;
-            })())), h('div', { class: 'row' }, i > 0 && btn('Subir seção', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: 'sm', i: 'subir' }), btn('Tirar seção', () => { l.splice(i, 1); rf(); }, { c: 'sm', i: 'x' })));
-        }),
-        h('div', {}, btn('Adicionar seção', () => { d.sections.push({ id: id(), kind: 'campos', title: '', tab: '', cols: 2, fields: [] }); rf(); }, { i: 'mais' }))];
+            ...d.sections.map((q, i) => {
+                const l = d.sections;
+                q.fields = q.fields || [];
+                return h('fieldset', {}, h('legend', {}, q.title || (q.kind === 'campos' ? 'Seção sem título' : SH.KINDS[q.kind])), h('div', { class: 'gf' }, f('Mostra', sel(q, 'kind', Object.entries(SH.KINDS), () => { delete q.only; if (q.kind === 'atributos')
+                    q.edit = true; rf(); })), q.kind !== 'retrato' && f('Título', inp(q, 'title', { len: 50, ph: q.kind === 'campos' ? '' : SH.KINDS[q.kind] })), f('Aba', inp(q, 'tab', { len: 24, ph: 'aparece em todas' })), q.kind === 'campos' && f('Colunas', sel(q, 'cols', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], null, { num: 1, req: 1 }))), (w => w && h('div', { class: 'col' }, h('b', { class: 'flb' }, 'O que aparece'), ...w))(what(q, d, rf)), q.kind === 'campos' && h('div', { class: 'col' }, ...q.fields.map((x, j) => field(x, q.fields, j, d, rf)), h('div', { class: 'rr' }, (() => { const t = { t: '' }; const s = sel(t, 't', [['', 'Adicionar um campo'], ...Object.entries(TYPES)], () => { if (!t.t)
+                    return; const s = taken(d); each(d, (z) => s.add(z.id)); q.fields.push({ id: uniq(t.t === 'cont' ? 'contador' : t.t === 'num' ? 'numero' : 'campo', s), type: t.t, label: '', w: 1, ...(t.t === 'cont' ? { def: 0, max: '10', color: '#6ea8fe' } : t.t === 'num' ? { def: 0 } : t.t === 'rolar' ? { roll: '1d20' } : t.t === 'tabela' ? { cols: [{ id: 'nome', label: 'Nome', type: 'texto' }, { id: 'bonus', label: 'Bônus', type: 'num' }, { id: 'teste', label: 'Rolar', type: 'rolar', f: '1d20+bonus' }], rows: [] } : {}) }); rf(); }, { t: 'Adicionar um campo' }); s.style.flex = '0 1 250px'; s.style.fontWeight = '650'; return s; })())), h('div', { class: 'row' }, i > 0 && btn('Subir seção', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: 'sm', i: 'subir' }), btn('Tirar seção', () => { l.splice(i, 1); rf(); }, { c: 'sm', i: 'x' })));
+            }),
+            h('div', {}, btn('Adicionar seção', () => { d.sections.push({ id: id(), kind: 'campos', title: '', tab: '', cols: 2, fields: [] }); rf(); }, { i: 'mais' }))];
         const view = (d) => { const c0 = Object.values(S.chars).find(c => E.sheetOf(camp(), c)?.id === d.id) || S.chars[U.sel] || Object.values(S.chars).find((c) => c.kind === 'pj') || E.newChar({ name: 'Exemplo' }), c = { ...c0, sheet: d.id || 'novo' }, w = { ...S.world(), camp: draftCamp(d), chars: { ...S.chars, [c.id]: c } }; return [h('p', { class: 'note' }, 'Prévia com ' + c.name + '. Aqui nada é gravado.'), h('div', { class: 'shv' }, U.sheetBody(c, { demo: true, world: w, model: { ...d, id: d.id || 'novo' } }))]; };
         return D.open({
-            float: true, key: 'sheet' + (x.id || ''), title: isNew ? 'Novo modelo de ficha' : 'Modelo: ' + x.name, w: 820, draft: E.clone({ ...x, attrs: [...camp().attrs, ...(x.attrs || []).filter((a) => !camp().attrs.some((z) => z.id === a.id))] }), tabs: [['Montar', build], ['Ver como fica', view]], check: (d) => !d.name.trim() ? 'Dê um nome ao modelo.' : !d.sections.length ? 'Adicione pelo menos uma seção.' : (() => {
-                let n = ''; each(d, (q) => {
-                    if (!q.label?.trim() && !['tabela', 'titulo'].includes(q.type) && !n)
-                        n = 'Há um campo sem nome.';
-                }); if (d.attrs.some((a) => !a.name.trim()))
-                    n = 'Há um atributo sem nome.'; return n || (bad(d) && 'Corrija a fórmula. ' + bad(d) + '.');
-            })(),
+            float: true, key: 'sheet' + (x.id || ''), title: isNew ? 'Novo modelo de ficha' : 'Modelo: ' + x.name, w: 820, draft: E.clone({ ...x, attrs: [...camp().attrs, ...(x.attrs || []).filter((a) => !camp().attrs.some((z) => z.id === a.id))] }), tabs: [['Montar', build], ['Ver como fica', view]], check: (d) => !d.name.trim() ? 'Dê um nome ao modelo.' : !d.sections.length ? 'Adicione pelo menos uma seção.' : (() => { let n = ''; each(d, (q) => { if (!q.label?.trim() && !['tabela', 'titulo'].includes(q.type) && !n)
+                n = 'Há um campo sem nome.'; }); if (d.attrs.some((a) => !a.name.trim()))
+                n = 'Há um atributo sem nome.'; return n || (bad(d) && 'Corrija a fórmula. ' + bad(d) + '.'); })(),
             save: (d) => {
                 d.name = d.name.trim();
                 /* junta as mudanças de atributos com o que estiver na campanha agora */
@@ -12725,10 +11807,8 @@ function vttFichas(root) {
                 }
                 if (!d.id)
                     d.id = 'f' + E.rid().slice(0, 6);
-                each(d, (q) => {
-                    for (const z of q.cols || [])
-                        z.keep = true;
-                });
+                each(d, (q) => { for (const z of q.cols || [])
+                    z.keep = true; });
                 const l = camp().sheets.slice(), i = l.findIndex((q) => q.id === d.id);
                 if (i >= 0)
                     l[i] = d;
@@ -12738,11 +11818,9 @@ function vttFichas(root) {
                 if (isNew && !camp().settings?.sheet)
                     setTimeout(() => D.ask('Usar “' + d.name + '” agora?', 'Ela passa a ser a ficha de todos os personagens de jogador. Vida, ações e o resto que já existe continua igual.', 'Usar para todos', () => S.setCamp({ settings: { ...camp().settings, sheet: d.id } }), 'Só guardar'), 50);
             },
-            del: isNew ? null : () => {
-                S.setCamp({ sheets: camp().sheets.filter((q) => q.id !== x.id), settings: { ...camp().settings, sheet: camp().settings?.sheet === x.id ? '' : camp().settings?.sheet || '' } }); for (const c of Object.values(S.chars))
-                    if (c.sheet === x.id)
-                        S.patch('char', c.id, { sheet: '' });
-            }
+            del: isNew ? null : () => { S.setCamp({ sheets: camp().sheets.filter((q) => q.id !== x.id), settings: { ...camp().settings, sheet: camp().settings?.sheet === x.id ? '' : camp().settings?.sheet || '' } }); for (const c of Object.values(S.chars))
+                if (c.sheet === x.id)
+                    S.patch('char', c.id, { sheet: '' }); }
         });
     };
     /* opções para o campo “Modelo de ficha” na edição do personagem */
@@ -12775,12 +11853,10 @@ function vttLivros(root) {
                 const u = /^(data:image\/|[\w-]{8,}$)/.test(m[5]) ? S.imgUrl(m[5]) : null;
                 if (u && root.REDE && /^arq-/.test(m[5])) {
                     const im = h('img', { alt: m[4] || '' });
-                    root.REDE.img(m[5]).then((q) => {
-                        if (q)
-                            im.src = q;
-                        else
-                            im.alt = 'Figura indisponível';
-                    });
+                    root.REDE.img(m[5]).then((q) => { if (q)
+                        im.src = q;
+                    else
+                        im.alt = 'Figura indisponível'; });
                     out.push(h('figure', {}, im, m[4] && h('figcaption', {}, m[4])));
                 }
                 else if (u)
@@ -12793,10 +11869,8 @@ function vttLivros(root) {
             out.push(t.slice(i));
         return out;
     };
-    B.roll = (fm) => {
-        const c = S.chars[U.sel] && U.can(S.chars[U.sel]) ? S.chars[U.sel] : null, r = E.freeRoll(S.world(), c, fm); if (r.err)
-            return U.toast(r.err); U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: c?.name || null, ...(U.privOf?.() || {}) }));
-    };
+    B.roll = (fm) => { const c = S.chars[U.sel] && U.can(S.chars[U.sel]) ? S.chars[U.sel] : null, r = E.freeRoll(S.world(), c, fm); if (r.err)
+        return U.toast(r.err); U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: c?.name || null, ...(U.privOf?.() || {}) })); };
     B.md = (text) => {
         const L = String(text || '').replace(/\r/g, '').split('\n'), out = [];
         let i = 0;
@@ -12898,7 +11972,7 @@ function vttLivros(root) {
         const p = ps.find((x) => x.id === st.page), i = ps.indexOf(p), go = (k) => { st.page = k; st.top = true; rf(); };
         const nav = h('nav', { class: 'bn', 'aria-label': 'Capítulos' }, !st.only && h('input', { type: 'search', id: 'bq' + b.id, placeholder: 'Procurar no livro', 'aria-label': 'Procurar no livro', value: st.q, oninput: (e) => { st.q = e.target.value; rf(); } }), h('div', { class: 'bl' }, ...ps.filter((x) => !q || txt(x).includes(q)).map((x) => h('button', { type: 'button', 'aria-current': x === p ? 'page' : null, onclick: () => go(x.id) }, x.name, x.hide && ic('oculto'))), q && !ps.some((x) => txt(x).includes(q)) && h('small', {}, 'Nada encontrado.')), G && !S.readonly && h('div', { class: 'col', style: 'gap:5px' }, btn('Capítulo', () => B.pageEd(b, null, (k) => go(k)), { c: 'sm', i: 'mais' }), btn('Dados do livro', () => B.edit(b), { c: 'sm', i: 'editar' })));
         const main = h('article', { class: 'bt', id: 'bt' + b.id, tabIndex: 0 }, ...(p ? [h('h2', {}, p.name), G && h('div', { class: 'row bg' }, btn('Mostrar aos jogadores', () => B.show(b, { page: p.id }), { c: 'sm go', i: 'vigia' }), !S.readonly && btn('Editar', () => B.pageEd(b, p), { c: 'sm', i: 'editar' }), !S.readonly && i > 0 && btn('Subir', () => { const a = ps[i - 1]; S.patch('page', p.id, { ord: a.ord - (i > 1 ? (a.ord - ps[i - 2].ord) / 2 : 1) }); }, { c: 'sm', i: 'subir' }), !S.readonly && btn(p.hide ? 'Liberar capítulo' : 'Esconder capítulo', () => S.patch('page', p.id, { hide: !p.hide }), { c: 'sm', i: p.hide ? 'vigia' : 'oculto' })), ...B.md(p.text), ...(p.kind === 'auto' ? B.AUTO[p.auto]?.[1](S.camp) || [] : []), p.kind === 'auto' && !B.AUTO[p.auto]?.[1](S.camp).length && h('p', { class: 'note' }, 'Nada criado ainda nas regras da mesa.'),
-        h('div', { class: 'row', style: 'margin-top:22px' }, i > 0 && btn(ps[i - 1].name, () => go(ps[i - 1].id), { i: 'esq' }), h('span', { class: 'sp' }), i < ps.length - 1 && btn(ps[i + 1].name, () => go(ps[i + 1].id), { i: 'dir' }))] : [h('p', { class: 'note' }, G ? 'Este livro ainda não tem capítulos. Crie o primeiro ao lado.' : 'O mestre ainda não escreveu nada aqui.')]));
+            h('div', { class: 'row', style: 'margin-top:22px' }, i > 0 && btn(ps[i - 1].name, () => go(ps[i - 1].id), { i: 'esq' }), h('span', { class: 'sp' }), i < ps.length - 1 && btn(ps[i + 1].name, () => go(ps[i + 1].id), { i: 'dir' }))] : [h('p', { class: 'note' }, G ? 'Este livro ainda não tem capítulos. Crie o primeiro ao lado.' : 'O mestre ainda não escreveu nada aqui.')]));
         if (st.top) {
             st.top = false;
             setTimeout(() => { main.scrollTop = 0; });
@@ -12915,39 +11989,35 @@ function vttLivros(root) {
     let lib = null;
     const docs = new Map();
     const load = () => lib || (lib = (async () => { const [p] = await Promise.all([import(CDN + 'pdf.min.mjs'), import(CDN + 'pdf.worker.min.mjs')]); return p; })().catch(e => { lib = null; throw e; }));
-    const pdf = (id) => {
-        if (!docs.has(id))
-            docs.set(id, (async () => { const [p, data] = await Promise.all([load(), S.getFile(id)]); return p.getDocument({ data, isEvalSupported: false }).promise; })().catch(e => { docs.delete(id); throw e; })); return docs.get(id);
-    };
+    const pdf = (id) => { if (!docs.has(id))
+        docs.set(id, (async () => { const [p, data] = await Promise.all([load(), S.getFile(id)]); return p.getDocument({ data, isEvalSupported: false }).promise; })().catch(e => { docs.delete(id); throw e; })); return docs.get(id); };
     let seq = 0;
     function pdfView(b, st, rf) {
         const G = gm(), box = h('div', { class: 'pv', id: 'bt' + b.id, tabIndex: 0 }, h('p', { class: 'note' }, 'Abrindo o PDF')), my = ++seq, n = h('span', {}, '');
         const go = (k) => { st.pg = Math.max(1, Math.min(st.max || 9999, k || 1)); rf(); };
         const bar = h('div', { class: 'pb row' }, btn('', () => go(st.pg - 1), { c: 'sm ic', i: 'esq', t: 'Página anterior' }), h('input', { type: 'number', id: 'pg' + b.id, min: 1, value: st.pg, 'aria-label': 'Página', onchange: (e) => go(+e.target.value) }), n, btn('', () => go(st.pg + 1), { c: 'sm ic', i: 'dir', t: 'Próxima página' }), btn('', () => { st.z = Math.max(.5, st.z / 1.25); rf(); }, { c: 'sm ic', i: 'menos', t: 'Diminuir' }), btn('', () => { st.z = Math.min(4, st.z * 1.25); rf(); }, { c: 'sm ic', i: 'mais', t: 'Aumentar' }), h('span', { class: 'sp' }), G && btn('Mostrar esta página', () => B.show(b, { pg: st.pg }), { c: 'sm go', i: 'vigia' }), G && !S.readonly && btn('', () => B.edit(b), { c: 'sm ic', i: 'editar', t: 'Dados do livro' }));
-        setTimeout(async () => {
-            try {
-                const d = await pdf(b.pdf);
-                if (my !== seq && !box.isConnected)
-                    return;
-                st.max = d.numPages;
-                st.pg = Math.min(st.pg, d.numPages);
-                n.textContent = 'de ' + d.numPages;
-                const pg = await d.getPage(st.pg);
-                if (!box.isConnected)
-                    return;
-                const w = Math.max(240, box.clientWidth - 24) * st.z, v0 = pg.getViewport({ scale: 1 }), k = w / v0.width, r = Math.min(2, devicePixelRatio || 1), v = pg.getViewport({ scale: k * r }), c = h('canvas', { 'aria-label': 'Página ' + st.pg + ' de ' + b.name, role: 'img' });
-                c.width = v.width;
-                c.height = v.height;
-                c.style.width = w + 'px';
-                await pg.render({ canvasContext: c.getContext('2d'), canvas: c, viewport: v }).promise;
-                if (box.isConnected)
-                    box.replaceChildren(c);
-            }
-            catch (e) {
-                if (box.isConnected)
-                    box.replaceChildren(h('p', { class: 'note' }, 'Não consegui abrir o PDF. Confira a conexão e tente de novo. Se só você não consegue, peça ao mestre para enviar as páginas como imagens num livro escrito.'), btn('Tentar de novo', rf));
-            }
-        }, 0);
+        setTimeout(async () => { try {
+            const d = await pdf(b.pdf);
+            if (my !== seq && !box.isConnected)
+                return;
+            st.max = d.numPages;
+            st.pg = Math.min(st.pg, d.numPages);
+            n.textContent = 'de ' + d.numPages;
+            const pg = await d.getPage(st.pg);
+            if (!box.isConnected)
+                return;
+            const w = Math.max(240, box.clientWidth - 24) * st.z, v0 = pg.getViewport({ scale: 1 }), k = w / v0.width, r = Math.min(2, devicePixelRatio || 1), v = pg.getViewport({ scale: k * r }), c = h('canvas', { 'aria-label': 'Página ' + st.pg + ' de ' + b.name, role: 'img' });
+            c.width = v.width;
+            c.height = v.height;
+            c.style.width = w + 'px';
+            await pg.render({ canvasContext: c.getContext('2d'), canvas: c, viewport: v }).promise;
+            if (box.isConnected)
+                box.replaceChildren(c);
+        }
+        catch (e) {
+            if (box.isConnected)
+                box.replaceChildren(h('p', { class: 'note' }, 'Não consegui abrir o PDF. Confira a conexão e tente de novo. Se só você não consegue, peça ao mestre para enviar as páginas como imagens num livro escrito.'), btn('Tentar de novo', rf));
+        } }, 0);
         return [h('div', { class: 'pw' }, bar, box)];
     }
     /* ---------- mostrar na tela de todos ---------- */
@@ -12956,72 +12026,54 @@ function vttLivros(root) {
     /* ---------- criar e editar ---------- */
     const look = (d, rf) => [h('div', { class: 'g2' }, f('Nome', inp(d, 'name', { len: 80 })), f('Cor da capa', col(d, 'color'))), f('Descrição', inp(d, 'desc')), h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(d.art === n), onclick: () => { d.art = n; rf(); } }, h('span', { class: 'disc', style: 'background:' + M.rgba(d.color, 1) }, h('img', { src: root.artUri(n, d.color), alt: '' })))))];
     B.look = look;
-    B.edit = (b) => D.open({
-        float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, shared: !!x.shared }), del: () => {
-            for (const p of B.pages(b))
-                S.del('page', p.id); S.del('book', b.id); D.stack.filter((m) => m.key === 'book' + b.id).forEach((m) => m.close());
-        }, delText: 'Apagar livro', body: (x, rf) => [...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')]
-    });
+    B.edit = (b) => D.open({ float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, shared: !!x.shared }), del: () => { for (const p of B.pages(b))
+            S.del('page', p.id); S.del('book', b.id); D.stack.filter((m) => m.key === 'book' + b.id).forEach((m) => m.close()); }, delText: 'Apagar livro', body: (x, rf) => [...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')] });
     B.pageEd = (b, p, then) => {
         const last = B.pages(b).at(-1);
         const d = p ? E.clone(p) : { id: 'p' + E.rid(), book: b.id, name: '', kind: 'texto', auto: 'vars', text: '', ord: (last?.ord || 0) + 1, hide: false };
         let ta = null;
-        const put = (a, z = '') => {
-            if (!ta)
-                return; const s = ta.selectionStart, e = ta.selectionEnd, t = ta.value.slice(s, e); ta.setRangeText(a + t + z, s, e, 'end'); if (!t && z)
-                ta.selectionStart = ta.selectionEnd = s + a.length; d.text = ta.value; ta.focus();
-        };
-        const write = (x, rf) => [h('div', { class: 'g2' }, f('Título', inp(x, 'name', { len: 90 })), f('Conteúdo', sel(x, 'kind', [['texto', 'eu escrevo'], ['auto', 'tirado das regras da mesa']], rf))), x.kind === 'auto' && f('Quais regras', sel(x, 'auto', Object.entries(B.AUTO).map(([k, v]) => [k, v[0]]), () => {
-            if (!x.name.trim()) {
+        const put = (a, z = '') => { if (!ta)
+            return; const s = ta.selectionStart, e = ta.selectionEnd, t = ta.value.slice(s, e); ta.setRangeText(a + t + z, s, e, 'end'); if (!t && z)
+            ta.selectionStart = ta.selectionEnd = s + a.length; d.text = ta.value; ta.focus(); };
+        const write = (x, rf) => [h('div', { class: 'g2' }, f('Título', inp(x, 'name', { len: 90 })), f('Conteúdo', sel(x, 'kind', [['texto', 'eu escrevo'], ['auto', 'tirado das regras da mesa']], rf))), x.kind === 'auto' && f('Quais regras', sel(x, 'auto', Object.entries(B.AUTO).map(([k, v]) => [k, v[0]]), () => { if (!x.name.trim()) {
                 x.name = B.AUTO[x.auto][0];
                 rf();
-            }
-        }, { req: 1 }), 'Este capítulo se atualiza sozinho quando você muda as regras.'),
-        h('div', { class: 'row', style: 'gap:5px' }, btn('Título', () => put('\n## '), { c: 'sm' }), btn('Negrito', () => put('**', '**'), { c: 'sm' }), btn('Itálico', () => put('*', '*'), { c: 'sm' }), btn('Lista', () => put('\n- '), { c: 'sm' }), btn('Tabela', () => put('\n| Coluna | Coluna |\n| valor | valor |\n'), { c: 'sm' }), btn('Destaque', () => put('\n> '), { c: 'sm' }), btn('Dado', () => put('[[1d20+', '5]]'), { c: 'sm', i: 'dado' }), S.canUpload && h('label', { class: 'b sm' }, ic('subir'), 'Imagem', h('input', {
-            type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e) => {
-                const q = e.target.files[0]; if (!q)
+            } }, { req: 1 }), 'Este capítulo se atualiza sozinho quando você muda as regras.'),
+            h('div', { class: 'row', style: 'gap:5px' }, btn('Título', () => put('\n## '), { c: 'sm' }), btn('Negrito', () => put('**', '**'), { c: 'sm' }), btn('Itálico', () => put('*', '*'), { c: 'sm' }), btn('Lista', () => put('\n- '), { c: 'sm' }), btn('Tabela', () => put('\n| Coluna | Coluna |\n| valor | valor |\n'), { c: 'sm' }), btn('Destaque', () => put('\n> '), { c: 'sm' }), btn('Dado', () => put('[[1d20+', '5]]'), { c: 'sm', i: 'dado' }), S.canUpload && h('label', { class: 'b sm' }, ic('subir'), 'Imagem', h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e) => { const q = e.target.files[0]; if (!q)
                     return; U.toast('Enviando imagem'); try {
-                        const id = await S.upload(q, 1400, true);
-                        put('\n![](' + id + ')\n');
-                    }
+                    const id = await S.upload(q, 1400, true);
+                    put('\n![](' + id + ')\n');
+                }
                 catch (x) {
                     U.toast(x?.message || 'Não consegui enviar a imagem.');
-                }
-            }
-        }))),
-        f(x.kind === 'auto' ? 'Texto de abertura' : 'Texto', (() => { ta = h('textarea', { id: 'pt' + x.id, value: x.text || '', maxLength: 120000, style: 'min-height:' + (x.kind === 'auto' ? 120 : 320) + 'px', oninput: (e) => { x.text = e.target.value; } }); return ta; })()), chk(x, 'hide', 'Só o mestre vê este capítulo')];
+                } } }))),
+            f(x.kind === 'auto' ? 'Texto de abertura' : 'Texto', (() => { ta = h('textarea', { id: 'pt' + x.id, value: x.text || '', maxLength: 120000, style: 'min-height:' + (x.kind === 'auto' ? 120 : 320) + 'px', oninput: (e) => { x.text = e.target.value; } }); return ta; })()), chk(x, 'hide', 'Só o mestre vê este capítulo')];
         return D.open({ float: true, title: p ? 'Capítulo: ' + p.name : 'Novo capítulo', w: 760, draft: d, tabs: [['Escrever', write], ['Ver como fica', (x) => h('div', { class: 'bt' }, h('h2', {}, x.name || 'Sem título'), ...B.md(x.text), ...(x.kind === 'auto' ? B.AUTO[x.auto]?.[1](S.camp) || [] : []))]], check: (x) => x.name.trim() ? '' : 'Dê um título ao capítulo.', save: (x) => { S.put('page', { ...x, name: x.name.trim() }); then?.(x.id); }, del: p ? () => S.del('page', p.id) : null });
     };
     /* texto solto vira capítulos: cada linha começada por # abre um novo */
-    B.split = (t) => {
-        const L = String(t).replace(/\r/g, '').split('\n'), out = []; let cur = null; for (const l of L) {
-            const m = /^#\s+(.+)$/.exec(l);
-            if (m) {
-                cur = { name: m[1].trim().slice(0, 90), text: '' };
+    B.split = (t) => { const L = String(t).replace(/\r/g, '').split('\n'), out = []; let cur = null; for (const l of L) {
+        const m = /^#\s+(.+)$/.exec(l);
+        if (m) {
+            cur = { name: m[1].trim().slice(0, 90), text: '' };
+            out.push(cur);
+        }
+        else {
+            if (!cur) {
+                if (!l.trim())
+                    continue;
+                cur = { name: 'Início', text: '' };
                 out.push(cur);
             }
-            else {
-                if (!cur) {
-                    if (!l.trim())
-                        continue;
-                    cur = { name: 'Início', text: '' };
-                    out.push(cur);
-                }
-                cur.text += l + '\n';
-            }
-        } return out.map(c => ({ ...c, text: c.text.trim().slice(0, 120000) }));
-    };
+            cur.text += l + '\n';
+        }
+    } return out.map(c => ({ ...c, text: c.text.trim().slice(0, 120000) })); };
     B.create = () => {
         const d = { name: 'Livro de regras', desc: '', art: 'coruja', color: '#9ec6e8', shared: true, how: 'regras', file: null };
         D.open({
             float: true, key: 'newbook', title: 'Novo livro', w: 580, draft: d, saveText: 'Criar livro', check: (x) => !x.name.trim() ? 'Dê um nome ao livro.' : ['pdf', 'txt'].includes(x.how) && !B.file ? 'Escolha o arquivo.' : '', onclose: () => { B.file = null; }, body: (x, rf) => [h('div', {}, ...[['regras', 'Montar com as regras desta mesa', 'Capítulos de variáveis, efeitos, vantagens, itens e descansos, sempre atualizados.'], ['vazio', 'Escrever do zero', 'Você cria cada capítulo.'], ['txt', 'Importar um texto', 'Arquivo .txt ou .md. Cada linha começada por # vira um capítulo.'], ['pdf', 'Usar um PDF que já tenho', 'Os jogadores leem aqui mesmo, e você pode mostrar uma página para todos.']].map(([k, t, s]) => h('label', { class: 'li' }, h('input', { type: 'radio', name: 'how', checked: x.how === k, onchange: () => { x.how = k; B.file = null; rf(); } }), h('span', { class: 't' }, h('b', {}, t), h('small', {}, s))))),
-            ['pdf', 'txt'].includes(x.how) && h('div', { class: 'row' }, h('label', { class: 'b sm' }, ic('subir'), 'Escolher arquivo', h('input', {
-                type: 'file', accept: x.how === 'pdf' ? 'application/pdf,.pdf' : '.txt,.md,text/plain,text/markdown', style: 'display:none', onchange: (e) => {
-                    B.file = e.target.files[0] || null; if (B.file && x.name === 'Livro de regras')
-                        x.name = B.file.name.replace(/\.\w+$/, '').slice(0, 80); rf();
-                }
-            })), h('span', {}, B.file ? B.file.name : 'Nenhum arquivo escolhido')),
-            ...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')],
+                ['pdf', 'txt'].includes(x.how) && h('div', { class: 'row' }, h('label', { class: 'b sm' }, ic('subir'), 'Escolher arquivo', h('input', { type: 'file', accept: x.how === 'pdf' ? 'application/pdf,.pdf' : '.txt,.md,text/plain,text/markdown', style: 'display:none', onchange: (e) => { B.file = e.target.files[0] || null; if (B.file && x.name === 'Livro de regras')
+                        x.name = B.file.name.replace(/\.\w+$/, '').slice(0, 80); rf(); } })), h('span', {}, B.file ? B.file.name : 'Nenhum arquivo escolhido')),
+                ...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')],
             save: (x) => {
                 const file = B.file, id = 'l' + E.rid(), b = { id, name: x.name.trim(), desc: x.desc, art: x.art, color: x.color, shared: x.shared, t: Date.now() }, pg = (name, ord, o) => S.put('page', { id: 'p' + E.rid(), book: id, name, ord, kind: 'texto', text: '', hide: false, ...o });
                 (async () => {
@@ -13064,10 +12116,8 @@ function vttCampanhas(root) {
     const names = (l) => l.map((p) => String(p.presence?.n || 'alguém').slice(0, 18));
     L.blank = () => { const c = root.BASE_RULES(), t = Array.from({ length: 18 }, (_, y) => Array.from({ length: 26 }, (_, x) => x > 2 && x < 23 && y > 2 && y < 15 ? 'p' : ' ').join('')); c.scene = 'sala'; return { camp: c, chars: [], notes: [], books: [], pages: [], scenes: [{ id: 'sala', name: 'Primeira sala', w: 26, h: 18, ambient: .3, tiles: t, img: null, walls: G.autoWalls(t), blocks: [], lights: [{ id: 'l1', x: 12.5, y: 8.5, bright: 4, dim: 9, color: '#ffcf87', flick: true, on: true }], grid: true }] }; };
     /* só o que é regra: serve de base para uma campanha nova no mesmo sistema */
-    const rulesOf = (d) => {
-        const b = L.blank(), c = { ...d.camp }; for (const k of ['scene', 'name', 'by', 'gms', 'combat', 'pastas'])
-            delete c[k]; return { ...b, camp: { ...b.camp, ...c, scene: 'sala' }, chars: d.chars.filter((q) => q.tpl), books: d.books, pages: d.pages };
-    };
+    const rulesOf = (d) => { const b = L.blank(), c = { ...d.camp }; for (const k of ['scene', 'name', 'by', 'gms', 'combat', 'pastas'])
+        delete c[k]; return { ...b, camp: { ...b.camp, ...c, scene: 'sala' }, chars: d.chars.filter((q) => q.tpl), books: d.books, pages: d.pages }; };
     const paper = (v) => h('div', { class: 'sw' }, ...PAPER.map(p => h('button', { type: 'button', title: 'Cor', 'aria-label': 'Cor ' + p, 'aria-pressed': String(v.color === p), style: 'padding:3px', onclick: (e) => { v.color = p; v._rf(); } }, h('i', { style: 'background:' + p + ';width:28px;height:28px' }))));
     const look = (x, rf) => { Object.defineProperty(x, '_rf', { value: rf, enumerable: false, configurable: true }); return [h('div', { class: 'g2' }, f('Nome da campanha', inp(x, 'name', { len: 60 })), f('Descrição', inp(x, 'desc', { len: 160, ph: 'Terças à noite, nível 5' }))), h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(x.art === n), onclick: () => { x.art = n; rf(); } }, h('span', { class: 'disc', style: 'background:' + M.rgba(x.color, 1) }, h('img', { src: root.artUri(n, x.color), alt: '' }))))), paper(x)]; };
     const seen = (x, rf) => [f('Quem vê esta campanha na lista', sel(x, 'vis', [['todos', 'todos na mesa'], ['lista', 'só quem eu marcar'], ['mestre', 'só os mestres, estou preparando']], rf, { req: 1 })), x.vis === 'lista' && h('div', { class: 'row' }, ...Object.values(S.people).filter((p) => p.id !== S.me.id).map((p) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.list || []).includes(p.id), onchange: (e) => { x.list = e.target.checked ? [...(x.list || []), p.id] : x.list.filter((q) => q !== p.id); } }), p.nick || 'Sem nome')), Object.values(S.people).filter((p) => p.id !== S.me.id).length === 0 && h('small', {}, 'As pessoas aparecem aqui depois de abrir a mesa pela primeira vez.'))];
@@ -13084,38 +12134,30 @@ function vttCampanhas(root) {
         }
         D.open({
             title: 'Nova campanha', w: 640, draft: d, saveText: 'Criar campanha', check: (x) => !x.name.trim() ? 'Dê um nome à campanha.' : x.how === 'arquivo' && !L.file ? 'Escolha o arquivo exportado.' : ['regras', 'copia'].includes(x.how) && !S.index[x.src] ? 'Escolha a campanha de origem.' : '',
-            body: (x, rf) => [...look(x, rf), D.F.fs('Começar com', h('div', {}, ...[['exemplo', 'O exemplo pronto', 'Quatro heróis, uma mina escura, monstros, loja, livro e o Ciclo funcionando.'], ['vazia', 'Mesa vazia', 'Uma sala e as regras básicas.'], ...(l.length ? [['regras', 'As regras de outra campanha', 'Variáveis, efeitos, itens, fichas e livros, sem personagens nem cenas.'], ['copia', 'Uma cópia completa de outra', 'Tudo igual, para outro grupo jogar separado.']] : []), ['arquivo', 'Um arquivo exportado', 'O .json salvo pelo botão Exportar.']].map(([k, t, s]) => h('label', { class: 'li' }, h('input', { type: 'radio', name: 'como', checked: x.how === k, onchange: () => { x.how = k; rf(); } }), h('span', { class: 't' }, h('b', {}, t), h('small', {}, s))))), ['regras', 'copia'].includes(x.how) && f('De qual campanha', sel(x, 'src', l.map((m) => [m.id, m.name]), null, { req: 1 })), x.how === 'arquivo' && h('div', { class: 'row' }, h('label', { class: 'b sm' }, ic('subir'), 'Escolher arquivo', h('input', {
-                type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async (e) => {
-                    const q = e.target.files[0]; if (!q)
+            body: (x, rf) => [...look(x, rf), D.F.fs('Começar com', h('div', {}, ...[['exemplo', 'O exemplo pronto', 'Quatro heróis, uma mina escura, monstros, loja, livro e o Ciclo funcionando.'], ['vazia', 'Mesa vazia', 'Uma sala e as regras básicas.'], ...(l.length ? [['regras', 'As regras de outra campanha', 'Variáveis, efeitos, itens, fichas e livros, sem personagens nem cenas.'], ['copia', 'Uma cópia completa de outra', 'Tudo igual, para outro grupo jogar separado.']] : []), ['arquivo', 'Um arquivo exportado', 'O .json salvo pelo botão Exportar.']].map(([k, t, s]) => h('label', { class: 'li' }, h('input', { type: 'radio', name: 'como', checked: x.how === k, onchange: () => { x.how = k; rf(); } }), h('span', { class: 't' }, h('b', {}, t), h('small', {}, s))))), ['regras', 'copia'].includes(x.how) && f('De qual campanha', sel(x, 'src', l.map((m) => [m.id, m.name]), null, { req: 1 })), x.how === 'arquivo' && h('div', { class: 'row' }, h('label', { class: 'b sm' }, ic('subir'), 'Escolher arquivo', h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async (e) => { const q = e.target.files[0]; if (!q)
                         return; try {
-                            const j = JSON.parse(await q.text());
-                            if (!j.mesa || !j.camp || !Array.isArray(j.chars) || !Array.isArray(j.scenes))
-                                throw 0;
-                            L.file = j;
-                            if (!x.name.trim())
-                                x.name = j.camp.name || '';
-                            rf();
-                        }
+                        const j = JSON.parse(await q.text());
+                        if (!j.mesa || !j.camp || !Array.isArray(j.chars) || !Array.isArray(j.scenes))
+                            throw 0;
+                        L.file = j;
+                        if (!x.name.trim())
+                            x.name = j.camp.name || '';
+                        rf();
+                    }
                     catch {
                         U.toast('Este arquivo não é uma campanha exportada daqui.');
-                    }
-                }
-            })), h('span', {}, L.file ? 'Campanha “' + L.file.camp.name + '”' : 'Nenhum arquivo escolhido'))),
-            S.mode === 'db' && D.F.fs('Quem vê', ...seen(x, rf).filter(Boolean))],
-            save: (x) => {
-                const file = L.file; busy('Montando a campanha'); (async () => {
-                    try {
-                        const data = x.how === 'exemplo' ? root.DEMO() : x.how === 'vazia' ? L.blank() : x.how === 'arquivo' ? file : x.how === 'copia' ? await S.fetch(x.src) : rulesOf(await S.fetch(x.src));
-                        const id = await S.create({ name: x.name.trim(), desc: x.desc || '', art: x.art, color: x.color, vis: x.vis, list: x.list || [] }, data);
-                        L.enter(id);
-                    }
-                    catch (e) {
-                        busy();
-                        U.toast(e?.message || 'Não consegui criar a campanha.', 5000);
-                        L.draw();
-                    }
-                })();
+                    } } })), h('span', {}, L.file ? 'Campanha “' + L.file.camp.name + '”' : 'Nenhum arquivo escolhido'))),
+                S.mode === 'db' && D.F.fs('Quem vê', ...seen(x, rf).filter(Boolean))],
+            save: (x) => { const file = L.file; busy('Montando a campanha'); (async () => { try {
+                const data = x.how === 'exemplo' ? root.DEMO() : x.how === 'vazia' ? L.blank() : x.how === 'arquivo' ? file : x.how === 'copia' ? await S.fetch(x.src) : rulesOf(await S.fetch(x.src));
+                const id = await S.create({ name: x.name.trim(), desc: x.desc || '', art: x.art, color: x.color, vis: x.vis, list: x.list || [] }, data);
+                L.enter(id);
             }
+            catch (e) {
+                busy();
+                U.toast(e?.message || 'Não consegui criar a campanha.', 5000);
+                L.draw();
+            } })(); }
         });
     };
     /* ---------- editar ---------- */
@@ -13124,24 +12166,20 @@ function vttCampanhas(root) {
         D.open({
             title: 'Campanha: ' + m.name, w: 620, draft: d, check: (x) => x.name.trim() ? '' : 'Dê um nome à campanha.',
             body: (x, rf) => [...look(x, rf), S.mode === 'db' && D.F.fs('Quem vê', ...seen(x, rf).filter(Boolean)), S.mode === 'db' && S.me.owner && m.by && m.by !== S.me.id && chk(x, 'gm', 'Também sou mestre desta campanha'), chk(x, 'arch', 'Guardar no baú (sai da lista principal)')],
-            save: (x) => {
-                S.editMeta(m.id, { name: x.name.trim(), desc: x.desc || '', art: x.art, color: x.color, vis: x.vis, list: x.list, arch: !!x.arch }); if (x.gm !== mine && m.by && m.by !== S.me.id)
-                    S.setGm(m.id, x.gm);
-            },
+            save: (x) => { S.editMeta(m.id, { name: x.name.trim(), desc: x.desc || '', art: x.art, color: x.color, vis: x.vis, list: x.list, arch: !!x.arch }); if (x.gm !== mine && m.by && m.by !== S.me.id)
+                S.setGm(m.id, x.gm); },
             foot: (w) => [btn('Fazer uma cópia', () => { w.close(); L.create('copia', m.id); }, { i: 'copiar' })],
             del: () => { busy('Apagando a campanha'); S.drop(m.id).catch(() => U.toast('Não consegui apagar tudo. Tente de novo.')).finally(() => { busy(); L.draw(); }); }, delText: 'Apagar campanha'
         });
     };
     /* ---------- a lista ---------- */
-    const busy = L.busy = (t) => {
-        const a = $('app'); if (t) {
-            a.dataset.loading = '';
-            $('load').querySelector('p').textContent = t;
-            $('loadmsg').textContent = '';
-        }
-        else
-            delete a.dataset.loading;
-    };
+    const busy = L.busy = (t) => { const a = $('app'); if (t) {
+        a.dataset.loading = '';
+        $('load').querySelector('p').textContent = t;
+        $('loadmsg').textContent = '';
+    }
+    else
+        delete a.dataset.loading; };
     const fol = (m) => {
         const here = S.inside(m.id), mine = S.masterOf(m), by = S.mode === 'local' ? '' : m.by ? S.people[m.by]?.nick : '';
         return h('article', { class: 'cam' }, h('button', { type: 'button', class: 'cb', 'aria-label': 'Abrir ' + m.name, onclick: () => L.enter(m.id) }, B.cover(m)), h('p', {}, m.desc || ''), h('small', {}, [mine ? 'Você é mestre' : by ? 'Mestre: ' + by : '', here.length ? (here.length > 1 ? names(here).join(', ') + ' jogando agora' : names(here)[0] + ' está na mesa') : '', m.vis === 'mestre' ? 'em preparação' : ''].filter(Boolean).join('. ')), h('div', { class: 'row', style: 'justify-content:center;gap:5px' }, btn('Abrir', () => L.enter(m.id), { c: 'sm dk' }), (mine || S.me.owner) && !S.readonly && btn('', () => L.edit(m), { c: 'sm ic', i: 'editar', t: 'Editar ' + m.name })));
@@ -13153,45 +12191,37 @@ function vttCampanhas(root) {
         const l = Object.values(S.index).filter(S.visible).sort((a, b) => (a.t || 0) - (b.t || 0)), on = l.filter((m) => !m.arch), arch = l.filter((m) => m.arch), can = !S.readonly;
         el.hidden = false;
         el.replaceChildren(...[h('header', {}, h('h1', {}, 'Campanhas'), h('span', { class: 'sp' }), S.me.nick && h('button', { type: 'button', class: 'b sm', title: 'Mudar meu nome', onclick: () => U.nick() }, S.me.nick), U.share(), S.mode === 'db' && root.REDE?.voltar?.()),
-        S.status && h('p', { class: 'ls' }, S.status),
-        on.length ? h('div', { class: 'line' }, ...on.map(fol), can && h('article', { class: 'cam' }, h('button', { type: 'button', class: 'cb', 'aria-label': 'Criar campanha', onclick: () => L.create() }, h('span', { class: 'fol new' }, ic('mais'), h('b', {}, 'Criar campanha'))), h('p', {}, 'Nova história, outro grupo ou outro sistema.'))) :
-            h('div', { class: 'l0' }, h('img', { class: 'logo', src: root.logoUri(), alt: '' }), h('h2', {}, can ? 'Crie a primeira campanha' : 'Nada por aqui ainda'), h('p', {}, can ? 'Você pode ter várias ao mesmo tempo, cada uma com suas regras, fichas, cenas e jogadores.' : 'Quando o mestre criar uma campanha, ela aparece nesta lista.'), can && h('div', { class: 'row', style: 'justify-content:center' }, btn('Abrir com o exemplo', () => { busy('Montando a campanha'); S.create({ name: 'O ciclo de Pedra Preta', art: 'lobisomem', color: '#6ea8fe' }, root.DEMO()).then(L.enter).catch((e) => { busy(); U.toast(e?.message || 'Não consegui criar a campanha.'); }); }, { c: 'dk' }), btn('Criar do meu jeito', () => L.create('vazia')))),
-        arch.length > 0 && h('details', {}, h('summary', {}, 'No baú (' + arch.length + ')'), h('div', { class: 'line' }, ...arch.map(fol)))].filter(Boolean));
+            S.status && h('p', { class: 'ls' }, S.status),
+            on.length ? h('div', { class: 'line' }, ...on.map(fol), can && h('article', { class: 'cam' }, h('button', { type: 'button', class: 'cb', 'aria-label': 'Criar campanha', onclick: () => L.create() }, h('span', { class: 'fol new' }, ic('mais'), h('b', {}, 'Criar campanha'))), h('p', {}, 'Nova história, outro grupo ou outro sistema.'))) :
+                h('div', { class: 'l0' }, h('img', { class: 'logo', src: root.logoUri(), alt: '' }), h('h2', {}, can ? 'Crie a primeira campanha' : 'Nada por aqui ainda'), h('p', {}, can ? 'Você pode ter várias ao mesmo tempo, cada uma com suas regras, fichas, cenas e jogadores.' : 'Quando o mestre criar uma campanha, ela aparece nesta lista.'), can && h('div', { class: 'row', style: 'justify-content:center' }, btn('Abrir com o exemplo', () => { busy('Montando a campanha'); S.create({ name: 'O ciclo de Pedra Preta', art: 'lobisomem', color: '#6ea8fe' }, root.DEMO()).then(L.enter).catch((e) => { busy(); U.toast(e?.message || 'Não consegui criar a campanha.'); }); }, { c: 'dk' }), btn('Criar do meu jeito', () => L.create('vazia')))),
+            arch.length > 0 && h('details', {}, h('summary', {}, 'No baú (' + arch.length + ')'), h('div', { class: 'line' }, ...arch.map(fol)))].filter(Boolean));
     };
     /* entrar e sair */
-    L.enter = (id) => {
-        if (!S.index[id])
-            return L.draw(); busy('Abrindo ' + S.index[id].name); $('lobby').hidden = true; hash('mesa-' + (id)); S.open(id);
-    };
+    L.enter = (id) => { if (!S.index[id])
+        return L.draw(); busy('Abrindo ' + S.index[id].name); $('lobby').hidden = true; hash('mesa-' + (id)); S.open(id); };
     L.leave = () => { U.shut(); S.close(); hash('campanhas'); busy(); L.draw(); document.title = 'ThifreVTT'; };
     let own = '';
-    const hash = (v) => {
-        own = '#' + v; try {
-            if (location.hash !== own)
-                location.hash = v;
-        }
-            catch { }
-    };
+    const hash = (v) => { own = '#' + v; try {
+        if (location.hash !== own)
+            location.hash = v;
+    }
+    catch { } };
     const want = () => { const m = /^#mesa-([\w-]+)$/.exec(location.hash || ''); return m && S.index[m[1]] && S.visible(S.index[m[1]]) ? m[1] : null; };
-    addEventListener('hashchange', () => {
-        if (location.hash === own || !S.idxReady)
-            return; const id = want(); if (id && id !== S.cid) {
-                if (S.cid)
-                    U.shut();
-                L.enter(id);
-            }
-        else if (!id && S.cid)
-            L.leave();
-    });
+    addEventListener('hashchange', () => { if (location.hash === own || !S.idxReady)
+        return; const id = want(); if (id && id !== S.cid) {
+        if (S.cid)
+            U.shut();
+        L.enter(id);
+    }
+    else if (!id && S.cid)
+        L.leave(); });
     /* primeira tela: a campanha do link, a que estava aberta antes, a única que existe ou a lista */
-    L.route = (hot) => {
-        const l = Object.values(S.index).filter((m) => S.visible(m) && !m.arch), last = S.ls.get('mesa.ultima'), id = want() || (hot && S.index[hot] && hot) || (location.hash === '#campanhas' ? null : l.some((m) => m.id === last) && last) || (l.length === 1 && location.hash !== '#campanhas' ? l[0].id : null); if (id)
-            L.enter(id);
-        else {
-            busy();
-            L.draw();
-        }
-    };
+    L.route = (hot) => { const l = Object.values(S.index).filter((m) => S.visible(m) && !m.arch), last = S.ls.get('mesa.ultima'), id = want() || (hot && S.index[hot] && hot) || (location.hash === '#campanhas' ? null : l.some((m) => m.id === last) && last) || (l.length === 1 && location.hash !== '#campanhas' ? l[0].id : null); if (id)
+        L.enter(id);
+    else {
+        busy();
+        L.draw();
+    } };
 }
 /* Dados 3D: sólidos de verdade girando num canvas por cima do mapa, sem biblioteca.
    O resultado já vem rolado: cada dado gira até parar com a face sorteada virada para quem olha. */
@@ -13242,19 +12272,13 @@ function vttDados(root) {
     const tom = (c, k) => 'rgb(' + c.map((x) => Math.round(Math.max(0, Math.min(255, k <= 1 ? x * k : x + (255 - x) * (k - 1))))).join() + ')';
     const rnd = (a, b) => a + Math.random() * (b - a);
     /* o que cada face mostra; a sorteada é a de índice i */
-    const rotulos = (s, v) => {
-        const k = s <= 4 ? 4 : s <= 6 ? 6 : s <= 8 ? 8 : s <= 10 ? 10 : s <= 12 ? 12 : 20; if (k === s)
-            return { k, i: v - 1, r: forma(k).map((_, i) => String(i + 1)) }; const r = forma(k).map(() => String(1 + Math.floor(Math.random() * s))); r[0] = String(v); return { k, i: 0, r };
-    };
-    const parte = (q) => {
-        if (q.s !== 100)
-            return [{ ...q, ...rotulos(q.s, q.v) }]; const n = q.v % 100, r = [...Array(10).keys()]; return [{ ...q, k: 10, i: Math.floor(n / 10), r: r.map(i => i + "0") }, { ...q, k: 10, i: n % 10, r: r.map(String) }];
-    };
+    const rotulos = (s, v) => { const k = s <= 4 ? 4 : s <= 6 ? 6 : s <= 8 ? 8 : s <= 10 ? 10 : s <= 12 ? 12 : 20; if (k === s)
+        return { k, i: v - 1, r: forma(k).map((_, i) => String(i + 1)) }; const r = forma(k).map(() => String(1 + Math.floor(Math.random() * s))); r[0] = String(v); return { k, i: 0, r }; };
+    const parte = (q) => { if (q.s !== 100)
+        return [{ ...q, ...rotulos(q.s, q.v) }]; const n = q.v % 100, r = [...Array(10).keys()]; return [{ ...q, k: 10, i: Math.floor(n / 10), r: r.map(i => i + "0") }, { ...q, k: 10, i: n % 10, r: r.map(String) }]; };
     /* parte do mapa que está à vista: no celular, o painel aberto cobre o resto */
-    const area = () => {
-        const b = $('stage').getBoundingClientRect(), p = $('panel'), q = $('body').getBoundingClientRect(); let h = b.height; if (p.classList.contains('open') && matchMedia('(max-width:940px)').matches && q.height > 0)
-            h = Math.min(h, q.top - b.top); return { w: b.width, h: Math.max(120, h), H: b.height };
-    };
+    const area = () => { const b = $('stage').getBoundingClientRect(), p = $('panel'), q = $('body').getBoundingClientRect(); let h = b.height; if (p.classList.contains('open') && matchMedia('(max-width:940px)').matches && q.height > 0)
+        h = Math.min(h, q.top - b.top); return { w: b.width, h: Math.max(120, h), H: b.height }; };
     /* l: [{v: valor, s: lados, k: conta na soma?}]. Resolve quando os dados param */
     D3.roll = (l, c, ms = 1100) => {
         clearTimeout(sumT);
@@ -13278,20 +12302,16 @@ function vttDados(root) {
         /* relógio à parte: numa aba escondida os quadros param, mas a fila de rolagens não pode travar */
         return new Promise(r => setTimeout(r, ms));
     };
-    D3.limpa = (ja) => {
-        if (!set.length)
-            return; if (ja) {
-                set = [];
-                fim = 0;
-                kick();
-                return;
-            } if (!fim)
-            fim = performance.now(); kick(); clearTimeout(sumT); sumT = setTimeout(() => { set = []; fim = 0; kick(); }, 320);
-    };
-    const kick = () => {
-        if (!raf)
-            raf = requestAnimationFrame(quadro);
-    };
+    D3.limpa = (ja) => { if (!set.length)
+        return; if (ja) {
+        set = [];
+        fim = 0;
+        kick();
+        return;
+    } if (!fim)
+        fim = performance.now(); kick(); clearTimeout(sumT); sumT = setTimeout(() => { set = []; fim = 0; kick(); }, 320); };
+    const kick = () => { if (!raf)
+        raf = requestAnimationFrame(quadro); };
     const LUZ = unit([-.45, .75, .9]);
     function dado(g, d, t) {
         const k = Math.min(1, Math.max(0, (t - d.at) / (1 - d.at))), e = 1 - (1 - k) ** 3, M = mm(rot(d.eixo, d.giro * (1 - e)), d.F), x = d.x0 + (d.x1 - d.x0) * e, y = d.y0 + (d.y1 - d.y0) * e, h = Math.abs(Math.cos(Math.PI * 2.5 * k)) * (1 - k) ** 1.4 * d.pulo, parou = k >= 1, R = d.R, Y = y - h;
@@ -13365,32 +12385,26 @@ function vttEfeitosTela(root) {
     const guardado = S.ls.get('mesa.vfx');
     const at = V.at = { e: { ...PADRAO, ...(V.parteId(guardado?.e?.i) ? guardado.e : {}) }, uso: guardado?.uso || 'ponto', olhe: false, min: matchMedia('(max-width:640px)').matches, uma: null, volta: null };
     const lembra = () => S.ls.set('mesa.vfx', { e: at.e, uso: at.uso });
-    const acerta = () => {
-        const u = usosDe(at.e); if (!u.includes(at.uso))
-            at.uso = u[0];
-    };
+    const acerta = () => { const u = usosDe(at.e); if (!u.includes(at.uso))
+        at.uso = u[0]; };
     acerta();
     V.escolhe = (e, uso) => { at.e = { ...PADRAO, ...e }; at.uso = uso || (usosDe(at.e).includes(at.uso) ? at.uso : usosDe(at.e)[0]); acerta(); ini = null; lembra(); U.onTool?.(); M.kick(); };
     const nomeAt = (e) => V.PRONTOS.find((q) => q.e.i === e.i && Object.keys(q.e).every(k => q.e[k] === e[k]))?.n || V.nomeDe(e.i);
     /* ---------- mira no mapa ---------- */
     let ini = null;
-    V.solta = () => {
-        const t = !!ini || !!at.uma; ini = null; if (at.uma) {
-            at.uma = null;
-            const v = at.volta;
-            at.volta = null;
-            U.setTool(v || 'cursor');
-        } M.kick(); return t;
-    };
+    V.solta = () => { const t = !!ini || !!at.uma; ini = null; if (at.uma) {
+        at.uma = null;
+        const v = at.volta;
+        at.volta = null;
+        U.setTool(v || 'cursor');
+    } M.kick(); return t; };
     V.larga = () => { ini = null; at.uma = null; };
     const pecaEm = (p) => M.pilha(p.x, p.y)[0] || null;
     const ponto = (p, q) => q ? { tk: q.id } : { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 };
     const junta = (a, b) => ({ ...a, ...(b?.tk ? { tk2: b.tk } : b ? { x2: b.x, y2: b.y } : {}) });
     const atual = () => at.uma ? at.uma.e : at.e, usoAt = () => at.uma ? at.uma.uso : at.uso;
-    const dispara = (p) => {
-        const uma = at.uma, ok = V.toca({ ...atual(), ...p }, { olhe: at.olhe && !uma }); if (uma)
-            V.solta(); return ok;
-    };
+    const dispara = (p) => { const uma = at.uma, ok = V.toca({ ...atual(), ...p }, { olhe: at.olhe && !uma }); if (uma)
+        V.solta(); return ok; };
     M.vfx.solto = (d, p, e) => {
         if (!V.pode())
             return;
@@ -13483,11 +12497,9 @@ function vttEfeitosTela(root) {
             faixa(e, 's', 'Tamanho', .4, 12, .2, (v) => nv(v) + (v === 1 ? ' casa' : ' casas'), () => { lembra(); M.kick(); }),
             h('label', { class: 'ck', title: 'O efeito continua até alguém desligar' }, h('input', { type: 'checkbox', id: 'vf-l', checked: !!e.l, onchange: (q) => { e.l = q.target.checked ? 1 : 0; lembra(); } }), 'Fica ligado'),
             gm() && h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'vf-olhe', checked: at.olhe, onchange: (q) => { at.olhe = q.target.checked; } }), 'Levar a visão de todos até ele'),
-            usosDe(e).includes('peca') && btn('Nas peças escolhidas', () => {
-                const l = U.selec(); if (!l.length)
-                    return U.toast('Escolha antes uma ou mais peças no mapa.'); for (const i of l.slice(0, 20))
-                    V.toca({ ...e, tk: i });
-            }, { c: 'sm' }),
+            usosDe(e).includes('peca') && btn('Nas peças escolhidas', () => { const l = U.selec(); if (!l.length)
+                return U.toast('Escolha antes uma ou mais peças no mapa.'); for (const i of l.slice(0, 20))
+                V.toca({ ...e, tk: i }); }, { c: 'sm' }),
             meus.length > 0 && h('div', { class: 'col' }, h('b', {}, 'Meus efeitos'), h('div', { class: 'sw' }, ...meus.slice(0, 12).map((q) => h('button', { onclick: () => V.escolhe(q.e, q.uso) }, q.n)))),
             ls.length > 0 && h('div', { class: 'col' }, h('b', {}, 'Ligados nesta cena'), ...ls.map((d) => h('div', { class: 'row nw' }, h('small', { style: 'flex:1;overflow-wrap:anywhere' }, nomeLig(d) + ', ' + ondeLig(d)), btn('', () => V.desliga([d]), { c: 'sm ic', i: 'x', t: 'Desligar ' + nomeLig(d) }))), ls.length > 1 && btn('Desligar todos', () => V.desliga(ls), { c: 'sm no' })),
             btn('Macros', () => V.macros(), { c: 'sm' })];
@@ -13499,29 +12511,19 @@ function vttEfeitosTela(root) {
         const o = { e: { ...at.e }, uso: at.uso, de: '', ate: '', cena: M.scene()?.id, x: 1, y: 1, x2: 4, y2: 1, olhe: at.olhe, sal: null };
         const lista = h('div', { class: 'vfg', id: 'vfg' }), lado = h('div', { class: 'col vfl' }), conta = h('small', {});
         let vez = 0;
-        const usa = (e) => {
-            o.e = { ...PADRAO, ...e }; if (!usosDe(o.e).includes(o.uso))
-                o.uso = usosDe(o.e)[0];
-        };
+        const usa = (e) => { o.e = { ...PADRAO, ...e }; if (!usosDe(o.e).includes(o.uso))
+            o.uso = usosDe(o.e)[0]; };
         const grade = () => {
             const q = norm(FILT.q), l = [...V.meus('vfxs').map((m) => ({ ...m, g: 'Meus', meu: m })), ...V.itens()].filter(it => { const p = V.parteId(it.e?.i); return p && (!FILT.t || (FILT.t === 'meus' ? it.meu : FILT.t === 'prontos' ? it.g === 'Prontos' : !it.meu && it.g !== 'Prontos' && p[0] === FILT.t)) && (!FILT.el || p[1] === FILT.el) && (!q || q.split(' ').every((w) => norm(it.n + ' ' + V.nomeDe(it.e.i)).includes(w))); });
             const minha = ++vez, fila = [];
             conta.textContent = l.length === 1 ? '1 efeito' : l.length + ' efeitos';
-            lista.replaceChildren(...(l.length ? l.map(it => {
-                const cv = h('canvas', { width: 132, height: 84, 'aria-hidden': 'true' }); fila.push([cv, it.e]); return h('button', {
-                    type: 'button', class: 'vfi', 'data-i': it.id, 'aria-pressed': String(o.id === it.id), onclick: (e) => {
-                        o.id = it.id; o.sal = it.meu || null; usa(it.e); if (it.uso && usosDe(o.e).includes(it.uso))
-                            o.uso = it.uso; for (const b of lista.children)
-                            b.setAttribute?.('aria-pressed', String(b === e.currentTarget)); painel();
-                    }
-                }, cv, h('span', {}, it.n));
-            }) : [h('p', {}, 'Nenhum efeito com esse filtro.')]));
+            lista.replaceChildren(...(l.length ? l.map(it => { const cv = h('canvas', { width: 132, height: 84, 'aria-hidden': 'true' }); fila.push([cv, it.e]); return h('button', { type: 'button', class: 'vfi', 'data-i': it.id, 'aria-pressed': String(o.id === it.id), onclick: (e) => { o.id = it.id; o.sal = it.meu || null; usa(it.e); if (it.uso && usosDe(o.e).includes(it.uso))
+                    o.uso = it.uso; for (const b of lista.children)
+                    b.setAttribute?.('aria-pressed', String(b === e.currentTarget)); painel(); } }, cv, h('span', {}, it.n)); }) : [h('p', {}, 'Nenhum efeito com esse filtro.')]));
             /* as figuras são desenhadas aos poucos, para a janela abrir na hora */
-            const faz = () => {
-                if (minha !== vez || !fila.length)
-                    return; const t = performance.now(); while (fila.length && performance.now() - t < 9)
-                    V.foto(...fila.shift()); setTimeout(faz, 16);
-            };
+            const faz = () => { if (minha !== vez || !fila.length)
+                return; const t = performance.now(); while (fila.length && performance.now() - t < 9)
+                V.foto(...fila.shift()); setTimeout(faz, 16); };
             faz();
         };
         const pecas = () => Object.values(S.chars).filter((c) => c.scene === o.cena && !c.tpl && (gm() || M.sees(c.id))).map((c) => ['tk:' + c.id, c.name]);
@@ -13556,37 +12558,29 @@ function vttEfeitosTela(root) {
         const corpo = h('div', { class: 'vfb' }, h('div', { class: 'col' }, h('div', { class: 'rr' }, h('input', { type: 'search', id: 'vfq', placeholder: 'Procurar efeito', 'aria-label': 'Procurar efeito', value: FILT.q, oninput: (e) => { FILT.q = e.target.value; grade(); } }), sel(FILT, 't', [['', 'Todos os tipos'], ['meus', 'Meus efeitos'], ['prontos', 'Prontos'], ...Object.entries(V.TIPOS).map(([k, t]) => [k, t.n])], grade, { t: 'Tipo' }), sel(FILT, 'el', [['', 'Todos os elementos'], ...Object.entries(V.ELEM).map(([k, t]) => [k, t.n])], grade, { t: 'Elemento' })), conta, lista), lado);
         grade();
         painel();
-        const m = D.open({
-            float: true, key: 'vfx', title: 'Biblioteca de efeitos', w: 940, draft: null, body: () => [corpo], foot: (m) => [btn('Salvar', salva, { i: 'estrela' }), btn('Virar macro', () => { const t = V.texto(pronto(), o.uso); V.macros({ n: o.sal?.n || nomeAt(o.e), txt: t }); }), btn('Apagar dos meus', () => {
-                if (!o.sal)
+        const m = D.open({ float: true, key: 'vfx', title: 'Biblioteca de efeitos', w: 940, draft: null, body: () => [corpo], foot: (m) => [btn('Salvar', salva, { i: 'estrela' }), btn('Virar macro', () => { const t = V.texto(pronto(), o.uso); V.macros({ n: o.sal?.n || nomeAt(o.e), txt: t }); }), btn('Apagar dos meus', () => { if (!o.sal)
                     return U.toast('Escolha antes um efeito salvo por você.'); if (!gm() && !o.sal.local)
-                    return U.toast('Este foi o mestre que salvou.'); const s = o.sal; D.ask('Apagar “' + s.n + '”?', 'Ações e macros que usam este efeito deixam de mostrá-lo.', 'Apagar', () => { V.tira('vfxs', s); o.sal = null; grade(); painel(); });
-            }), h('span', { class: 'sp' }), btn('Executar', () => executa(m), { c: 'go', i: 'vfx' })].filter(Boolean)
-        });
+                    return U.toast('Este foi o mestre que salvou.'); const s = o.sal; D.ask('Apagar “' + s.n + '”?', 'Ações e macros que usam este efeito deixam de mostrá-lo.', 'Apagar', () => { V.tira('vfxs', s); o.sal = null; grade(); painel(); }); }), h('span', { class: 'sp' }), btn('Executar', () => executa(m), { c: 'go', i: 'vfx' })].filter(Boolean) });
         return m;
     };
     /* ---------- comandos ----------
        /fx <efeito> [em <peça | coluna,linha | escolhido | clique>] [de <origem>] [para <destino>] [tamanho=3 cor=#ff0000 ...] [ligado] */
     const OPC = { tamanho: 's', duracao: 'd', velocidade: 'v', intensidade: 'n', direcao: 'a', abertura: 'ab', opacidade: 'o', cor: 'c', cor2: 'c2' }, OPN = Object.fromEntries(Object.entries(OPC).map(([a, b]) => [b, a]));
     /* escreve o comando de uma configuração, só com o que mudou */
-    V.texto = (e, uso) => {
-        const p = V.PRONTOS.find((q) => nomeAt(e) === q.n), b = { ...PADRAO, ...(p?.e || {}) }; let t = '/fx ' + (p ? p.n : V.nomeDe(e.i)).toLowerCase(); t += uso === 'traj' ? ' de escolhido para clique' : uso === 'peca' ? ' em escolhido' : ' em clique'; for (const k in OPN)
-            if (e[k] !== '' && e[k] != null && e[k] !== b[k] && !(k === 's' && e.s === tipoDe(e).s))
-                t += ' ' + OPN[k] + '=' + e[k]; return t + (e.l && !b.l ? ' ligado' : '');
-    };
-    const acha = (w) => {
-        const q = norm(w); if (!q)
-            return null; const l = [...V.meus('vfxs'), ...V.itens()]; let r = l.find(i => norm(i.n) === q || i.id === q); if (!r) {
-                const [t, e] = q.replace('.', ' ').split(' ');
-                const T = Object.keys(V.TIPOS).find(k => k === t || norm(V.TIPOS[k].n).split(' ')[0] === t);
-                if (T) {
-                    const el = q.replace('.', ' ').split(' ').slice(1).join(' ');
-                    const el2 = !el || norm(V.TIPOS[T].n) === q ? (V.TIPOS[T].golpe ? null : V.TIPOS[T].el || 'fogo') : Object.keys(V.TIPOS[T].golpe ? M.EFX : V.ELEM).find(k => k === el);
-                    if (el2)
-                        r = V.item(T + '.' + el2);
-                }
-            } return r;
-    };
+    V.texto = (e, uso) => { const p = V.PRONTOS.find((q) => nomeAt(e) === q.n), b = { ...PADRAO, ...(p?.e || {}) }; let t = '/fx ' + (p ? p.n : V.nomeDe(e.i)).toLowerCase(); t += uso === 'traj' ? ' de escolhido para clique' : uso === 'peca' ? ' em escolhido' : ' em clique'; for (const k in OPN)
+        if (e[k] !== '' && e[k] != null && e[k] !== b[k] && !(k === 's' && e.s === tipoDe(e).s))
+            t += ' ' + OPN[k] + '=' + e[k]; return t + (e.l && !b.l ? ' ligado' : ''); };
+    const acha = (w) => { const q = norm(w); if (!q)
+        return null; const l = [...V.meus('vfxs'), ...V.itens()]; let r = l.find(i => norm(i.n) === q || i.id === q); if (!r) {
+        const [t, e] = q.replace('.', ' ').split(' ');
+        const T = Object.keys(V.TIPOS).find(k => k === t || norm(V.TIPOS[k].n).split(' ')[0] === t);
+        if (T) {
+            const el = q.replace('.', ' ').split(' ').slice(1).join(' ');
+            const el2 = !el || norm(V.TIPOS[T].n) === q ? (V.TIPOS[T].golpe ? null : V.TIPOS[T].el || 'fogo') : Object.keys(V.TIPOS[T].golpe ? M.EFX : V.ELEM).find(k => k === el);
+            if (el2)
+                r = V.item(T + '.' + el2);
+        }
+    } return r; };
     const lugar = (t) => {
         t = t.trim();
         const q = norm(t);
@@ -13624,23 +12618,21 @@ function vttEfeitosTela(root) {
             return true;
         }
         const op = {}, ruim = [];
-        r = r.replace(/(\S+?)=(\S+)/g, (_, k, v) => {
-            const q = OPC[E.plain(k)]; if (!q)
+        r = r.replace(/(\S+?)=(\S+)/g, (_, k, v) => { const q = OPC[E.plain(k)]; if (!q)
+            ruim.push(k);
+        else if (q === 'c' || q === 'c2') {
+            if (/^#[0-9a-f]{6}$/i.test(v))
+                op[q] = v;
+            else
+                ruim.push(k + ' (use #rrggbb)');
+        }
+        else {
+            const n = parseFloat(v.replace(',', '.'));
+            if (Number.isFinite(n))
+                op[q] = n;
+            else
                 ruim.push(k);
-            else if (q === 'c' || q === 'c2') {
-                if (/^#[0-9a-f]{6}$/i.test(v))
-                    op[q] = v;
-                else
-                    ruim.push(k + ' (use #rrggbb)');
-            }
-            else {
-                const n = parseFloat(v.replace(',', '.'));
-                if (Number.isFinite(n))
-                    op[q] = n;
-                else
-                    ruim.push(k);
-            } return ' ';
-        }).replace(/\s(ligado|fixo)\b/gi, () => { op.l = 1; return ' '; }).replace(/\s+/g, ' ').trim();
+        } return ' '; }).replace(/\s(ligado|fixo)\b/gi, () => { op.l = 1; return ' '; }).replace(/\s+/g, ' ').trim();
         if (ruim.length) {
             U.toast('Não entendi: ' + ruim.join(', ') + '. Escreva /fx ajuda.');
             return true;
@@ -13699,40 +12691,34 @@ function vttEfeitosTela(root) {
     V.ajuda = () => D.open({ title: 'Comandos de efeitos', w: 620, draft: null, body: () => [h('p', {}, 'Escreva na conversa, ou guarde numa macro:'), ...[['/fx explosão de fogo', 'na peça escolhida, ou no meio da tela'], ['/fx cura em Lia', 'em cima de uma peça'], ['/fx onda de terra em 8,5 tamanho=6', 'na coluna 8, linha 5'], ['/fx raio de eletricidade de Lia para Lobo 2', 'de uma peça até outra'], ['/fx sopro de dragão de escolhido para clique', 'sai da peça escolhida até onde você clicar'], ['/fx aura de luz em escolhido ligado', 'fica ligado e anda com a peça'], ['/fx parar', 'desliga os efeitos desta cena'], ['/fx lista', 'abre a biblioteca'], ['/espera 1,5', 'numa macro, espera antes da próxima linha']].map(([a, b]) => h('div', { class: 'li' }, h('div', { class: 't' }, h('b', {}, a), h('small', {}, b)))), h('small', {}, 'Opções: ' + Object.keys(OPC).join('=, ') + '=, ligado.')] });
     /* ---------- macros: linhas da conversa num botão ---------- */
     let tocando = false;
-    V.macro = async (m) => {
-        if (tocando)
-            return U.toast('Espere a macro anterior terminar.'); tocando = true; const cid = S.cid; try {
-                for (const l of String(m.txt || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40)) {
-                    if (S.cid !== cid)
-                        break;
-                    const q = /^\/espera\s+([\d.,]+)/i.exec(l);
-                    if (q)
-                        await new Promise(r => setTimeout(r, cl(parseFloat(q[1].replace(',', '.')) || 0, 0, 10) * 1000));
-                    else
-                        U.say(l);
-                }
-            }
-        finally {
-            tocando = false;
+    V.macro = async (m) => { if (tocando)
+        return U.toast('Espere a macro anterior terminar.'); tocando = true; const cid = S.cid; try {
+        for (const l of String(m.txt || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40)) {
+            if (S.cid !== cid)
+                break;
+            const q = /^\/espera\s+([\d.,]+)/i.exec(l);
+            if (q)
+                await new Promise(r => setTimeout(r, cl(parseFloat(q[1].replace(',', '.')) || 0, 0, 10) * 1000));
+            else
+                U.say(l);
         }
-    };
+    }
+    finally {
+        tocando = false;
+    } };
     V.barraMacros = () => [...V.meus('macros').map((m) => h('button', { type: 'button', class: 'b sm', title: m.txt, onclick: () => V.macro(m) }, m.n)), !S.readonly && btn('Macros', () => V.macros(), { c: 'sm', i: 'mais', t: 'Criar e editar macros' })].filter(Boolean);
     const editaMacro = (m, feito) => {
         const d = { n: m?.n || '', txt: m?.txt || '', todos: !!m?.todos, fx: '' }, ta = h('textarea', { id: 'mactxt', rows: 6, maxLength: 3000, placeholder: '/fx bola de fogo de escolhido para clique\n/r 8d6', value: d.txt, oninput: (e) => { d.txt = e.target.value; } });
         const g = [['Meus e prontos', [...V.meus('vfxs'), ...V.PRONTOS].map(q => [q.id, q.n])], ...Object.entries(V.TIPOS).filter(([, t]) => !t.golpe).map(([k, t]) => [t.n, Object.keys(V.ELEM).map(e => [k + '.' + e, V.nomeDe(k + '.' + e)])])];
         D.open({
             title: m?.id ? 'Editar macro' : 'Nova macro', w: 560, draft: d, check: (x) => !x.n.trim() ? 'Dê um nome para a macro.' : !x.txt.trim() ? 'Escreva pelo menos uma linha.' : '', save: (x) => { V.guarda('macros', { id: m?.id || 'k' + E.rid(), n: x.n.trim(), txt: x.txt.trim(), ...(gm() ? { todos: !!x.todos } : {}), ...(m?.local ? { local: true } : {}) }); feito(); },
-            body: () => [f('Nome do botão', inp(d, 'n', { len: 30 })), f('O que ela faz, uma coisa por linha', ta, 'Cada linha é enviada na conversa: fala, rolagem com /r, efeito com /fx ou pausa com /espera.'), f('Pôr um efeito', sel(d, 'fx', [['', [['', 'Escolha um efeito']]], ...g], () => {
-                const it = V.item(d.fx); if (!it)
-                    return; const u = it.uso || V.TIPOS[V.parteId(it.e.i)[0]].usos[0], ln = V.meus('vfxs').some((q) => q.id === it.id) ? '/fx ' + it.n + (u === 'traj' ? ' de escolhido para clique' : u === 'peca' ? ' em escolhido' : ' em clique') : V.texto({ ...PADRAO, ...it.e }, u); ta.value = d.txt = (d.txt.trim() ? d.txt.trim() + '\n' : '') + ln;
-            })), h('button', { type: 'button', class: 'lk', style: 'justify-self:start', onclick: V.ajuda }, 'Ver os comandos de efeitos'), gm() && chk(d, 'todos', 'Os jogadores também veem este botão')],
+            body: () => [f('Nome do botão', inp(d, 'n', { len: 30 })), f('O que ela faz, uma coisa por linha', ta, 'Cada linha é enviada na conversa: fala, rolagem com /r, efeito com /fx ou pausa com /espera.'), f('Pôr um efeito', sel(d, 'fx', [['', [['', 'Escolha um efeito']]], ...g], () => { const it = V.item(d.fx); if (!it)
+                    return; const u = it.uso || V.TIPOS[V.parteId(it.e.i)[0]].usos[0], ln = V.meus('vfxs').some((q) => q.id === it.id) ? '/fx ' + it.n + (u === 'traj' ? ' de escolhido para clique' : u === 'peca' ? ' em escolhido' : ' em clique') : V.texto({ ...PADRAO, ...it.e }, u); ta.value = d.txt = (d.txt.trim() ? d.txt.trim() + '\n' : '') + ln; })), h('button', { type: 'button', class: 'lk', style: 'justify-self:start', onclick: V.ajuda }, 'Ver os comandos de efeitos'), gm() && chk(d, 'todos', 'Os jogadores também veem este botão')],
             del: m?.id ? () => { V.tira('macros', m); feito(); } : null
         });
     };
-    V.macros = (nova) => {
-        const w = D.open({ float: true, key: 'macros', title: 'Macros', w: 460, live: true, draft: null, body: (_, rf) => { const l = V.meus('macros'); return [l.length ? h('div', {}, ...l.map((m) => h('div', { class: 'li' }, h('div', { class: 't' }, h('b', {}, m.n), h('small', {}, m.txt.split('\n')[0] + (gm() && m.todos ? ' (todos veem)' : ''))), btn('Usar', () => V.macro(m), { c: 'sm go' }), (gm() || m.local) && btn('', () => editaMacro(m, rf), { c: 'sm ic', i: 'editar', t: 'Editar ' + m.n })))) : h('p', {}, 'Uma macro junta falas, rolagens e efeitos num botão, que aparece em cima da conversa.'), btn('Criar macro', () => editaMacro(null, rf), { i: 'mais' })]; } }); if (nova)
-            editaMacro(nova, () => w.refresh());
-    };
+    V.macros = (nova) => { const w = D.open({ float: true, key: 'macros', title: 'Macros', w: 460, live: true, draft: null, body: (_, rf) => { const l = V.meus('macros'); return [l.length ? h('div', {}, ...l.map((m) => h('div', { class: 'li' }, h('div', { class: 't' }, h('b', {}, m.n), h('small', {}, m.txt.split('\n')[0] + (gm() && m.todos ? ' (todos veem)' : ''))), btn('Usar', () => V.macro(m), { c: 'sm go' }), (gm() || m.local) && btn('', () => editaMacro(m, rf), { c: 'sm ic', i: 'editar', t: 'Editar ' + m.n })))) : h('p', {}, 'Uma macro junta falas, rolagens e efeitos num botão, que aparece em cima da conversa.'), btn('Criar macro', () => editaMacro(null, rf), { i: 'mais' })]; } }); if (nova)
+        editaMacro(nova, () => w.refresh()); };
 }
 /* Interface da mesa: topo, ferramentas, iniciativa, barra do personagem, mira, painel e diálogos. */
 function vttInterface(root) {
@@ -13742,40 +12728,30 @@ function vttInterface(root) {
     const isGM = () => U.gm && !U.view, W = () => S.world();
     U.can = (c) => !!c && !S.readonly && (isGM() || (U.view ? U.view.ids.includes(c.id) : (c.controllers || []).includes(S.me.id)));
     U.tab = 'ficha';
-    U.toast = (t, ms = 2900) => {
-        const p = h('p', {}, t); $('toasts').append(p); while ($('toasts').children.length > 3)
-            $('toasts').firstChild.remove(); setTimeout(() => p.remove(), ms); return p;
-    };
+    U.toast = (t, ms = 2900) => { const p = h('p', {}, t); $('toasts').append(p); while ($('toasts').children.length > 3)
+        $('toasts').firstChild.remove(); setTimeout(() => p.remove(), ms); return p; };
     const wide = () => matchMedia('(min-width:941px)').matches;
     U.pushUndo = (u) => S.hist.antes(u.sid, u.p);
-    U.desfaz = () => {
-        if (!S.hist.desfaz())
-            U.toast('Nada para desfazer.');
-    };
-    U.refaz = () => {
-        if (!S.hist.refazer())
-            U.toast('Nada para refazer.');
-    };
+    U.desfaz = () => { if (!S.hist.desfaz())
+        U.toast('Nada para desfazer.'); };
+    U.refaz = () => { if (!S.hist.refazer())
+        U.toast('Nada para refazer.'); };
     /* ---------- quem vê: recados e rolagens privadas ---------- */
     /* "Para" na conversa vale para mensagens, dados do chat, rolagens da ficha, testes e favoritos. O mestre vê tudo */
     U.para = '';
     const pName = (id) => S.players[id]?.nick || S.people?.[id]?.nick || S.peers.find((p) => p.by === id)?.presence?.n || 'alguém';
     const paraOpts = () => { const ids = new Set([...Object.keys(S.players), ...S.others().map((p) => p.by)]); return [['', 'Todos'], ['gm', isGM() ? 'Só eu (em segredo)' : 'Só o mestre'], ...[...ids].filter(id => id && id !== S.me.id && !/^mestre-/.test(id) && !(S.mode === 'db' && S.masterOf(S.camp, id))).map(id => ['p:' + id, 'Só para ' + String(pName(id)).slice(0, 24)])]; };
     const privFrom = (v) => v === 'gm' ? { priv: true } : typeof v === 'string' && v.startsWith('p:') ? { to: [v.slice(2)] } : {};
-    const privOf = () => {
-        if (!paraOpts().some(o => o[0] === U.para))
-            U.para = ''; return privFrom(U.para);
-    };
+    const privOf = () => { if (!paraOpts().some(o => o[0] === U.para))
+        U.para = ''; return privFrom(U.para); };
     U.privOf = privOf;
     const pvTxt = (e) => e.to?.length ? ' → ' + e.to.map(pName).join(', ') + ' (privado)' : e.priv ? (/^mestre-/.test(e.by || '') || S.masterOf(S.camp, e.by) ? ' (em segredo)' : ' (só para o mestre)') : '';
-    const fillPara = () => {
-        const pq = $('chatpara'); if (!pq)
-            return; const po = paraOpts(); if (!po.some(o => o[0] === U.para))
-            U.para = ''; const k = JSON.stringify(po); if (pq._k !== k) {
-                pq._k = k;
-                pq.replaceChildren(...po.map(o => h('option', { value: o[0] }, o[1])));
-            } pq.value = U.para;
-    };
+    const fillPara = () => { const pq = $('chatpara'); if (!pq)
+        return; const po = paraOpts(); if (!po.some(o => o[0] === U.para))
+        U.para = ''; const k = JSON.stringify(po); if (pq._k !== k) {
+        pq._k = k;
+        pq.replaceChildren(...po.map(o => h('option', { value: o[0] }, o[1])));
+    } pq.value = U.para; };
     /* ---------- executar e animar ---------- */
     const played = new Set();
     let started = Date.now(), chainP = Promise.resolve(), waiting = 0, lock = false;
@@ -13815,25 +12791,17 @@ function vttInterface(root) {
     U.run = run;
     U.animFim = () => chainP;
     U.doMove = (id, path, free) => { const vai = () => run((w) => E.move(w, id, path, { free }), { move: true }); return root.REAGE ? root.REAGE.anda(id, path, vai) : vai(); };
-    function play(e) {
-        waiting++; chainP = chainP.then(() => waiting > 4 || document.hidden ? release(e) : show(e)).catch(() => release(e)).finally(() => {
-            waiting--; if (!waiting) {
-                M.hold.clear();
-                $('dice').replaceChildren();
-                D3.limpa();
-                M.kick();
-            }
-        });
-    }
-    const release = (e) => {
-        for (const x of e.fx || [])
-            M.hold.delete(x.t); M.kick();
-    };
+    function play(e) { waiting++; chainP = chainP.then(() => waiting > 4 || document.hidden ? release(e) : show(e)).catch(() => release(e)).finally(() => { waiting--; if (!waiting) {
+        M.hold.clear();
+        $('dice').replaceChildren();
+        D3.limpa();
+        M.kick();
+    } }); }
+    const release = (e) => { for (const x of e.fx || [])
+        M.hold.delete(x.t); M.kick(); };
     const D20 = '<svg viewBox="0 0 66 72"><path d="M33 3L62 19V53L33 69 4 53V19Z" fill="#3b82f6" stroke="#0b1120" stroke-width="4" stroke-linejoin="round"/><path d="M33 17L51 47H15ZM33 3V17M62 19L51 47M4 19L15 47M33 69L15 47M33 69L51 47M4 19L33 17 62 19" fill="none" stroke="#dbeafe" stroke-width="2" stroke-linejoin="round" opacity=".5"/></svg>';
-    const nameOf = (e, id) => {
-        const c = S.chars[id]; if (c && !isGM() && !U.can(c) && !M.met.has(id) && !M.sees(id))
-            return 'Alguém'; return c?.name || e.nm?.[id] || '?';
-    }, attrN = (a) => E.byId(S.camp.attrs, a)?.name || a, dtN = (d) => E.byId(S.camp.dtypes, d);
+    const nameOf = (e, id) => { const c = S.chars[id]; if (c && !isGM() && !U.can(c) && !M.met.has(id) && !M.sees(id))
+        return 'Alguém'; return c?.name || e.nm?.[id] || '?'; }, attrN = (a) => E.byId(S.camp.attrs, a)?.name || a, dtN = (d) => E.byId(S.camp.dtypes, d);
     /* cor dos dados 3D: a que cada pessoa escolheu para si na mesa */
     const corDe = (e) => S.players[e.by]?.color || S.people?.[e.by]?.color || (e.by === S.me.id ? S.me.color : null);
     const dados = (l) => (l || []).flatMap((q) => q.r.map((v, i) => ({ v, k: q.k[i], s: q.s })));
@@ -13926,17 +12894,11 @@ function vttInterface(root) {
     }
     /* mostra na tela uma rolagem feita na ficha ou num livro */
     let cardT = 0;
-    U.rollCard = (lab, who, fm, r) => {
-        const box = $('dice'), all = r.dice.flatMap((q) => q.r.map((v, i) => [v, q.k[i], q.s])); clearTimeout(cardT); box.replaceChildren(h('div', { class: 'dz' }, h('p', {}, h('strong', {}, lab + ': ' + r.total), h('small', {}, (who ? who + ', ' : '') + fm)), all.length > 0 && h('span', { class: 'ds' }, ...all.slice(0, 16).map((q) => h('span', { class: 'dd' + (q[1] ? '' : ' x') + (q[0] === q[2] ? ' m' : '') }, q[0]))))); cardT = setTimeout(() => {
-            if (!waiting)
-                box.replaceChildren();
-        }, 2600);
-    };
+    U.rollCard = (lab, who, fm, r) => { const box = $('dice'), all = r.dice.flatMap((q) => q.r.map((v, i) => [v, q.k[i], q.s])); clearTimeout(cardT); box.replaceChildren(h('div', { class: 'dz' }, h('p', {}, h('strong', {}, lab + ': ' + r.total), h('small', {}, (who ? who + ', ' : '') + fm)), all.length > 0 && h('span', { class: 'ds' }, ...all.slice(0, 16).map((q) => h('span', { class: 'dd' + (q[1] ? '' : ' x') + (q[0] === q[2] ? ' m' : '') }, q[0]))))); cardT = setTimeout(() => { if (!waiting)
+        box.replaceChildren(); }, 2600); };
     /* rolagem livre (chat, ficha, livro, favoritos): os dados caem girando e param no resultado, para quem pode ver */
-    U.playRoll = (e) => {
-        if (!e)
-            return; played.add(e.id); play(e);
-    };
+    U.playRoll = (e) => { if (!e)
+        return; played.add(e.id); play(e); };
     const FACE = { 4: 'M33 5L63 61H3Z', 6: 'M9 9H57V57H9Z', 8: 'M33 2L64 33 33 64 2 33Z', 10: 'M33 2L63 27 33 64 3 27Z', 12: 'M33 2L64 25 52 62H14L2 25Z', 20: 'M33 2L62 18V50L33 66 4 50V18Z' };
     const dieSvg = (s) => '<svg viewBox="0 0 66 68"><path d="' + FACE[s <= 4 ? 4 : s <= 6 ? 6 : s <= 8 ? 8 : s <= 10 || s === 100 ? 10 : s <= 12 ? 12 : 20] + '" fill="#3b82f6" stroke="#0b1120" stroke-width="4" stroke-linejoin="round"/></svg>';
     async function showRoll(e) {
@@ -13995,32 +12957,30 @@ function vttInterface(root) {
     /* convite: na versão independente é por código; dentro do Claude, o botão de compartilhar */
     U.share = () => S.mode === 'db' && (root.REDE ? root.REDE.button() : h('claude-share', {}));
     const viewSel = (o) => h('select', { ...o, 'aria-label': 'Ver a mesa como', title: 'Conferir o que cada jogador enxerga', onchange: (e) => setView(e.target.value) }, ...viewOpts().map(o => h('option', { value: o[0], selected: (U.viewKey || '') === o[0] }, o[1])));
-    function setView(v) {
-        U.viewKey = v; if (!v)
-            U.view = null;
-        else if (v[0] === 'c')
-            U.view = { ids: [v.slice(2)] };
-        else
-            U.view = { ids: Object.values(S.chars).filter((c) => c.controllers?.includes(v.slice(2))).map((c) => c.id) }; U.aim = null; M.reset(); if (U.view) {
-                U.tool = 'cursor';
-                U.fly = null;
-                const c = S.chars[U.view.ids[0]];
-                if (c)
-                    U.sel = c.id;
-                if (['mestre'].includes(U.tab))
-                    U.tab = 'ficha';
-            } M.touch(); M.fit(); all();
-    }
+    function setView(v) { U.viewKey = v; if (!v)
+        U.view = null;
+    else if (v[0] === 'c')
+        U.view = { ids: [v.slice(2)] };
+    else
+        U.view = { ids: Object.values(S.chars).filter((c) => c.controllers?.includes(v.slice(2))).map((c) => c.id) }; U.aim = null; M.reset(); if (U.view) {
+        U.tool = 'cursor';
+        U.fly = null;
+        const c = S.chars[U.view.ids[0]];
+        if (c)
+            U.sel = c.id;
+        if (['mestre'].includes(U.tab))
+            U.tab = 'ficha';
+    } M.touch(); M.fit(); all(); }
     function top() {
         const s = M.scene();
         $('top').replaceChildren(...[h('button', { class: 'nm', title: 'Trocar de campanha', 'aria-label': 'Campanha ' + (S.camp.name || '') + '. Trocar de campanha', onclick: () => L.leave() }, ic('campanha'), h('h1', {}, S.camp.name || 'Mesa')),
-        isGM() ? h('select', { id: 'selcena', 'aria-label': 'Cena ativa', title: 'Trocar a cena de todos', onchange: (e) => U.goScene(e.target.value) }, ...Object.values(S.scenes).map((x) => h('option', { value: x.id, selected: x.id === s?.id }, x.name))) : h('b', { class: 'hide' }, s?.name || ''),
-        isGM() && btn('', () => D.scene(s), { c: 'ic sm hide', i: 'editar', t: 'Editar esta cena' }), h('span', { class: 'sp' }),
-        U.gm && viewSel({ id: 'selver', class: U.viewKey ? '' : 'hide' }),
-        (isGM() || barChar()) && !S.readonly && btn(h('span', { class: 'hm' }, 'Descanso'), () => isGM() ? restDlg() : askDlg(), { i: 'cama', t: 'Descanso' }),
-        S.others().length > 0 && h('span', { id: 'who', title: 'Na mesa agora' }, ...S.others().slice(0, 6).map((p) => h('i', { title: String(p.presence?.n || 'Alguém').slice(0, 24), style: 'background:' + M.rgba(p.presence?.c, 1) }, String(p.presence?.n || '?').slice(0, 1).toUpperCase()))),
-        relogioChip(), SOM.bloq && btn('Ativar som', somLibera, { c: 'dk', i: 'som', t: 'O navegador segurou o som da mesa. Clique para ouvir.' }), (isGM() || sons().length > 0) && btn('', sonsWin, { c: 'ic' + (isGM() ? ' hide' : ''), i: tocando().length ? 'nota' : 'som', t: 'Sons da mesa' }),
-        Object.values(S.books).some((b) => isGM() || b.shared) && btn('', B.quick, { c: 'ic', i: 'livro', t: 'Livro de regras' }), btn('', help, { c: 'ic hide', i: 'ajuda', t: 'Como jogar' }), U.share(), S.mode === 'db' && root.REDE?.voltar?.(true)].filter(Boolean));
+            isGM() ? h('select', { id: 'selcena', 'aria-label': 'Cena ativa', title: 'Trocar a cena de todos', onchange: (e) => U.goScene(e.target.value) }, ...Object.values(S.scenes).map((x) => h('option', { value: x.id, selected: x.id === s?.id }, x.name))) : h('b', { class: 'hide' }, s?.name || ''),
+            isGM() && btn('', () => D.scene(s), { c: 'ic sm hide', i: 'editar', t: 'Editar esta cena' }), h('span', { class: 'sp' }),
+            U.gm && viewSel({ id: 'selver', class: U.viewKey ? '' : 'hide' }),
+            (isGM() || barChar()) && !S.readonly && btn(h('span', { class: 'hm' }, 'Descanso'), () => isGM() ? restDlg() : askDlg(), { i: 'cama', t: 'Descanso' }),
+            S.others().length > 0 && h('span', { id: 'who', title: 'Na mesa agora' }, ...S.others().slice(0, 6).map((p) => h('i', { title: String(p.presence?.n || 'Alguém').slice(0, 24), style: 'background:' + M.rgba(p.presence?.c, 1) }, String(p.presence?.n || '?').slice(0, 1).toUpperCase()))),
+            relogioChip(), SOM.bloq && btn('Ativar som', somLibera, { c: 'dk', i: 'som', t: 'O navegador segurou o som da mesa. Clique para ouvir.' }), (isGM() || sons().length > 0) && btn('', sonsWin, { c: 'ic' + (isGM() ? ' hide' : ''), i: tocando().length ? 'nota' : 'som', t: 'Sons da mesa' }),
+            Object.values(S.books).some((b) => isGM() || b.shared) && btn('', B.quick, { c: 'ic', i: 'livro', t: 'Livro de regras' }), btn('', help, { c: 'ic hide', i: 'ajuda', t: 'Como jogar' }), U.share(), S.mode === 'db' && root.REDE?.voltar?.(true)].filter(Boolean));
         let st = $('stat');
         if (S.status) {
             if (!st) {
@@ -14032,21 +12992,17 @@ function vttInterface(root) {
         else
             st?.remove();
     }
-    U.goScene = (id) => {
-        if (!S.scenes[id])
-            return; S.setCamp({ scene: id }); U.aim = null; M.reset(); setTimeout(() => { M.fit(); all(); }, 0);
-    };
+    U.goScene = (id) => { if (!S.scenes[id])
+        return; S.setCamp({ scene: id }); U.aim = null; M.reset(); setTimeout(() => { M.fit(); all(); }, 0); };
     /* abre a cena e leva os personagens dos jogadores para o meio dela */
-    function bring(x) {
-        if (S.camp.combat?.on)
-            return U.toast('Encerre o combate antes de viajar.'); const t = S.camp.kinds, got = Object.values(S.chars).filter((c) => c.scene === x.id && !c.tpl); for (const c of Object.values(S.chars).filter((c) => c.kind === 'pj' && !c.tpl)) {
-                const p = E.freeSpot(x, t, { ...c, x: x.w >> 1, y: x.h >> 1 }, got);
-                if (!p)
-                    continue;
-                got.push({ ...c, ...p });
-                S.patch('char', c.id, { scene: x.id, x: p.x, y: p.y });
-            } U.goScene(x.id);
-    }
+    function bring(x) { if (S.camp.combat?.on)
+        return U.toast('Encerre o combate antes de viajar.'); const t = S.camp.kinds, got = Object.values(S.chars).filter((c) => c.scene === x.id && !c.tpl); for (const c of Object.values(S.chars).filter((c) => c.kind === 'pj' && !c.tpl)) {
+        const p = E.freeSpot(x, t, { ...c, x: x.w >> 1, y: x.h >> 1 }, got);
+        if (!p)
+            continue;
+        got.push({ ...c, ...p });
+        S.patch('char', c.id, { scene: x.id, x: p.x, y: p.y });
+    } U.goScene(x.id); }
     /* ---------- ferramentas ---------- */
     const TOOLS = [['cursor', 'cursor', 'Mover e selecionar (V)'], ['regua', 'regua', 'Medir distância (M)'], ['desenho', 'editar', 'Desenhar no mapa (D)'], ['vfx', 'vfx', 'Efeitos visuais (E)'], ['sinal', 'sinal', 'Chamar atenção no mapa (Alt + clique)']], GMT = [['parede', 'parede', 'Paredes, portas e janelas'], ['luz', 'luz', 'Luzes'], ['camada', 'camada', 'Camadas de imagem'], ['piso', 'piso', 'Piso, blocos e borracha'], ['grade', 'grade', 'Grade, movimento livre e forma de medir']];
     /* ferramentas que dividem um botão na barra: viram abas no painel, e o botão volta para a última usada */
@@ -14055,26 +13011,20 @@ function vttInterface(root) {
     const podeDes = () => !S.readonly && (isGM() || S.camp?.settings?.playersDraw !== false);
     U.podeDes = podeDes;
     /* desfazer do desenho: só o que esta pessoa pôs ou apagou, nesta visita */
-    U.desFoco = () => {
-        if (U.desMin) {
-            U.desMin = false;
-            fly();
-        } $('destxt')?.focus();
-    };
+    U.desFoco = () => { if (U.desMin) {
+        U.desMin = false;
+        fly();
+    } $('destxt')?.focus(); };
     /* em tela estreita o painel cobre o mapa: recolhe sozinho assim que a pessoa começa a desenhar */
     U.desMin = false;
-    U.desRisca = () => {
-        if (!U.desMin && !wide()) {
-            U.desMin = true;
-            fly();
-        }
-    };
+    U.desRisca = () => { if (!U.desMin && !wide()) {
+        U.desMin = true;
+        fly();
+    } };
     const desVolta = () => U.desfaz();
-    const desApagar = (t, x, l) => D.ask(t, x, 'Apagar', () => {
-        const g = l(); if (!g.length)
-            return; for (const d of g)
-            S.del('draw', d.id);
-    });
+    const desApagar = (t, x, l) => D.ask(t, x, 'Apagar', () => { const g = l(); if (!g.length)
+        return; for (const d of g)
+        S.del('draw', d.id); });
     const DESCOR = ['#ff5a45', '#ffc04d', '#5fd38a', '#6ea8fe', '#c79bff', '#ffffff', '#1b2436'];
     function desFly(s) {
         const o = U.opt.des, gm = isGM(), re = () => { fly(); M.kick(); }, op = (l, k) => h('div', { class: 'sw' }, ...l.map(([v, n]) => h('button', { 'aria-pressed': String(o[k] === v), onclick: () => { o[k] = v; re(); } }, n))), ap = o.k === 'apagar', cor = o.c || S.me.color, mine = () => M.trCena(s, true).filter((d) => d.by === S.me.id);
@@ -14091,26 +13041,18 @@ function vttInterface(root) {
             h('div', { class: 'row' }, btn('Desfazer', desVolta, { c: 'sm', i: 'desfazer' }), btn('Apagar os meus', () => desApagar('Apagar os seus desenhos?', 'Some tudo o que você desenhou nesta cena.', mine), { c: 'sm' }), gm && btn('Apagar todos', () => desApagar('Apagar todos os desenhos?', 'Some o desenho de todo mundo nesta cena.', () => M.trCena(s, true)), { c: 'sm no' }))];
     }
     function tools() { const b = ([id, i, t]) => h('button', { title: t, 'aria-label': t, 'aria-pressed': String((JUNTAS[id] || [id]).includes(U.tool)), onclick: () => setTool((JUNTAS[id] || []).includes(U.tool) ? U.tool : ultima[id] || id) }, ic(i)); $('tools').replaceChildren(...TOOLS.filter(q => q[0] === 'desenho' ? podeDes() : q[0] !== 'vfx' || V.pode()).map(b), ...(isGM() && !S.readonly ? [h('hr', {}), ...GMT.map(b), h('hr', {}), h('button', { title: 'Desfazer (Ctrl+Z)', 'aria-label': 'Desfazer', onclick: () => U.desfaz() }, ic('desfazer')), h('button', { title: 'Refazer (Ctrl+Y)', 'aria-label': 'Refazer', style: 'transform:scaleX(-1)', onclick: () => U.refaz() }, ic('desfazer'))] : [])); fly(); }
-    function setTool(t) {
-        V.larga(); U.tool = t; for (const k in JUNTAS)
-            if (JUNTAS[k].includes(t))
-                ultima[k] = t; U.aim = null; M.reset(); tools(); bar(); M.kick();
-    }
+    function setTool(t) { V.larga(); U.tool = t; for (const k in JUNTAS)
+        if (JUNTAS[k].includes(t))
+            ultima[k] = t; U.aim = null; M.reset(); tools(); bar(); M.kick(); }
     U.onTool = () => fly();
     U.setTool = setTool;
     /* controles da grade: usados na ferramenta e na aba Mestre */
     /* controles de transparência: "muda" recebe o campo e o valor novo */
-    const transp = D.transp = (o, k, nome, muda) => {
-        const v = Math.round((+o[k] || 0) * 100), out = h('output', {}, v + '%'); return h('label', { class: 'f' }, h('span', {}, nome + ': ', out), h('input', {
-            type: 'range', id: 'tr' + k + (muda ? '' : 'e'), min: 0, max: 100, step: 5, value: v, oninput: (e) => {
-                out.textContent = e.target.value + '%'; if (!muda)
-                    o[k] = e.target.value / 100;
-            }, onchange: muda && ((e) => muda(k, e.target.value / 100))
-        }));
-    };
+    const transp = D.transp = (o, k, nome, muda) => { const v = Math.round((+o[k] || 0) * 100), out = h('output', {}, v + '%'); return h('label', { class: 'f' }, h('span', {}, nome + ': ', out), h('input', { type: 'range', id: 'tr' + k + (muda ? '' : 'e'), min: 0, max: 100, step: 5, value: v, oninput: (e) => { out.textContent = e.target.value + '%'; if (!muda)
+            o[k] = e.target.value / 100; }, onchange: muda && ((e) => muda(k, e.target.value / 100)) })); };
     const transpCena = (s, k, nome) => transp(s, k, nome, (k, v) => S.patch('scene', s.id, { [k]: v }));
     const gridCtl = (s, k = '') => [h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'gvis' + k, checked: s.grid !== false, onchange: (e) => S.patch('scene', s.id, { grid: e.target.checked }) }), 'Mostrar a grade'), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'gfre' + k, checked: !!s.free, onchange: (e) => { D.setFree(s.id, e.target.checked); U.toast(e.target.checked ? 'Movimento livre: as peças param em qualquer lugar.' : 'As peças voltaram a encaixar nas casas.'); } }), 'Movimento livre'),
-    f('Distância medida por', (() => { const e = h('select', { id: 'gmet' + k, onchange: (q) => S.patch('scene', s.id, { metric: q.target.value }) }, ...D.metricOpts().map((o) => h('option', { value: o[0], selected: (s.metric || '') === o[0] }, o[1]))); return e; })()), btn('Criar ou editar formas', D.metrics, { c: 'sm', i: 'regua' })];
+        f('Distância medida por', (() => { const e = h('select', { id: 'gmet' + k, onchange: (q) => S.patch('scene', s.id, { metric: q.target.value }) }, ...D.metricOpts().map((o) => h('option', { value: o[0], selected: (s.metric || '') === o[0] }, o[1]))); return e; })()), btn('Criar ou editar formas', D.metrics, { c: 'sm', i: 'regua' })];
     /* grava as camadas da cena. Imagem que ainda está dentro da cena é guardada à parte logo depois */
     const camGrava = (s, l, undo = true) => {
         if (undo)
@@ -14120,23 +13062,16 @@ function vttInterface(root) {
             if (/^data:image\//.test(c.img || ''))
                 S.imgSolta(c.img).then(async (v) => { /* espera a figura carregar antes de trocar, para ela não piscar */ for (let i = 0; v !== c.img && i < 60 && !M.figura(v); i++)
                     await new Promise(q => setTimeout(q, 50)); const n = S.scenes[s.id]; if (v !== c.img && n?.camadas?.some((q) => q.img === c.img))
-                        S.calado(() => camGrava(n, n.camadas.map((q) => q.img === c.img ? { ...q, img: v } : q), false));
-                });
+                    S.calado(() => camGrava(n, n.camadas.map((q) => q.img === c.img ? { ...q, img: v } : q), false)); });
     };
-    U.camadaMuda = (id, b) => {
-        const s = M.scene(); if (s)
-            camGrava(s, M.camadas(s).map((q) => q.id === id ? { ...q, ...b } : q));
-    };
+    U.camadaMuda = (id, b) => { const s = M.scene(); if (s)
+        camGrava(s, M.camadas(s).map((q) => q.id === id ? { ...q, ...b } : q)); };
     const pisoFx = (l) => { const on = D.pisoLigado(), meu = S.camp.kinds.find((k) => k.own && k.tile === l); return [h('button', { class: 'lk', style: 'justify-self:start', onclick: () => D.meuPiso(null, (k) => { U.opt.tile = k.tile; fly(); }) }, 'Criar um piso'), h('label', { class: 'ck', title: 'Vale para a campanha inteira' }, h('input', { type: 'checkbox', id: 'pisofx', checked: on, onchange: (e) => D.pisoLiga(e.target.checked) }), 'Pisos prontos têm efeito no jogo'), meu ? h('div', { class: 'col' }, h('small', {}, meu.name + ': ' + D.pisoTxt(l) + '.'), btn('Editar piso', () => D.meuPiso(meu), { c: 'sm', i: 'editar' })) : on && !'. '.includes(l) && h('div', { class: 'col' }, h('small', {}, M.TILES[l][0] + ': ' + D.pisoTxt(l) + '.'), btn('Mudar efeito', () => D.piso(l), { c: 'sm', i: 'editar' }))]; };
     function fly() {
         const o = U.opt, s = M.scene();
         const abaPorta = (q) => { o.door = q; setTool('porta'); }, topoP = () => abas([['parede', 'Parede', () => setTool('parede')], ['porta', 'Porta', () => abaPorta('porta')], ['janela', 'Janela', () => abaPorta('janela')]], U.tool === 'porta' ? o.door : 'parede'), topoC = () => abas([['piso', 'Piso', () => setTool('piso')], ['bloco', 'Blocos', () => setTool('bloco')], ['borracha', 'Borracha', () => setTool('borracha')]], U.tool);
-        const pincel = (sala) => h('div', { class: 'seg' }, ...[1, 2, 3, 5].map(n => h('button', {
-            'aria-pressed': String(!(sala && o.rect) && o.brush === n), 'aria-label': 'Pincel de ' + n, onclick: () => {
-                o.brush = n; if (sala)
-                    o.rect = false; fly();
-            }
-        }, n)), sala && h('button', { 'aria-pressed': String(o.rect), onclick: () => { o.rect = true; fly(); } }, 'Sala'));
+        const pincel = (sala) => h('div', { class: 'seg' }, ...[1, 2, 3, 5].map(n => h('button', { 'aria-pressed': String(!(sala && o.rect) && o.brush === n), 'aria-label': 'Pincel de ' + n, onclick: () => { o.brush = n; if (sala)
+                o.rect = false; fly(); } }, n)), sala && h('button', { 'aria-pressed': String(o.rect), onclick: () => { o.rect = true; fly(); } }, 'Sala'));
         const sw = (l, k, v) => h('div', { class: 'sw' }, ...l.map(([id, n, c]) => h('button', { 'aria-pressed': String(o[k] === id), onclick: () => { o[k] = id; fly(); } }, c && h('i', { style: 'background:' + c }), n)));
         let x = null;
         if (U.tool === 'desenho' && s && podeDes())
@@ -14146,11 +13081,9 @@ function vttInterface(root) {
         else if (isGM() && s)
             switch (U.tool) {
                 case 'parede':
-                    x = [topoP(), h('p', {}, 'Clique ponto a ponto. Clique de novo no último ponto, ou aperte Esc, para terminar.'), btn('Gerar pela borda do piso', () => {
-                        const keep = (s.walls || []).filter((w) => w.t !== 'parede'); let l = G.autoWalls(s.tiles); for (const w of keep)
+                    x = [topoP(), h('p', {}, 'Clique ponto a ponto. Clique de novo no último ponto, ou aperte Esc, para terminar.'), btn('Gerar pela borda do piso', () => { const keep = (s.walls || []).filter((w) => w.t !== 'parede'); let l = G.autoWalls(s.tiles); for (const w of keep)
                             if (w.x1 === w.x2 || w.y1 === w.y2)
-                                l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); U.pushUndo({ sid: s.id, p: { walls: s.walls || [] } }); S.patch('scene', s.id, { walls: [...l, ...keep] });
-                    }, { c: 'sm' })];
+                                l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); U.pushUndo({ sid: s.id, p: { walls: s.walls || [] } }); S.patch('scene', s.id, { walls: [...l, ...keep] }); }, { c: 'sm' })];
                     break;
                 case 'porta':
                     x = [topoP(), h('p', {}, 'Clique numa borda do quadriculado.' + (o.door === 'porta' ? ' No modo de mover, um clique abre a porta e o botão direito tranca.' : ' Dá para ver pela janela, mas não passar.'))];
@@ -14158,12 +13091,10 @@ function vttInterface(root) {
                 case 'luz':
                     {
                         const l = (s.lights || []).find((q) => q.id === o.lightId);
-                        const L = l || o.light, set = (p) => {
-                            if (l)
-                                S.patch('scene', s.id, { lights: s.lights.map((q) => q.id === l.id ? { ...q, ...p } : q) });
-                            else
-                                Object.assign(o.light, p); fly(); M.touch();
-                        };
+                        const L = l || o.light, set = (p) => { if (l)
+                            S.patch('scene', s.id, { lights: s.lights.map((q) => q.id === l.id ? { ...q, ...p } : q) });
+                        else
+                            Object.assign(o.light, p); fly(); M.touch(); };
                         const rg = (k, n, max) => h('label', { class: 'f' }, h('span', {}, n + ': ' + (L[k] || 0)), h('input', { type: 'range', id: 'lz' + k, min: 0, max, step: .5, value: L[k] || 0, onchange: (e) => set({ [k]: +e.target.value }) }));
                         x = [h('h3', {}, l ? 'Luz escolhida' : 'Nova luz'), !l && h('p', {}, 'Clique no mapa para pôr. Arraste para mover.'), h('div', { class: 'sw' }, ...[['Tocha', 2, 6, '#ffb45e', 1], ['Lampião', 3, 8, '#ffd79a', 0], ['Fogueira', 4, 10, '#ff8f4a', 1], ['Lua', 1, 9, '#a9c8ff', 0], ['Magia', 2, 5, '#c79bff', 0]].map(p => h('button', { onclick: () => set({ bright: p[1], dim: p[2], color: p[3], flick: !!p[4] }) }, h('i', { style: 'background:' + p[3] }), p[0]))), rg('bright', 'Luz forte', 15), rg('dim', 'Luz fraca até', 25), h('div', { class: 'row' }, h('input', { type: 'color', id: 'lzcor', 'aria-label': 'Cor da luz', value: L.color, onchange: (e) => set({ color: e.target.value }) }), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'lzfl', checked: !!L.flick, onchange: (e) => set({ flick: e.target.checked }) }), 'Tremula')), l && h('div', { class: 'row' }, btn(l.on === false ? 'Acender' : 'Apagar luz', () => set({ on: l.on === false }), { c: 'sm' }), btn('Tirar', () => { S.patch('scene', s.id, { lights: s.lights.filter((q) => q !== l && q.id !== l.id) }); o.lightId = null; fly(); }, { c: 'sm no' }), btn('Nova', () => { o.lightId = null; fly(); M.kick(); }, { c: 'sm' }))];
                     }
@@ -14171,17 +13102,11 @@ function vttInterface(root) {
                 case 'camada':
                     {
                         const l = M.camadas(s), tapa = l.some((c) => c.pos !== 'cima' && c.on !== false) && !(+s.pisoT > 0) && (s.tiles || []).some((q) => /[^.]/.test(q));
-                        x = [h('h3', {}, 'Camadas'), D.camadas(l, (q) => camGrava(S.scenes[s.id] || s, q), {
-                            s, atual: () => M.camadas(S.scenes[s.id] || s), ajusta: (c) => D.ajusta(s, c, (p) => {
-                                const a = S.scenes[s.id]; if (!a)
-                                    return; U.pushUndo({ sid: s.id, p: { w: a.w, h: a.h, tiles: a.tiles, walls: a.walls || [], blocks: a.blocks || [], lights: a.lights || [], camadas: a.camadas || null, img: a.img || null } }); S.patch('scene', s.id, p); D.cabe(s.id); setTimeout(M.fit, 60); U.toast('Sala ajustada: ' + p.w + ' × ' + p.h + ' casas.');
-                            }), sel: o.camada, escolhe: (id, ja) => {
-                                o.camada = id; if (ja) {
+                        x = [h('h3', {}, 'Camadas'), D.camadas(l, (q) => camGrava(S.scenes[s.id] || s, q), { s, atual: () => M.camadas(S.scenes[s.id] || s), ajusta: (c) => D.ajusta(s, c, (p) => { const a = S.scenes[s.id]; if (!a)
+                                    return; U.pushUndo({ sid: s.id, p: { w: a.w, h: a.h, tiles: a.tiles, walls: a.walls || [], blocks: a.blocks || [], lights: a.lights || [], camadas: a.camadas || null, img: a.img || null } }); S.patch('scene', s.id, p); D.cabe(s.id); setTimeout(M.fit, 60); U.toast('Sala ajustada: ' + p.w + ' × ' + p.h + ' casas.'); }), sel: o.camada, escolhe: (id, ja) => { o.camada = id; if (ja) {
                                     fly();
                                     M.kick();
-                                }
-                            }
-                        }), tapa && h('div', { class: 'col' }, h('small', {}, 'O piso pintado está cobrindo as imagens.'), btn('Deixar o piso transparente', () => S.patch('scene', s.id, { pisoT: 1 }), { c: 'sm' })), l.some((c) => +c.w > 0) && h('small', {}, 'Arraste a imagem no mapa para mover e o quadradinho do canto para mudar o tamanho. Com Shift, ela encaixa nas casas ou estica.')];
+                                } } }), tapa && h('div', { class: 'col' }, h('small', {}, 'O piso pintado está cobrindo as imagens.'), btn('Deixar o piso transparente', () => S.patch('scene', s.id, { pisoT: 1 }), { c: 'sm' })), l.some((c) => +c.w > 0) && h('small', {}, 'Arraste a imagem no mapa para mover e o quadradinho do canto para mudar o tamanho. Com Shift, ela encaixa nas casas ou estica.')];
                     }
                     break;
                 case 'piso':
@@ -14210,10 +13135,8 @@ function vttInterface(root) {
         $('fly').style.top = (S.camp?.combat?.on || isGM()) ? '66px' : '8px';
     }
     /* olhem aqui: o mestre leva a visão de todos para o que ele está vendo */
-    const olhem = () => {
-        const s = M.scene(); if (!s)
-            return; S.signal({ k: 'olhe', s: s.id, by: S.me.id, ...M.vista() }); U.toast('Todos agora veem o que você vê.');
-    };
+    const olhem = () => { const s = M.scene(); if (!s)
+        return; S.signal({ k: 'olhe', s: s.id, by: S.me.id, ...M.vista() }); U.toast('Todos agora veem o que você vê.'); };
     function zoom() { $('zoom').replaceChildren(...[['mais', 'Aproximar', () => M.zoom(1.25)], ['menos', 'Afastar', () => M.zoom(.8)], ['centro', 'Enquadrar o mapa', () => M.fit()], ...(isGM() ? [['olho', 'Olhem aqui: leva a visão de todos para o que você vê agora', olhem]] : [])].map(([i, t, fn]) => h('button', { title: t, 'aria-label': t, onclick: fn }, ic(i)))); }
     /* ---------- iniciativa ---------- */
     function order() {
@@ -14221,10 +13144,8 @@ function vttInterface(root) {
         let x = null;
         if (cb?.on) {
             const cur = S.chars[E.turnId(W())], mine = cur && U.can(cur);
-            x = [h('b', {}, 'Rodada ' + cb.round), h('div', { class: 'q' }, ...cb.order.map((o, i) => {
-                const c = S.chars[o.id]; if (!c || (!isGM() && (c.hidden || !M.sees(c.id))))
-                    return null; return h('button', { class: i === cb.i ? 'on' : '', title: c.name + ', iniciativa ' + o.v, 'aria-label': c.name + (i === cb.i ? ', vez atual' : ''), onclick: () => { U.select(c.id); M.center(c.id); } }, disc(c));
-            }).filter(Boolean)), (isGM() || mine) && !S.readonly && btn('Passar a vez', () => run(E.nextTurn), { c: 'sm' }), isGM() && !S.readonly && h('button', { title: 'Quem está no combate', 'aria-label': 'Quem está no combate', style: 'padding:8px;font-size:15px', onclick: () => fightDlg() }, ic('elenco')), isGM() && !S.readonly && h('button', { title: 'Encerrar o combate', 'aria-label': 'Encerrar o combate', style: 'padding:8px;font-size:15px', onclick: () => D.ask('Encerrar o combate?', 'Efeitos com duração, invocações temporárias e variáveis de combate voltam ao começo.', 'Encerrar', () => run(E.endCombat)) }, ic('x'))];
+            x = [h('b', {}, 'Rodada ' + cb.round), h('div', { class: 'q' }, ...cb.order.map((o, i) => { const c = S.chars[o.id]; if (!c || (!isGM() && (c.hidden || !M.sees(c.id))))
+                    return null; return h('button', { class: i === cb.i ? 'on' : '', title: c.name + ', iniciativa ' + o.v, 'aria-label': c.name + (i === cb.i ? ', vez atual' : ''), onclick: () => { U.select(c.id); M.center(c.id); } }, disc(c)); }).filter(Boolean)), (isGM() || mine) && !S.readonly && btn('Passar a vez', () => run(E.nextTurn), { c: 'sm' }), isGM() && !S.readonly && h('button', { title: 'Quem está no combate', 'aria-label': 'Quem está no combate', style: 'padding:8px;font-size:15px', onclick: () => fightDlg() }, ic('elenco')), isGM() && !S.readonly && h('button', { title: 'Encerrar o combate', 'aria-label': 'Encerrar o combate', style: 'padding:8px;font-size:15px', onclick: () => D.ask('Encerrar o combate?', 'Efeitos com duração, invocações temporárias e variáveis de combate voltam ao começo.', 'Encerrar', () => run(E.endCombat)) }, ic('x'))];
         }
         else if (isGM() && s && !S.readonly)
             x = [btn('Iniciar combate', () => fightDlg(), { c: 'sm', i: 'espada' })];
@@ -14241,36 +13162,30 @@ function vttInterface(root) {
         const st = { ids: new Set(on ? inn : all().filter(E.fights).map((c) => c.id)), v: {} }, tags = (c) => [c.hidden && 'escondido', c.down && 'caído', c.kind === 'objeto' && 'objeto', c.noTurn && c.kind !== 'objeto' && 'sem turno próprio'].filter(Boolean).join(', ');
         const m = D.open({
             float: true, key: 'fight', title: on ? 'Quem está no combate' : 'Quem entra no combate?', w: 560, draft: null, body: (_, rf) => [h('p', {}, on ? 'Marque quem deve entrar e desmarque quem sai. A vez atual não muda.' : 'Quem está escondido fica de fora até você marcar. Se entrar escondido, os jogadores não veem o nome dele na lista.'),
-            ...S.camp.teams.map((t) => {
-                const l = all().filter((c) => c.team === t.id);
-                if (!l.length)
-                    return null;
-                const full = l.every((c) => st.ids.has(c.id));
-                return h('div', {}, h('div', { class: 'row', style: 'border-bottom:2px solid var(--ink);padding-bottom:4px' }, h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }), h('b', { style: 'flex:1' }, t.name), h('button', { type: 'button', class: 'lk', onclick: () => { l.forEach((c) => full ? st.ids.delete(c.id) : st.ids.add(c.id)); rf(); } }, full ? 'Tirar todos' : 'Marcar todos')), ...l.map((c) => h('div', { class: 'li' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', id: 'fg' + c.id, checked: st.ids.has(c.id), onchange: (e) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id); rf(); } }), disc(c), h('span', { class: 't' }, h('b', {}, c.name), h('small', {}, tags(c) || (inn.has(c.id) ? 'iniciativa ' + cb.order.find((o) => o.id === c.id).v : '')))), c.hidden && st.ids.has(c.id) && btn('Revelar', () => { S.patch('char', c.id, { hidden: false }); rf(); }, { c: 'sm', i: 'vigia' }), st.ids.has(c.id) && !inn.has(c.id) && h('input', { type: 'number', id: 'fv' + c.id, style: 'width:86px', placeholder: 'rolar', 'aria-label': 'Iniciativa de ' + c.name, title: 'Iniciativa. Vazio = rola o dado', value: st.v[c.id] ?? '', oninput: (e) => { st.v[c.id] = e.target.value; } }))));
-            }).filter(Boolean),
-            h('small', {}, 'Deixe a iniciativa vazia para rolar, ou escreva o valor que saiu nos dados de verdade.')],
-            foot: (m) => [h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn(on ? 'Aplicar' : 'Começar com ' + st.ids.size, () => {
-                const ids = [...st.ids].filter(i => S.chars[i]); if (!on && !ids.length)
-                    return U.toast('Marque pelo menos um personagem.'); m.close(); run(on ? (w) => E.changeCombat(w, ids.filter(i => !inn.has(i)), [...inn].filter(i => !st.ids.has(i)), st.v) : (w) => E.startCombat(w, sid, ids, st.v));
-            }, { c: 'go', i: on ? 'ok' : 'espada' })]
+                ...S.camp.teams.map((t) => {
+                    const l = all().filter((c) => c.team === t.id);
+                    if (!l.length)
+                        return null;
+                    const full = l.every((c) => st.ids.has(c.id));
+                    return h('div', {}, h('div', { class: 'row', style: 'border-bottom:2px solid var(--ink);padding-bottom:4px' }, h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }), h('b', { style: 'flex:1' }, t.name), h('button', { type: 'button', class: 'lk', onclick: () => { l.forEach((c) => full ? st.ids.delete(c.id) : st.ids.add(c.id)); rf(); } }, full ? 'Tirar todos' : 'Marcar todos')), ...l.map((c) => h('div', { class: 'li' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', id: 'fg' + c.id, checked: st.ids.has(c.id), onchange: (e) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id); rf(); } }), disc(c), h('span', { class: 't' }, h('b', {}, c.name), h('small', {}, tags(c) || (inn.has(c.id) ? 'iniciativa ' + cb.order.find((o) => o.id === c.id).v : '')))), c.hidden && st.ids.has(c.id) && btn('Revelar', () => { S.patch('char', c.id, { hidden: false }); rf(); }, { c: 'sm', i: 'vigia' }), st.ids.has(c.id) && !inn.has(c.id) && h('input', { type: 'number', id: 'fv' + c.id, style: 'width:86px', placeholder: 'rolar', 'aria-label': 'Iniciativa de ' + c.name, title: 'Iniciativa. Vazio = rola o dado', value: st.v[c.id] ?? '', oninput: (e) => { st.v[c.id] = e.target.value; } }))));
+                }).filter(Boolean),
+                h('small', {}, 'Deixe a iniciativa vazia para rolar, ou escreva o valor que saiu nos dados de verdade.')],
+            foot: (m) => [h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn(on ? 'Aplicar' : 'Começar com ' + st.ids.size, () => { const ids = [...st.ids].filter(i => S.chars[i]); if (!on && !ids.length)
+                    return U.toast('Marque pelo menos um personagem.'); m.close(); run(on ? (w) => E.changeCombat(w, ids.filter(i => !inn.has(i)), [...inn].filter(i => !st.ids.has(i)), st.v) : (w) => E.startCombat(w, sid, ids, st.v)); }, { c: 'go', i: on ? 'ok' : 'espada' })]
         });
         return m;
     }
     /* ---------- barra do personagem ---------- */
     const hpBar = (c) => { const mx = E.stat(W(), c, 'hpMax'); return h('div', { class: 'hp' }, h('i', { style: 'width:' + E.clamp(100 * c.hp / Math.max(1, mx), 0, 100) + '%' }), c.tmp > 0 && h('u', { style: 'width:' + E.clamp(100 * c.tmp / mx, 0, 98) + '%' }), h('span', {}, c.hp + ' / ' + mx + (c.tmp > 0 ? ' +' + c.tmp : ''))); };
-    const varNext = (c, v) => {
-        const r = (v.rules || []).filter((r) => +r.per > 1); let best = null; for (const q of r) {
-            const k = (+c.prog?.[v.id + '.' + q.id] || 0) / q.per;
-            if (k > 0 && (!best || k > best.k))
-                best = { k, q, n: Math.floor(+c.prog[v.id + '.' + q.id]) };
-        } return best;
-    };
+    const varNext = (c, v) => { const r = (v.rules || []).filter((r) => +r.per > 1); let best = null; for (const q of r) {
+        const k = (+c.prog?.[v.id + '.' + q.id] || 0) / q.per;
+        if (k > 0 && (!best || k > best.k))
+            best = { k, q, n: Math.floor(+c.prog[v.id + '.' + q.id]) };
+    } return best; };
     const pips = (c, v) => { const w = W(), n = E.varVal(w, c, v.id), mx = E.varMax(w, c, v), nx = varNext(c, v); return h('span', { class: 'vv', style: '--c:' + M.rgba(v.color, 1), title: (v.desc || v.name) + (nx ? ' ' + nx.n + ' de ' + nx.q.per + ' ' + E.eventText(nx.q.on) : '') }, v.name, mx <= 12 && mx > 0 ? h('span', { class: 'pips' }, ...Array.from({ length: mx }, (_, i) => h('i', { class: i < n ? 'on' : '' }))) : h('b', {}, n + (mx < Infinity ? '/' + mx : '')), nx && h('span', { class: 'pg' }, h('i', { style: 'width:' + Math.min(100, nx.k * 100) + '%' }))); };
-    function barChar() {
-        const c = S.chars[U.sel]; if (c && U.can(c) && !c.tpl)
-            return c; if (isGM())
-            return null; const mine = Object.values(S.chars).filter((x) => U.can(x) && !x.tpl); return mine.find((x) => x.id === E.turnId(W())) || mine[0] || null;
-    }
+    function barChar() { const c = S.chars[U.sel]; if (c && U.can(c) && !c.tpl)
+        return c; if (isGM())
+        return null; const mine = Object.values(S.chars).filter((x) => U.can(x) && !x.tpl); return mine.find((x) => x.id === E.turnId(W())) || mine[0] || null; }
     /* ---------- favoritos da barra: ações, testes e rolagens da ficha, com atalho de 1 a 9 ---------- */
     const favs = (c) => Array.isArray(c?.fav) ? c.fav.filter((k) => typeof k === 'string').slice(0, 12) : [];
     /* botão de uma ação na barra; n: número do atalho, quando é favorita */
@@ -14280,40 +13195,32 @@ function vttInterface(root) {
     /* ações na ordem dos tipos, com o nome de cada grupo quando há mais de um */
     const porTipo = (w, c, l) => { const g = E.actKinds(S.camp).map((k) => [k, l.filter((a) => E.kindOf(S.camp, a).id === k.id)]).filter((q) => q[1].length); return g.flatMap(([k, q]) => [g.length > 1 && h('span', { class: 'akg', style: '--ak:' + k.cor }, k.name), ...q.map((a) => acBtn(w, c, a))]); };
     const quickTest = (c, a) => run((w) => E.sheetTest(w, c.id, a.id, { dc: null, bonus: 0, adv: 0 }), { ...privOf(), force: true });
-    const favItem = (w, c, k, acts) => {
-        const [t, id] = k.split(':'); if (t === 'a') {
-            const a = (acts || E.actionsOf(w, c)).find((x) => x.id === id);
-            return a && { a };
-        } if (t === 'at') {
-            const a = E.byId(S.camp.attrs, id);
-            if (!a)
-                return null;
-            const v = E.stat(w, c, 'attr:' + a.id);
-            return { n: 'Teste de ' + a.name, sub: v > 0 ? '+' + v : String(v), go: () => quickTest(c, a) };
-        } const q = SH.quickList(c, isGM()).find((x) => x.k === k); return q && { n: q.n, sub: q.f, go: () => SH.roll(c, q.n, q.f, q.ex?.()) };
-    };
-    const favBtn = (w, c, k, n, acts) => {
-        const it = favItem(w, c, k, acts); if (!it)
-            return null; if (it.a)
-            return acBtn(w, c, it.a, n); return h('button', { class: 'ac fv', title: 'Atalho ' + n + '. ' + it.n + (it.sub ? ' (' + it.sub + ')' : ''), onclick: it.go }, h('span', { class: 'fk' }, n), ic('dado'), h('span', {}, it.n), it.sub && h('small', {}, it.sub));
-    };
-    const useFav = (c, k) => {
-        const it = favItem(W(), c, k); if (!it)
-            return; if (it.a)
-            startAim(c, it.a);
-        else
-            it.go();
-    };
+    const favItem = (w, c, k, acts) => { const [t, id] = k.split(':'); if (t === 'a') {
+        const a = (acts || E.actionsOf(w, c)).find((x) => x.id === id);
+        return a && { a };
+    } if (t === 'at') {
+        const a = E.byId(S.camp.attrs, id);
+        if (!a)
+            return null;
+        const v = E.stat(w, c, 'attr:' + a.id);
+        return { n: 'Teste de ' + a.name, sub: v > 0 ? '+' + v : String(v), go: () => quickTest(c, a) };
+    } const q = SH.quickList(c, isGM()).find((x) => x.k === k); return q && { n: q.n, sub: q.f, go: () => SH.roll(c, q.n, q.f, q.ex?.()) }; };
+    const favBtn = (w, c, k, n, acts) => { const it = favItem(w, c, k, acts); if (!it)
+        return null; if (it.a)
+        return acBtn(w, c, it.a, n); return h('button', { class: 'ac fv', title: 'Atalho ' + n + '. ' + it.n + (it.sub ? ' (' + it.sub + ')' : ''), onclick: it.go }, h('span', { class: 'fk' }, n), ic('dado'), h('span', {}, it.n), it.sub && h('small', {}, it.sub)); };
+    const useFav = (c, k) => { const it = favItem(W(), c, k); if (!it)
+        return; if (it.a)
+        startAim(c, it.a);
+    else
+        it.go(); };
     function favDlg(c) {
         const st = { l: favs(c) }, w = W(), gm = isGM();
         const grupos = [['Ações', E.actionsOf(w, c).map((a) => ['a:' + a.id, a.name, a.icon || 'espada'])], ['Testes de atributo', S.camp.attrs.map((a) => ['at:' + a.id, 'Teste de ' + a.name, 'dado'])], ['Rolagens da ficha', SH.quickList(c, gm).map((q) => [q.k, q.n + ' (' + q.f + ')', 'dado'])]];
         D.open({
             float: true, key: 'fav' + c.id, title: 'Favoritos de ' + c.name, w: 460, draft: null, body: (_, rf) => [h('p', {}, 'Marque o que aparece primeiro na barra de baixo. As 9 primeiras ganham atalho no teclado, de 1 a 9, na ordem em que você marcou.'),
-            ...grupos.map(([t, l]) => l.length > 0 && fsx(t, h('div', {}, ...l.map(([k, n, i]) => { const at = st.l.indexOf(k); return h('label', { class: 'li' }, h('input', { type: 'checkbox', checked: at >= 0, onchange: (e) => { st.l = e.target.checked ? [...st.l.filter((q) => q !== k), k].slice(0, 12) : st.l.filter((q) => q !== k); rf(); } }), ic(i), h('span', { class: 't' }, n), at >= 0 && h('b', { class: 'fk' }, at < 9 ? String(at + 1) : '★')); }))))],
-            foot: (m) => [btn('Limpar', () => { st.l = []; m.refresh(); }, { c: 'sm' }), h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn('Salvar', () => {
-                if (S.chars[c.id])
-                    S.patch('char', c.id, { fav: st.l }); m.close(); bar();
-            }, { c: 'go', i: 'ok' })]
+                ...grupos.map(([t, l]) => l.length > 0 && fsx(t, h('div', {}, ...l.map(([k, n, i]) => { const at = st.l.indexOf(k); return h('label', { class: 'li' }, h('input', { type: 'checkbox', checked: at >= 0, onchange: (e) => { st.l = e.target.checked ? [...st.l.filter((q) => q !== k), k].slice(0, 12) : st.l.filter((q) => q !== k); rf(); } }), ic(i), h('span', { class: 't' }, n), at >= 0 && h('b', { class: 'fk' }, at < 9 ? String(at + 1) : '★')); }))))],
+            foot: (m) => [btn('Limpar', () => { st.l = []; m.refresh(); }, { c: 'sm' }), h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn('Salvar', () => { if (S.chars[c.id])
+                    S.patch('char', c.id, { fav: st.l }); m.close(); bar(); }, { c: 'go', i: 'ok' })]
         });
     }
     function bar() {
@@ -14336,12 +13243,8 @@ function vttInterface(root) {
             pad();
             return;
         }
-        el.replaceChildren(h('div', { class: 'me' }, h('button', { class: 'id', style: 'background:' + M.rgba(M.teamColor(c), 1), title: 'Abrir a ficha em uma janela', onclick: () => { U.sel = c.id; M.kick(); openWin(c.id); } }, ic('janela'), disc(c), h('b', {}, c.name), h('small', { style: 'color:inherit;font-weight:600' }, 'CA ' + E.stat(w, c, 'ca') + (c.down ? ', caído' : '')), hpBar(c)), h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.stat(w, c, 'move')), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', {
-            class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => {
-                U.para = ''; bar(); if (U.tab === 'registro')
-                    body();
-            }
-        }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })), h('div', { class: 'acts' }, ...favs(c).map((k, i) => favBtn(w, c, k, i + 1, acts)).filter(Boolean), ...porTipo(w, c, acts.filter((a) => !favs(c).includes('a:' + a.id))), !acts.length && !favs(c).length && h('span', { class: 'note' }, 'Sem ações. Abra a ficha para criar.')))));
+        el.replaceChildren(h('div', { class: 'me' }, h('button', { class: 'id', style: 'background:' + M.rgba(M.teamColor(c), 1), title: 'Abrir a ficha em uma janela', onclick: () => { U.sel = c.id; M.kick(); openWin(c.id); } }, ic('janela'), disc(c), h('b', {}, c.name), h('small', { style: 'color:inherit;font-weight:600' }, 'CA ' + E.stat(w, c, 'ca') + (c.down ? ', caído' : '')), hpBar(c)), h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.stat(w, c, 'move')), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', { class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => { U.para = ''; bar(); if (U.tab === 'registro')
+                body(); } }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })), h('div', { class: 'acts' }, ...favs(c).map((k, i) => favBtn(w, c, k, i + 1, acts)).filter(Boolean), ...porTipo(w, c, acts.filter((a) => !favs(c).includes('a:' + a.id))), !acts.length && !favs(c).length && h('span', { class: 'note' }, 'Sem ações. Abra a ficha para criar.')))));
         const q = el.querySelector('.acts');
         if (q)
             q.scrollLeft = y;
@@ -14429,12 +13332,10 @@ function vttInterface(root) {
     U.startAim = startAim;
     const info = (A, id) => { const w = W(), c = S.chars[A.actor], i = E.hitInfo(w, c, A.act, S.chars[id], { adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd }), m = A.act.hit?.mode; A.info[id] = m === 'ca' ? Math.round(i.p * 100) + '%' + (isGM() ? ' (CA ' + i.ca + ')' : '') : m === 'test' ? Math.round(i.p * 100) + '% de falhar' : 'alvo'; };
     const prev = (A) => { const w = W(), c = S.chars[A.actor]; A.targets = E.targetsOf(w, c, A.act, { point: A.point, area: A.areaCells }).filter((i) => M.sees(i)); A.info = {}; A.targets.forEach((i) => info(A, i)); };
-    const put = (A) => {
-        if (A.pat && A.point) {
-            const s = M.scene();
-            A.putCells = G.patCells(A.pat.pat || ['1'], A.rot, A.point).filter(([x, y]) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.tiles[y]?.[x] !== ' ');
-        }
-    };
+    const put = (A) => { if (A.pat && A.point) {
+        const s = M.scene();
+        A.putCells = G.patCells(A.pat.pat || ['1'], A.rot, A.point).filter(([x, y]) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.tiles[y]?.[x] !== ' ');
+    } };
     /* blocos sempre caem em casas; o resto pode cair em qualquer ponto quando o movimento é livre */
     const ptAt = (A, p) => A.pat || A.free ? { x: p.cx, y: p.cy } : { x: p.ax, y: p.ay };
     function ptOk(A, p, quiet) {
@@ -14459,26 +13360,22 @@ function vttInterface(root) {
     /* altura do ponto mirado numa área: a escrita na barra; senão, a da peça que estiver ali */
     const altAt = (A, p) => A.alt ?? (+M.pilha(p.x, p.y)[0]?.alt || 0);
     const temAlt = () => M.onScene().some((c) => +c.alt && M.sees(c.id));
-    const setPt = (A, p) => {
-        A.point = ptAt(A, p); if (A.act.target.mode === 'area') {
-            A.point.alt = altAt(A, p);
-            A.areaCells = E.areaOf(W(), S.chars[A.actor], A.act, A.point);
-            prev(A);
-        } if (A.act.target.mode === 'point' && !A.pat && !A.free)
-            A.putCells = [[A.point.x, A.point.y]]; put(A);
-    };
-    U.aimHover = (p) => {
-        const A = U.aim; if (!A || A.pin || !ptMode(A.act.target) || A.free)
-            return; const q = ptAt(A, p); if (A.point?.x === q.x && A.point?.y === q.y)
-            return; if (ptOk(A, p, true))
-            setPt(A, p);
-        else {
-            A.areaCells = null;
-            A.putCells = null;
-            A.point = null;
-            A.targets = [];
-        } M.kick();
-    };
+    const setPt = (A, p) => { A.point = ptAt(A, p); if (A.act.target.mode === 'area') {
+        A.point.alt = altAt(A, p);
+        A.areaCells = E.areaOf(W(), S.chars[A.actor], A.act, A.point);
+        prev(A);
+    } if (A.act.target.mode === 'point' && !A.pat && !A.free)
+        A.putCells = [[A.point.x, A.point.y]]; put(A); };
+    U.aimHover = (p) => { const A = U.aim; if (!A || A.pin || !ptMode(A.act.target) || A.free)
+        return; const q = ptAt(A, p); if (A.point?.x === q.x && A.point?.y === q.y)
+        return; if (ptOk(A, p, true))
+        setPt(A, p);
+    else {
+        A.areaCells = null;
+        A.putCells = null;
+        A.point = null;
+        A.targets = [];
+    } M.kick(); };
     U.aimClick = (p, type) => {
         const A = U.aim, g = A.act.target;
         if (['single', 'multi'].includes(g.mode)) {
@@ -14532,14 +13429,10 @@ function vttInterface(root) {
         bar();
         M.kick();
     };
-    const altAim = (A) => h('label', { class: 'row nw', title: 'Altura do ponto mirado, em casas. Vazio: a altura da peça que estiver nele, ou o chão' }, 'Altura', h('input', {
-        type: 'number', id: 'aimalt', value: A.alt ?? '', placeholder: 'auto', 'aria-label': 'Altura do ponto mirado, em casas', oninput: (e) => {
-            A.alt = e.target.value === '' ? null : Math.round(+e.target.value || 0); if (A.point) {
-                A.point = { ...A.point, alt: altAt(A, { x: A.point.x + .5, y: A.point.y + .5 }) };
-                prev(A);
-            } M.kick();
-        }
-    }));
+    const altAim = (A) => h('label', { class: 'row nw', title: 'Altura do ponto mirado, em casas. Vazio: a altura da peça que estiver nele, ou o chão' }, 'Altura', h('input', { type: 'number', id: 'aimalt', value: A.alt ?? '', placeholder: 'auto', 'aria-label': 'Altura do ponto mirado, em casas', oninput: (e) => { A.alt = e.target.value === '' ? null : Math.round(+e.target.value || 0); if (A.point) {
+            A.point = { ...A.point, alt: altAt(A, { x: A.point.x + .5, y: A.point.y + .5 }) };
+            prev(A);
+        } M.kick(); } }));
     U.cancelAim = () => { U.aim = null; bar(); M.kick(); };
     function fire() {
         const A = U.aim;
@@ -14554,41 +13447,27 @@ function vttInterface(root) {
         U.aim = null;
         bar();
         M.kick();
-        const faz = (x) => run((w) => {
-            const c = w.chars[A.actor]; if (!c)
-                return null; const u = E.usable(w, c, A.act, { gm: isGM() }); if (!u.ok)
-                return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i) => w.chars[i]), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, ...x });
-        });
+        const faz = (x) => run((w) => { const c = w.chars[A.actor]; if (!c)
+            return null; const u = E.usable(w, c, A.act, { gm: isGM() }); if (!u.ok)
+            return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i) => w.chars[i]), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, ...x }); });
         return root.REAGE ? root.REAGE.ataque(A, faz) : faz();
     }
     function aimBar() {
         const A = U.aim, g = A.act.target, n = A.targets.length, isPt = ptMode(g);
-        const re = () => {
-            for (const id in A.valid || {})
-                if (!A.valid[id])
-                    info(A, id); if (A.areaCells)
-                prev(A); bar(); M.kick();
-        };
+        const re = () => { for (const id in A.valid || {})
+            if (!A.valid[id])
+                info(A, id); if (A.areaCells)
+            prev(A); bar(); M.kick(); };
         const msg = g.mode === 'single' ? 'Clique no alvo.' : g.mode === 'multi' ? n + ' de ' + g.n + ' alvos escolhidos.' : A.free ? A.cells.length + ' de ' + (A.free.n || 1) + ' casas escolhidas.' : isPt ? (A.pin ? 'Confirme ou escolha outro lugar.' : 'Clique no lugar.') : n ? n + (n > 1 ? ' personagens atingidos.' : ' personagem atingido.') : 'Ninguém na área.';
-        return h('div', { class: 'aimb' }, h('h3', {}, ic(A.act.icon), A.act.name), h('span', {}, msg), A.act.hit?.mode === 'ca' && h('span', { class: 'seg' }, ...[[-1, 'Desvantagem'], [0, 'Normal'], [1, 'Vantagem']].map(([v, t]) => h('button', { 'aria-pressed': String(A.adv === v), onclick: () => { A.adv = v; re(); } }, t))), A.act.hit?.mode === 'ca' && (() => {
-            const pl = E.hitPool(W(), S.chars[A.actor], A.act, {}, null), up = () => {
-                for (const id in A.valid || {})
-                    if (!A.valid[id])
-                        info(A, id); if (A.areaCells)
-                    prev(A); M.kick();
-            }, one = (k, v, t) => h('input', { type: 'number', id: 'aim' + k, min: 1, value: A[k] ?? v, 'aria-label': t, title: t, oninput: (e) => { A[k] = +e.target.value > 0 ? Math.floor(+e.target.value) : null; up(); } }); return h('span', { class: 'row nw', title: 'Dados desta rolagem' }, 'Rola', one('dn', pl.n, 'Quantos dados'), 'd', one('dd', pl.d, 'Faces do dado'));
-        })(), A.act.hit?.mode === 'ca' && h('label', { class: 'row nw' }, 'Bônus', h('input', {
-            type: 'number', id: 'aimb', value: A.bonus, oninput: (e) => {
-                A.bonus = +e.target.value || 0; for (const id in A.valid || {})
-                    if (!A.valid[id])
-                        info(A, id); M.kick();
-            }
-        })), g.mode === 'area' && temAlt() && altAim(A), A.pat && btn('Girar (R)', rotate, { c: 'sm', i: 'girar' }), h('span', { class: 'row' }, btn('Cancelar', U.cancelAim, { c: 'sm' }), g.mode !== 'single' && btn('Usar', fire, { c: 'sm go', i: 'ok' })));
+        return h('div', { class: 'aimb' }, h('h3', {}, ic(A.act.icon), A.act.name), h('span', {}, msg), A.act.hit?.mode === 'ca' && h('span', { class: 'seg' }, ...[[-1, 'Desvantagem'], [0, 'Normal'], [1, 'Vantagem']].map(([v, t]) => h('button', { 'aria-pressed': String(A.adv === v), onclick: () => { A.adv = v; re(); } }, t))), A.act.hit?.mode === 'ca' && (() => { const pl = E.hitPool(W(), S.chars[A.actor], A.act, {}, null), up = () => { for (const id in A.valid || {})
+            if (!A.valid[id])
+                info(A, id); if (A.areaCells)
+            prev(A); M.kick(); }, one = (k, v, t) => h('input', { type: 'number', id: 'aim' + k, min: 1, value: A[k] ?? v, 'aria-label': t, title: t, oninput: (e) => { A[k] = +e.target.value > 0 ? Math.floor(+e.target.value) : null; up(); } }); return h('span', { class: 'row nw', title: 'Dados desta rolagem' }, 'Rola', one('dn', pl.n, 'Quantos dados'), 'd', one('dd', pl.d, 'Faces do dado')); })(), A.act.hit?.mode === 'ca' && h('label', { class: 'row nw' }, 'Bônus', h('input', { type: 'number', id: 'aimb', value: A.bonus, oninput: (e) => { A.bonus = +e.target.value || 0; for (const id in A.valid || {})
+                if (!A.valid[id])
+                    info(A, id); M.kick(); } })), g.mode === 'area' && temAlt() && altAim(A), A.pat && btn('Girar (R)', rotate, { c: 'sm', i: 'girar' }), h('span', { class: 'row' }, btn('Cancelar', U.cancelAim, { c: 'sm' }), g.mode !== 'single' && btn('Usar', fire, { c: 'sm go', i: 'ok' })));
     }
-    const rotate = () => {
-        const A = U.aim; if (!A?.pat)
-            return; A.rot = (A.rot + 1) % 4; put(A); M.kick();
-    };
+    const rotate = () => { const A = U.aim; if (!A?.pat)
+        return; A.rot = (A.rot + 1) % 4; put(A); M.kick(); };
     /* ---------- altura da peça ---------- */
     const subir = (c, to) => run((w) => E.climb(w, c.id, to, { gm: isGM() }), { move: true });
     const altTxt = (c) => +c.alt ? M.dist(+c.alt) : 'no chão';
@@ -14597,73 +13476,53 @@ function vttInterface(root) {
     /* peças escolhidas no mapa. U.sel é a principal (ficha e barra); U.multi, todas as marcadas à mão. Se U.sel muda por outro caminho, vale só ela */
     U.multi = new Set();
     U.selec = () => { const s = M.scene()?.id, ok = (i) => S.chars[i]?.scene === s && !S.chars[i].tpl, l = [...U.multi].filter(i => ok(i) && U.can(S.chars[i])); return l.includes(U.sel) ? l : U.sel && ok(U.sel) ? [U.sel] : []; };
-    U.marca = (ids, modo) => {
-        const a = new Set(modo ? U.selec() : []); for (const i of ids)
-            modo === 'troca' && a.has(i) ? a.delete(i) : a.add(i); U.multi = a; const l = [...a]; if (l.length) {
-                if (!a.has(U.sel))
-                    U.sel = l[l.length - 1];
-            }
-        else if (isGM())
-            U.sel = null; M.kick(); bar(); if (U.tab === 'ficha' || (wide() && U.tab === 'elenco'))
+    U.marca = (ids, modo) => { const a = new Set(modo ? U.selec() : []); for (const i of ids)
+        modo === 'troca' && a.has(i) ? a.delete(i) : a.add(i); U.multi = a; const l = [...a]; if (l.length) {
+        if (!a.has(U.sel))
+            U.sel = l[l.length - 1];
+    }
+    else if (isGM())
+        U.sel = null; M.kick(); bar(); if (U.tab === 'ficha' || (wide() && U.tab === 'elenco'))
+        body(); };
+    U.select = (id) => { U.sel = id; M.kick(); bar(); if (U.tab === 'ficha')
+        body(); };
+    U.onSelect = (id) => { U.multi = new Set(id ? [id] : []); if (id) {
+        U.sel = id;
+        M.kick();
+        bar();
+        if (U.tab === 'ficha' || (wide() && U.tab === 'elenco'))
             body();
-    };
-    U.select = (id) => {
-        U.sel = id; M.kick(); bar(); if (U.tab === 'ficha')
+    }
+    else if (isGM()) {
+        U.sel = null;
+        M.kick();
+        bar();
+        if (U.tab === 'ficha')
             body();
-    };
-    U.onSelect = (id) => {
-        U.multi = new Set(id ? [id] : []); if (id) {
-            U.sel = id;
-            M.kick();
-            bar();
-            if (U.tab === 'ficha' || (wide() && U.tab === 'elenco'))
-                body();
-        }
-        else if (isGM()) {
-            U.sel = null;
-            M.kick();
-            bar();
-            if (U.tab === 'ficha')
-                body();
-        }
-    };
-    U.onOpen = (id) => {
-        const c = S.chars[id]; if (c.shop?.open && !isGM())
-            return shopDlg(c); U.sel = id; bar(); openWin(id);
-    };
-    U.onMenu = (c) => {
-        if (!U.selec().includes(c.id))
-            U.multi = new Set([c.id]); U.sel = c.id; bar(); M.kick(); openWin(c.id);
-    };
-    const openTab = (t) => {
-        U.tab = t; if (t === 'registro')
-            U.unread = false; $('panel').classList.add('open'); tabs(); body();
-    };
+    } };
+    U.onOpen = (id) => { const c = S.chars[id]; if (c.shop?.open && !isGM())
+        return shopDlg(c); U.sel = id; bar(); openWin(id); };
+    U.onMenu = (c) => { if (!U.selec().includes(c.id))
+        U.multi = new Set([c.id]); U.sel = c.id; bar(); M.kick(); openWin(c.id); };
+    const openTab = (t) => { U.tab = t; if (t === 'registro')
+        U.unread = false; $('panel').classList.add('open'); tabs(); body(); };
     U.openTab = openTab;
-    function tabs() {
-        const l = [['ficha', 'ficha', 'Ficha'], ['registro', 'registro', 'Mesa'], ['elenco', 'elenco', 'Elenco'], ['diario', 'livro', 'Livros'], ...(isGM() ? [['mestre', 'mestre', 'Mestre']] : [])]; $('tabs').replaceChildren(...l.map(([id, i, n]) => h('button', {
-            role: 'tab', 'aria-selected': String(U.tab === id && (wide() || $('panel').classList.contains('open'))), onclick: () => {
-                if (!wide() && U.tab === id && $('panel').classList.contains('open')) {
-                    $('panel').classList.remove('open');
-                    tabs();
-                    return;
-                } openTab(id);
-            }
-        }, ic(i), n, id === 'registro' && U.unread && h('s', {}))));
-    }
+    function tabs() { const l = [['ficha', 'ficha', 'Ficha'], ['registro', 'registro', 'Mesa'], ['elenco', 'elenco', 'Elenco'], ['diario', 'livro', 'Livros'], ...(isGM() ? [['mestre', 'mestre', 'Mestre']] : [])]; $('tabs').replaceChildren(...l.map(([id, i, n]) => h('button', { role: 'tab', 'aria-selected': String(U.tab === id && (wide() || $('panel').classList.contains('open'))), onclick: () => { if (!wide() && U.tab === id && $('panel').classList.contains('open')) {
+            $('panel').classList.remove('open');
+            tabs();
+            return;
+        } openTab(id); } }, ic(i), n, id === 'registro' && U.unread && h('s', {})))); }
     let logPin = true;
-    function body() {
-        const el = $('body'); if (!wide() && !$('panel').classList.contains('open'))
-            return; if (U.tab === 'registro')
-            return logTab(el); const y = el.dataset.t === U.tab + (U.sel || '') ? el.scrollTop : 0, fo = document.activeElement?.id, fv = fo && el.contains(document.activeElement) ? document.activeElement.value : null; el.dataset.t = U.tab + (U.sel || ''); el.replaceChildren(...[{ ficha: sheet, elenco: cast, diario: diary, mestre: gmTab }[U.tab]()].flat(9).filter(Boolean)); el.scrollTop = y; if (fv != null) {
-                const q = $(fo);
-                if (q) {
-                    if ('value' in q && q.tagName !== 'BUTTON')
-                        q.value = fv;
-                    q.focus({ preventScroll: true });
-                }
-            }
-    }
+    function body() { const el = $('body'); if (!wide() && !$('panel').classList.contains('open'))
+        return; if (U.tab === 'registro')
+        return logTab(el); const y = el.dataset.t === U.tab + (U.sel || '') ? el.scrollTop : 0, fo = document.activeElement?.id, fv = fo && el.contains(document.activeElement) ? document.activeElement.value : null; el.dataset.t = U.tab + (U.sel || ''); el.replaceChildren(...[{ ficha: sheet, elenco: cast, diario: diary, mestre: gmTab }[U.tab]()].flat(9).filter(Boolean)); el.scrollTop = y; if (fv != null) {
+        const q = $(fo);
+        if (q) {
+            if ('value' in q && q.tagName !== 'BUTTON')
+                q.value = fv;
+            q.focus({ preventScroll: true });
+        }
+    } }
     /* ---------- ficha ---------- */
     let amt = '10';
     function sheet(cw, o = {}) {
@@ -14681,22 +13540,16 @@ function vttInterface(root) {
             vida: () => [hpBar(c), edit && !c.tpl && h('div', { class: 'row nw' }, h('input', { type: 'number', id: 'amt' + wn, min: 0, value: amt, 'aria-label': 'Quantidade de vida', oninput: (e) => { amt = e.target.value; } }), btn('Dano', () => run((v) => E.adjust(v, c.id, -Math.abs(+amt || 0), false)), { c: 'sm no' }), btn('Curar', () => run((v) => E.adjust(v, c.id, Math.abs(+amt || 0), false)), { c: 'sm' }))],
             nums: (q) => { const sg = (v) => v > 0 ? '+' + v : v, md = (k) => (m => (m.flat >= 0 ? '+' : '') + m.flat + (m.pct ? ' ' + (m.pct > 0 ? '+' : '') + m.pct + '%' : ''))(E.modSum(w, c, k)), V = { init: () => sg(E.stat(w, c, 'init')), dmg: () => md('dmg'), atk: () => md('atk'), level: () => E.nivel(w, c) }, l = (q.only || SH.NUMS.slice(0, 4).map((x) => x[0])).map((k) => SH.NUMS.find((x) => x[0] === k)).filter(Boolean); return l.length > 0 && h('div', { class: 'nums', style: 'grid-template-columns:repeat(' + (l.length === 5 || l.length === 6 || l.length === 9 ? 3 : Math.min(4, l.length)) + ',1fr)' }, ...l.map(([k, n]) => nm(q.names?.[k] || n, (V[k] || (() => E.stat(w, c, k)))(), k))); },
             vars: (q) => (l => l.length > 0 && [...l.map((v) => {
-                const n = E.varVal(w, c, v.id), mx = E.varMax(w, c, v), g = E.modSum(w, c, 'gain:' + v.id);
-                return h('div', { class: 'vrow', style: '--c:' + M.rgba(v.color, 1) }, h('b', {}, v.name), h('span', { class: 'row nw', style: 'gap:3px' }, gm && btn('', () => varAdj(c, v, -1), { c: 'sm ic', i: 'menos', t: 'Tirar 1 de ' + v.name }), h('b', { class: 'n' }, n + (mx < Infinity ? '/' + mx : '')), gm && btn('', () => varAdj(c, v, 1), { c: 'sm ic', i: 'mais', t: 'Dar 1 de ' + v.name })), h('div', { class: 'bar' }, ...(v.rules || []).map((r) => { const p = +c.prog?.[v.id + '.' + r.id] || 0; return h('span', {}, E.ruleText(r) + (+r.per > 1 ? ' (' + Math.floor(p) + ' de ' + r.per + ')' : ''), +r.per > 1 && h('span', { class: 'pg', style: +r.gain < 0 ? '--c:var(--red)' : '' }, h('i', { style: 'width:' + Math.min(100, 100 * p / r.per) + '%' }))); }), g.pct !== 0 && h('span', { style: 'color:var(--okc);font-weight:650' }, 'Ganho ' + (g.pct > 0 ? '+' : '') + g.pct + '%: ' + g.why.join(', '))));
-            })])((q.only ? q.only.map((i) => E.byId(S.camp.vars, i)).filter(Boolean) : S.camp.vars).filter((v) => E.hasVar(c, v, w))),
+                    const n = E.varVal(w, c, v.id), mx = E.varMax(w, c, v), g = E.modSum(w, c, 'gain:' + v.id);
+                    return h('div', { class: 'vrow', style: '--c:' + M.rgba(v.color, 1) }, h('b', {}, v.name), h('span', { class: 'row nw', style: 'gap:3px' }, gm && btn('', () => varAdj(c, v, -1), { c: 'sm ic', i: 'menos', t: 'Tirar 1 de ' + v.name }), h('b', { class: 'n' }, n + (mx < Infinity ? '/' + mx : '')), gm && btn('', () => varAdj(c, v, 1), { c: 'sm ic', i: 'mais', t: 'Dar 1 de ' + v.name })), h('div', { class: 'bar' }, ...(v.rules || []).map((r) => { const p = +c.prog?.[v.id + '.' + r.id] || 0; return h('span', {}, E.ruleText(r) + (+r.per > 1 ? ' (' + Math.floor(p) + ' de ' + r.per + ')' : ''), +r.per > 1 && h('span', { class: 'pg', style: +r.gain < 0 ? '--c:var(--red)' : '' }, h('i', { style: 'width:' + Math.min(100, 100 * p / r.per) + '%' }))); }), g.pct !== 0 && h('span', { style: 'color:var(--okc);font-weight:650' }, 'Ganho ' + (g.pct > 0 ? '+' : '') + g.pct + '%: ' + g.why.join(', '))));
+                })])((q.only ? q.only.map((i) => E.byId(S.camp.vars, i)).filter(Boolean) : S.camp.vars).filter((v) => E.hasVar(c, v, w))),
             efeitos: () => (c.effects || []).length ? effs(c, gm && !o.demo) : h('small', {}, 'Nenhum efeito agora.'),
             atributos: (q) => {
                 const all = w.camp.attrs, l = q.only ? q.only.map((i) => E.byId(all, i)).filter(Boolean) : all, fill = q.edit && !S.readonly && (o.demo || gm || (own && md?.fill !== false));
                 if (!l.length)
                     return h('small', {}, 'Nenhum atributo escolhido.');
-                return h('div', { class: 'at' + (fill ? ' ed' : '') }, ...l.map((a) => {
-                    const v = E.stat(w, c, 'attr:' + a.id), b = h('button', { type: 'button', title: 'Rolar teste de ' + a.name, onclick: () => testDlg(c, a) }, h('b', {}, v > 0 ? '+' + v : v), a.name); return fill ? h('div', {}, b, h('input', {
-                        type: 'number', id: 'at' + c.id + wn + a.id, 'aria-label': 'Valor de ' + a.name, title: 'Valor de ' + a.name + ', sem contar efeitos e itens', value: c.attrs?.[a.id] ?? 0, onchange: (e) => {
-                            const n = S.chars[c.id]; if (n && !o.demo)
-                                S.patch('char', c.id, { attrs: { ...n.attrs, [a.id]: +e.target.value || 0 } });
-                        }
-                    })) : b;
-                }));
+                return h('div', { class: 'at' + (fill ? ' ed' : '') }, ...l.map((a) => { const v = E.stat(w, c, 'attr:' + a.id), b = h('button', { type: 'button', title: 'Rolar teste de ' + a.name, onclick: () => testDlg(c, a) }, h('b', {}, v > 0 ? '+' + v : v), a.name); return fill ? h('div', {}, b, h('input', { type: 'number', id: 'at' + c.id + wn + a.id, 'aria-label': 'Valor de ' + a.name, title: 'Valor de ' + a.name + ', sem contar efeitos e itens', value: c.attrs?.[a.id] ?? 0, onchange: (e) => { const n = S.chars[c.id]; if (n && !o.demo)
+                        S.patch('char', c.id, { attrs: { ...n.attrs, [a.id]: +e.target.value || 0 } }); } })) : b; }));
             },
             acoes: () => h('div', {}, ...E.actionsOf(w, c).map((a) => { const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q) => q.id === a.id); const linha = h('button', { class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', {}, [E.actionText(S.camp, a), a.hit?.mode === 'ca' ? 'rola ' + E.hitText(S.camp, a.hit) + ' contra CA' : a.hit?.mode === 'test' ? 'alvo testa ' + attrN(a.hit.attr) + ' CD ' + a.hit.dc : '', (a.steps || []).map((s) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. ')), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; ')))); return minha ? h('div', { class: 'lie' }, linha, btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha; })),
             vantagens: () => !(c.traits || []).length ? mexe && h('small', {}, 'Nenhuma ainda.') : h('div', {}, ...c.traits.map((t) => { const q = t.ref ? E.byId(S.camp.traits, t.ref) : t; return q && h('div', { class: 'li' }, ic(q.good === false ? 'quebra' : 'estrela'), h('span', { class: 't' }, h('b', {}, q.name), h('small', {}, q.desc)), mexe && btn('', () => editaVant(c.id, t), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name })); })),
@@ -14705,25 +13558,19 @@ function vttInterface(root) {
             notas: () => c.notes && (edit || o.demo) && h('p', { style: 'white-space:pre-wrap' }, c.notes)
         };
         const T = { vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X = { acoes: () => mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n) => mudaLista(c.id, 'traits', (l) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e) => run((v) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o; })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' }) };
-        const part = (q) => {
-            const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n)
-                return null; const t = q.title || T[q.kind]; return h('div', { class: 'sec', inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, t, !o.demo && X[q.kind]?.()), n);
-        };
+        const part = (q) => { const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n)
+            return null; const t = q.title || T[q.kind]; return h('div', { class: 'sec', inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, t, !o.demo && X[q.kind]?.()), n); };
         const md = o.model || E.sheetOf(S.camp, c), secs = md ? (md.sections.some((q) => q.kind === 'conteudo') ? md.sections : [{ kind: 'conteudo' }, ...md.sections]) : SH.STD.map((kind) => ({ kind })), tb = [...new Set(secs.map((q) => (q.tab || '').trim()).filter(Boolean))], key = c.id + (md?.id || '');
         if (tb.length && !tb.includes(U.shTab[key]))
             U.shTab[key] = tb[0];
-        const cur = U.shTab[key], main = [...secs.filter((q) => !(q.tab || '').trim()).map(part), tb.length > 1 && h('div', { class: 'sub in', role: 'tablist' }, ...tb.map(t => h('button', {
-            type: 'button', role: 'tab', 'aria-selected': String(t === cur), onclick: () => {
-                U.shTab[key] = t; if (o.demo)
-                    return o.redraw?.(); body(); drawWins();
-            }
-        }, t))), ...secs.filter((q) => (q.tab || '').trim() === cur && cur).map(part)];
+        const cur = U.shTab[key], main = [...secs.filter((q) => !(q.tab || '').trim()).map(part), tb.length > 1 && h('div', { class: 'sub in', role: 'tablist' }, ...tb.map(t => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === cur), onclick: () => { U.shTab[key] = t; if (o.demo)
+                    return o.redraw?.(); body(); drawWins(); } }, t))), ...secs.filter((q) => (q.tab || '').trim() === cur && cur).map(part)];
         if (o.demo)
             return main.filter(Boolean);
         return [!cw && h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('h2', {}, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c), c.tpl && 'modelo', c.hidden && 'escondido'].filter(Boolean).join(', '))),
-        h('div', { class: 'sec' }, h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && btn(c.hidden ? 'Mostrar' : 'Esconder', () => S.patch('char', c.id, { hidden: !c.hidden }), { c: 'sm', i: c.hidden ? 'vigia' : 'oculto' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp) }), { c: 'sm' })), D.faseLinha?.(c, mexe)),
-        gm && !c.tpl && h('div', { class: 'sec' }, h('div', { class: 'g2' }, f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s; })()), f('Quem controla', (() => { const ps = Object.values(S.players).filter((p) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s; })()))),
-        ...main];
+            h('div', { class: 'sec' }, h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && btn(c.hidden ? 'Mostrar' : 'Esconder', () => S.patch('char', c.id, { hidden: !c.hidden }), { c: 'sm', i: c.hidden ? 'vigia' : 'oculto' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp) }), { c: 'sm' })), D.faseLinha?.(c, mexe)),
+            gm && !c.tpl && h('div', { class: 'sec' }, h('div', { class: 'g2' }, f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s; })()), f('Quem controla', (() => { const ps = Object.values(S.players).filter((p) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s; })()))),
+            ...main];
     }
     U.shTab = {};
     /* corpo da ficha para a prévia do editor de modelos */
@@ -14758,27 +13605,23 @@ function vttInterface(root) {
         w = { id, n, el, tab: tab || 0, d: full(), t: 0, min: false };
         w.b = E.clone(w.d);
         /* grava só o que mudou desde a última vez */
-        w.commit = () => {
-            clearTimeout(w.t); w.t = 0; if (!S.chars[id])
-                return; const p = {}; for (const k of new Set([...Object.keys(w.d), ...Object.keys(w.b)]))
-                if (J(w.d[k]) !== J(w.b[k])) {
-                    p[k] = w.d[k] === undefined ? null : E.clone(w.d[k]);
-                    w.b[k] = E.clone(w.d[k]);
-                } if (p.name !== undefined && !String(p.name).trim())
-                delete p.name; if (Object.keys(p).length)
-                D.saveChar(id, p);
-        };
+        w.commit = () => { clearTimeout(w.t); w.t = 0; if (!S.chars[id])
+            return; const p = {}; for (const k of new Set([...Object.keys(w.d), ...Object.keys(w.b)]))
+            if (J(w.d[k]) !== J(w.b[k])) {
+                p[k] = w.d[k] === undefined ? null : E.clone(w.d[k]);
+                w.b[k] = E.clone(w.d[k]);
+            } if (p.name !== undefined && !String(p.name).trim())
+            delete p.name; if (Object.keys(p).length)
+            D.saveChar(id, p); };
         /* traz o que mudou na mesa (dano, efeitos) sem apagar o que está sendo escrito aqui */
-        w.pull = () => {
-            const s = full(); let ch = false; for (const k of new Set([...Object.keys(s), ...Object.keys(w.b)]))
-                if (J(s[k]) !== J(w.b[k])) {
-                    if (J(w.d[k]) === J(w.b[k])) {
-                        w.d[k] = s[k];
-                        ch = true;
-                    }
-                    w.b[k] = E.clone(s[k]);
-                } return ch;
-        };
+        w.pull = () => { const s = full(); let ch = false; for (const k of new Set([...Object.keys(s), ...Object.keys(w.b)]))
+            if (J(s[k]) !== J(w.b[k])) {
+                if (J(w.d[k]) === J(w.b[k])) {
+                    w.d[k] = s[k];
+                    ch = true;
+                }
+                w.b[k] = E.clone(s[k]);
+            } return ch; };
         w.rf = () => { w.commit(); w.draw(); };
         w.draw = () => {
             const c = S.chars[id];
@@ -14800,15 +13643,11 @@ function vttInterface(root) {
             else {
                 body.replaceChildren(...[T[w.tab][1](w.d, w.rf)].flat(9).filter(Boolean));
                 if (w.tab === 1 && (isGM() || (c.dono && c.dono === euJogo())))
-                    body.append(btn('Apagar ficha', () => D.ask('Apagar “' + c.name + '”?', 'A ficha some para todos. Ctrl+Z traz de volta enquanto a mesa estiver aberta.', 'Apagar', () => {
-                        clearTimeout(w.t); wins.delete(id); el.remove(); if (U.sel === id)
-                            U.sel = null; S.del('char', id); bar(); body2();
-                    }), { c: 'no', i: 'lixo' }));
-                w.b = ((b) => {
-                    for (const k in w.d)
-                        if (J(w.d[k]) !== J(b[k]) && !w.t)
-                            b[k] = E.clone(w.d[k]); return b;
-                })(w.b);
+                    body.append(btn('Apagar ficha', () => D.ask('Apagar “' + c.name + '”?', 'A ficha some para todos. Ctrl+Z traz de volta enquanto a mesa estiver aberta.', 'Apagar', () => { clearTimeout(w.t); wins.delete(id); el.remove(); if (U.sel === id)
+                        U.sel = null; S.del('char', id); bar(); body2(); }), { c: 'no', i: 'lixo' }));
+                w.b = ((b) => { for (const k in w.d)
+                    if (J(w.d[k]) !== J(b[k]) && !w.t)
+                        b[k] = E.clone(w.d[k]); return b; })(w.b);
             }
             body.classList.toggle('ed', !!w.tab);
             body.scrollTop = y;
@@ -14829,22 +13668,16 @@ function vttInterface(root) {
         w.save = () => S.ls.set('mesa.jan.' + id, { x: el.offsetLeft, y: el.offsetTop, w: w.min ? geo.w : el.offsetWidth, h: w.min ? geo.h : el.offsetHeight });
         w.close = () => { w.commit(); wins.delete(id); el.remove(); };
         /* campos digitados salvam depois de uma pausa; listas e marcações salvam na hora */
-        body.addEventListener('input', () => {
-            if (!w.tab)
-                return; clearTimeout(w.t); w.t = setTimeout(w.commit, 500);
-        });
-        body.addEventListener('change', () => {
-            if (w.tab)
-                w.commit();
-        });
+        body.addEventListener('input', () => { if (!w.tab)
+            return; clearTimeout(w.t); w.t = setTimeout(w.commit, 500); });
+        body.addEventListener('change', () => { if (w.tab)
+            w.commit(); });
         el.addEventListener('pointerdown', w.raise);
-        el.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !D.stack.some((m) => m.el.contains(e.target))) {
-                e.stopPropagation();
-                w.close();
-                $('cv').focus({ preventScroll: true });
-            }
-        });
+        el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !D.stack.some((m) => m.el.contains(e.target))) {
+            e.stopPropagation();
+            w.close();
+            $('cv').focus({ preventScroll: true });
+        } });
         const place = D.drag(el, head, { raise: w.raise, done: w.save });
         grip.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); grip.setPointerCapture(e.pointerId); const x0 = e.clientX - el.offsetWidth, y0 = e.clientY - el.offsetHeight, mv = (q) => { geo.w = E.clamp(q.clientX - x0, 290, innerWidth); geo.h = E.clamp(q.clientY - y0, 200, innerHeight); el.style.width = geo.w + 'px'; el.style.height = geo.h + 'px'; }, up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); w.save(); }; grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); });
         D.bordas(el, () => { geo.w = el.offsetWidth; geo.h = el.offsetHeight; w.save(); });
@@ -14865,18 +13698,16 @@ function vttInterface(root) {
     U.openWin = openWin;
     U.sheet = (c) => sheet(c);
     const body2 = () => body();
-    const drawWins = () => {
-        for (const w of [...wins.values()]) {
-            if (!S.chars[w.id]) {
-                w.close();
-                continue;
-            }
-            const ch = w.pull();
-            w.top();
-            if (!w.min && (!w.tab || ch))
-                w.draw();
+    const drawWins = () => { for (const w of [...wins.values()]) {
+        if (!S.chars[w.id]) {
+            w.close();
+            continue;
         }
-    };
+        const ch = w.pull();
+        w.top();
+        if (!w.min && (!w.tab || ch))
+            w.draw();
+    } };
     /* ---------- registro e conversa ---------- */
     const dies = (l, m = 14) => (l || []).flatMap((q) => q.r.map((r, i) => [r, q.k[i], q.s])).slice(0, m).map((q) => h('span', { class: 'dd' + (q[1] ? '' : ' x') + (q[0] === q[2] ? ' m' : '') }, q[0]));
     const sg = (n) => n >= 0 ? ' + ' + n : ' − ' + Math.abs(n);
@@ -14933,13 +13764,11 @@ function vttInterface(root) {
     /* o que esta pessoa já mandou nesta campanha: seta para cima e para baixo trazem de volta. Fica só neste navegador */
     const ENV = { i: null, novo: '' }, envK = () => 'mesa.enviadas.' + S.cid, enviadas = () => S.ls.get(envK()) || [];
     const lembraEnv = (x) => { ENV.i = null; S.ls.set(envK(), [...enviadas().filter((q) => q !== x), x].slice(-50)); };
-    const setaEnv = (e) => {
-        if (!/^Arrow(Up|Down)$/.test(e.key) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing)
-            return; const l = enviadas(), c = e.target; if (ENV.i === null || ENV.i > l.length)
-            ENV.i = l.length; const n = ENV.i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault(); if (n < 0 || n > l.length)
-            return; if (ENV.i === l.length)
-            ENV.novo = c.value; ENV.i = n; c.value = U.draft = n === l.length ? ENV.novo : l[n]; c.setSelectionRange(c.value.length, c.value.length);
-    };
+    const setaEnv = (e) => { if (!/^Arrow(Up|Down)$/.test(e.key) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing)
+        return; const l = enviadas(), c = e.target; if (ENV.i === null || ENV.i > l.length)
+        ENV.i = l.length; const n = ENV.i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault(); if (n < 0 || n > l.length)
+        return; if (ENV.i === l.length)
+        ENV.novo = c.value; ENV.i = n; c.value = U.draft = n === l.length ? ENV.novo : l[n]; c.setSelectionRange(c.value.length, c.value.length); };
     function logTab(el) {
         let log = $('log');
         if (!log || el.dataset.t !== 'registro') {
@@ -14947,16 +13776,10 @@ function vttInterface(root) {
             log = h('div', { id: 'log' });
             log.addEventListener('scroll', () => { logPin = log.scrollHeight - log.scrollTop - log.clientHeight < 60; });
             const as = h('select', { id: 'chatas', 'aria-label': 'Falar como', title: 'Falar como', style: 'width:auto;flex:1', onchange: (e) => { U.as = e.target.value; } }), pv = h('select', { id: 'chatpara', 'aria-label': 'Para quem', title: 'Quem vê suas mensagens e rolagens. O mestre vê tudo.', style: 'width:auto;flex:1', onfocus: fillPara, onchange: (e) => { U.para = e.target.value; bar(); } });
-            const send = () => {
-                const i = $('chatx'), x = i.value.trim(); if (!x)
-                    return; lembraEnv(x); say(x); i.value = ''; U.draft = '';
-            };
-            el.replaceChildren(log, h('div', { id: 'chat' }, h('div', { id: 'macs', class: 'row' }), h('div', { class: 'drow' }, ...[4, 6, 8, 10, 12, 20, 100].map(n => btn('d' + n, () => rollIt('1d' + n), { t: 'Rolar 1d' + n }))), h('div', { class: 'row nw' }, as, pv, (() => {
-                const b = btn('3D', () => {
-                    D3.muda(); b.setAttribute('aria-pressed', String(D3.quer())); b.classList.toggle('go', D3.quer()); if (!D3.quer())
-                        D3.limpa(true); U.toast(D3.quer() ? 'Dados 3D ligados.' : 'Dados 3D desligados, só para você.');
-                }, { c: 'sm' + (D3.quer() ? ' go' : ''), t: 'Dados 3D na tela (vale só para você)' }); b.setAttribute('aria-pressed', String(D3.quer())); return b;
-            })()), h('form', { class: 'row nw', onsubmit: (e) => { e.preventDefault(); send(); } }, h('input', { id: 'chatx', placeholder: 'Falar, /r 2d6+3 ou /fx', 'aria-label': 'Mensagem ou rolagem', value: U.draft, maxLength: 800, autocomplete: 'off', onkeydown: setaEnv, oninput: (e) => { U.draft = e.target.value; ENV.i = null; } }), h('button', { class: 'b go' }, 'Enviar'))));
+            const send = () => { const i = $('chatx'), x = i.value.trim(); if (!x)
+                return; lembraEnv(x); say(x); i.value = ''; U.draft = ''; };
+            el.replaceChildren(log, h('div', { id: 'chat' }, h('div', { id: 'macs', class: 'row' }), h('div', { class: 'drow' }, ...[4, 6, 8, 10, 12, 20, 100].map(n => btn('d' + n, () => rollIt('1d' + n), { t: 'Rolar 1d' + n }))), h('div', { class: 'row nw' }, as, pv, (() => { const b = btn('3D', () => { D3.muda(); b.setAttribute('aria-pressed', String(D3.quer())); b.classList.toggle('go', D3.quer()); if (!D3.quer())
+                D3.limpa(true); U.toast(D3.quer() ? 'Dados 3D ligados.' : 'Dados 3D desligados, só para você.'); }, { c: 'sm' + (D3.quer() ? ' go' : ''), t: 'Dados 3D na tela (vale só para você)' }); b.setAttribute('aria-pressed', String(D3.quer())); return b; })()), h('form', { class: 'row nw', onsubmit: (e) => { e.preventDefault(); send(); } }, h('input', { id: 'chatx', placeholder: 'Falar, /r 2d6+3 ou /fx', 'aria-label': 'Mensagem ou rolagem', value: U.draft, maxLength: 800, autocomplete: 'off', onkeydown: setaEnv, oninput: (e) => { U.draft = e.target.value; ENV.i = null; } }), h('button', { class: 'b go' }, 'Enviar'))));
             log._ids = '';
         }
         const as = $('chatas'), opts = [['', S.me.nick || 'Eu'], ...Object.values(S.chars).filter((c) => U.can(c) && !c.tpl).map((c) => [c.id, c.name])];
@@ -14978,55 +13801,41 @@ function vttInterface(root) {
             log.scrollTop = log.scrollHeight;
     }
     const asName = () => S.chars[U.as]?.name || null;
-    function rollIt(fm, priv) {
-        const r = E.freeRoll(W(), S.chars[U.as] || barChar() || null, fm); if (r.err)
-            return U.toast('Fórmula: ' + r.err + '.'); logPin = true; U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: asName(), ...(priv ? { priv: true } : privOf()) }));
-    }
+    function rollIt(fm, priv) { const r = E.freeRoll(W(), S.chars[U.as] || barChar() || null, fm); if (r.err)
+        return U.toast('Fórmula: ' + r.err + '.'); logPin = true; U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: asName(), ...(priv ? { priv: true } : privOf()) })); }
     U.barra = () => barChar();
     U.say = (x) => say(x);
-    function say(x, priv) {
-        if (V.comando(x) || root.TAB?.comando(x))
-            return; logPin = true; const g = /^\/gr\s*(.+)$/i.exec(x); if (g)
-            return rollIt(g[1], true); const m = /^\/(r|rolar|d)\s*(.+)$/i.exec(x); if (m)
-            return rollIt((m[1].toLowerCase() === 'd' ? '1d' : '') + m[2], priv); if (/^\/gm\s+/i.test(x)) {
-                x = x.replace(/^\/gm\s+/i, '');
-                priv = true;
-            } S.addLog({ k: 'chat', x, as: asName(), ...(priv ? { priv: true } : privOf()) });
-    }
+    function say(x, priv) { if (V.comando(x) || root.TAB?.comando(x))
+        return; logPin = true; const g = /^\/gr\s*(.+)$/i.exec(x); if (g)
+        return rollIt(g[1], true); const m = /^\/(r|rolar|d)\s*(.+)$/i.exec(x); if (m)
+        return rollIt((m[1].toLowerCase() === 'd' ? '1d' : '') + m[2], priv); if (/^\/gm\s+/i.test(x)) {
+        x = x.replace(/^\/gm\s+/i, '');
+        priv = true;
+    } S.addLog({ k: 'chat', x, as: asName(), ...(priv ? { priv: true } : privOf()) }); }
     /* ---------- pastas do elenco (só o mestre vê) ----------
        camp.pastas = [{id, name, pai}], char.pasta = id. Pasta que sumiu ou volta para si mesma conta como raiz */
-    const pastas = () => S.camp?.pastas || [], pastaDe = (id) => E.byId(pastas(), id), paiDe = (p) => {
-        const v = new Set([p.id]); let q = pastaDe(p.pai); if (!q)
-            return ''; for (let a = q; a; a = pastaDe(a.pai)) {
-                if (v.has(a.id))
-                    return '';
-                v.add(a.id);
-            } return q.id;
-    };
-    const filhas = (id) => pastas().filter((p) => paiDe(p) === id).sort((a, b) => a.name.localeCompare(b.name, 'pt', { numeric: true })), naPasta = (id, alvo) => {
-        for (let a = pastaDe(alvo); a; a = pastaDe(paiDe(a)))
-            if (a.id === id)
-                return true; return false;
-    };
-    D.pastaOpts = (fora) => {
-        const o = [], anda = (id, pre) => {
-            for (const p of filhas(id))
-                if (p.id !== fora) {
-                    o.push([p.id, pre + p.name]);
-                    anda(p.id, pre + p.name + ' / ');
-                }
-        }; anda('', ''); return o;
-    };
+    const pastas = () => S.camp?.pastas || [], pastaDe = (id) => E.byId(pastas(), id), paiDe = (p) => { const v = new Set([p.id]); let q = pastaDe(p.pai); if (!q)
+        return ''; for (let a = q; a; a = pastaDe(a.pai)) {
+        if (v.has(a.id))
+            return '';
+        v.add(a.id);
+    } return q.id; };
+    const filhas = (id) => pastas().filter((p) => paiDe(p) === id).sort((a, b) => a.name.localeCompare(b.name, 'pt', { numeric: true })), naPasta = (id, alvo) => { for (let a = pastaDe(alvo); a; a = pastaDe(paiDe(a)))
+        if (a.id === id)
+            return true; return false; };
+    D.pastaOpts = (fora) => { const o = [], anda = (id, pre) => { for (const p of filhas(id))
+        if (p.id !== fora) {
+            o.push([p.id, pre + p.name]);
+            anda(p.id, pre + p.name + ' / ');
+        } }; anda('', ''); return o; };
     const fechKey = () => 'mesa.pastas.' + S.cid, fechadas = () => new Set(S.ls.get(fechKey()) || []);
     const pastaDlg = (p) => D.open({
         title: p ? 'Pasta: ' + p.name : 'Nova pasta', w: 440, draft: { name: p?.name || '', pai: p ? paiDe(p) : '' }, check: (v) => v.name.trim() ? '' : 'Dê um nome para a pasta.', saveText: p ? 'Salvar' : 'Criar pasta',
         save: (v) => { const n = { id: p?.id || 'd' + E.rid(), name: v.name.trim(), pai: v.pai || '' }; S.setCamp({ pastas: p ? pastas().map((q) => q.id === p.id ? n : q) : [...pastas(), n] }); },
         body: (v) => [D.F.f('Nome', D.inp(v, 'name', { len: 60 })), D.pastaOpts(p?.id).length > 0 && D.F.f('Dentro de', D.sel(v, 'pai', [['', 'nenhuma, fica na lista principal'], ...D.pastaOpts(p?.id)])), p && h('small', {}, 'Apagar a pasta não apaga os personagens: eles e as pastas de dentro sobem um nível.')],
-        foot: (m) => p ? btn('Apagar pasta', () => {
-            const pai = paiDe(p); for (const c of Object.values(S.chars))
-                if (c.pasta === p.id)
-                    S.patch('char', c.id, { pasta: pai }); S.setCamp({ pastas: pastas().filter((q) => q.id !== p.id).map((q) => q.pai === p.id ? { ...q, pai } : q) }); m.close();
-        }, { c: 'no', i: 'lixo' }) : []
+        foot: (m) => p ? btn('Apagar pasta', () => { const pai = paiDe(p); for (const c of Object.values(S.chars))
+            if (c.pasta === p.id)
+                S.patch('char', c.id, { pasta: pai }); S.setCamp({ pastas: pastas().filter((q) => q.id !== p.id).map((q) => q.pai === p.id ? { ...q, pai } : q) }); m.close(); }, { c: 'no', i: 'lixo' }) : []
     });
     /* arrastar no elenco: ficha ou pasta para dentro de outra; ficha solta no mapa vira peça ali */
     let leva = null;
@@ -15034,61 +13843,43 @@ function vttInterface(root) {
     const soltaEm = (e) => e.target.closest?.('[data-pasta]')?.dataset.pasta || '', cabeEm = (a) => !!leva && (leva.k === 'char' ? (S.chars[leva.id]?.pasta || '') !== a : !naPasta(leva.id, a) && paiDe(pastaDe(leva.id) || {}) !== a);
     const semAlvo = () => document.querySelectorAll('#body .alvo').forEach(x => x.classList.remove('alvo'));
     const areaPastas = (...k) => h('div', {
-        class: 'cst', ondragover: (e) => {
-            if (!leva)
-                return; semAlvo(); if (!cabeEm(soltaEm(e)))
-                return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; (e.target.closest('[data-pasta]') || e.currentTarget).classList.add('alvo');
-        }, ondragleave: (e) => {
-            if (!e.currentTarget.contains(e.relatedTarget))
-                semAlvo();
-        },
-        ondrop: (e) => {
-            const a = soltaEm(e), q = leva; semAlvo(); if (!cabeEm(a))
-                return; e.preventDefault(); leva = null; if (q.k === 'char')
-                S.patch('char', q.id, { pasta: a });
-            else
-                S.setCamp({ pastas: pastas().map((p) => p.id === q.id ? { ...p, pai: a } : p) });
-        }
+        class: 'cst', ondragover: (e) => { if (!leva)
+            return; semAlvo(); if (!cabeEm(soltaEm(e)))
+            return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; (e.target.closest('[data-pasta]') || e.currentTarget).classList.add('alvo'); }, ondragleave: (e) => { if (!e.currentTarget.contains(e.relatedTarget))
+            semAlvo(); },
+        ondrop: (e) => { const a = soltaEm(e), q = leva; semAlvo(); if (!cabeEm(a))
+            return; e.preventDefault(); leva = null; if (q.k === 'char')
+            S.patch('char', q.id, { pasta: a });
+        else
+            S.setCamp({ pastas: pastas().map((p) => p.id === q.id ? { ...p, pai: a } : p) }); }
     }, ...k);
     const noMapa = (e) => leva?.k === 'char' && isGM() && !S.readonly && $('stage').contains(e.target);
     addEventListener('dragend', () => { leva = null; semAlvo(); });
-    addEventListener('dragover', e => {
-        if (noMapa(e)) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'copy';
-        }
-    });
-    addEventListener('drop', e => {
-        if (!noMapa(e))
-            return; e.preventDefault(); const c = S.chars[leva.id], at = M.drop(null, e.clientX, e.clientY); leva = null; if (!c || !at || !M.scene())
-            return; c.tpl ? spawn(c, at) : c.scene === M.scene().id ? maisUma(c, at) : place(c, at);
-    });
+    addEventListener('dragover', e => { if (noMapa(e)) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+    } });
+    addEventListener('drop', e => { if (!noMapa(e))
+        return; e.preventDefault(); const c = S.chars[leva.id], at = M.drop(null, e.clientX, e.clientY); leva = null; if (!c || !at || !M.scene())
+        return; c.tpl ? spawn(c, at) : c.scene === M.scene().id ? maisUma(c, at) : place(c, at); });
     /* quem está criando: o próprio jogador, ou aquele que o mestre está conferindo em "Ver a mesa como" */
     const euJogo = () => U.view ? /^c/.test(U.viewKey) ? null : U.viewKey.slice(2) : S.me.id;
     const podeCriar = () => !S.readonly && (isGM() || (!!S.camp?.settings?.playersCreate && !!euJogo()));
     const criaPers = (passo) => {
         const gm = isGM(), eu = gm ? null : euJogo(), time = !gm && Object.values(S.chars).find((c) => c.kind === 'pj' && !c.tpl && E.byId(S.camp.teams, c.team))?.team || S.camp.teams[0]?.id;
-        const novo = E.newChar({ team: time, scene: null, ...(gm ? passo === true ? { kind: 'pj' } : {} : { kind: 'pj', controllers: [eu], dono: eu }) }), op = {
-            then: (c) => {
-                if (U.view && !gm)
-                    U.view.ids.push(c.id); if (!c.tpl)
-                    place(c); U.select(c.id); openWin(c.id, canEdit(c) && passo !== true ? 1 : 0);
-            }
-        };
+        const novo = E.newChar({ team: time, scene: null, ...(gm ? passo === true ? { kind: 'pj' } : {} : { kind: 'pj', controllers: [eu], dono: eu }) }), op = { then: (c) => { if (U.view && !gm)
+                U.view.ids.push(c.id); if (!c.tpl)
+                place(c); U.select(c.id); openWin(c.id, canEdit(c) && passo !== true ? 1 : 0); } };
         root.CRIA && (passo === true || !gm && root.CRIA.ativo()) ? root.CRIA.abre(novo, { ...op, then: (c) => { passo = true; op.then(c); } }) : D.char(novo, op);
     };
     const btnCriar = () => btn(isGM() ? 'Criar personagem' : 'Criar meu personagem', () => criaPers(), { c: 'go', i: 'mais' });
     /* muda uma lista da ficha (ações, vantagens) direto na folha */
-    const mudaLista = (id, k, fn) => {
-        const n = S.chars[id]; if (n)
-            D.saveChar(id, { [k]: fn((n[k] || []).slice()) });
-    };
-    const poeAcao = (id, a) => mudaLista(id, 'actions', (l) => {
-        const i = l.findIndex((q) => q.id === a.id); if (i < 0)
-            l.push(a);
-        else
-            l[i] = a; return l;
-    }), chaveT = (t) => t.ref || t.id;
+    const mudaLista = (id, k, fn) => { const n = S.chars[id]; if (n)
+        D.saveChar(id, { [k]: fn((n[k] || []).slice()) }); };
+    const poeAcao = (id, a) => mudaLista(id, 'actions', (l) => { const i = l.findIndex((q) => q.id === a.id); if (i < 0)
+        l.push(a);
+    else
+        l[i] = a; return l; }), chaveT = (t) => t.ref || t.id;
     const editaAcao = (id, a) => D.action(a, (n) => poeAcao(id, n), () => mudaLista(id, 'actions', (l) => l.filter((q) => q.id !== a.id)));
     const novaAcao = (c) => D.pickFrom('Nova ação de ' + c.name, () => S.camp.actions, (a) => poeAcao(c.id, { ...E.clone(a), id: 'a' + E.rid() }), ['Criar do zero', () => D.action(null, (n) => poeAcao(c.id, n))]);
     const editaVant = (id, t) => D.editTrait(t, (n) => mudaLista(id, 'traits', (l) => l.map((q) => chaveT(q) === chaveT(t) ? n : q)), () => mudaLista(id, 'traits', (l) => l.filter((q) => chaveT(q) !== chaveT(t))));
@@ -15098,20 +13889,14 @@ function vttInterface(root) {
         const gm = isGM(), s = M.scene(), q = E.slug(castQ), all = Object.values(S.chars).filter((c) => !(gm && c.scene && S.chars[c.copia]) && (gm || (!c.hidden && !c.tpl && (U.can(c) || (c.scene === s?.id && M.sees(c.id))))) && (!castQ || E.slug(c.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name));
         const row = (c) => {
             const w = W(), on = c.scene === s?.id && !c.tpl, nc = gm ? Object.values(S.chars).filter((q) => q.copia === c.id && q.scene === s?.id).length : 0;
-            const el = h('div', { class: 'li', draggable: gm && !S.readonly ? 'true' : null, ondragstart: pega('char', c.id), style: U.sel === c.id ? 'background:var(--bg2)' : '' }, disc(c), h('button', {
-                class: 't', style: 'text-align:left', onclick: () => {
-                    U.sel = c.id; if (on)
-                        M.center(c.id); bar(); openTab('ficha');
+            const el = h('div', { class: 'li', draggable: gm && !S.readonly ? 'true' : null, ondragstart: pega('char', c.id), style: U.sel === c.id ? 'background:var(--bg2)' : '' }, disc(c), h('button', { class: 't', style: 'text-align:left', onclick: () => { U.sel = c.id; if (on)
+                    M.center(c.id); bar(); openTab('ficha'); } }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') : E.team(w, c)?.name || '')), (gm || U.can(c)) && btn('', () => openWin(c.id), { c: 'sm ic', i: 'janela', t: 'Abrir a ficha de ' + c.name + ' em janela' }), gm && !S.readonly && (c.tpl ? btn('Pôr', () => spawn(c), { c: 'sm', t: 'Colocar uma cópia no mapa' }) : on ? [btn('', () => maisUma(c), { c: 'sm ic', i: 'mais', t: 'Pôr mais uma ' + c.name + ' nesta cena' }), btn('', () => S.patch('char', c.id, { scene: null }), { c: 'sm ic', i: 'menos', t: 'Tirar do mapa' })] : btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' })), !gm && podeCriar() && U.can(c) && !c.scene && btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' }), gm && !S.readonly && btn('', () => { const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; if (on) {
+                const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1 }, M.onScene());
+                if (p) {
+                    n.x = p.x;
+                    n.y = p.y;
                 }
-            }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') : E.team(w, c)?.name || '')), (gm || U.can(c)) && btn('', () => openWin(c.id), { c: 'sm ic', i: 'janela', t: 'Abrir a ficha de ' + c.name + ' em janela' }), gm && !S.readonly && (c.tpl ? btn('Pôr', () => spawn(c), { c: 'sm', t: 'Colocar uma cópia no mapa' }) : on ? [btn('', () => maisUma(c), { c: 'sm ic', i: 'mais', t: 'Pôr mais uma ' + c.name + ' nesta cena' }), btn('', () => S.patch('char', c.id, { scene: null }), { c: 'sm ic', i: 'menos', t: 'Tirar do mapa' })] : btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' })), !gm && podeCriar() && U.can(c) && !c.scene && btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' }), gm && !S.readonly && btn('', () => {
-                const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; if (on) {
-                    const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1 }, M.onScene());
-                    if (p) {
-                        n.x = p.x;
-                        n.y = p.y;
-                    }
-                } S.put('char', n);
-            }, { c: 'sm ic', i: 'copiar', t: 'Criar outra personagem igual, com ficha própria' }));
+            } S.put('char', n); }, { c: 'sm ic', i: 'copiar', t: 'Criar outra personagem igual, com ficha própria' }));
             return el;
         };
         const sec = (t, l, x) => l.length > 0 && h('div', { class: 'sec' }, h('h3', {}, t, x), h('div', {}, ...l.map(row)));
@@ -15125,7 +13910,7 @@ function vttInterface(root) {
         };
         const fora = gm ? all.filter((c) => !pastaDe(c.pasta)) : all, raiz = gm ? filhas('').map(ramo).filter(Boolean) : [];
         return [h('div', { class: 'sec' }, podeCriar() && h('div', { class: 'row' }, btnCriar(), gm && root.CRIA && btn('Passo a passo', () => criaPers(true), { i: 'ficha' }), gm && root.ENC && btn('Encontros', () => root.ENC.janela(), { i: 'caveira' }), gm && btn('Nova pasta', () => pastaDlg(null), { i: 'pasta' })), h('input', { type: 'search', id: 'castq', placeholder: 'Procurar', 'aria-label': 'Procurar personagem', value: castQ, oninput: (e) => { castQ = e.target.value; body(); } })),
-        areaPastas(raiz.length > 0 && h('div', { class: 'sec' }, h('div', {}, ...raiz)), ...S.camp.teams.map((t) => sec(t.name, fora.filter((c) => c.team === t.id && c.scene === s?.id && !c.tpl), h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }))), sec('Sem time', fora.filter((c) => !E.byId(S.camp.teams, c.team) && c.scene === s?.id && !c.tpl)), sec('Fora deste mapa', fora.filter((c) => c.scene !== s?.id && !c.tpl)), gm && sec('Modelos', fora.filter((c) => c.tpl)))];
+            areaPastas(raiz.length > 0 && h('div', { class: 'sec' }, h('div', {}, ...raiz)), ...S.camp.teams.map((t) => sec(t.name, fora.filter((c) => c.team === t.id && c.scene === s?.id && !c.tpl), h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }))), sec('Sem time', fora.filter((c) => !E.byId(S.camp.teams, c.team) && c.scene === s?.id && !c.tpl)), sec('Fora deste mapa', fora.filter((c) => c.scene !== s?.id && !c.tpl)), gm && sec('Modelos', fora.filter((c) => c.tpl)))];
     }
     /* mais uma peça da mesma personagem nesta cena: vida e efeitos próprios, sem linha nova no Elenco */
     function maisUma(c, at) {
@@ -15141,11 +13926,9 @@ function vttInterface(root) {
     }
     /* sem lugar escolhido: o meio da tela do mestre; o jogador entra ao lado de alguém do time */
     function place(c, at) { const s = M.scene(), am = !isGM() && M.onScene().find((q) => q.id !== c.id && q.team === c.team && q.kind === 'pj' && !q.hidden), m = at || (am ? { x: Math.round(am.x) + 1, y: Math.round(am.y) } : M.middle()), p = E.freeSpot(s, S.camp.kinds, { ...c, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()) || m; S.patch('char', c.id, { scene: s.id, x: p.x, y: p.y }); }
-    function spawn(t, at) {
-        const s = M.scene(), m = at || M.middle(), n = E.clone(t); n.id = 'c' + E.rid(); n.tpl = false; n.scene = s.id; const k = Object.values(S.chars).filter((c) => !c.tpl && c.name.replace(/ \d+$/, '') === t.name).length; if (k)
-            n.name = t.name + ' ' + (k + 1); const p = E.freeSpot(s, S.camp.kinds, { ...n, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()); if (!p)
-            return U.toast('Não achei espaço livre no meio da tela.'); n.x = p.x; n.y = p.y; n.hp = E.stat({ ...W(), chars: { ...S.chars, [n.id]: n } }, n, 'hpMax'); S.put('char', n); U.select(n.id);
-    }
+    function spawn(t, at) { const s = M.scene(), m = at || M.middle(), n = E.clone(t); n.id = 'c' + E.rid(); n.tpl = false; n.scene = s.id; const k = Object.values(S.chars).filter((c) => !c.tpl && c.name.replace(/ \d+$/, '') === t.name).length; if (k)
+        n.name = t.name + ' ' + (k + 1); const p = E.freeSpot(s, S.camp.kinds, { ...n, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()); if (!p)
+        return U.toast('Não achei espaço livre no meio da tela.'); n.x = p.x; n.y = p.y; n.hp = E.stat({ ...W(), chars: { ...S.chars, [n.id]: n } }, n, 'hpMax'); S.put('char', n); U.select(n.id); }
     /* ---------- diário ---------- */
     function diary() {
         const gm = isGM(), l = Object.values(S.notes).filter((n) => gm || n.shared || n.by === S.me.id || n.para?.includes(S.me.id)).sort((a, b) => (b.t || 0) - (a.t || 0));
@@ -15156,17 +13939,13 @@ function vttInterface(root) {
     function gmTab() {
         const s = M.scene(), go = (i, t, d, fn) => h('button', { class: 'li', onclick: fn }, ic(i), h('span', { class: 't' }, h('b', {}, t), h('small', {}, d)), ic('dir')), c = S.camp;
         return [h('div', { class: 'sec soc' }, D.F.f('Ver a mesa como', viewSel({}))), h('div', { class: 'sec' }, h('h3', {}, 'Regras'), h('div', {}, go('ciclo', 'Variáveis', c.vars.map((v) => v.name).join(', ') || 'Crie contadores como o Ciclo', () => D.list('vars')), go('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects')), go('estrela', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits')), go('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions')), go('bloco', 'Blocos', c.kinds.filter((k) => !k.tile).map((k) => k.name).join(', '), () => D.list('kinds')), go('pocao', 'Itens', c.items.length + ' itens', () => D.list('items')), go('ficha', 'Modelos de ficha', c.sheets.length ? c.sheets.map((q) => q.name).join(', ') : 'Monte a ficha do seu sistema', SH.list), go('ficha', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela()), go('livro', 'Livro de regras', Object.values(S.books).map((q) => q.name).join(', ') || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create()), root.TAB && go('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela()), go('raio', 'Tipos de ação', E.actKinds(c).map((k) => k.name).join(', '), D.actKinds), go('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics), go('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings))),
-        h('div', { class: 'sec' }, h('h3', {}, 'Pessoas'), h('div', {}, root.ENC && go('caveira', 'Encontros prontos', root.ENC.resumo(c), () => root.ENC.janela()), root.CRIA && go('elenco', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config()), go('escudo', 'Times', c.teams.map((t) => t.name).join(', '), D.teams), go('elenco', 'Jogadores', Object.keys(S.players).length + ' na mesa', players), go('cama', 'Tipos de descanso', E.restList(c).map((r) => r.name).join(', '), D.rests)), h('div', { class: 'col' }, ...[['playersCreate', 'Jogadores podem criar os próprios personagens'], ['playersEdit', 'Jogadores podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n)))),
-        h('div', { class: 'sec' }, h('h3', {}, 'Cenas', btn('Criar cena', () => D.scene(null), { c: 'sm', i: 'mais' })), h('div', {}, ...Object.values(S.scenes).map((x) => h('div', { class: 'li' }, ic('piso'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? ', aberta agora' : ''))), x.id !== s?.id && h('span', { class: 'row nw', style: 'gap:4px' }, btn('Abrir', () => U.goScene(x.id), { c: 'sm' }), btn('Ir com heróis', () => bring(x), { c: 'sm', t: 'Abrir a cena e levar os personagens dos jogadores' })), btn('', () => D.scene(x), { c: 'sm ic', i: 'editar', t: 'Editar ' + x.name }))))),
-        s && h('div', { class: 'sec' }, h('h3', {}, 'Grade e movimento desta cena'), ...gridCtl(s, 'g')),
-        s && h('div', { class: 'sec' }, h('h3', {}, 'Luz desta cena'), h('input', { type: 'range', id: 'amb', min: 0, max: 100, value: Math.round((s.ambient || 0) * 100), 'aria-label': 'Luz do ambiente', onchange: (e) => S.patch('scene', s.id, { ambient: e.target.value / 100, sky: false }) }), h('div', { class: 'row' }, ...[['Breu', 0], ['Noite', .15], ['Penumbra', .45], ['Dia', 1]].map(([n, v]) => btn(n, () => S.patch('scene', s.id, { ambient: v, sky: false }), { c: 'sm' }))), S.camp.clock?.on && h('label', { class: 'ck' }, h('input', {
-            type: 'checkbox', id: 'ceu', checked: !!s.sky, onchange: (e) => {
-                S.patch('scene', s.id, { sky: e.target.checked }); if (e.target.checked)
-                    ceuSegue();
-            }
-        }), 'Segue a hora do relógio')),
-        h('div', { class: 'sec' }, h('h3', {}, 'Mesa'), h('div', {}, root.MOSTRA && go('olho', 'Mostrar imagem', 'Abre na tela dos jogadores e guarda no diário', () => root.MOSTRA.janela()), go('relogio', 'Relógio do mundo', S.camp.clock?.on ? fmtData(relDef()) : 'Desligado', relogioDlg), go('som', 'Sons', sons().length ? sons().length + (sons().length > 1 ? ' sons' : ' som') + (tocando().length ? ', tocando agora' : '') : 'Músicas, ambientes e efeitos', sonsWin), go('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg))),
-        h('div', { class: 'sec' }, h('h3', {}, 'Campanha'), h('div', {}, go('campanha', 'Trocar ou criar campanha', Object.keys(S.index).length + (Object.keys(S.index).length === 1 ? ' campanha' : ' campanhas'), () => L.leave())), h('div', { class: 'row' }, S.index[S.cid] && btn('Nome e capa', () => L.edit(S.index[S.cid]), { c: 'sm', i: 'editar' }), btn('Exportar', exportDlg, { c: 'sm', i: 'baixar' }), btn('Limpar conversa', () => D.ask('Limpar o registro?', 'Todas as mensagens e rolagens somem para todos.', 'Limpar', S.clearLog), { c: 'sm' })))];
+            h('div', { class: 'sec' }, h('h3', {}, 'Pessoas'), h('div', {}, root.ENC && go('caveira', 'Encontros prontos', root.ENC.resumo(c), () => root.ENC.janela()), root.CRIA && go('elenco', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config()), go('escudo', 'Times', c.teams.map((t) => t.name).join(', '), D.teams), go('elenco', 'Jogadores', Object.keys(S.players).length + ' na mesa', players), go('cama', 'Tipos de descanso', E.restList(c).map((r) => r.name).join(', '), D.rests)), h('div', { class: 'col' }, ...[['playersCreate', 'Jogadores podem criar os próprios personagens'], ['playersEdit', 'Jogadores podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n)))),
+            h('div', { class: 'sec' }, h('h3', {}, 'Cenas', btn('Criar cena', () => D.scene(null), { c: 'sm', i: 'mais' })), h('div', {}, ...Object.values(S.scenes).map((x) => h('div', { class: 'li' }, ic('piso'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? ', aberta agora' : ''))), x.id !== s?.id && h('span', { class: 'row nw', style: 'gap:4px' }, btn('Abrir', () => U.goScene(x.id), { c: 'sm' }), btn('Ir com heróis', () => bring(x), { c: 'sm', t: 'Abrir a cena e levar os personagens dos jogadores' })), btn('', () => D.scene(x), { c: 'sm ic', i: 'editar', t: 'Editar ' + x.name }))))),
+            s && h('div', { class: 'sec' }, h('h3', {}, 'Grade e movimento desta cena'), ...gridCtl(s, 'g')),
+            s && h('div', { class: 'sec' }, h('h3', {}, 'Luz desta cena'), h('input', { type: 'range', id: 'amb', min: 0, max: 100, value: Math.round((s.ambient || 0) * 100), 'aria-label': 'Luz do ambiente', onchange: (e) => S.patch('scene', s.id, { ambient: e.target.value / 100, sky: false }) }), h('div', { class: 'row' }, ...[['Breu', 0], ['Noite', .15], ['Penumbra', .45], ['Dia', 1]].map(([n, v]) => btn(n, () => S.patch('scene', s.id, { ambient: v, sky: false }), { c: 'sm' }))), S.camp.clock?.on && h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'ceu', checked: !!s.sky, onchange: (e) => { S.patch('scene', s.id, { sky: e.target.checked }); if (e.target.checked)
+                    ceuSegue(); } }), 'Segue a hora do relógio')),
+            h('div', { class: 'sec' }, h('h3', {}, 'Mesa'), h('div', {}, root.MOSTRA && go('olho', 'Mostrar imagem', 'Abre na tela dos jogadores e guarda no diário', () => root.MOSTRA.janela()), go('relogio', 'Relógio do mundo', S.camp.clock?.on ? fmtData(relDef()) : 'Desligado', relogioDlg), go('som', 'Sons', sons().length ? sons().length + (sons().length > 1 ? ' sons' : ' som') + (tocando().length ? ', tocando agora' : '') : 'Músicas, ambientes e efeitos', sonsWin), go('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg))),
+            h('div', { class: 'sec' }, h('h3', {}, 'Campanha'), h('div', {}, go('campanha', 'Trocar ou criar campanha', Object.keys(S.index).length + (Object.keys(S.index).length === 1 ? ' campanha' : ' campanhas'), () => L.leave())), h('div', { class: 'row' }, S.index[S.cid] && btn('Nome e capa', () => L.edit(S.index[S.cid]), { c: 'sm', i: 'editar' }), btn('Exportar', exportDlg, { c: 'sm', i: 'baixar' }), btn('Limpar conversa', () => D.ask('Limpar o registro?', 'Todas as mensagens e rolagens somem para todos.', 'Limpar', S.clearLog), { c: 'sm' })))];
     }
     async function exportDlg() {
         let t;
@@ -15185,7 +13964,7 @@ function vttInterface(root) {
     function players() {
         const m = D.open({
             float: true, key: 'players', title: 'Jogadores', w: 640, draft: null, body: (_, rf) => [S.mode === 'local' && h('p', { class: 'note' }, 'Esta cópia da mesa está só neste navegador. Para jogar com outras pessoas, use a mesa publicada e convide cada uma como Editor no botão de compartilhar.'),
-            S.mode === 'db' && (root.REDE ? h('div', { class: 'row' }, h('span', { style: 'flex:1 1 220px' }, 'Quando a pessoa abrir esta campanha, ela aparece aqui.'), root.REDE.role === 'mestre' && btn('Convidar', root.REDE.invite, { c: 'sm go', i: 'elenco' })) : h('p', {}, 'Convide cada jogador como Editor no botão de compartilhar. Quando ele abrir esta campanha, aparece aqui.')), ...Object.values(S.players).map((p) => h('div', { class: 'st' }, h('div', { class: 'row' }, h('i', { style: 'width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(p.color, 1) }), h('b', { style: 'flex:1' }, (p.nick || 'Sem nome') + (p.id === S.me.id ? ' (você)' : '')), p.id !== S.me.id && p.id !== S.camp.by && h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: S.camp.gms?.includes(p.id), onchange: (e) => { S.setCamp({ gms: e.target.checked ? [...(S.camp.gms || []), p.id] : S.camp.gms.filter((q) => q !== p.id) }); } }), 'Também é mestre'), p.id !== S.me.id && btn('', () => { S.del('player', p.id); rf(); }, { c: 'sm ic', i: 'x', t: 'Tirar da lista' })), h('div', { class: 'row' }, ...Object.values(S.chars).filter((c) => !c.tpl && c.kind !== 'objeto').map((c) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: c.controllers?.includes(p.id), onchange: (e) => { const l = S.chars[c.id].controllers || []; S.patch('char', c.id, { controllers: e.target.checked ? [...l, p.id] : l.filter((q) => q !== p.id) }); } }), c.name)))))], foot: (m) => btn('Pronto', () => m.close(), { c: 'go' })
+                S.mode === 'db' && (root.REDE ? h('div', { class: 'row' }, h('span', { style: 'flex:1 1 220px' }, 'Quando a pessoa abrir esta campanha, ela aparece aqui.'), root.REDE.role === 'mestre' && btn('Convidar', root.REDE.invite, { c: 'sm go', i: 'elenco' })) : h('p', {}, 'Convide cada jogador como Editor no botão de compartilhar. Quando ele abrir esta campanha, aparece aqui.')), ...Object.values(S.players).map((p) => h('div', { class: 'st' }, h('div', { class: 'row' }, h('i', { style: 'width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(p.color, 1) }), h('b', { style: 'flex:1' }, (p.nick || 'Sem nome') + (p.id === S.me.id ? ' (você)' : '')), p.id !== S.me.id && p.id !== S.camp.by && h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: S.camp.gms?.includes(p.id), onchange: (e) => { S.setCamp({ gms: e.target.checked ? [...(S.camp.gms || []), p.id] : S.camp.gms.filter((q) => q !== p.id) }); } }), 'Também é mestre'), p.id !== S.me.id && btn('', () => { S.del('player', p.id); rf(); }, { c: 'sm ic', i: 'x', t: 'Tirar da lista' })), h('div', { class: 'row' }, ...Object.values(S.chars).filter((c) => !c.tpl && c.kind !== 'objeto').map((c) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: c.controllers?.includes(p.id), onchange: (e) => { const l = S.chars[c.id].controllers || []; S.patch('char', c.id, { controllers: e.target.checked ? [...l, p.id] : l.filter((q) => q !== p.id) }); } }), c.name)))))], foot: (m) => btn('Pronto', () => m.close(), { c: 'go' })
         });
         m.live = true;
     }
@@ -15195,53 +13974,31 @@ function vttInterface(root) {
         const first = E.restList(S.camp)[0]?.id, st = { kind: S.camp.rest[kind] ? kind : first, ids: new Set(M.onScene().filter((c) => c.team === (S.chars[U.sel]?.team || 'herois') && c.kind !== 'objeto').map((c) => c.id)) };
         if (!st.ids.size)
             M.onScene().filter((c) => c.kind === 'pj').forEach((c) => st.ids.add(c.id));
-        const m = D.open({
-            float: true, key: 'restdlg', title: 'Descanso', w: 480, draft: null, body: (_, rf) => {
-                if (!S.camp.rest[st.kind])
-                    st.kind = E.restList(S.camp)[0]?.id; return [restPick(st, rf), h('button', { type: 'button', class: 'lk', style: 'justify-self:start', onclick: () => D.restEd(null, (k) => { st.kind = k; m.refresh(); }) }, 'Criar outro tipo de descanso'), fsx('Quem descansa', h('div', { class: 'row' }, ...M.onScene().filter((c) => c.kind !== 'objeto').map((c) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: st.ids.has(c.id), onchange: (e) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id); } }), c.name))))];
-            }, foot: (m) => [h('span', { class: 'sp' }), btn('Descansar', () => {
-                if (S.camp.combat?.on)
+        const m = D.open({ float: true, key: 'restdlg', title: 'Descanso', w: 480, draft: null, body: (_, rf) => { if (!S.camp.rest[st.kind])
+                st.kind = E.restList(S.camp)[0]?.id; return [restPick(st, rf), h('button', { type: 'button', class: 'lk', style: 'justify-self:start', onclick: () => D.restEd(null, (k) => { st.kind = k; m.refresh(); }) }, 'Criar outro tipo de descanso'), fsx('Quem descansa', h('div', { class: 'row' }, ...M.onScene().filter((c) => c.kind !== 'objeto').map((c) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: st.ids.has(c.id), onchange: (e) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id); } }), c.name))))]; }, foot: (m) => [h('span', { class: 'sp' }), btn('Descansar', () => { if (S.camp.combat?.on)
                     return U.toast('Encerre o combate antes de descansar.'); if (!st.ids.size)
-                    return U.toast('Escolha quem descansa.'); m.close(); const k = st.kind; run((w) => E.rest(w, [...st.ids], k)).then(p => {
-                        if (p)
-                            restTempo(k);
-                    });
-            }, { c: 'go', i: 'cama' })]
-        });
+                    return U.toast('Escolha quem descansa.'); m.close(); const k = st.kind; run((w) => E.rest(w, [...st.ids], k)).then(p => { if (p)
+                    restTempo(k); }); }, { c: 'go', i: 'cama' })] });
         m.live = true;
     }
     const fsx = D.F.fs;
     /* jogador: usa direto se a mesa ou o próprio descanso permitir, senão pede ao mestre */
     function askDlg() { const st = { kind: E.restList(S.camp)[0]?.id }, can = () => S.camp.settings?.playersRest || S.camp.rest[st.kind]?.free; D.open({ title: 'Descanso', w: 460, draft: null, body: (_, rf) => restPick(st, rf), foot: (m) => [h('span', { class: 'sp' }), btn(can() ? 'Descansar' : 'Pedir ao mestre', () => { m.close(); U.askRest(st.kind); }, { c: 'go', i: 'cama' })] }); }
-    U.askRest = (kind) => {
-        const mine = Object.values(S.chars).filter((c) => U.can(c) && !c.tpl); if (S.camp.settings?.playersRest || S.camp.rest[kind]?.free) {
-            if (S.camp.combat?.on)
-                return U.toast('Não dá para descansar no meio do combate.');
-            return run((w) => E.rest(w, mine.map((c) => c.id), kind)).then(p => {
-                if (p)
-                    restTempo(kind);
-            });
-        } S.addLog({ k: 'rest', kind, x: (S.camp.rest[kind].name || 'descanso').toLowerCase() }); U.toast('Pedido enviado ao mestre.');
-    };
-    function choose(c) {
-        const p = c.pending?.[0]; if (!p)
-            return; const pick = new Set(), tr = (c.traits || []).find((q) => q.id === p.trait) || E.byId(S.camp.traits, p.trait); D.open({
-                title: tr?.name || 'Escolha', w: 560, draft: null, body: (_, rf) => [h('p', {}, c.name + ' escolhe ' + (p.n > 1 ? p.n + ' habilidades' : 'uma habilidade') + ' para este combate.'), h('div', {}, ...p.options.map((i) => E.byId(S.camp.actions, i)).filter(Boolean).map((a) => h('button', {
-                    type: 'button', class: 'li', 'aria-pressed': String(pick.has(a.id)), style: pick.has(a.id) ? 'background:var(--azul);color:#fff' : '', onclick: () => {
-                        if (pick.has(a.id))
-                            pick.delete(a.id);
-                        else {
-                            if (pick.size >= p.n)
-                                pick.delete([...pick][0]);
-                            pick.add(a.id);
-                        } rf();
-                    }
-                }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', { style: pick.has(a.id) ? 'color:inherit' : '' }, E.actionText(S.camp, a) + ': ' + (a.steps || []).map((s) => E.stepText(S.camp, s)).join(', '))), pick.has(a.id) && ic('ok'))))], foot: (m) => [h('span', { class: 'sp' }), btn('Escolher', () => {
-                    if (!pick.size)
-                        return U.toast('Escolha uma opção.'); m.close(); run((w) => E.choose(w, c.id, p.trait, [...pick]));
-                }, { c: 'go' })]
-            });
-    }
+    U.askRest = (kind) => { const mine = Object.values(S.chars).filter((c) => U.can(c) && !c.tpl); if (S.camp.settings?.playersRest || S.camp.rest[kind]?.free) {
+        if (S.camp.combat?.on)
+            return U.toast('Não dá para descansar no meio do combate.');
+        return run((w) => E.rest(w, mine.map((c) => c.id), kind)).then(p => { if (p)
+            restTempo(kind); });
+    } S.addLog({ k: 'rest', kind, x: (S.camp.rest[kind].name || 'descanso').toLowerCase() }); U.toast('Pedido enviado ao mestre.'); };
+    function choose(c) { const p = c.pending?.[0]; if (!p)
+        return; const pick = new Set(), tr = (c.traits || []).find((q) => q.id === p.trait) || E.byId(S.camp.traits, p.trait); D.open({ title: tr?.name || 'Escolha', w: 560, draft: null, body: (_, rf) => [h('p', {}, c.name + ' escolhe ' + (p.n > 1 ? p.n + ' habilidades' : 'uma habilidade') + ' para este combate.'), h('div', {}, ...p.options.map((i) => E.byId(S.camp.actions, i)).filter(Boolean).map((a) => h('button', { type: 'button', class: 'li', 'aria-pressed': String(pick.has(a.id)), style: pick.has(a.id) ? 'background:var(--azul);color:#fff' : '', onclick: () => { if (pick.has(a.id))
+                    pick.delete(a.id);
+                else {
+                    if (pick.size >= p.n)
+                        pick.delete([...pick][0]);
+                    pick.add(a.id);
+                } rf(); } }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', { style: pick.has(a.id) ? 'color:inherit' : '' }, E.actionText(S.camp, a) + ': ' + (a.steps || []).map((s) => E.stepText(S.camp, s)).join(', '))), pick.has(a.id) && ic('ok'))))], foot: (m) => [h('span', { class: 'sp' }), btn('Escolher', () => { if (!pick.size)
+                return U.toast('Escolha uma opção.'); m.close(); run((w) => E.choose(w, c.id, p.trait, [...pick])); }, { c: 'go' })] }); }
     function testDlg(c, a) { const o = { dc: '', bonus: 0, adv: 0, pv: paraOpts().some(q => q[0] === U.para) ? U.para : '' }; D.open({ title: 'Teste de ' + a.name, w: 400, draft: null, body: () => [h('div', { class: 'g2' }, f('Dificuldade (CD)', inp(o, 'dc', { num: 1, blank: 1 }), 'vazio = só rolar'), f('Bônus extra', inp(o, 'bonus', { num: 1 }))), h('div', { class: 'g2' }, f('Rolagem', sel(o, 'adv', [[0, 'Normal'], [1, 'Com vantagem'], [-1, 'Com desvantagem']], null, { num: 1 })), f('Quem vê', sel(o, 'pv', paraOpts())))], foot: (m) => [h('span', { class: 'sp' }), btn('Rolar', () => { m.close(); const { pv, ...q } = o; run((w) => E.sheetTest(w, c.id, a.id, { ...q, dc: q.dc === '' ? null : +q.dc }), privFrom(pv)); }, { c: 'go', i: 'dado' })] }); }
     const buyers = () => Object.values(S.chars).filter((c) => U.can(c) && !c.tpl && !c.down && c.kind !== 'objeto');
     function shopDlg(v) {
@@ -15259,7 +14016,7 @@ function vttInterface(root) {
                 const sh = (i) => E.byId(S.camp.currencies, i.cur || S.camp.currencies[0].id)?.short || '';
                 const buy = (it, sell) => run((w) => E.trade(w, { buyer: b.id, seller: s.id, item: it.id, sell }), { force: true }).then(() => rf());
                 return [h('div', { class: 'row' }, h('span', {}, 'Comprando com'), h('select', { id: 'shopb', style: 'width:auto', onchange: (e) => { b = S.chars[e.target.value]; rf(); } }, ...mine().map((c) => h('option', { value: c.id, selected: c.id === b.id }, c.name))), ...S.camp.currencies.map((q) => h('span', { class: 'tag' }, ic('moeda'), (+b.coins?.[q.id] || 0) + ' ' + q.name.toLowerCase()))), far && h('p', { class: 'note' }, 'Chegue a ' + r + ' casas de ' + s.name + ' para comprar.'),
-                h('div', { class: 'shop' }, h('div', {}, h('h3', {}, 'À venda'), ...(s.shop?.stock || []).map((i) => { const p = E.price(W(), b, i), can = (+b.coins?.[i.cur || S.camp.currencies[0].id] || 0) >= p; return h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name), h('small', {}, [i.desc, i.qty === '' || i.qty == null ? '' : 'Restam ' + i.qty + '.'].filter(Boolean).join(' '))), btn(p + ' ' + sh(i), () => buy(i), { c: 'sm go', off: far || !can, t: 'Comprar ' + i.name })); }), !(s.shop?.stock || []).length && h('small', {}, 'Tudo vendido.')), h('div', {}, h('h3', {}, 'Vender'), ...(b.inv || []).map((i) => h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : ''))), btn('+' + Math.floor((+i.price || 0) * (+s.shop?.rate || 50) / 100) + ' ' + sh(i), () => buy(i, true), { c: 'sm', off: far || i.on, t: i.on ? 'Tire o item antes de vender' : 'Vender ' + i.name }))), !(b.inv || []).length && h('small', {}, 'A bolsa está vazia.')))];
+                    h('div', { class: 'shop' }, h('div', {}, h('h3', {}, 'À venda'), ...(s.shop?.stock || []).map((i) => { const p = E.price(W(), b, i), can = (+b.coins?.[i.cur || S.camp.currencies[0].id] || 0) >= p; return h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name), h('small', {}, [i.desc, i.qty === '' || i.qty == null ? '' : 'Restam ' + i.qty + '.'].filter(Boolean).join(' '))), btn(p + ' ' + sh(i), () => buy(i), { c: 'sm go', off: far || !can, t: 'Comprar ' + i.name })); }), !(s.shop?.stock || []).length && h('small', {}, 'Tudo vendido.')), h('div', {}, h('h3', {}, 'Vender'), ...(b.inv || []).map((i) => h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : ''))), btn('+' + Math.floor((+i.price || 0) * (+s.shop?.rate || 50) / 100) + ' ' + sh(i), () => buy(i, true), { c: 'sm', off: far || i.on, t: i.on ? 'Tire o item antes de vender' : 'Vender ' + i.name }))), !(b.inv || []).length && h('small', {}, 'A bolsa está vazia.')))];
             }
         });
         m.live = true;
@@ -15284,49 +14041,35 @@ function vttInterface(root) {
     const somDef = (id) => sons().find((s) => s.id === id);
     const somCfg = () => ({ m: .8, e: .9, mudo: false, ...(S.ls.get('mesa.som') || {}) });
     const somVol = (d) => { const c = somCfg(); return c.mudo || !d ? 0 : E.clamp((d.vol ?? .8) * (d.kind === 'efeito' ? c.e : c.m), 0, 1); };
-    const somUrl = (id) => {
-        if (!SOM.urls.has(id))
-            SOM.urls.set(id, S.getFile(id).then((b) => URL.createObjectURL(new Blob([b]))).catch(() => { SOM.urls.delete(id); return null; })); return SOM.urls.get(id);
-    };
+    const somUrl = (id) => { if (!SOM.urls.has(id))
+        SOM.urls.set(id, S.getFile(id).then((b) => URL.createObjectURL(new Blob([b]))).catch(() => { SOM.urls.delete(id); return null; })); return SOM.urls.get(id); };
     /* passos de 40 ms em vez de quadros de animação: numa aba escondida o som ainda para */
-    const fade = (a, to, ms, then) => {
-        clearInterval(a._f); a._f = 0; to = E.clamp(to, 0, 1); if (ms <= 0) {
-            a.volume = to;
-            then?.();
-            return;
-        } const fr = a.volume, t0 = Date.now(); a._f = setInterval(() => {
-            const k = Math.min(1, (Date.now() - t0) / ms); a.volume = E.clamp(fr + (to - fr) * k, 0, 1); if (k >= 1) {
-                clearInterval(a._f);
-                a._f = 0;
-                then?.();
-            }
-        }, 40);
-    };
-    const espera = () => {
-        if (SOM.esp)
-            return; SOM.esp = true; document.addEventListener('pointerdown', somLibera, { capture: true, once: true });
-    };
-    const segurou = (x) => {
-        if (x?.name === 'NotAllowedError') {
-            SOM.bloq = true;
-            espera();
-            if (S.camp)
-                top();
-        }
-    };
-    const liga = (a) => a.play().then(() => { a._ok = true; fade(a, somVol(somDef(a._id)), 900); }, segurou);
-    const somLibera = () => {
-        SOM.esp = false; if (!SOM.bloq)
-            return; SOM.bloq = false; for (const a of SOM.toca.values())
-            if (a.src && !a._ok)
-                liga(a); if (S.camp)
+    const fade = (a, to, ms, then) => { clearInterval(a._f); a._f = 0; to = E.clamp(to, 0, 1); if (ms <= 0) {
+        a.volume = to;
+        then?.();
+        return;
+    } const fr = a.volume, t0 = Date.now(); a._f = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); a.volume = E.clamp(fr + (to - fr) * k, 0, 1); if (k >= 1) {
+        clearInterval(a._f);
+        a._f = 0;
+        then?.();
+    } }, 40); };
+    const espera = () => { if (SOM.esp)
+        return; SOM.esp = true; document.addEventListener('pointerdown', somLibera, { capture: true, once: true }); };
+    const segurou = (x) => { if (x?.name === 'NotAllowedError') {
+        SOM.bloq = true;
+        espera();
+        if (S.camp)
             top();
-    };
-    const somVolTodos = () => {
-        for (const a of SOM.toca.values())
-            if (a._ok && !a._f)
-                a.volume = somVol(somDef(a._id));
-    };
+    } };
+    const liga = (a) => a.play().then(() => { a._ok = true; fade(a, somVol(somDef(a._id)), 900); }, segurou);
+    const somLibera = () => { SOM.esp = false; if (!SOM.bloq)
+        return; SOM.bloq = false; for (const a of SOM.toca.values())
+        if (a.src && !a._ok)
+            liga(a); if (S.camp)
+        top(); };
+    const somVolTodos = () => { for (const a of SOM.toca.values())
+        if (a._ok && !a._f)
+            a.volume = somVol(somDef(a._id)); };
     function somSync() {
         if (!S.camp)
             return;
@@ -15345,50 +14088,32 @@ function vttInterface(root) {
             a.volume = 0;
             a.preload = 'auto';
             SOM.toca.set(k, a);
-            somUrl(d.file).then((u) => {
-                if (!u || SOM.toca.get(k) !== a)
-                    return; a.src = u; a.addEventListener('loadedmetadata', () => {
-                        const t = a.duration; if (Number.isFinite(t) && t > 0)
-                            try {
-                                a.currentTime = ((Date.now() - p.t0) / 1000) % t;
-                            }
-                            catch { }
-                    }, { once: true }); liga(a);
-            });
+            somUrl(d.file).then((u) => { if (!u || SOM.toca.get(k) !== a)
+                return; a.src = u; a.addEventListener('loadedmetadata', () => { const t = a.duration; if (Number.isFinite(t) && t > 0)
+                try {
+                    a.currentTime = ((Date.now() - p.t0) / 1000) % t;
+                }
+                catch { } }, { once: true }); liga(a); });
         }
         somVolTodos();
     }
-    const somEfeito = (id) => {
-        const d = somDef(id); if (!d)
-            return; const t0 = performance.now(); somUrl(d.file).then((u) => {
-                if (!u || performance.now() - t0 > 6000)
-                    return; const a = new Audio(u); a.volume = somVol(d); a.play().catch(segurou);
-            });
-    };
-    const somFim = () => {
-        for (const a of SOM.toca.values()) {
-            clearInterval(a._f);
-            a.pause();
-        } SOM.toca.clear(); for (const p of SOM.urls.values())
-            p.then((u) => {
-                if (u)
-                    URL.revokeObjectURL(u);
-            }); SOM.urls.clear(); SOM.bloq = false;
-    };
-    U.somTocar = (d) => {
-        if (d.kind === 'efeito') {
-            somEfeito(d.id);
-            S.signal({ k: 'som', id: d.id });
-            return;
-        } const l = tocando().filter((p) => p.id !== d.id && (d.kind !== 'musica' || somDef(p.id)?.kind !== 'musica')); S.setCamp({ playing: [...l, { id: d.id, t0: Date.now() }].slice(-6) });
-    };
+    const somEfeito = (id) => { const d = somDef(id); if (!d)
+        return; const t0 = performance.now(); somUrl(d.file).then((u) => { if (!u || performance.now() - t0 > 6000)
+        return; const a = new Audio(u); a.volume = somVol(d); a.play().catch(segurou); }); };
+    const somFim = () => { for (const a of SOM.toca.values()) {
+        clearInterval(a._f);
+        a.pause();
+    } SOM.toca.clear(); for (const p of SOM.urls.values())
+        p.then((u) => { if (u)
+            URL.revokeObjectURL(u); }); SOM.urls.clear(); SOM.bloq = false; };
+    U.somTocar = (d) => { if (d.kind === 'efeito') {
+        somEfeito(d.id);
+        S.signal({ k: 'som', id: d.id });
+        return;
+    } const l = tocando().filter((p) => p.id !== d.id && (d.kind !== 'musica' || somDef(p.id)?.kind !== 'musica')); S.setCamp({ playing: [...l, { id: d.id, t0: Date.now() }].slice(-6) }); };
     U.somParar = (id) => S.setCamp({ playing: id ? tocando().filter((p) => p.id !== id) : [] });
-    const durDe = (f) => new Promise(r => {
-        const u = URL.createObjectURL(f), a = new Audio(); let ok = false; const end = (v) => {
-            if (ok)
-                return; ok = true; URL.revokeObjectURL(u); r(v);
-        }; a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(NaN); setTimeout(() => end(NaN), 5000); a.src = u;
-    });
+    const durDe = (f) => new Promise(r => { const u = URL.createObjectURL(f), a = new Audio(); let ok = false; const end = (v) => { if (ok)
+        return; ok = true; URL.revokeObjectURL(u); r(v); }; a.preload = 'metadata'; a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(NaN); setTimeout(() => end(NaN), 5000); a.src = u; });
     async function somSobe(files) {
         let n = 0;
         for (const f of files) {
@@ -15420,10 +14145,10 @@ function vttInterface(root) {
                 const row = (d) => h('div', { class: 'li som' + (on.has(d.id) ? ' on' : '') }, gm ? btn('', () => on.has(d.id) ? U.somParar(d.id) : U.somTocar(d), { c: 'sm ic' + (on.has(d.id) ? ' go' : ''), i: on.has(d.id) ? 'parar' : 'play', t: (on.has(d.id) ? 'Parar ' : 'Tocar ') + d.name }) : ic(on.has(d.id) ? 'nota' : 'som'), gm ? h('input', { value: d.name, maxLength: 40, 'aria-label': 'Nome do som', onchange: (e) => edit(d.id, { name: e.target.value.trim().slice(0, 40) || d.name }) }) : h('span', { class: 't' }, d.name), gm && h('select', { 'aria-label': 'Tipo de ' + d.name, style: 'width:auto', onchange: (e) => edit(d.id, { kind: e.target.value }) }, ...KIND.map(([k, n]) => h('option', { value: k, selected: (d.kind || 'musica') === k }, n))), gm && h('input', { type: 'range', min: 0, max: 100, value: Math.round((d.vol ?? .8) * 100), 'aria-label': 'Volume de ' + d.name + ' para todos', title: 'Volume para todos', style: 'width:84px', onchange: (e) => edit(d.id, { vol: e.target.value / 100 }) }), gm && btn('', () => D.ask('Apagar ' + d.name + '?', 'O som sai da lista e para de tocar para todos.', 'Apagar', () => S.setCamp({ sounds: sons().filter((q) => q.id !== d.id), playing: tocando().filter((p) => p.id !== d.id) })), { c: 'sm ic', i: 'lixo', t: 'Apagar ' + d.name }));
                 const pick = h('input', { type: 'file', id: 'somarq', accept: 'audio/*', multiple: true, hidden: true, onchange: (e) => { const l = [...e.target.files]; e.target.value = ''; somSobe(l); } }), now = tocando().map((p) => somDef(p.id)?.name).filter(Boolean);
                 return [h('div', { class: 'sec' }, h('h3', {}, 'Tocando agora'), h('p', {}, now.length ? now.join(', ') : 'Nada.'), SOM.bloq && btn('Ativar som', somLibera, { c: 'go', i: 'som' })),
-                gm && h('div', { class: 'sec' }, h('div', { class: 'row' }, pick, btn('Enviar sons', () => pick.click(), { c: 'go', i: 'subir' }), tocando().length > 0 && btn('Parar tudo', () => U.somParar(), { i: 'parar' })), h('small', {}, 'MP3, OGG, WAV ou M4A, até 32 MB cada. Uma música nova troca a anterior; ambientes tocam juntos; efeitos tocam uma vez. Sons maiores que 1,5 MB ficam só neste navegador e não vão para a sua conta do site.')),
-                ...KIND.map(([k, , t]) => { const l = sons().filter((d) => (d.kind || 'musica') === k); return l.length > 0 && h('div', { class: 'sec' }, h('h3', {}, t), h('div', {}, ...l.map(row))); }),
-                !sons().length && h('p', { class: 'note' }, gm ? 'Nenhum som ainda. Envie músicas, sons de ambiente (chuva, taverna, floresta) e efeitos (porta, trovão).' : 'O mestre ainda não pôs sons na mesa.'),
-                h('div', { class: 'sec' }, h('h3', {}, 'Meu volume'), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'sommudo', checked: cfg.mudo, onchange: (e) => { setCfg({ mudo: e.target.checked }); rf(); } }), 'Sem som nesta mesa'), h('div', { class: 'g2' }, f('Música e ambiente', h('input', { type: 'range', id: 'somm', min: 0, max: 100, value: Math.round(cfg.m * 100), oninput: (e) => setCfg({ m: e.target.value / 100 }) })), f('Efeitos', h('input', { type: 'range', id: 'some', min: 0, max: 100, value: Math.round(cfg.e * 100), oninput: (e) => setCfg({ e: e.target.value / 100 }) }))), h('small', {}, 'Vale só para você, neste navegador.'))];
+                    gm && h('div', { class: 'sec' }, h('div', { class: 'row' }, pick, btn('Enviar sons', () => pick.click(), { c: 'go', i: 'subir' }), tocando().length > 0 && btn('Parar tudo', () => U.somParar(), { i: 'parar' })), h('small', {}, 'MP3, OGG, WAV ou M4A, até 32 MB cada. Uma música nova troca a anterior; ambientes tocam juntos; efeitos tocam uma vez. Sons maiores que 1,5 MB ficam só neste navegador e não vão para a sua conta do site.')),
+                    ...KIND.map(([k, , t]) => { const l = sons().filter((d) => (d.kind || 'musica') === k); return l.length > 0 && h('div', { class: 'sec' }, h('h3', {}, t), h('div', {}, ...l.map(row))); }),
+                    !sons().length && h('p', { class: 'note' }, gm ? 'Nenhum som ainda. Envie músicas, sons de ambiente (chuva, taverna, floresta) e efeitos (porta, trovão).' : 'O mestre ainda não pôs sons na mesa.'),
+                    h('div', { class: 'sec' }, h('h3', {}, 'Meu volume'), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'sommudo', checked: cfg.mudo, onchange: (e) => { setCfg({ mudo: e.target.checked }); rf(); } }), 'Sem som nesta mesa'), h('div', { class: 'g2' }, f('Música e ambiente', h('input', { type: 'range', id: 'somm', min: 0, max: 100, value: Math.round(cfg.m * 100), oninput: (e) => setCfg({ m: e.target.value / 100 }) })), f('Efeitos', h('input', { type: 'range', id: 'some', min: 0, max: 100, value: Math.round(cfg.e * 100), oninput: (e) => setCfg({ e: e.target.value / 100 }) }))), h('small', {}, 'Vale só para você, neste navegador.'))];
             }
         });
         m.live = true;
@@ -15441,25 +14166,17 @@ function vttInterface(root) {
     const fmtDur = (min) => { min = Math.round(min); const d = Math.floor(min / 1440), hr = Math.floor(min % 1440 / 60), mi = min % 60; return [d && d + (d > 1 ? ' dias' : ' dia'), hr && hr + (hr > 1 ? ' horas' : ' hora'), mi && mi + ' min'].filter(Boolean).join(' e ') || '0 min'; };
     const luzDaHora = (c) => { const t = (((c.m % 1440) + 1440) % 1440) / 60, a = t < 5 || t >= 20 ? .12 : t < 7 ? .12 + (t - 5) / 2 * .88 : t < 18 ? 1 : 1 - (t - 18) / 2 * .88; return Math.round(a * ({ nublado: .8, chuva: .65, tempestade: .5, neve: .85, neblina: .7 }[c.w] || 1) * 100) / 100; };
     /* as cenas marcadas para seguir o relógio ganham a luz da hora */
-    const ceuSegue = () => {
-        const c = S.camp?.clock; if (!c?.on || !isGM() || S.readonly)
-            return; const v = luzDaHora(c); for (const s of Object.values(S.scenes))
-            if (s.sky && Math.abs((s.ambient ?? 1) - v) > .005)
-                S.calado(() => S.patch('scene', s.id, { ambient: v }));
-    };
-    U.passar = (min, por) => {
-        const c = relDef(); if (!c.on || !(min > 0))
-            return; const n = { ...c, m: Math.round(c.m + min) }; S.setCamp({ clock: n }); if (n.aviso !== false)
-            S.addLog({ k: 'tempo', x: (por ? por + ': ' : '') + '+' + fmtDur(min) + '. Agora: ' + fmtData(n) + '.' }); ceuSegue();
-    };
-    const restTempo = (k) => {
-        const r = S.camp.rest?.[k], hr = +(r?.hrs ?? (k === 'longo' ? 8 : k === 'curto' ? 1 : 0)) || 0; if (hr > 0 && S.camp.clock?.on)
-            U.passar(hr * 60, r?.name || 'Descanso');
-    };
-    const relogioChip = () => {
-        const c = S.camp.clock; if (!c?.on)
-            return null; const t = fmtData(relDef()); return h('button', { class: 'clk', title: t + (isGM() ? '. Clique para mudar.' : ''), 'aria-label': 'Relógio do mundo: ' + t, onclick: () => isGM() ? relogioDlg() : U.toast(t) }, ic(diaDe(c) ? 'sol' : 'lua'), h('b', {}, hhmm(c.m)), c.w && c.w !== 'limpo' && CLIMA[c.w] && ic(CLIMA[c.w][1]));
-    };
+    const ceuSegue = () => { const c = S.camp?.clock; if (!c?.on || !isGM() || S.readonly)
+        return; const v = luzDaHora(c); for (const s of Object.values(S.scenes))
+        if (s.sky && Math.abs((s.ambient ?? 1) - v) > .005)
+            S.calado(() => S.patch('scene', s.id, { ambient: v })); };
+    U.passar = (min, por) => { const c = relDef(); if (!c.on || !(min > 0))
+        return; const n = { ...c, m: Math.round(c.m + min) }; S.setCamp({ clock: n }); if (n.aviso !== false)
+        S.addLog({ k: 'tempo', x: (por ? por + ': ' : '') + '+' + fmtDur(min) + '. Agora: ' + fmtData(n) + '.' }); ceuSegue(); };
+    const restTempo = (k) => { const r = S.camp.rest?.[k], hr = +(r?.hrs ?? (k === 'longo' ? 8 : k === 'curto' ? 1 : 0)) || 0; if (hr > 0 && S.camp.clock?.on)
+        U.passar(hr * 60, r?.name || 'Descanso'); };
+    const relogioChip = () => { const c = S.camp.clock; if (!c?.on)
+        return null; const t = fmtData(relDef()); return h('button', { class: 'clk', title: t + (isGM() ? '. Clique para mudar.' : ''), 'aria-label': 'Relógio do mundo: ' + t, onclick: () => isGM() ? relogioDlg() : U.toast(t) }, ic(diaDe(c) ? 'sol' : 'lua'), h('b', {}, hhmm(c.m)), c.w && c.w !== 'limpo' && CLIMA[c.w] && ic(CLIMA[c.w][1])); };
     function relogioDlg() {
         const st = { n: 1, u: 60 };
         const m = D.open({
@@ -15469,19 +14186,15 @@ function vttInterface(root) {
                     return [h('p', {}, 'Marque a hora e o dia na história. Todos veem no alto da tela, e as cenas podem escurecer sozinhas à noite.'), btn('Ligar relógio', () => set({ on: true }), { c: 'go', i: 'relogio' })];
                 const d = dataDe(c);
                 return [h('div', { class: 'relg' }, ic(diaDe(c) ? 'sol' : 'lua'), h('b', {}, hhmm(c.m)), h('span', {}, d.dia + ' de ' + d.mes + ', ano ' + d.ano + (c.w && c.w !== 'limpo' && CLIMA[c.w] ? ', ' + CLIMA[c.w][0].toLowerCase() : ''))),
-                h('div', { class: 'row' }, ...[['+10 min', 10], ['+1 hora', 60], ['+8 horas', 480], ['+1 dia', 1440]].map(([n, v]) => btn(n, () => U.passar(v), { c: 'sm' })), btn('Próxima manhã', () => { const t = ((c.m % 1440) + 1440) % 1440; U.passar(t < 360 ? 360 - t : 1800 - t); }, { c: 'sm', i: 'sol' })),
-                h('div', { class: 'row nw' }, h('input', { type: 'number', id: 'relq', min: 1, max: 9999, value: st.n, 'aria-label': 'Quanto tempo passa', style: 'width:90px', onchange: (e) => { st.n = Math.max(1, Math.round(+e.target.value || 1)); } }), h('select', { id: 'relu', 'aria-label': 'Unidade', style: 'width:auto', onchange: (e) => { st.u = +e.target.value; } }, ...[[1, 'minutos'], [60, 'horas'], [1440, 'dias']].map(([v, n]) => h('option', { value: v, selected: st.u === v }, n))), btn('Avançar', () => U.passar(st.n * st.u), { c: 'sm go' })),
-                fsx('Acertar', h('div', { class: 'g2' }, f('Dia, contando do começo', h('input', { type: 'number', id: 'reld', min: 1, value: Math.floor(c.m / 1440) + 1, onchange: (e) => { const dd = Math.max(1, Math.round(+e.target.value || 1)); set({ m: (dd - 1) * 1440 + ((c.m % 1440) + 1440) % 1440 }); } })), f('Hora', h('input', {
-                    type: 'time', id: 'relh', value: hhmm(c.m), onchange: (e) => {
-                        const [a, b] = String(e.target.value).split(':').map(Number); if (Number.isFinite(a))
-                            set({ m: Math.floor(c.m / 1440) * 1440 + a * 60 + (b || 0) });
-                    }
-                })))),
-                f('Clima', h('select', { id: 'relc', onchange: (e) => set({ w: e.target.value }) }, ...Object.entries(CLIMA).map(([k, [n]]) => h('option', { value: k, selected: (c.w || 'limpo') === k }, n)))),
-                fsx('Calendário', h('div', {}, f('Meses, separados por vírgula', h('input', { id: 'relm', value: c.months, maxLength: 600, onchange: (e) => set({ months: e.target.value }) })), h('div', { class: 'g2' }, f('Dias em cada mês', h('input', { type: 'number', id: 'reldm', min: 1, max: 400, value: c.dpm, onchange: (e) => set({ dpm: E.clamp(Math.round(+e.target.value || 30), 1, 400) }) })), f('Ano do começo', h('input', { type: 'number', id: 'rely', value: c.y0, onchange: (e) => set({ y0: Math.round(+e.target.value || 0) }) }))))),
-                h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'relav', checked: c.aviso !== false, onchange: (e) => set({ aviso: e.target.checked }) }), 'Avisar no registro quando o tempo passar'),
-                h('small', {}, 'Para a cena escurecer à noite, marque “Segue a hora do relógio” em Luz desta cena, na aba Mestre. Descansos também passam o tempo: escolha as horas na edição de cada descanso.'),
-                h('div', { class: 'row' }, btn('Desligar relógio', () => set({ on: false }), { c: 'sm' }))];
+                    h('div', { class: 'row' }, ...[['+10 min', 10], ['+1 hora', 60], ['+8 horas', 480], ['+1 dia', 1440]].map(([n, v]) => btn(n, () => U.passar(v), { c: 'sm' })), btn('Próxima manhã', () => { const t = ((c.m % 1440) + 1440) % 1440; U.passar(t < 360 ? 360 - t : 1800 - t); }, { c: 'sm', i: 'sol' })),
+                    h('div', { class: 'row nw' }, h('input', { type: 'number', id: 'relq', min: 1, max: 9999, value: st.n, 'aria-label': 'Quanto tempo passa', style: 'width:90px', onchange: (e) => { st.n = Math.max(1, Math.round(+e.target.value || 1)); } }), h('select', { id: 'relu', 'aria-label': 'Unidade', style: 'width:auto', onchange: (e) => { st.u = +e.target.value; } }, ...[[1, 'minutos'], [60, 'horas'], [1440, 'dias']].map(([v, n]) => h('option', { value: v, selected: st.u === v }, n))), btn('Avançar', () => U.passar(st.n * st.u), { c: 'sm go' })),
+                    fsx('Acertar', h('div', { class: 'g2' }, f('Dia, contando do começo', h('input', { type: 'number', id: 'reld', min: 1, value: Math.floor(c.m / 1440) + 1, onchange: (e) => { const dd = Math.max(1, Math.round(+e.target.value || 1)); set({ m: (dd - 1) * 1440 + ((c.m % 1440) + 1440) % 1440 }); } })), f('Hora', h('input', { type: 'time', id: 'relh', value: hhmm(c.m), onchange: (e) => { const [a, b] = String(e.target.value).split(':').map(Number); if (Number.isFinite(a))
+                            set({ m: Math.floor(c.m / 1440) * 1440 + a * 60 + (b || 0) }); } })))),
+                    f('Clima', h('select', { id: 'relc', onchange: (e) => set({ w: e.target.value }) }, ...Object.entries(CLIMA).map(([k, [n]]) => h('option', { value: k, selected: (c.w || 'limpo') === k }, n)))),
+                    fsx('Calendário', h('div', {}, f('Meses, separados por vírgula', h('input', { id: 'relm', value: c.months, maxLength: 600, onchange: (e) => set({ months: e.target.value }) })), h('div', { class: 'g2' }, f('Dias em cada mês', h('input', { type: 'number', id: 'reldm', min: 1, max: 400, value: c.dpm, onchange: (e) => set({ dpm: E.clamp(Math.round(+e.target.value || 30), 1, 400) }) })), f('Ano do começo', h('input', { type: 'number', id: 'rely', value: c.y0, onchange: (e) => set({ y0: Math.round(+e.target.value || 0) }) }))))),
+                    h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'relav', checked: c.aviso !== false, onchange: (e) => set({ aviso: e.target.checked }) }), 'Avisar no registro quando o tempo passar'),
+                    h('small', {}, 'Para a cena escurecer à noite, marque “Segue a hora do relógio” em Luz desta cena, na aba Mestre. Descansos também passam o tempo: escolha as horas na edição de cada descanso.'),
+                    h('div', { class: 'row' }, btn('Desligar relógio', () => set({ on: false }), { c: 'sm' }))];
             }
         });
         m.live = true;
@@ -15491,19 +14204,13 @@ function vttInterface(root) {
        e escreve um resumo no diário. Sem nada novo por 12 horas, começa uma sessão nova */
     let ses = null, sesT = 0;
     const sesNovo = () => ({ t0: Date.now(), ids: [], st: {}, cl: S.camp?.clock?.on ? S.camp.clock.m : null, ult: 0 });
-    const sesLer = () => {
-        const key = 'mesa.sessao.' + S.cid; if (!ses || ses.key !== key) {
-            const v = S.ls.get(key);
-            ses = { ...(v && +v.t0 > 0 && !(+v.ult && Date.now() - v.ult > 432e5) ? v : sesNovo()), key };
-            ses.vistos = new Set(ses.ids || []);
-        } return ses;
-    };
-    const sesGuarda = () => {
-        clearTimeout(sesT); sesT = setTimeout(() => {
-            if (ses)
-                S.ls.set(ses.key, { t0: ses.t0, ids: ses.ids, st: ses.st, cl: ses.cl, ult: ses.ult });
-        }, 800);
-    };
+    const sesLer = () => { const key = 'mesa.sessao.' + S.cid; if (!ses || ses.key !== key) {
+        const v = S.ls.get(key);
+        ses = { ...(v && +v.t0 > 0 && !(+v.ult && Date.now() - v.ult > 432e5) ? v : sesNovo()), key };
+        ses.vistos = new Set(ses.ids || []);
+    } return ses; };
+    const sesGuarda = () => { clearTimeout(sesT); sesT = setTimeout(() => { if (ses)
+        S.ls.set(ses.key, { t0: ses.t0, ids: ses.ids, st: ses.st, cl: ses.cl, ult: ses.ult }); }, 800); };
     const cnt = (st, k, n = 1) => { st[k] = (st[k] || 0) + n; };
     function sessao() {
         if (!S.cid || !S.camp || !S.isGM())
@@ -15607,30 +14314,22 @@ function vttInterface(root) {
         const z = sesLer(), o = { name: 'Sessão de ' + new Date(z.t0).toLocaleDateString('pt-BR'), text: sesTexto(z), shared: true };
         D.open({
             title: 'Resumo da sessão', w: 560, draft: null, body: () => [h('p', {}, 'Contei o que aconteceu na mesa desde ' + quandoTxt(z.t0) + '. Mude o texto à vontade antes de guardar.'), f('Título', inp(o, 'name', { len: 80 })), f('Texto', (() => { const a = D.F.area(o, 'text'); a.style.minHeight = '230px'; return a; })()), chk(o, 'shared', 'Os jogadores também leem no diário')],
-            foot: (m) => [btn('Recomeçar a contagem', () => D.ask('Recomeçar a contagem?', 'O que aconteceu até agora deixa de entrar no próximo resumo.', 'Recomeçar', () => {
-                sesZera(); m.close(); U.toast('Contagem recomeçada.'); if (U.tab === 'mestre')
-                    body();
-            }), { c: 'sm' }), h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn('Guardar no diário', () => { S.put('note', { id: 'n' + E.rid(), name: String(o.name).trim().slice(0, 80) || 'Sessão', text: o.text, shared: !!o.shared, by: S.me.id, t: Date.now() }); sesZera(); m.close(); U.toast('Resumo guardado no diário.'); }, { c: 'go', i: 'ok' })]
+            foot: (m) => [btn('Recomeçar a contagem', () => D.ask('Recomeçar a contagem?', 'O que aconteceu até agora deixa de entrar no próximo resumo.', 'Recomeçar', () => { sesZera(); m.close(); U.toast('Contagem recomeçada.'); if (U.tab === 'mestre')
+                    body(); }), { c: 'sm' }), h('span', { class: 'sp' }), btn('Cancelar', () => m.close()), btn('Guardar no diário', () => { S.put('note', { id: 'n' + E.rid(), name: String(o.name).trim().slice(0, 80) || 'Sessão', text: o.text, shared: !!o.shared, by: S.me.id, t: Date.now() }); sesZera(); m.close(); U.toast('Resumo guardado no diário.'); }, { c: 'go', i: 'ok' })]
         });
     }
     /* jogador: guarda esta mesa na lista "Mesas em que você já entrou", com o nome da campanha e do mestre */
-    const lembrar = () => {
-        if (root.REDE?.role !== 'jogador' || !S.camp)
-            return; const mp = S.peers.find((p) => /^mestre-/.test(String(p.by || ''))); root.REDE.lembrar({ camp: S.camp.name, mestre: mp?.presence?.n || '' });
-    };
+    const lembrar = () => { if (root.REDE?.role !== 'jogador' || !S.camp)
+        return; const mp = S.peers.find((p) => /^mestre-/.test(String(p.by || ''))); root.REDE.lembrar({ camp: S.camp.name, mestre: mp?.presence?.n || '' }); };
     /* ---------- ciclo de vida ---------- */
-    function all() {
-        if (!S.ready || !S.camp)
-            return; top(); zoom(); tools(); order(); bar(); tabs(); body(); M.kick();
-    }
+    function all() { if (!S.ready || !S.camp)
+        return; top(); zoom(); tools(); order(); bar(); tabs(); body(); M.kick(); }
     U.all = all;
     let lastTurn = null, hot = {}, routed = false, pdes = null, pvfx = null;
     /* fecha tudo que pertence à campanha aberta */
-    U.shut = () => {
-        somFim(); ses = null; for (const w of [...wins.values()])
-            w.close(); for (const m of D.stack.slice())
-            m.close(); U.sel = null; U.aim = null; U.view = null; U.viewKey = ''; U.tool = 'cursor'; U.as = ''; U.unread = false; U.asked = null; U.shTab = {}; U.opt.lightId = null; U.opt.camada = null; S.hist.limpa(); U.multi = new Set(); pdes = null; D3.limpa(true); lastTurn = null; $('body').replaceChildren(); delete $('body').dataset.t; $('dice').replaceChildren(); M.fresh();
-    };
+    U.shut = () => { somFim(); ses = null; for (const w of [...wins.values()])
+        w.close(); for (const m of D.stack.slice())
+        m.close(); U.sel = null; U.aim = null; U.view = null; U.viewKey = ''; U.tool = 'cursor'; U.as = ''; U.unread = false; U.asked = null; U.shTab = {}; U.opt.lightId = null; U.opt.camada = null; S.hist.limpa(); U.multi = new Set(); pdes = null; D3.limpa(true); lastTurn = null; $('body').replaceChildren(); delete $('body').dataset.t; $('dice').replaceChildren(); M.fresh(); };
     function boot() {
         delete $('app').dataset.loading;
         $('lobby').hidden = true;
@@ -15677,15 +14376,13 @@ function vttInterface(root) {
                 S.setNick(S.me.nick, S.me.color);
             /* logado, o nome da conta vale até a pessoa escolher outro à mão; sem conta, a mesa pergunta o nome */
             if (segue)
-                root.REDE.conta().then((n) => {
-                    if (S.cid !== cid)
-                        return; U.conta = n; if (n && (need ? !S.me.nick : S.nickConta() && S.me.nick !== n)) {
-                            S.setNick(n, S.me.color, true);
-                            all();
-                        }
-                    else if (need && !S.me.nick)
-                        nick(true);
-                });
+                root.REDE.conta().then((n) => { if (S.cid !== cid)
+                    return; U.conta = n; if (n && (need ? !S.me.nick : S.nickConta() && S.me.nick !== n)) {
+                    S.setNick(n, S.me.color, true);
+                    all();
+                }
+                else if (need && !S.me.nick)
+                    nick(true); });
             if (U.gm)
                 setTimeout(S.prune, 9000);
         }
@@ -15860,22 +14557,18 @@ function vttInterface(root) {
     const digita = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && !/^(checkbox|radio|range|color|button|file)$/.test(a.type)); };
     /* tira peças da cena; a ficha continua no Elenco. A cópia (char.copia = id da original) só existe na cena, então some de vez.
        Quem está no combate sai dele antes, para a vez passar certo */
-    U.apaga = (ids) => {
-        ids = ids.filter((i) => S.chars[i]); if (!ids.length)
-            return; return S.junta(async () => {
-                const cb = S.camp.combat, l = cb?.on ? ids.filter((i) => cb.order.some((o) => o.id === i)) : []; if (l.length)
-                    await run((w) => E.changeCombat(w, [], l), { force: true }); for (const i of ids) {
-                        U.multi.delete(i);
-                        if (U.sel === i)
-                            U.sel = null;
-                        if (S.chars[S.chars[i].copia])
-                            S.del('char', i);
-                        else
-                            S.patch('char', i, { scene: null });
-                    } M.kick(); bar(); if (U.tab === 'ficha')
-                    body();
-            });
-    };
+    U.apaga = (ids) => { ids = ids.filter((i) => S.chars[i]); if (!ids.length)
+        return; return S.junta(async () => { const cb = S.camp.combat, l = cb?.on ? ids.filter((i) => cb.order.some((o) => o.id === i)) : []; if (l.length)
+        await run((w) => E.changeCombat(w, [], l), { force: true }); for (const i of ids) {
+        U.multi.delete(i);
+        if (U.sel === i)
+            U.sel = null;
+        if (S.chars[S.chars[i].copia])
+            S.del('char', i);
+        else
+            S.patch('char', i, { scene: null });
+    } M.kick(); bar(); if (U.tab === 'ficha')
+        body(); }); };
     addEventListener('keydown', e => {
         if (!S.cid || D.modal() || digita())
             return;
@@ -15950,19 +14643,15 @@ function vttInterface(root) {
         }
     });
     let wasWide = wide();
-    addEventListener('resize', () => {
-        if (wide() !== wasWide) {
-            wasWide = wide();
-            tabs();
-            body();
-        } pad();
-    });
+    addEventListener('resize', () => { if (wide() !== wasWide) {
+        wasWide = wide();
+        tabs();
+        body();
+    } pad(); });
     /* o mapa é reaberto no mesmo ponto quando sai uma versão nova da página */
-    window.claude?.hot?.snapshot?.(() => {
-        for (const w of wins.values())
-            if (w.t)
-                w.commit(); const bk = D.stack.find((m) => m.book); return { cid: S.cid || null, book: bk ? { id: bk.book, st: { ...bk.st, q: '' } } : null, sel: U.sel, tab: U.tab, draft: U.draft, cam: M.view(), wins: [...wins.values()].map(w => ({ id: w.id, tab: w.tab })) };
-    });
+    window.claude?.hot?.snapshot?.(() => { for (const w of wins.values())
+        if (w.t)
+            w.commit(); const bk = D.stack.find((m) => m.book); return { cid: S.cid || null, book: bk ? { id: bk.book, st: { ...bk.st, q: '' } } : null, sel: U.sel, tab: U.tab, draft: U.draft, cam: M.view(), wins: [...wins.values()].map(w => ({ id: w.id, tab: w.tab })) }; });
     /* imagens soltas na mesa viram peças. O formato (com círculo ou imagem inteira) é o último escolhido no aviso que aparece */
     const FORMA = 'mesa.forma';
     let dragDaqui = false;
@@ -16018,15 +14707,9 @@ function vttInterface(root) {
         if (!novos.length)
             return;
         U.select(novos[novos.length - 1]);
-        const t = U.toast('', 9000), pinta = () => {
-            const ch = S.ls.get(FORMA) === 'cheia'; t.replaceChildren((novos.length > 1 ? novos.length + ' peças criadas' : 'Peça criada') + (ch ? ' com a imagem inteira. ' : ' com círculo. '), h('button', {
-                type: 'button', class: 'lk', onclick: () => {
-                    const f = ch ? '' : 'cheia'; S.ls.set(FORMA, f); for (const id of novos)
-                        if (S.chars[id])
-                            S.patch('char', id, { forma: f }); pinta();
-                }
-            }, ch ? 'Usar o círculo' : 'Usar a imagem inteira'));
-        };
+        const t = U.toast('', 9000), pinta = () => { const ch = S.ls.get(FORMA) === 'cheia'; t.replaceChildren((novos.length > 1 ? novos.length + ' peças criadas' : 'Peça criada') + (ch ? ' com a imagem inteira. ' : ' com círculo. '), h('button', { type: 'button', class: 'lk', onclick: () => { const f = ch ? '' : 'cheia'; S.ls.set(FORMA, f); for (const id of novos)
+                if (S.chars[id])
+                    S.patch('char', id, { forma: f }); pinta(); } }, ch ? 'Usar o círculo' : 'Usar a imagem inteira')); };
         pinta();
     }
     function soltarImagens() {
@@ -16034,14 +14717,10 @@ function vttInterface(root) {
         addEventListener('dragstart', () => { dragDaqui = true; });
         addEventListener('pointerdown', () => { dragDaqui = false; }, true);
         addEventListener('dragend', () => { dragDaqui = false; });
-        addEventListener('dragover', e => {
-            if (!tem(e) || campo(e))
-                return fim(); e.preventDefault(); const ok = S.cid && isGM() && !S.readonly && st.contains(e.target); e.dataTransfer.dropEffect = ok ? 'copy' : 'none'; st.classList.toggle('solta', !!ok);
-        });
-        addEventListener('dragleave', e => {
-            if (!e.relatedTarget)
-                fim();
-        });
+        addEventListener('dragover', e => { if (!tem(e) || campo(e))
+            return fim(); e.preventDefault(); const ok = S.cid && isGM() && !S.readonly && st.contains(e.target); e.dataTransfer.dropEffect = ok ? 'copy' : 'none'; st.classList.toggle('solta', !!ok); });
+        addEventListener('dragleave', e => { if (!e.relatedTarget)
+            fim(); });
         /* fora do mapa também segura o arquivo: senão o navegador sai da mesa para abrir a imagem */
         addEventListener('drop', e => {
             fim();
@@ -16065,10 +14744,8 @@ function vttInterface(root) {
         $('loadart').src = root.logoUri();
         M.init($('cv'));
         S.init();
-        root.REDE?.conta?.().then((n) => {
-            U.conta = n; if (!S.cid && S.nomeConta(n) && !$('lobby').hidden)
-                L.draw();
-        });
+        root.REDE?.conta?.().then((n) => { U.conta = n; if (!S.cid && S.nomeConta(n) && !$('lobby').hidden)
+            L.draw(); });
     };
     U.boot = boot;
     if (window.claude?.hot?.ready)

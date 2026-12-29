@@ -1,4 +1,5 @@
 import * as G from "../../global/scripts/global.js";
+import { loadFromLocalStorage } from "../../global/scripts/global.js";
 import * as Auth from "../../supabase/auth.js";
 import { supabase } from "../../supabase/client.js";
 import * as monaco from "monaco-editor";
@@ -1505,15 +1506,14 @@ document.addEventListener("pointermove", (e) => {
     }
 });
 
-async function loadSavedProject() {
+setTimeout(async () => {
     G.setupLoadUser("editor_html_save", "editor-html", transformFromJson);
-}
-
-if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", loadSavedProject, { once: true });
-} else {
-    loadSavedProject();
-}
+    if (await Auth.isUserLoggedIn()) {
+        await G.loadFromSupabase("editor_html_save", transformFromJson);
+    } else {
+        loadFromLocalStorage("editor-html", transformFromJson);
+    }
+}, 1000);
 
 updateIframeSize();
 renderCamera();

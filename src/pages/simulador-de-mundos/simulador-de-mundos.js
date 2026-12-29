@@ -255,7 +255,7 @@ class Heap {
         const n = --this.n;
         const ck = K[n], cv = V[n];
         let i = 0;
-        for (; ;) {
+        for (;;) {
             let f = 2 * i + 1;
             if (f >= n)
                 break;
@@ -1970,10 +1970,8 @@ function nascer(m, mae, gPai, geracao, c, rng) {
 function lotado(m, a, esp, r) {
     const limite = Math.max(4, esp.densidadeMax * Math.PI * r * r);
     let n = 0;
-    vizinhos(m, a.x, a.y, r, (b) => {
-        if (b.e === a.e || m.t.rivais[a.e].some(([q, s]) => q === b.e && s > 0.4))
-            n++;
-    });
+    vizinhos(m, a.x, a.y, r, (b) => { if (b.e === a.e || m.t.rivais[a.e].some(([q, s]) => q === b.e && s > 0.4))
+        n++; });
     return n > limite;
 }
 /**
@@ -5984,10 +5982,8 @@ export function limparCatalogo(m) {
         m.fosseis.splice(0, m.fosseis.length - MAX_FOSSEIS);
     const sai = new Set(fora.map((f) => f.e)), ids = new Set(fora.map((f) => f.s.id));
     const novo = new Map();
-    m.especies.forEach((_, e) => {
-        if (!sai.has(e))
-            novo.set(e, novo.size);
-    });
+    m.especies.forEach((_, e) => { if (!sai.has(e))
+        novo.set(e, novo.size); });
     const f = (l) => l.filter((_, k) => !sai.has(k));
     m.especies = f(m.especies);
     for (const s of m.especies)
@@ -10578,12 +10574,12 @@ function renderPovos() {
     const civ = ui.civ;
     if (!civ || !civ.povos.length) {
         trocarFilhos(el, [h("h2", { text: "Nenhum povo ainda" }), h("p", { class: "sm-genes-linha", text: "Crie um com a ferramenta Civilização e clique em terra firme. Ele começa como uma tribo e cresce sozinho: funda cidades, aprende, negocia e briga conforme a terra, o clima e os vizinhos." }),
-        h("button", {
-            class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
-                opc.civilizacao.modo = "povo";
-                escolherFerramenta("civilizacao");
-            }
-        })]);
+            h("button", {
+                class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
+                    opc.civilizacao.modo = "povo";
+                    escolherFerramenta("civilizacao");
+                }
+            })]);
         return;
     }
     const vivos = civ.povos.filter((p) => p.vivo), mortos = civ.povos.filter((p) => !p.vivo).sort((a, b) => b.caiu - a.caiu);
@@ -10623,11 +10619,11 @@ function renderPovos() {
     if (mortos.length)
         out.push(secao("Povos que caíram", h("ul", { class: "sm-lista-esp" }, ...mortos.slice(0, 40).map((p) => h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)), h("span", { class: "sm-valor", text: `máx. ${fmt(p.picoPop)}` }), h("span", { class: "sm-lista-detalhe", text: `${textoData(p.fundado)} a ${textoData(p.caiu)}: ${p.causa}` }))))));
     trocarFilhos(el, [...out, h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Mapa político", onclick: () => trocarCamada("politico") }), h("button", {
-        class: "sm-btn sm-peq", text: "História dos povos", onclick: () => {
-            opHist.tipo = "civ";
-            painel.trocar("historico");
-        }
-    }))]);
+            class: "sm-btn sm-peq", text: "História dos povos", onclick: () => {
+                opHist.tipo = "civ";
+                painel.trocar("historico");
+            }
+        }))]);
 }
 function trocarCamada(c) {
     mapa.camada = c;
@@ -10939,7 +10935,7 @@ function inspAgente() {
             d.causa !== undefined ? `Este ${esp ? esp.nome.toLowerCase() : "indivíduo"} morreu. Causa: ${CAUSAS[Number(d.causa)]}.` : "Este indivíduo não existe mais.";
         $("#sm-insp-editor").replaceChildren();
         return [h("div", { class: "sm-insp-topo" }, h("h2", { text: `Nº ${s.id}` })), h("p", { text: txt }),
-        h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
+            h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
     }
     const n = (k) => Number(d[k]);
     const esp = ui.especies[n("e")];

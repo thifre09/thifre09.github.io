@@ -8,6 +8,11 @@ div#principal {
     gap: 0.5%;
 }
 
+p#aviso {
+    padding: 10px;
+    text-align: center;
+}
+
 div#central {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
@@ -18,6 +23,7 @@ div#central {
     box-sizing: border-box;
 
     a {
+        min-height: 78px;
         display: flex;
         justify-content: center;
         align-items: center;
@@ -35,103 +41,13 @@ div#central {
         text-align: center;
         padding: 3rem 0;
         cursor: pointer;
+        background: no-repeat center;
 
         &:hover {
             transform: scale(1.04);
         }
     }
 }
-
-#algoritmos-e-estruturas-de-dados {
-    background: no-repeat center;
-    --bg-animation-name: mudarAlgoritmosEEstruturasDeDados;
-}
-
-#batatas {
-    background: no-repeat center;
-    --bg-animation-name: mudarBatatas;
-}
-
-#codificador {
-    background: no-repeat center;
-    --bg-animation-name: mudarCodificador;
-}
-
-#cores {
-    background: no-repeat center;
-    --bg-animation-name: mudarCores;
-}
-
-#curiosidades {
-    background: no-repeat center;
-    --bg-animation-name: mudarCuriosidades;
-}
-
-#editor-html {
-    background: no-repeat center;
-    --bg-animation-name: mudarEditorHtml;
-}
-
-#mayor-simulator {
-    background: no-repeat center;
-    --bg-animation-name: mudarMayorSimulator;
-}
-
-#nao-va-a-falencia {
-    background: no-repeat center;
-    --bg-animation-name: mudarNaoVaAFalencia;
-}
-
-#numeros {
-    background: no-repeat center;
-    --bg-animation-name: mudarNumeros;
-}
-
-#poder-do-css {
-    background: no-repeat center;
-    --bg-animation-name: mudarPoderDoCss;
-}
-
-#python {
-    background: no-repeat center;
-    --bg-animation-name: mudarPython;
-}
-
-#quadrado-clicker {
-    background: no-repeat center;
-    --bg-animation-name: mudarQuadradoClicker;
-}
-
-#review-jogos {
-    background: no-repeat center;
-    --bg-animation-name: mudarReviewJogos;
-}
-
-#simulador-de-mundos {
-    background: no-repeat center;
-    --bg-animation-name: mudarSimuladorDeMundos;
-}
-
-#super-chess {
-    background: no-repeat center;
-    --bg-animation-name: mudarSuperChess;
-}
-
-#thifreBD {
-    background: no-repeat center;
-    --bg-animation-name: mudarThifreBD;
-}
-
-#thifreRPG {
-    background: no-repeat center;
-    --bg-animation-name: mudarThifreRPG;
-}
-
-#thifreVTT {
-    background: no-repeat center;
-    --bg-animation-name: mudarThifreVTT;
-}
-
 
 @keyframes texto {
     0% {

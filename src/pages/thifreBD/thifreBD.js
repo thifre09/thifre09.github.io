@@ -4397,12 +4397,12 @@ function changeEditColumnsMenu(column) {
             }
             checkbox.checked =
                 (char.className === "primary-key" && column.isPrimaryKey) ||
-                (char.className === "foreign-key" && column.isForeignKey) ||
-                (char.className === "not-null" && column.isNotNull) ||
-                (char.className === "unique" && column.isUnique) ||
-                (char.className === "default" && column.hasDefault) ||
-                (char.className === "auto-increment" && column.isAutoIncrement) ||
-                ((char.className === "auto-date" || char.className === "auto-time") && column.isCurrentTimestamp);
+                    (char.className === "foreign-key" && column.isForeignKey) ||
+                    (char.className === "not-null" && column.isNotNull) ||
+                    (char.className === "unique" && column.isUnique) ||
+                    (char.className === "default" && column.hasDefault) ||
+                    (char.className === "auto-increment" && column.isAutoIncrement) ||
+                    ((char.className === "auto-date" || char.className === "auto-time") && column.isCurrentTimestamp);
             label.appendChild(checkbox);
             label.appendChild(document.createTextNode(char.label));
             characteristics.appendChild(label);

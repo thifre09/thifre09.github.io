@@ -1,0 +1,202 @@
+{
+  "algoritmos-e-estruturas-de-dados": [
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed1.png",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed2.png",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed3.jpg",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed4.jpg",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed5.png",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed6.jpg",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed7.jpg",
+    "/src/images/links/algoritmos-e-estruturas-de-dados/aed8.jpg"
+  ],
+  "batatas": [
+    "/src/images/links/batatas/batata1.jpg",
+    "/src/images/links/batatas/batata2.jpg",
+    "/src/images/links/batatas/batata3.jpg",
+    "/src/images/links/batatas/batata4.jpg",
+    "/src/images/links/batatas/batata5.jpg",
+    "/src/images/links/batatas/batata6.jpg",
+    "/src/images/links/batatas/batata7.jpg",
+    "/src/images/links/batatas/batata8.jpg"
+  ],
+  "codificador": [
+    "/src/images/links/codificador/cod1.png",
+    "/src/images/links/codificador/cod2.jfif",
+    "/src/images/links/codificador/cod3.jfif",
+    "/src/images/links/codificador/cod4.png",
+    "/src/images/links/codificador/cod5.jfif",
+    "/src/images/links/codificador/cod6.jfif",
+    "/src/images/links/codificador/cod7.jfif",
+    "/src/images/links/codificador/cod8.jfif"
+  ],
+  "cores": [
+    "/src/images/links/cores/cores1.jpg",
+    "/src/images/links/cores/cores2.jpg",
+    "/src/images/links/cores/cores3.jpg",
+    "/src/images/links/cores/cores4.jpg",
+    "/src/images/links/cores/cores5.jpg",
+    "/src/images/links/cores/cores6.png",
+    "/src/images/links/cores/cores7.jpg",
+    "/src/images/links/cores/cores8.png"
+  ],
+  "criacoes-de-ia": [
+    "/src/images/links/criacoes-de-ia/cia1.jpg",
+    "/src/images/links/criacoes-de-ia/cia2.jpg",
+    "/src/images/links/criacoes-de-ia/cia3.jpg",
+    "/src/images/links/criacoes-de-ia/cia4.png",
+    "/src/images/links/criacoes-de-ia/cia5.jpg",
+    "/src/images/links/criacoes-de-ia/cia6.png",
+    "/src/images/links/criacoes-de-ia/cia7.jpg",
+    "/src/images/links/criacoes-de-ia/cia8.jpg"
+  ],
+  "curiosidades": [
+    "/src/images/links/curiosidades/curi1.jpg",
+    "/src/images/links/curiosidades/curi2.jpg",
+    "/src/images/links/curiosidades/curi3.png",
+    "/src/images/links/curiosidades/curi4.png",
+    "/src/images/links/curiosidades/curi5.png",
+    "/src/images/links/curiosidades/curi6.jpg",
+    "/src/images/links/curiosidades/curi7.png",
+    "/src/images/links/curiosidades/curi8.jpg"
+  ],
+  "editor-html": [
+    "/src/images/links/editor-html/edi1.png",
+    "/src/images/links/editor-html/edi2.png",
+    "/src/images/links/editor-html/edi3.png",
+    "/src/images/links/editor-html/edi4.jpg",
+    "/src/images/links/editor-html/edi5.jpg",
+    "/src/images/links/editor-html/edi6.jpg",
+    "/src/images/links/editor-html/edi7.jpg",
+    "/src/images/links/editor-html/edi8.png"
+  ],
+  "mayor-simulator": [
+    "/src/images/links/mayor-simulator/ms1.jpg",
+    "/src/images/links/mayor-simulator/ms2.jpg",
+    "/src/images/links/mayor-simulator/ms3.jpg",
+    "/src/images/links/mayor-simulator/ms4.jpg",
+    "/src/images/links/mayor-simulator/ms5.jpg",
+    "/src/images/links/mayor-simulator/ms6.jpg",
+    "/src/images/links/mayor-simulator/ms7.jpg",
+    "/src/images/links/mayor-simulator/ms8.jpg"
+  ],
+  "memes": [
+    "/src/images/links/memes/memes1.jpg",
+    "/src/images/links/memes/memes2.jpeg",
+    "/src/images/links/memes/memes3.jpeg",
+    "/src/images/links/memes/memes4.jpeg",
+    "/src/images/links/memes/memes5.jpeg",
+    "/src/images/links/memes/memes6.jpeg",
+    "/src/images/links/memes/memes7.jpg",
+    "/src/images/links/memes/memes8.png"
+  ],
+  "nao-va-a-falencia": [
+    "/src/images/links/nao-va-a-falencia/fal1.jpg",
+    "/src/images/links/nao-va-a-falencia/fal2.jpg",
+    "/src/images/links/nao-va-a-falencia/fal3.jpg",
+    "/src/images/links/nao-va-a-falencia/fal4.jpg",
+    "/src/images/links/nao-va-a-falencia/fal5.jpg",
+    "/src/images/links/nao-va-a-falencia/fal6.jpg",
+    "/src/images/links/nao-va-a-falencia/fal7.jpg",
+    "/src/images/links/nao-va-a-falencia/fal8.jpg"
+  ],
+  "numeros": [
+    "/src/images/links/numeros/num1.png",
+    "/src/images/links/numeros/num2.jpg",
+    "/src/images/links/numeros/num3.png",
+    "/src/images/links/numeros/num4.jpg",
+    "/src/images/links/numeros/num5.jpg",
+    "/src/images/links/numeros/num6.png",
+    "/src/images/links/numeros/num7.jpg",
+    "/src/images/links/numeros/num8.png"
+  ],
+  "poder-do-css": [
+    "/src/images/links/poder-do-css/pcs1.png",
+    "/src/images/links/poder-do-css/pcs2.png",
+    "/src/images/links/poder-do-css/pcs3.jfif",
+    "/src/images/links/poder-do-css/pcs4.png",
+    "/src/images/links/poder-do-css/pcs5.jfif",
+    "/src/images/links/poder-do-css/pcs6.jfif",
+    "/src/images/links/poder-do-css/pcs7.jfif",
+    "/src/images/links/poder-do-css/pcs8.jfif"
+  ],
+  "python": [
+    "/src/images/links/python/py1.jpg",
+    "/src/images/links/python/py2.jpg",
+    "/src/images/links/python/py3.png",
+    "/src/images/links/python/py4.jpg",
+    "/src/images/links/python/py5.jpg",
+    "/src/images/links/python/py6.jpg",
+    "/src/images/links/python/py7.png",
+    "/src/images/links/python/py8.png"
+  ],
+  "quadrado-clicker": [
+    "/src/images/links/quadrado-clicker/qc1.png",
+    "/src/images/links/quadrado-clicker/qc2.jpg",
+    "/src/images/links/quadrado-clicker/qc3.jpg",
+    "/src/images/links/quadrado-clicker/qc4.jpg",
+    "/src/images/links/quadrado-clicker/qc5.png",
+    "/src/images/links/quadrado-clicker/qc6.png",
+    "/src/images/links/quadrado-clicker/qc7.png",
+    "/src/images/links/quadrado-clicker/qc8.png"
+  ],
+  "review-jogos": [
+    "/src/images/links/review-jogos/jr1.jpg",
+    "/src/images/links/review-jogos/jr2.jpg",
+    "/src/images/links/review-jogos/jr3.jpg",
+    "/src/images/links/review-jogos/jr4.jpg",
+    "/src/images/links/review-jogos/jr5.jpg",
+    "/src/images/links/review-jogos/jr6.jpg",
+    "/src/images/links/review-jogos/jr7.jpg",
+    "/src/images/links/review-jogos/jr8.jpg"
+  ],
+  "simulador-de-mundos": [
+    "/src/images/links/simulador-de-mundos/sdm1.jpg",
+    "/src/images/links/simulador-de-mundos/sdm2.jpg",
+    "/src/images/links/simulador-de-mundos/sdm3.jpg",
+    "/src/images/links/simulador-de-mundos/sdm4.jpg",
+    "/src/images/links/simulador-de-mundos/sdm5.jpg",
+    "/src/images/links/simulador-de-mundos/sdm6.jpg",
+    "/src/images/links/simulador-de-mundos/sdm7.jpg",
+    "/src/images/links/simulador-de-mundos/sdm8.jpg"
+  ],
+  "super-chess": [
+    "/src/images/links/super-chess/che1.jpg",
+    "/src/images/links/super-chess/che2.jpg",
+    "/src/images/links/super-chess/che3.jpg",
+    "/src/images/links/super-chess/che4.jpg",
+    "/src/images/links/super-chess/che5.png",
+    "/src/images/links/super-chess/che6.jpg",
+    "/src/images/links/super-chess/che7.png",
+    "/src/images/links/super-chess/che8.png"
+  ],
+  "thifreBD": [
+    "/src/images/links/thifreBD/tbd1.png",
+    "/src/images/links/thifreBD/tbd2.jpg",
+    "/src/images/links/thifreBD/tbd3.jpg",
+    "/src/images/links/thifreBD/tbd4.png",
+    "/src/images/links/thifreBD/tbd5.jpg",
+    "/src/images/links/thifreBD/tbd6.png",
+    "/src/images/links/thifreBD/tbd7.png",
+    "/src/images/links/thifreBD/tbd8.jpg"
+  ],
+  "thifreRPG": [
+    "/src/images/links/thifreRPG/rpg1.jpg",
+    "/src/images/links/thifreRPG/rpg2.jpg",
+    "/src/images/links/thifreRPG/rpg3.jpg",
+    "/src/images/links/thifreRPG/rpg4.jpg",
+    "/src/images/links/thifreRPG/rpg5.jpg",
+    "/src/images/links/thifreRPG/rpg6.jpg",
+    "/src/images/links/thifreRPG/rpg7.jpg",
+    "/src/images/links/thifreRPG/rpg8.jpg"
+  ],
+  "thifreVTT": [
+    "/src/images/links/thifreVTT/vtt1.jpg",
+    "/src/images/links/thifreVTT/vtt2.jpg",
+    "/src/images/links/thifreVTT/vtt3.jpg",
+    "/src/images/links/thifreVTT/vtt4.jpg",
+    "/src/images/links/thifreVTT/vtt5.jpg",
+    "/src/images/links/thifreVTT/vtt6.jpg",
+    "/src/images/links/thifreVTT/vtt7.jpg",
+    "/src/images/links/thifreVTT/vtt8.jpg"
+  ]
+}

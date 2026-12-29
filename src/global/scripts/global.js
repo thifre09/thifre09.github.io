@@ -242,8 +242,8 @@ export async function saveToSupabase(columnName, jsonFunction) {
         return;
     const { error } = await supabase.from("profiles")
         .update({
-            [columnName]: JSON.parse(jsonFunction())
-        }).eq("id", user.id);
+        [columnName]: JSON.parse(jsonFunction())
+    }).eq("id", user.id);
     console.log(error);
 }
 /** Carrega do Supabase o banco salvo pelo usuário autenticado. */

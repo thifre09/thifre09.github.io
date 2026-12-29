@@ -92,6 +92,8 @@ Depois, abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 
 Cada página fica em sua própria pasta dentro de `src/pages/`, com HTML, CSS e scripts juntos. As páginas compartilham o menu e os estilos globais. Ao criar uma nova página, siga essa estrutura e adicione o link correspondente ao menu principal quando necessário.
 
+Para animar o fundo de um link no menu principal, crie uma pasta com o mesmo `id` do link em `src/images/links/` e coloque nela imagens com números no final do nome, como `quadro1.jpg`, `quadro2.png`. O manifesto é gerado automaticamente ao iniciar `npm run dev`, `npm run watch` ou `npm run build`.
+
 O TypeScript de cada página fica na pasta dela, e o JavaScript gerado é salvo ao lado do `.ts`. Os scripts globais ficam em `src/global/scripts/`, e os módulos do Supabase em `src/supabase/`. Execute `npm run watch` durante o desenvolvimento para compilar as alterações; antes de publicar, execute:
 
 ```bash
