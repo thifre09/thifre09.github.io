@@ -8514,7 +8514,7 @@ function drawTables(posicoes: Map<string, { x: number; y: number }>) {
 
             divTabelaLogical.dataset.x = posicao.x + "";
             divTabelaLogical.dataset.y = posicao.y + "";
-            divTabelaLogical.addEventListener("mousedown", (event) => {
+            divTabelaLogical.addEventListener("pointerdown", (event) => {
                 moved = false;
                 event.stopPropagation();
                 draggingTable = divTabelaLogical;
@@ -8845,7 +8845,7 @@ function drawConnectionLines() {
     }
 }
 
-document.addEventListener("mousemove", (event) => {
+document.addEventListener("pointermove", (event) => {
     if (!draggingTable) return;
 
     moved = true;
@@ -8873,7 +8873,55 @@ function renderCamera() {
     drawConnectionLines();
 }
 
-logical.addEventListener("mousedown", (event) => {
+/** Aplica um novo zoom mantendo parado o ponto indicado do diagrama. */
+function setZoomAt(newZoom: number, mouseX: number, mouseY: number) {
+    const worldX = (mouseX - cameraX) / zoom;
+    const worldY = (mouseY - cameraY) / zoom;
+    zoom = Math.max(0.2, Math.min(newZoom, 5));
+    zoom = Math.round(zoom * 1000) / 1000;
+    cameraX = mouseX - worldX * zoom;
+    cameraY = mouseY - worldY * zoom;
+    renderCamera();
+}
+
+/** Dedos no diagrama, usados no zoom com dois dedos. */
+const touches = new Map<number, { x: number, y: number }>();
+
+// Na fase de captura, porque as tabelas interrompem a propagação do evento
+logical.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") return;
+
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (touches.size > 1) {
+        event.stopPropagation();
+        draggingCamera = false;
+        draggingTable = null;
+        moved = true;
+    }
+}, true);
+
+document.addEventListener("pointermove", (event) => {
+    if (touches.size !== 2 || !touches.has(event.pointerId)) return;
+
+    const [a, b] = [...touches.values()];
+    const oldDistance = Math.hypot(a.x - b.x, a.y - b.y);
+    const oldCenter = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+
+    const touch = touches.get(event.pointerId)!;
+    touch.x = event.clientX;
+    touch.y = event.clientY;
+
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const rect = logical.getBoundingClientRect();
+
+    cameraX += center.x - oldCenter.x;
+    cameraY += center.y - oldCenter.y;
+    setZoomAt(zoom * distance / Math.max(oldDistance, 1), center.x - rect.left, center.y - rect.top);
+});
+
+logical.addEventListener("pointerdown", (event) => {
     if ((event.target as HTMLElement).closest(".tabela-logical")) {
         return;
     }
@@ -8888,18 +8936,11 @@ logical.addEventListener("wheel", (event) => {
     const rect = logical.getBoundingClientRect();
     const mouseX = event.clientX - rect.left;
     const mouseY = event.clientY - rect.top;
-    const worldX = (mouseX - cameraX) / zoom;
-    const worldY = (mouseY - cameraY) / zoom;
     const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-    zoom *= factor;
-    zoom = Math.max(0.2, Math.min(zoom, 5));
-    zoom = Math.round(zoom * 1000) / 1000;
-    cameraX = mouseX - worldX * zoom;
-    cameraY = mouseY - worldY * zoom;
-    renderCamera();
+    setZoomAt(zoom * factor, mouseX, mouseY);
 });
 
-document.addEventListener("mousemove", (event) => {
+document.addEventListener("pointermove", (event) => {
     if (!draggingCamera) return;
     const dx = event.clientX - lastMouseX;
     const dy = event.clientY - lastMouseY;
@@ -8910,10 +8951,14 @@ document.addEventListener("mousemove", (event) => {
     renderCamera();
 });
 
-document.addEventListener("mouseup", () => {
+const stopLogicalDragging = (event: PointerEvent) => {
+    touches.delete(event.pointerId);
     draggingCamera = false;
     draggingTable = null;
-});
+};
+
+document.addEventListener("pointerup", stopLogicalDragging);
+document.addEventListener("pointercancel", stopLogicalDragging);
 
 // #endregion
 
@@ -9128,24 +9173,40 @@ createColumnCreationDiv(document.getElementById("criacao-colunas-edit")!);
 createHelpButtons();
 
 const esquerda = document.getElementById("esquerda")!;
-const separador = document.querySelector(".separador-vertical")!;
+const dashboardPanels = document.getElementById("dashboard")!;
+const separador = document.querySelector<HTMLElement>("#dashboard > .separador-vertical")!;
+
+/** Em telas pequenas os painéis ficam empilhados e o divisor muda a altura. */
+const paineisEmpilhados = () => getComputedStyle(dashboardPanels).flexDirection === "column";
 
 let redimensionando = false;
 
-separador.addEventListener("mousedown", () => {
+separador.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
     redimensionando = true;
-    document.body.style.cursor = "col-resize";
+    separador.setPointerCapture(event.pointerId);
+    document.body.style.cursor = paineisEmpilhados() ? "row-resize" : "col-resize";
     document.body.style.userSelect = "none";
 });
 
-document.addEventListener("mouseup", () => {
+const finalizarRedimensionamento = () => {
     redimensionando = false;
     document.body.style.cursor = "";
     document.body.style.userSelect = "";
-});
+};
 
-document.addEventListener("mousemove", (e) => {
+document.addEventListener("pointerup", finalizarRedimensionamento);
+document.addEventListener("pointercancel", finalizarRedimensionamento);
+
+document.addEventListener("pointermove", (e) => {
     if (!redimensionando) return;
+
+    if (paineisEmpilhados()) {
+        const rect = dashboardPanels.getBoundingClientRect();
+        const novaAltura = Math.max(60, Math.min(e.clientY - rect.top, rect.height - 100));
+        esquerda.style.setProperty("--altura-painel", `${novaAltura}px`);
+        return;
+    }
 
     const novaLargura = e.clientX;
 

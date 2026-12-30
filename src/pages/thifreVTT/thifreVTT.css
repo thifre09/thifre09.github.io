@@ -78,3 +78,41 @@
 .vv.akz .akb { opacity: .35; }
 .akg { flex: none; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--ak); max-height: 76px; overflow: hidden; }
 .ac.akc { box-shadow: inset 0 -3px 0 var(--ak); }
+
+/* ataques improvisados */
+.imb { border-style: dashed; }
+.imn { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+.imn > button { display: grid; gap: 1px; padding: 7px 10px; min-height: 48px; border: 1px solid var(--line); border-radius: 8px; text-align: start; }
+.imn > button:hover:not(:disabled) { background: var(--bg2); }
+.imn > button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
+.imn > button[aria-pressed="true"] small { color: inherit; }
+.imn > button:disabled { opacity: .5; cursor: not-allowed; }
+.ime { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+.ime b { grid-column: 1 / -1; }
+.ime label { display: grid; font-size: 13px; color: var(--soft); }
+.ime input { width: 100%; min-width: 0; }
+.iml { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 7px 18px; }
+.rr.imp { flex-wrap: nowrap; }
+.rr.imp > input { flex: 1 1 0; min-width: 0; }
+.imp > span { font-size: 13px; color: var(--soft); }
+.imc { font-size: 12.5px; }
+.imt { flex: 1 1 200px; display: grid; }
+.imt small { color: var(--red); }
+.imx { color: var(--red); }
+
+/* regras de combate, saque e missões */
+.cnc button { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; margin-left: 4px; }
+.vv.mrt { color: var(--red); }
+.plu { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+.plw { overflow-x: auto; }
+.plt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plt th, .plt td { padding: 6px 9px; text-align: end; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.plt thead th { font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.plt th:first-child { text-align: start; position: sticky; left: 0; background: var(--bg); }
+.sqi { flex-wrap: wrap; }
+.sqi select { width: auto; flex: 0 1 180px; }
+.mis { display: grid; gap: 7px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mis.fim > .row b { color: var(--soft); }
+.mis .feito span { color: var(--soft); text-decoration: line-through; }
+.mis .ck input:disabled { opacity: 1; }
+.imp > span { white-space: nowrap; }

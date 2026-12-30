@@ -424,7 +424,7 @@ Acontecimentos podem envolver:
 * necessidade de crédito;  
 * decisões envolvendo dívidas;  
 * consequências de possuir empréstimos;  
-* oportunidades ou problemas relacionados a bancos.
+* oportunidades ou problemas com bancos.
 
 Ao criar empréstimos, utilize somente as classes e atributos existentes.
 

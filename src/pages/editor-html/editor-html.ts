@@ -83,16 +83,43 @@ class HTMLElementNode {
             <path d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z"/>
         </svg>
         `;
+        // O iPhone não dispara "contextmenu", então segurar o dedo também abre a janela
+        let longPressTimer = 0;
+        let openedByLongPress = false;
+        const cancelLongPress = () => clearTimeout(longPressTimer);
+
         summary.addEventListener("click", (e) => {
             e.stopPropagation();
+
+            if (openedByLongPress) {
+                e.preventDefault();
+                openedByLongPress = false;
+                return;
+            }
 
             selectedElement = this;
             document.querySelector(".selected-element")?.classList.remove("selected-element");
             summary.classList.add("selected-element");
         });
+        summary.addEventListener("pointerdown", (e) => {
+            openedByLongPress = false;
+            if (e.pointerType !== "touch") return;
+
+            cancelLongPress();
+            longPressTimer = window.setTimeout(() => {
+                openedByLongPress = true;
+                this.createFloatingWindow();
+            }, 700);
+        });
+        summary.addEventListener("pointerup", cancelLongPress);
+        summary.addEventListener("pointercancel", cancelLongPress);
+        summary.addEventListener("pointerleave", cancelLongPress);
         summary.addEventListener("contextmenu", (e) => {
             e.preventDefault();
-            this.createFloatingWindow();
+            cancelLongPress();
+            if (!openedByLongPress) {
+                this.createFloatingWindow();
+            }
         });
         if (selectedElement === this) {
             summary.classList.add("selected-element");
@@ -1246,18 +1273,32 @@ function renderCamera() {
     camera.style.transform = `matrix(${zoom}, 0, 0, ${zoom}, ${cameraX}, ${cameraY})`;
 }
 
-function zoomCamera(event: WheelEvent, mouseX: number, mouseY: number) {
-    event.preventDefault();
+/** Aplica um novo zoom mantendo parado o ponto indicado da área de visualização. */
+function setZoomAt(newZoom: number, mouseX: number, mouseY: number) {
     const worldX = (mouseX - cameraX) / zoom;
     const worldY = (mouseY - cameraY) / zoom;
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-    zoom *= factor;
-    zoom = Math.max(0.01, Math.min(zoom, 10));
+    zoom = Math.max(0.01, Math.min(newZoom, 10));
     zoom = Math.round(zoom * 1000) / 1000;
     cameraX = mouseX - worldX * zoom;
     cameraY = mouseY - worldY * zoom;
-    zoomInput.value = (zoom * 100).toString();
+    zoomInput.value = (Math.round(zoom * 1000) / 10).toString();
     renderCamera();
+}
+
+function zoomCamera(event: WheelEvent, mouseX: number, mouseY: number) {
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+    setZoomAt(zoom * factor, mouseX, mouseY);
+}
+
+/** Em telas pequenas, diminui o zoom inicial para a página caber na largura. */
+function fitInitialZoom() {
+    const fitZoom = Math.floor(iframeArea.clientWidth / Number(widthInput.value) * 100) / 100;
+
+    if (fitZoom > 0 && fitZoom < zoom) {
+        zoom = fitZoom;
+        zoomInput.value = Math.round(zoom * 100).toString();
+    }
 }
 
 search.addEventListener("input", () => {
@@ -1287,8 +1328,22 @@ search.addEventListener("keydown", (e) => {
     }
 });
 
+/** Dedos na área de visualização, usados no zoom com dois dedos. */
+const touches = new Map<number, { x: number, y: number }>();
+
 iframeArea.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
+
+    if (event.pointerType === "touch") {
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+        if (touches.size > 1) {
+            draggingCamera = false;
+            pointerId = null;
+            iframeArea.setPointerCapture(event.pointerId);
+            return;
+        }
+    }
 
     draggingCamera = true;
     pointerId = event.pointerId;
@@ -1298,6 +1353,25 @@ iframeArea.addEventListener("pointerdown", (event) => {
 });
 
 iframeArea.addEventListener("pointermove", (event) => {
+    if (touches.size === 2 && touches.has(event.pointerId)) {
+        const [a, b] = [...touches.values()];
+        const oldDistance = Math.hypot(a.x - b.x, a.y - b.y);
+        const oldCenter = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+
+        const moved = touches.get(event.pointerId)!;
+        moved.x = event.clientX;
+        moved.y = event.clientY;
+
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const rect = iframeArea.getBoundingClientRect();
+
+        cameraX += center.x - oldCenter.x;
+        cameraY += center.y - oldCenter.y;
+        setZoomAt(zoom * distance / Math.max(oldDistance, 1), center.x - rect.left, center.y - rect.top);
+        return;
+    }
+
     if (!draggingCamera) return;
     if (event.pointerId !== pointerId) return;
 
@@ -1314,6 +1388,7 @@ iframeArea.addEventListener("pointermove", (event) => {
 });
 
 iframeArea.addEventListener("pointerup", (event) => {
+    touches.delete(event.pointerId);
     if (event.pointerId !== pointerId) return;
 
     draggingCamera = false;
@@ -1322,7 +1397,8 @@ iframeArea.addEventListener("pointerup", (event) => {
     iframeArea.releasePointerCapture(event.pointerId);
 });
 
-iframeArea.addEventListener("pointercancel", () => {
+iframeArea.addEventListener("pointercancel", (event) => {
+    touches.delete(event.pointerId);
     draggingCamera = false;
     pointerId = null;
 });
@@ -1467,12 +1543,15 @@ const dashboard = document.getElementById("dashboard")!;
 const separador1 = document.getElementById("resizer1")!;
 const separador2 = document.getElementById("resizer2")!;
 
+/** Em telas pequenas os painéis ficam empilhados e os divisores mudam a altura. */
+const paineisEmpilhados = () => getComputedStyle(dashboard).flexDirection === "column";
+
 let resizerAtivo: "esquerda" | "direita" | null = null;
 
 const iniciarRedimensionamento = (tipo: "esquerda" | "direita", event: PointerEvent) => {
     event.preventDefault();
     resizerAtivo = tipo;
-    document.body.style.cursor = "col-resize";
+    document.body.style.cursor = paineisEmpilhados() ? "row-resize" : "col-resize";
     document.body.style.userSelect = "none";
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 };
@@ -1493,6 +1572,18 @@ document.addEventListener("pointermove", (e) => {
     if (!resizerAtivo) return;
 
     const dashboardRect = dashboard.getBoundingClientRect();
+
+    if (paineisEmpilhados()) {
+        const painel = resizerAtivo === "esquerda" ? esquerda : direita;
+        const outroPainel = resizerAtivo === "esquerda" ? direita : esquerda;
+        const novaAltura = resizerAtivo === "esquerda"
+            ? e.clientY - dashboardRect.top
+            : dashboardRect.bottom - e.clientY;
+        const alturaMaxima = dashboardRect.height - outroPainel.offsetHeight - 120;
+        painel.style.setProperty("--altura-painel", `${Math.max(50, Math.min(novaAltura, alturaMaxima))}px`);
+        return;
+    }
+
     const maxPanelWidth = Math.min(600, dashboardRect.width - 150);
 
     if (resizerAtivo === "esquerda") {
@@ -1515,6 +1606,7 @@ setTimeout(async () => {
     }
 }, 1000);
 
+fitInitialZoom();
 updateIframeSize();
 renderCamera();
 renderCssEditor();

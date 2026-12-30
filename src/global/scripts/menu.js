@@ -7,36 +7,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     fetch('/src/global/menu.html')
         .then(response => response.text())
         .then(data => {
-            // Insere o conteúdo de menu.html diretamente no início do body
-            document.body.insertAdjacentHTML('afterbegin', data);
-            let visor = document.getElementById("visor"); // Adiciona a variável visor para a calculadora
-            // Personaliza o título do menu
-            const pageTitle = document.body.getAttribute('data-title');
-            const titleElement = document.querySelector('#pagina-atual');
-            if (titleElement && pageTitle) {
-                titleElement.textContent = pageTitle;
-            }
-            const adminIcon = document.getElementById("admin-icon");
-            adminIcon?.addEventListener("click", () => {
-                abrir(false, 'admin', () => {
-                    setupUserSearch();
-                    loadUsers();
-                });
+        // Insere o conteúdo de menu.html diretamente no início do body
+        document.body.insertAdjacentHTML('afterbegin', data);
+        let visor = document.getElementById("visor"); // Adiciona a variável visor para a calculadora
+        // Personaliza o título do menu
+        const pageTitle = document.body.getAttribute('data-title');
+        const titleElement = document.querySelector('#pagina-atual');
+        if (titleElement && pageTitle) {
+            titleElement.textContent = pageTitle;
+        }
+        const adminIcon = document.getElementById("admin-icon");
+        adminIcon?.addEventListener("click", () => {
+            abrir(false, 'admin', () => {
+                setupUserSearch();
+                loadUsers();
             });
-            // Aplicar a todos os elementos
-            mover(document.getElementById('notas-atualizacao'));
-            mover(document.getElementById('bloco-notas'));
-            mover(document.getElementById('calculadora'));
-            //mover(document.getElementById('conquistas-geral'));
-            mover(document.getElementById('configuracoes'));
-            mover(document.getElementById('conta'));
-            mover(document.getElementById('admin'));
-            criarNotasAtualizacao();
-            document.getElementById('form-login').addEventListener('submit', (event) => {
-                event.preventDefault();
-                loginConta();
-            });
-        })
+        });
+        // Aplicar a todos os elementos
+        mover(document.getElementById('notas-atualizacao'));
+        mover(document.getElementById('bloco-notas'));
+        mover(document.getElementById('calculadora'));
+        //mover(document.getElementById('conquistas-geral'));
+        mover(document.getElementById('configuracoes'));
+        mover(document.getElementById('conta'));
+        mover(document.getElementById('admin'));
+        criarNotasAtualizacao();
+        document.getElementById('form-login').addEventListener('submit', (event) => {
+            event.preventDefault();
+            loginConta();
+        });
+        bannerAtivo = localStorage.getItem("bannerAtivo") !== "false";
+        toggleBanner();
+        toggleBanner();
+    })
         .catch(error => console.error('Erro ao carregar o menu:', error)); // Exibe um erro no console caso haja algum problema ao carregar o menu
     const { data: { session } } = await supabase.auth.getSession();
     if (session) {
@@ -86,40 +89,14 @@ var tipoNota;
     tipoNota["RECURSO_REMOVIDO"] = "recurso_removido";
 })(tipoNota || (tipoNota = {}));
 ;
-var relacionado;
-(function (relacionado) {
-    //Geral
-    relacionado["PAGINA_INICIAL"] = "P\u00E1gina inicial";
-    relacionado["GERAL"] = "Geral";
-    // Paginas
-    relacionado["ALGORITMOS_E_ESTRUTURAS_DE_DADOS"] = "Algoritmos e Estruturas de dados";
-    relacionado["BATATAS"] = "Batatas";
-    relacionado["CODIFICADOR"] = "Codificador";
-    relacionado["CORES"] = "Cores";
-    relacionado["CURIOSIDADES"] = "Curiosidades";
-    relacionado["EDITOR_HTML"] = "Editor HTML";
-    relacionado["MAYOR_SIMULATOR"] = "Mayor Simulator";
-    relacionado["MEMES"] = "Memes";
-    relacionado["NAO_VA_A_FALENCIA"] = "N\u00E3o v\u00E1 a fal\u00EAncia";
-    relacionado["NUMEROS"] = "N\u00FAmeros";
-    relacionado["PODER_DO_CSS"] = "Poder do CSS";
-    relacionado["PYTHON"] = "Python";
-    relacionado["QUADRADO_CLICKER"] = "Quadrado Clicker";
-    relacionado["REVIEW_DE_JOGOS"] = "Review de jogos";
-    relacionado["THIFREBD"] = "ThifreBD";
-    relacionado["THIFRERPG"] = "ThifreRPG";
-})(relacionado || (relacionado = {}));
-;
 class NotaAtualizacao {
     titulo;
     descricao;
     tipo;
-    relacionado;
-    constructor(titulo, descricao, tipo, relacionado) {
+    constructor(titulo, descricao, tipo) {
         this.titulo = titulo;
         this.descricao = descricao;
         this.tipo = tipo;
-        this.relacionado = relacionado;
     }
 }
 class Atualizacao {
@@ -134,125 +111,125 @@ class Atualizacao {
 }
 const atualizacoes = [
     new Atualizacao("Beta 5.0", "19/12/2026", [
-        new NotaAtualizacao("Criação da página ThifreRPG", "Foi criada a página ThifreRPG, que é um RPG de mesa baseado em turnos, com sistema de combate, criação de personagens e ataques.", tipoNota.NOVO_RECURSO, relacionado.THIFRERPG),
-        new NotaAtualizacao("Criação da página Algoritmos e Estruturas de dados", "Foi criada a página Algoritmos e Estruturas de dados, que contém uma coleção de algoritmos e estruturas de dados. É possível interagir com eles e ver como cada uma funciona.", tipoNota.NOVO_RECURSO, relacionado.ALGORITMOS_E_ESTRUTURAS_DE_DADOS),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Criação da página ThifreRPG", "Foi criada a página ThifreRPG, que é um RPG de mesa baseado em turnos, com sistema de combate, criação de personagens e ataques.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da página Algoritmos e Estruturas de dados", "Foi criada a página Algoritmos e Estruturas de dados, que contém uma coleção de algoritmos e estruturas de dados. É possível interagir com eles e ver como cada uma funciona.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 4.1", "01/12/2026", [
-        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP. Agora é possível salvar com SQL", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
-        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionadas 4 novas reviews de jogos.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Substituição do nome do site por um ícone", "O nome do site que aparecia em cima do banner principal foi substituído por um ícone de casa ao lado do botão de olhar sua conta", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Atualização do ThifreBD", "Melhoria na UI. Também é possível usar os comandos SELECT, UPDATE, DELETE e DROP. Agora é possível salvar com SQL", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionadas 4 novas reviews de jogos.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Substituição do nome do site por um ícone", "O nome do site que aparecia em cima do banner principal foi substituído por um ícone de casa ao lado do botão de olhar sua conta", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 4.0", "25/10/2026", [
-        new NotaAtualizacao("Criação da página Editor HTML", "Foi criada a página Editor HTML, que permite criar páginas HTML simples e ver o resultado em tempo real.", tipoNota.NOVO_RECURSO, relacionado.EDITOR_HTML),
-        new NotaAtualizacao("Criação da página Não vá a falência", "Foi criada a página Não vá a falência, que é um jogo de simulação de negócios inspirado no livro A Falência.", tipoNota.NOVO_RECURSO, relacionado.NAO_VA_A_FALENCIA),
-        new NotaAtualizacao("Atualização do ThifreBD", "O menu Lógico foi atualizado, agora seu layout é melhor", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Criação da página Editor HTML", "Foi criada a página Editor HTML, que permite criar páginas HTML simples e ver o resultado em tempo real.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da página Não vá a falência", "Foi criada a página Não vá a falência, que é um jogo de simulação de negócios inspirado no livro A Falência.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Atualização do ThifreBD", "O menu Lógico foi atualizado, agora seu layout é melhor", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 3.1.3", "11/10/2026", [
-        new NotaAtualizacao("Conquistas e Livro Mágico no Quadrado Clicker", "Agora é possível desbloquear conquistas no Quadrado Clicker novamente. Além disso, o Livro Mágico está disponível para uso, contendo 5 magias.", tipoNota.ATUALIZACAO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Conquistas e Livro Mágico no Quadrado Clicker", "Agora é possível desbloquear conquistas no Quadrado Clicker novamente. Além disso, o Livro Mágico está disponível para uso, contendo 5 magias.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 3.1.2", "04/10/2026", [
-        new NotaAtualizacao("Agora é possível salvar o progresso do Quadrado Clicker", "Agora é possível salvar o progresso do Quadrado Clicker, existem 3 opções: local, JSON e online.", tipoNota.ATUALIZACAO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Agora é possível salvar o progresso do Quadrado Clicker", "Agora é possível salvar o progresso do Quadrado Clicker, existem 3 opções: local, JSON e online.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 3.1.1", "30/09/2026", [
-        new NotaAtualizacao("Atualização do Quadrado Clicker", "Foi feita uma atualização no Quadrado Clicker, o layout da página foi refeito com um design mais moderno.", tipoNota.ATUALIZACAO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Remoção de recursos do Quadrado Clicker", "Vários recursos foram removidos temporariamente, entre eles as melhorias de triângulos, minijogos, conquistas, e opção de salvar progresso. Eles devem voltar em uma atualização futura, com um sistema melhorado.", tipoNota.RECURSO_REMOVIDO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Atualização da página ThifreBD", "Foram adicionados mais comandos SQL, leves melhorias na interface e a aba lógica", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
-        new NotaAtualizacao("Correção do botão de habilitar CSS", "O botão de habilitar CSS agora funciona corretamente, e não causa mais problemas na página O Poder do CSS.", tipoNota.CORRECAO, relacionado.PODER_DO_CSS),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Atualização do Quadrado Clicker", "Foi feita uma atualização no Quadrado Clicker, o layout da página foi refeito com um design mais moderno.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Remoção de recursos do Quadrado Clicker", "Vários recursos foram removidos temporariamente, entre eles as melhorias de triângulos, minijogos, conquistas, e opção de salvar progresso. Eles devem voltar em uma atualização futura, com um sistema melhorado.", tipoNota.RECURSO_REMOVIDO),
+        new NotaAtualizacao("Atualização da página ThifreBD", "Foram adicionados mais comandos SQL, leves melhorias na interface e a aba lógica", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção do botão de habilitar CSS", "O botão de habilitar CSS agora funciona corretamente, e não causa mais problemas na página O Poder do CSS.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 3.1", "25/05/2026", [
-        new NotaAtualizacao("Adição de um ícone para o site", "Foi adicionado um ícone de batata para o site.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Adição de um sistema de login", "Foi adicionado um sistema de login, que permite que o usuário faça login com seu email. Também foi adicionado a opção de criar uma conta com email e senha. Ela pode ser usada para salvar automaticamente o progresso da página ThifreBD.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Atualização da página ThifreBD", "A UI foi praticamente refeita, com um design mais moderno e responsivo. Foi criada uma aba de Ajuda, mas ela ainda não está completa. Também foi criada uma aba para salvar o progresso, mas o método SQL ainda não está implementado. Foram adicionados diversos comandos SQL no terminal. E foram adicionados schemas.", tipoNota.ATUALIZACAO, relacionado.THIFREBD),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL),
+        new NotaAtualizacao("Adição de um ícone para o site", "Foi adicionado um ícone de batata para o site.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Adição de um sistema de login", "Foi adicionado um sistema de login, que permite que o usuário faça login com seu email. Também foi adicionado a opção de criar uma conta com email e senha. Ela pode ser usada para salvar automaticamente o progresso da página ThifreBD.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Atualização da página ThifreBD", "A UI foi praticamente refeita, com um design mais moderno e responsivo. Foi criada uma aba de Ajuda, mas ela ainda não está completa. Também foi criada uma aba para salvar o progresso, mas o método SQL ainda não está implementado. Foram adicionados diversos comandos SQL no terminal. E foram adicionados schemas.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO),
     ]),
     new Atualizacao("Beta 3.0.1", "08/04/2026", [
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL),
-        new NotaAtualizacao("Adicionado responsividade nas configurações", "A aba de configurações agora é totalmente responsiva.", tipoNota.CORRECAO, relacionado.GERAL),
-        new NotaAtualizacao("Modificação do layout da página principal", "O layout da página principal foi modificado para melhorar a experiência do usuário.", tipoNota.CORRECAO, relacionado.PAGINA_INICIAL),
-        new NotaAtualizacao("Adicionado um ícone de casa no banner principal", "Foi adicionado um ícone de casa no banner principal para que fique mais intuitivo que leva o usuário de volta para a página inicial quando clicado.", tipoNota.ATUALIZACAO, relacionado.GERAL)
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Adicionado responsividade nas configurações", "A aba de configurações agora é totalmente responsiva.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Modificação do layout da página principal", "O layout da página principal foi modificado para melhorar a experiência do usuário.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Adicionado um ícone de casa no banner principal", "Foi adicionado um ícone de casa no banner principal para que fique mais intuitivo que leva o usuário de volta para a página inicial quando clicado.", tipoNota.ATUALIZACAO)
     ]),
     new Atualizacao("Beta 3.0", "25/03/2026", [
-        new NotaAtualizacao("Criação da página Mayor Simulator", "Foi criado o jogo Mayor Simulator. Nele você administra uma cidade e precisa garantir que os cidadãos fiquem felizes.", tipoNota.NOVO_RECURSO, relacionado.MAYOR_SIMULATOR),
-        new NotaAtualizacao("Criação da página ThifreBD", "Essa página serve como um SGBD simples e intuitivo para iniciantes. OBS: o terminal ainda não está funcional.", tipoNota.NOVO_RECURSO, relacionado.THIFREBD),
-        new NotaAtualizacao("Atualização da barra lateral", "A barra lateral foi atualizada com um design completamente novo, mais moderno e responsivo.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Padronização das cores", "As cores do site foram padronizadas em quase todas as páginas", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Atualização da página Review de jogos", "O layout da página foi melhorado, e mais jogos foram adicionados.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Atualização da página Cores", "O layout da página foi completamente refeito. Também foi adicionada a opção de copiar as cores ao clicar no texto delas, e a opção de expandir a cor para a página toda.", tipoNota.ATUALIZACAO, relacionado.CORES),
-        new NotaAtualizacao("Atualização da página Codificador", "O layout da página foi completamente refeito", tipoNota.ATUALIZACAO, relacionado.CODIFICADOR),
-        new NotaAtualizacao("Atualização da página Batatas", "O layout da página foi completamente refeito. Agora ela se parece com um quiz.", tipoNota.ATUALIZACAO, relacionado.BATATAS),
-        new NotaAtualizacao("Atualização da página Curiosidades", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO, relacionado.CURIOSIDADES),
-        new NotaAtualizacao("Atualização da página Python", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO, relacionado.PYTHON),
-        new NotaAtualizacao("Atualização da página O poder do CSS", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO, relacionado.PODER_DO_CSS),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL),
-        new NotaAtualizacao("Remoção da página Memes", "Devido à falta de vontade para atualizar a página de memes, ela foi removida. A página ainda pode ser acessada através do link: https://thifre09.github.io/memes", tipoNota.RECURSO_REMOVIDO, relacionado.MEMES),
-        new NotaAtualizacao("Remoção das conquistas gerais", "Devido à problemas com o sistema de conquistas, elas gerais foram removidas. Elas devem voltar em uma atualização futura, com um sistema melhorado.", tipoNota.RECURSO_REMOVIDO, relacionado.GERAL)
+        new NotaAtualizacao("Criação da página Mayor Simulator", "Foi criado o jogo Mayor Simulator. Nele você administra uma cidade e precisa garantir que os cidadãos fiquem felizes.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da página ThifreBD", "Essa página serve como um SGBD simples e intuitivo para iniciantes. OBS: o terminal ainda não está funcional.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Atualização da barra lateral", "A barra lateral foi atualizada com um design completamente novo, mais moderno e responsivo.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Padronização das cores", "As cores do site foram padronizadas em quase todas as páginas", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Review de jogos", "O layout da página foi melhorado, e mais jogos foram adicionados.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Cores", "O layout da página foi completamente refeito. Também foi adicionada a opção de copiar as cores ao clicar no texto delas, e a opção de expandir a cor para a página toda.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Codificador", "O layout da página foi completamente refeito", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Batatas", "O layout da página foi completamente refeito. Agora ela se parece com um quiz.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Curiosidades", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página Python", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página O poder do CSS", "Mudança nas cores da página para padronizar com o resto do site", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Remoção da página Memes", "Devido à falta de vontade para atualizar a página de memes, ela foi removida. A página ainda pode ser acessada através do link: https://thifre09.github.io/memes", tipoNota.RECURSO_REMOVIDO),
+        new NotaAtualizacao("Remoção das conquistas gerais", "Devido à problemas com o sistema de conquistas, elas gerais foram removidas. Elas devem voltar em uma atualização futura, com um sistema melhorado.", tipoNota.RECURSO_REMOVIDO)
     ]),
     new Atualizacao("Beta 2.2", "19/03/2025", [
-        new NotaAtualizacao("Criação de conquistas gerais para todo o site", "Agora existem conquistas que podem ser desbloqueadas em todas as páginas do site. Elas podem ser acessadas pelo menu lateral.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Adição de curiosidades sobre história", "Adicionadas curiosidades sobre história à aba de curiosidades.", tipoNota.ATUALIZACAO, relacionado.CURIOSIDADES),
-        new NotaAtualizacao("Adição de novos memes", "Adicionado 2 novos memes à aba de memes.", tipoNota.ATUALIZACAO, relacionado.MEMES),
-        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionado 7 novas reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Criação da aba O poder do CSS", "Essa aba contém uma coleção de pequenos truques de CSS, mostrando o poder que ele tem para criar coisas incríveis.", tipoNota.NOVO_RECURSO, relacionado.PODER_DO_CSS),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Criação de conquistas gerais para todo o site", "Agora existem conquistas que podem ser desbloqueadas em todas as páginas do site. Elas podem ser acessadas pelo menu lateral.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Adição de curiosidades sobre história", "Adicionadas curiosidades sobre história à aba de curiosidades.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novos memes", "Adicionado 2 novos memes à aba de memes.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novas reviews de jogos", "Adicionado 7 novas reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Criação da aba O poder do CSS", "Essa aba contém uma coleção de pequenos truques de CSS, mostrando o poder que ele tem para criar coisas incríveis.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 2.1.1", "??/??/2025", [
-        new NotaAtualizacao("Mudança nas notas da atualização", "As notas da atualização agora estão mais organizadas.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Correção de alguns bugs no Quadrado Clicker", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do jogo.", tipoNota.CORRECAO, relacionado.QUADRADO_CLICKER)
+        new NotaAtualizacao("Mudança nas notas da atualização", "As notas da atualização agora estão mais organizadas.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de alguns bugs no Quadrado Clicker", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do jogo.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 2.1", "19/02/2025", [
-        new NotaAtualizacao("Pequenas mudanças no layout de algumas páginas", "Algumas páginas tiveram pequenas mudanças no layout para melhorar a experiência do usuário.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL),
-        new NotaAtualizacao("Atualização no Quadrado clicker", "Adicionado um sistema de conquistas, uma melhoria de triângulo que gera quadrados automaticamente, 3 novos geradores, mudanças nos preços dos geradores e melhorias, melhorias visuais, mais perguntas no quiz matemático, aumento do limite de quadrados e correção de pequenos bugs.", tipoNota.ATUALIZACAO, relacionado.QUADRADO_CLICKER)
+        new NotaAtualizacao("Pequenas mudanças no layout de algumas páginas", "Algumas páginas tiveram pequenas mudanças no layout para melhorar a experiência do usuário.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO),
+        new NotaAtualizacao("Atualização no Quadrado clicker", "Adicionado um sistema de conquistas, uma melhoria de triângulo que gera quadrados automaticamente, 3 novos geradores, mudanças nos preços dos geradores e melhorias, melhorias visuais, mais perguntas no quiz matemático, aumento do limite de quadrados e correção de pequenos bugs.", tipoNota.ATUALIZACAO)
     ]),
     new Atualizacao("Beta 2.0", "22/01/2025", [
-        new NotaAtualizacao("Mudanças no layout de quase todas as páginas", "O layout de quase todas as páginas do site foi completamente refeito, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Atualização no banner principal", "O banner principal de cada página foi padronizado, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Criação de um menu lateral", "Foi criado um menu lateral no banner principal, contendo o bloco de notas, as notas de atualização e a calculadora.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Criação de uma calculadora", "Foi criada uma calculadora simples.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Remoção do bloco de notas e notas de atualização do menu principal", "O bloco de notas e as notas de atualização foram removidos do menu principal e adicionados à barra lateral, para melhorar a organização do site.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Atualização do Quadrado Clicker", "Foi adicionada uma opção para colocar imagens no quadrado, e algumas melhorias tiveram seus preços ajustados para melhorar o balanceamento do jogo.", tipoNota.ATUALIZACAO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Atualização da página principal", "O layout da página do menu principal foi completamente refeito, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO, relacionado.PAGINA_INICIAL),
-        new NotaAtualizacao("Adição de novos memes", "Adicionado 4 novos memes à aba de memes.", tipoNota.ATUALIZACAO, relacionado.MEMES),
-        new NotaAtualizacao("Adição de novas curiosidades", "Adicionadas curiosidades sobre objetos à aba de curiosidades.", tipoNota.ATUALIZACAO, relacionado.CURIOSIDADES),
-        new NotaAtualizacao("Atualização da seção de Review de jogos", "Adicionada a review de 1 jogo, e mudanças no sumário.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Criação da aba Codificador", "Essa aba contém um codificador e decodificador de texto, baseado na Cifra de César.", tipoNota.NOVO_RECURSO, relacionado.CODIFICADOR),
-        new NotaAtualizacao("Criação da aba Cores", "Essa aba contém uma lista de cores e suas respectivas representações hexadecimais, HSL, HWB e RGB.", tipoNota.NOVO_RECURSO, relacionado.CORES),
-        new NotaAtualizacao("Correção de erros gramaticais", "Foram corrigidos diversos erros gramaticais em todo o site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Mudanças no layout de quase todas as páginas", "O layout de quase todas as páginas do site foi completamente refeito, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização no banner principal", "O banner principal de cada página foi padronizado, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Criação de um menu lateral", "Foi criado um menu lateral no banner principal, contendo o bloco de notas, as notas de atualização e a calculadora.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação de uma calculadora", "Foi criada uma calculadora simples.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Remoção do bloco de notas e notas de atualização do menu principal", "O bloco de notas e as notas de atualização foram removidos do menu principal e adicionados à barra lateral, para melhorar a organização do site.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização do Quadrado Clicker", "Foi adicionada uma opção para colocar imagens no quadrado, e algumas melhorias tiveram seus preços ajustados para melhorar o balanceamento do jogo.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da página principal", "O layout da página do menu principal foi completamente refeito, com um design mais moderno e responsivo.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novos memes", "Adicionado 4 novos memes à aba de memes.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novas curiosidades", "Adicionadas curiosidades sobre objetos à aba de curiosidades.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualização da seção de Review de jogos", "Adicionada a review de 1 jogo, e mudanças no sumário.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Criação da aba Codificador", "Essa aba contém um codificador e decodificador de texto, baseado na Cifra de César.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da aba Cores", "Essa aba contém uma lista de cores e suas respectivas representações hexadecimais, HSL, HWB e RGB.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Correção de erros gramaticais", "Foram corrigidos diversos erros gramaticais em todo o site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Beta 1.3", "17/12/2024", [
-        new NotaAtualizacao("Criação da aba Quadrado Clicker", "Essa aba contém um jogo de clicker, onde o objetivo é clicar em um quadrado para ganhar quadrados, e usar esses quadrados para comprar melhorias que te dão mais quadrados por clique.", tipoNota.NOVO_RECURSO, relacionado.QUADRADO_CLICKER),
-        new NotaAtualizacao("Adicionado mais reviews de jogos", "Adicionado novas reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS)
+        new NotaAtualizacao("Criação da aba Quadrado Clicker", "Essa aba contém um jogo de clicker, onde o objetivo é clicar em um quadrado para ganhar quadrados, e usar esses quadrados para comprar melhorias que te dão mais quadrados por clique.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Adicionado mais reviews de jogos", "Adicionado novas reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO)
     ]),
     new Atualizacao("Beta 1.2", "??/??/2024", [
-        new NotaAtualizacao("Criação da aba curiosidades", "Essa aba contém curiosidades sobre diversos assuntos, divididas 4 em categorias.", tipoNota.NOVO_RECURSO, relacionado.CURIOSIDADES),
-        new NotaAtualizacao("Python:Melhoria no layout", "O layout da aba de Python foi ajustado para se ajustar melhor em celulares.", tipoNota.ATUALIZACAO, relacionado.PYTHON),
-        new NotaAtualizacao("Adição de novos memes", "Adicionado 3 novos memes à aba de memes.", tipoNota.ATUALIZACAO, relacionado.MEMES)
+        new NotaAtualizacao("Criação da aba curiosidades", "Essa aba contém curiosidades sobre diversos assuntos, divididas 4 em categorias.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Python:Melhoria no layout", "O layout da aba de Python foi ajustado para se ajustar melhor em celulares.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Adição de novos memes", "Adicionado 3 novos memes à aba de memes.", tipoNota.ATUALIZACAO)
     ]),
     new Atualizacao("Beta 1.1", "??/??/2024", [
-        new NotaAtualizacao("Criação da aba Batatas", "Essa aba contém um quiz sobre curiosidades aleatórias, com um botão para verificar seus acertos.", tipoNota.NOVO_RECURSO, relacionado.BATATAS),
-        new NotaAtualizacao("Melhoria no banner principal", "O banner principal agora é fixo, e desce junto com o resto da página.", tipoNota.ATUALIZACAO, relacionado.GERAL),
-        new NotaAtualizacao("Mudança no layout de algumas abas", "Algumas abas tiveram seu layout ajustado para se ajustar melhor em celulares.", tipoNota.ATUALIZACAO, relacionado.GERAL),
+        new NotaAtualizacao("Criação da aba Batatas", "Essa aba contém um quiz sobre curiosidades aleatórias, com um botão para verificar seus acertos.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Melhoria no banner principal", "O banner principal agora é fixo, e desce junto com o resto da página.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Mudança no layout de algumas abas", "Algumas abas tiveram seu layout ajustado para se ajustar melhor em celulares.", tipoNota.ATUALIZACAO),
     ]),
     new Atualizacao("Beta 1.0", "??/??/2024", [
-        new NotaAtualizacao("Pequenas mudanças no layout", "Algumas páginas tiveram seu layout ajustado para melhorar a experiência do usuário.", tipoNota.ATUALIZACAO, relacionado.PAGINA_INICIAL),
-        new NotaAtualizacao("Continuação do curso de Python", "Adicionado mais seções ao curso de Python. Também foi adicionado uma mensagem no final", tipoNota.ATUALIZACAO, relacionado.PYTHON),
-        new NotaAtualizacao("Atualizado a seção de Review de jogos", "Adicionada mais reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Correção de bugs menores", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO, relacionado.GERAL)
+        new NotaAtualizacao("Pequenas mudanças no layout", "Algumas páginas tiveram seu layout ajustado para melhorar a experiência do usuário.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Continuação do curso de Python", "Adicionado mais seções ao curso de Python. Também foi adicionado uma mensagem no final", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Atualizado a seção de Review de jogos", "Adicionada mais reviews de jogos que joguei recentemente.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de bugs menores", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
     ]),
     new Atualizacao("Alfa 1.0", "??/??/2024", [
-        new NotaAtualizacao("Lançamento inicial", "Lançamento inicial do projeto com funcionalidades básicas.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Criação da aba Memes", "Essa aba contém uma lista de diversos memes aleatórios.", tipoNota.NOVO_RECURSO, relacionado.MEMES),
-        new NotaAtualizacao("Criação da aba Python", "Essa aba contém um minicurso de python, cobrindo o básico até a parte de condicionais.", tipoNota.NOVO_RECURSO, relacionado.PYTHON),
-        new NotaAtualizacao("Criação da aba Números", "Essa aba contém uma curiosidade de todos os números de 1 até 100.", tipoNota.NOVO_RECURSO, relacionado.NUMEROS),
-        new NotaAtualizacao("Criação da aba Review de jogos", "Essa aba contém reviews de jogos, com uma breve descrição e minha opinião sobre eles.", tipoNota.NOVO_RECURSO, relacionado.REVIEW_DE_JOGOS),
-        new NotaAtualizacao("Criação de um bloco de notas", "Permite criar, editar e excluir notas, com armazenamento local. Ele está localizado na banner principal.", tipoNota.NOVO_RECURSO, relacionado.GERAL),
-        new NotaAtualizacao("Criação do banner principal", "Essa banner é uma faixa que muda de cor e aparece no topo de todas as páginas, dando boas vindas ao usuário e dizendo em qual página do site ele está.", tipoNota.NOVO_RECURSO, relacionado.GERAL)
+        new NotaAtualizacao("Lançamento inicial", "Lançamento inicial do projeto com funcionalidades básicas.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da aba Memes", "Essa aba contém uma lista de diversos memes aleatórios.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da aba Python", "Essa aba contém um minicurso de python, cobrindo o básico até a parte de condicionais.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da aba Números", "Essa aba contém uma curiosidade de todos os números de 1 até 100.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação da aba Review de jogos", "Essa aba contém reviews de jogos, com uma breve descrição e minha opinião sobre eles.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação de um bloco de notas", "Permite criar, editar e excluir notas, com armazenamento local. Ele está localizado na banner principal.", tipoNota.NOVO_RECURSO),
+        new NotaAtualizacao("Criação do banner principal", "Essa banner é uma faixa que muda de cor e aparece no topo de todas as páginas, dando boas vindas ao usuário e dizendo em qual página do site ele está.", tipoNota.NOVO_RECURSO)
     ])
 ];
 function criarNotasAtualizacao() {
@@ -300,10 +277,6 @@ function criarNotasAtualizacao() {
             pDescricao.classList.add("descricao");
             pDescricao.textContent = nota.descricao;
             liNota.appendChild(pDescricao);
-            const pRelacionado = document.createElement("p");
-            pRelacionado.classList.add("relacionado");
-            pRelacionado.textContent = nota.relacionado;
-            liNota.appendChild(pRelacionado);
             ulNotas.appendChild(liNota);
             switch (nota.tipo) {
                 case tipoNota.ATUALIZACAO:
@@ -712,11 +685,13 @@ function toggleBanner() {
         document.getElementById("barra-main").style.display = "none";
         document.getElementById("botao-menu-lateral-reserva").style.display = "block";
         bannerAtivo = false;
+        localStorage.setItem("bannerAtivo", "false");
     }
     else {
         document.getElementById("barra-main").style.display = "flex";
         document.getElementById("botao-menu-lateral-reserva").style.display = "none";
         bannerAtivo = true;
+        localStorage.setItem("bannerAtivo", "true");
     }
 }
 //#endregion

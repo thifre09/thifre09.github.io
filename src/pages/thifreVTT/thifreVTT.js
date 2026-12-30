@@ -995,6 +995,8 @@ function vttRegras(root) {
         name(id) { return this.chars[id]?.name || this.ghost?.[id] || '?'; }
         add(c) { this.chars[c.id] = c; this.made.push(c.id); }
         drop(id) {
+            if (this.chars[id]?.conc)
+                E.concFim(this, id, 'fim');
             (this.ghost = this.ghost || {})[id] = this.chars[id]?.name;
             delete this.chars[id];
             const i = this.made.indexOf(id);
@@ -1157,9 +1159,29 @@ function vttRegras(root) {
     E.faseAcoes = (c) => c.actions || [];
     E.faseCai = () => false;
     E.faseZera = () => { };
+    /* ataques improvisados (vttImproviso) */
+    E.improFalta = () => '';
+    E.improGasta = () => { };
+    E.improDescansa = () => { };
+    E.improEfeito = () => { };
+    /* concentração e personagem caído (vttCombate) */
+    E.concAntes = () => { };
+    E.concDepois = () => { };
+    E.concTag = () => ({});
+    E.concFim = () => { };
+    E.concLimpa = () => { };
+    E.sofreu = () => { };
+    E.caiu = () => { };
+    E.noChao = () => { };
+    E.turnoCaido = () => { };
+    E.levantou = () => { };
+    E.morto = () => false;
+    E.atordoou = () => { };
     /* ---------- dano, cura, efeitos ---------- */
     function damage(tx, src, id, amt, dt, o = {}) {
         const c = tx.chars[id];
+        if (c?.down && !c.tpl && amt > 0)
+            E.noChao(tx, id, o.crit);
         if (!c || c.down || c.tpl)
             return 0;
         const type = byId(tx.camp.dtypes, dt), rm = E.modSum(tx, c, 'res:' + dt), res = Math.max(0, E.contRes(tx, c, dt, +(c.res?.[dt] ?? 100)) + rm.pct + rm.flat);
@@ -1188,6 +1210,8 @@ function vttRegras(root) {
             E.faseCai(tx, id, src);
         if (tx.chars[id]?.hp <= 0 && !tx.chars[id].down)
             fall(tx, id, src);
+        if (real > 0)
+            E.sofreu(tx, id, real);
         return real;
     }
     function fall(tx, id, src) {
@@ -1200,6 +1224,7 @@ function vttRegras(root) {
             tx.chars[id].down = false;
             return;
         }
+        E.caiu(tx, id);
         if (src && src !== id)
             emit(tx, 'kill', src, 1, { other: id });
         for (const o of Object.values(tx.chars))
@@ -1212,12 +1237,17 @@ function vttRegras(root) {
         const c = tx.chars[id];
         if (!c || c.tpl)
             return 0;
+        if (c.down && E.morto(tx, c)) {
+            tx.say('text', { t: id, x: 'já morreu: só o mestre pode trazer de volta' });
+            return 0;
+        }
         const mx = E.stat(tx, c, 'hpMax'), k = E.modSum(tx, c, 'healTaken');
         const n = Math.max(0, Math.round((amt + k.flat) * (1 + k.pct / 100))), b = c.hp;
         c.hp = Math.min(mx, c.hp + n);
         const real = c.hp - b;
         if (c.hp > 0 && c.down) {
             c.down = false;
+            E.levantou(tx, id);
             tx.say('up', { t: id });
         }
         tx.say('heal', { t: id, a: real, f: o.f, dice: o.dice, over: n - real || undefined, hp: c.hp });
@@ -1247,6 +1277,9 @@ function vttRegras(root) {
         }
         else
             c.effects = [...(c.effects || []), { id: rid(), def, rounds: rd, stacks: clamp(n, 1, mx), by: src || null }];
+        Object.assign(c.effects.find((e) => e.def === def), E.concTag(tx, src));
+        if (d.flags?.stun)
+            E.atordoou(tx, id);
         tx.say('eff', { t: id, e: def, n: d.name, r: rd, s: cur ? cur.stacks : n });
         tx.fx.push({ k: 'eff', t: id, e: def });
         if (src)
@@ -1406,7 +1439,10 @@ function vttRegras(root) {
                 break;
             }
             case 'effect':
-                giveEffect(tx, src, id, b.eff, b.rounds, E.roll(b.stacks || 1, g).total);
+                if (b.impro)
+                    E.improEfeito(tx, src, id, b);
+                else
+                    giveEffect(tx, src, id, b.eff, b.rounds, E.roll(b.stacks || 1, g).total);
                 break;
             case 'cleanse': {
                 const l = t.effects || [], keep = l.filter((e) => { const d = E.effDef(tx, e); return b.eff === '*all' ? false : b.eff === '*bad' ? d.good : b.eff === '*good' ? !d.good : e.def !== b.eff; });
@@ -1559,8 +1595,8 @@ function vttRegras(root) {
                     if (c.scene === sid && !c.down)
                         for (const [u, v] of G.cellsOf(c))
                             occ.add(u + ',' + v);
-            const put = cells.filter(([u, v]) => !occ.has(u + ',' + v)), ks = new Set(put.map((c) => c.join()));
-            s.blocks = [...(s.blocks || []).filter((q) => !ks.has(q.x + ',' + q.y)), ...put.map(([u, v]) => ({ x: u, y: v, k: b.kind, until: until(b.rounds), by: a?.id || null }))];
+            const put = cells.filter(([u, v]) => !occ.has(u + ',' + v)), ks = new Set(put.map((c) => c.join())), tag = put.length ? E.concTag(tx, a?.id) : {};
+            s.blocks = [...(s.blocks || []).filter((q) => !ks.has(q.x + ',' + q.y)), ...put.map(([u, v]) => ({ x: u, y: v, k: b.kind, until: until(b.rounds), by: a?.id || null, ...tag }))];
             tx.say('text', { x: 'cria ' + put.length + ' ' + (put.length === 1 ? 'bloco' : 'blocos') + ' de ' + k.name + (+b.rounds ? ' por ' + b.rounds + ' rodadas' : '') });
             tx.fx.push({ k: 'cells', c: put, dt: k.color });
             if (!k.solid)
@@ -1605,6 +1641,9 @@ function vttRegras(root) {
                 c.x = free.x;
                 c.y = free.y;
                 c.name = n > 1 ? tpl.name + ' ' + (i + 1) : tpl.name;
+                const pc = E.concTag(tx, a?.id).conc;
+                if (pc)
+                    c.porConc = pc;
                 tx.add(c);
                 tx.say('text', { x: 'invoca ' + c.name + (+b.rounds ? ' por ' + b.rounds + ' rodadas' : '') });
                 tx.fx.push({ k: 'cells', c: [[c.x, c.y]], dt: '#fff' });
@@ -1626,7 +1665,7 @@ function vttRegras(root) {
             }
         }
         else if (b.type === 'light') {
-            s.lights = [...(s.lights || []), { id: rid(), x: pt.x + .5, y: pt.y + .5, bright: +b.bright, dim: +b.dim, color: b.color, until: until(b.rounds), magic: true }];
+            s.lights = [...(s.lights || []), { id: rid(), x: pt.x + .5, y: pt.y + .5, bright: +b.bright, dim: +b.dim, color: b.color, until: until(b.rounds), magic: true, ...E.concTag(tx, a?.id) }];
             tx.say('text', { x: 'cria uma luz' });
         }
     }
@@ -1732,6 +1771,11 @@ function vttRegras(root) {
             why.push('precisa de ' + cs.coins + ' moedas');
         if (+c.cd?.[act.id] > 0)
             why.push('volta em ' + c.cd[act.id] + (c.cd[act.id] > 1 ? ' rodadas' : ' rodada'));
+        if (cs.impro) {
+            const x = E.improFalta(w, c, cs.impro);
+            if (x)
+                why.push(x);
+        }
         if (+cs.uses && (+c.uses?.[act.id] || 0) >= +cs.uses)
             why.push('sem usos (' + (cs.reset === 'combate' ? 'volta no próximo combate' : w.camp.rest?.[cs.reset || 'longo'] ? 'volta com ' + w.camp.rest[cs.reset || 'longo'].name.toLowerCase() : 'esgotada') + ')');
         const l = act.conds?.list || [];
@@ -1898,6 +1942,8 @@ function vttRegras(root) {
             a.cd = { ...a.cd, [act.id]: +cs.cd };
         if (+cs.uses)
             a.uses = { ...a.uses, [act.id]: (+a.uses?.[act.id] || 0) + 1 };
+        if (cs.impro)
+            E.improGasta(tx, a, cs.impro);
         if (p.item) {
             const i = (a.inv || []).findIndex((q) => q.id === p.item);
             if (i >= 0) {
@@ -1909,7 +1955,9 @@ function vttRegras(root) {
         const area = ['area', 'around'].includes(act.target?.mode) ? E.areaOf(tx, a, act, p.point || { x: a.x, y: a.y }) : null, ids = E.targetsOf(tx, a, act, { ...p, area });
         if (area)
             tx.fx.push({ k: 'cells', c: area, an: { m: act.target.mode, s: act.target.shape || 'circulo', o: { x: a.x, y: a.y, size: a.size || 1 } }, ...(tx.scenes[a.scene].free && { sh: { m: act.target.mode, s: act.target.shape || 'circulo', r: +act.target.size || 1, w: +act.target.width || 1, p: p.point || null, o: { x: a.x, y: a.y, size: a.size } } }), dt: byId(tx.camp.dtypes, (act.steps || []).find((b) => b.type === 'damage')?.dt)?.color || '#fff' });
+        E.concAntes(tx, a.id, act);
         resolve(tx, a.id, act, ids, { point: p.point, cells: p.cells, rot: p.rot, adv: p.adv, bonus: p.bonus, dn: p.dn, dd: p.dd, pre: p.pre, area: !!area });
+        E.concDepois(tx, a.id, act);
         if (!tx.lines.length)
             tx.say('text', { x: ids.length ? 'nada acontece' : 'não atinge ninguém' });
         if (tx.chars[a.id])
@@ -2120,6 +2168,8 @@ function vttRegras(root) {
         if (!o || guard > 60)
             return;
         const c = tx.chars[o.id];
+        if (c?.down)
+            E.turnoCaido(tx, c.id);
         if (!c || c.down) {
             return advance(tx, guard + 1);
         }
@@ -2176,6 +2226,7 @@ function vttRegras(root) {
         const mx = E.stat(tx, d, 'hpMax');
         if (d.hp > mx)
             d.hp = mx;
+        E.concLimpa(tx);
     }
     function advance(tx, guard = 0) {
         const cb = tx.combat;
@@ -2239,6 +2290,7 @@ function vttRegras(root) {
                 s.blocks = (s.blocks || []).filter((b) => !b.until);
                 s.lights = (s.lights || []).filter((b) => !b.until);
             }
+        E.concLimpa(tx, true);
         Object.assign(cb, { on: false, order: [], i: 0, round: 0 });
         delete cb.pend;
         const out = tx.done();
@@ -2271,7 +2323,7 @@ function vttRegras(root) {
             const c = tx.chars[id];
             if (!c)
                 continue;
-            if (c.down && !cf.revive) {
+            if (c.down && (!cf.revive || E.morto(tx, c))) {
                 tx.say('text', { t: id, x: 'está caído e não descansa' });
                 continue;
             }
@@ -2301,11 +2353,15 @@ function vttRegras(root) {
                 c.effects = (c.effects || []).filter((e) => E.effDef(tx, e).good);
             const mx = E.stat(tx, c, 'hpMax'), b = c.hp, x = cf.f ? Math.max(0, E.roll(cf.f, E.getter(tx, c)).total) : 0;
             c.hp = clamp(Math.round(c.hp + mx * (+cf.hp || 0) / 100 + x), 0, mx);
-            if (c.hp > 0)
+            if (c.hp > 0) {
+                if (c.down)
+                    E.levantou(tx, id);
                 c.down = false;
+            }
             c.uses = dropUses(tx, c, [...cov, 'combate']);
             c.cd = {};
             resetVars(tx, c, cov);
+            E.improDescansa(tx, c, cov);
             if (cf.tmp ?? kind === 'longo')
                 c.tmp = 0;
             c.turn = { acts: 0, moved: 0 };
@@ -2318,6 +2374,7 @@ function vttRegras(root) {
             if (tx.chars[id])
                 emit(tx, 'rest', id, 1, {});
         }
+        E.concLimpa(tx);
         if (!any && !tx.lines.length)
             return { err: 'Ninguém descansou.' };
         const out = tx.done();
@@ -2404,12 +2461,24 @@ function vttRegras(root) {
         d < 0 ? damage(tx, null, id, -d, '', {}) : heal(tx, null, id, d);
     }
     else {
+        const was = c.down, b = c.hp;
         c.hp = clamp(c.hp + d, 0, E.stat(tx, c, 'hpMax'));
-        tx.say(d < 0 ? 'dmg' : 'heal', { t: id, a: Math.abs(d), hp: c.hp });
-        tx.fx.push({ k: d < 0 ? 'dmg' : 'heal', t: id, a: Math.abs(d), hp: c.hp });
+        const real = Math.abs(c.hp - b);
+        tx.say(d < 0 ? 'dmg' : 'heal', { t: id, a: real, hp: c.hp });
+        tx.fx.push({ k: d < 0 ? 'dmg' : 'heal', t: id, a: real, hp: c.hp });
         if (d < 0 && c.fases?.length)
             E.faseCai(tx, id, null);
         c.down = c.hp <= 0;
+        if (was && !c.down)
+            E.levantou(tx, id);
+        else if (was && d < 0)
+            E.noChao(tx, id);
+        else if (!was && c.down) {
+            tx.say('down', { t: id, n: c.name });
+            E.caiu(tx, id);
+        }
+        else if (d < 0)
+            E.sofreu(tx, id, -d);
     } settle(tx); const out = tx.done(); out.head = { title: 'Ajuste de vida', actor: id, name: c.name, team: c.team }; return out; };
     E.sheetTest = (w, id, attr, o) => { const tx = new Tx(w), c = tx.chars[id]; test(tx, id, attr, o?.dc ?? null, o); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: 'Teste de ' + (byId(tx.camp.attrs, attr)?.name || attr) }; return out; };
     E.freeRoll = (w, c, f, extra) => { const er = E.formulaError(f); if (er)
@@ -2422,7 +2491,7 @@ function vttRegras(root) {
         case 'damage': return b.f + ' de dano' + (byId(camp.dtypes, b.dt) ? ' (' + byId(camp.dtypes, b.dt).name.toLowerCase() + ')' : '') + (+b.mult && +b.mult !== 100 ? ' × ' + b.mult + '%' : '');
         case 'heal': return 'cura ' + b.f;
         case 'shield': return b.f + ' de vida temporária';
-        case 'effect': return (byId(camp.effects, b.eff)?.name || 'efeito') + (+b.stacks > 1 ? ' ×' + b.stacks : '');
+        case 'effect': return (b.nome || byId(camp.effects, b.eff)?.name || 'efeito') + (+b.stacks > 1 ? ' ×' + b.stacks : '');
         case 'vari': {
             const n = E.varDef({ camp }, b.v)?.name || 'variável';
             return b.op === '=' ? n + ' fica em ' + b.f : b.op + b.f + ' ' + n;
@@ -2438,7 +2507,9 @@ function vttRegras(root) {
         o.push('alcance ' + (g.range || 1)); if (String(a.repeat || '1') !== '1')
         o.push(a.repeat + ' vezes'); const k = E.kindOf(camp, a); if (k.id !== 'tp_acao' || a.cost?.act > 1)
         o.unshift((a.cost?.act > 1 && k.id !== 'tp_livre' ? a.cost.act + '× ' : '') + k.name.toLowerCase()); if (a.reage && k.id !== 'tp_reacao')
-        o.push('reação'); return o.join(', '); };
+        o.push('reação'); if (a.conc)
+        o.push('concentração'); if (a.cost?.impro?.fixo)
+        o.push('gasta espaço de nível ' + a.cost.impro.n); return o.join(', '); };
     root.E = E;
 }
 /*
@@ -4732,7 +4803,7 @@ function vttEstado(root) {
             continue;
         r[k] = Array.isArray(v) && v.length === 1 && v[0] && v[0]._o !== undefined ? v[0]._o : v;
     } return r; };
-    const SECT = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas' };
+    const SECT = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', impro: 'regras', comb: 'regras', missoes: 'missoes', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas' };
     const sect = (k) => SECT[k] || 'campanha';
     const S = { mode: 'local', ready: false, empty: false, camp: null, scenes: {}, chars: {}, log: [], players: {}, notes: {}, books: {}, pages: {}, draws: {}, cid: null, index: {}, people: {}, idxReady: false, me: { id: 'local', nick: '', color: '#9ec6e8', owner: true }, readonly: false, canUpload: false, peers: [], status: '' };
     const subs = [];
@@ -5024,7 +5095,7 @@ function vttEstado(root) {
             S.setCamp({ combat: p.combat });
         if (o.silent)
             return null;
-        const e = S.addLog({ k: o.k || 'act', head: p.head || {}, lines: p.lines, fx: p.fx, undo: p.undo, nm, priv: o.priv || false, ...(o.to?.length ? { to: o.to } : {}) });
+        const e = S.addLog({ k: o.k || 'act', head: p.head || {}, lines: p.lines, fx: p.fx, undo: p.undo, nm, ...(S.camp.combat?.on ? { cb: S.camp.combat.n || 0 } : {}), priv: o.priv || false, ...(o.to?.length ? { to: o.to } : {}) });
         if (p.undo)
             anotaLog(e.id, { undone: true, undo: null }, { undone: false, undo: p.undo });
         return e;
@@ -9126,7 +9197,7 @@ function vttEditores(root) {
                     t !== 'self' && fs('Efeito visual', visual(x, rf)),
                     fs('Quando pode usar', conds(x, 'conds', rf)),
                     fs('Reação', f('Oferecer esta ação', sel(x, 'reage', E.REAGE || [['', 'não é reação']])), h('small', {}, 'Na hora certa, aparece um aviso para quem controla o personagem usar ou não. Quando usada assim, gasta a reação, e não o tipo escolhido acima.')),
-                    fs('Custo e limites', h('div', { class: 'gf' }, f('Espera entre usos', inp(x.cost, 'cd', { num: 1, min: 0 }), 'em rodadas'), f('Limite de usos', inp(x.cost, 'uses', { num: 1, min: 0 }), '0 = sem limite'), +x.cost.uses > 0 || x.cost.uses ? f('Usos voltam', sel(x.cost, 'reset', E.resetOpts(camp()))) : null, f('Custa vida', inp(x.cost, 'hp', { num: 1, min: 0 })), f('Custa moedas', inp(x.cost, 'coins', { num: 1, min: 0 }))), ...(x.cost.vars || []).map((v, i) => h('div', { class: 'rr' }, h('span', {}, 'Gasta'), inp(v, 'n', { num: 1, c: 'n', t: 'Quanto' }), h('span', {}, 'de'), sel(v, 'v', opt(camp().vars), null, { req: 1, t: 'Variável' }), delb(x.cost.vars, i, rf))), h('div', { class: 'row' }, camp().vars.length > 0 && btn('Gastar variável', () => { (x.cost.vars = x.cost.vars || []).push({ v: camp().vars[0].id, n: 1 }); rf(); }, { c: 'sm', i: 'mais' }), chk(x, 'react', 'Pode usar fora do turno'), chk(x, 'magic', 'É magia (o silêncio impede)')))
+                    fs('Custo e limites', h('div', { class: 'gf' }, f('Espera entre usos', inp(x.cost, 'cd', { num: 1, min: 0 }), 'em rodadas'), f('Limite de usos', inp(x.cost, 'uses', { num: 1, min: 0 }), '0 = sem limite'), +x.cost.uses > 0 || x.cost.uses ? f('Usos voltam', sel(x.cost, 'reset', E.resetOpts(camp()))) : null, f('Custa vida', inp(x.cost, 'hp', { num: 1, min: 0 })), f('Custa moedas', inp(x.cost, 'coins', { num: 1, min: 0 })), root.IMPRO?.campo(x.cost, rf)), ...(x.cost.vars || []).map((v, i) => h('div', { class: 'rr' }, h('span', {}, 'Gasta'), inp(v, 'n', { num: 1, c: 'n', t: 'Quanto' }), h('span', {}, 'de'), sel(v, 'v', opt(camp().vars), null, { req: 1, t: 'Variável' }), delb(x.cost.vars, i, rf))), h('div', { class: 'row' }, camp().vars.length > 0 && btn('Gastar variável', () => { (x.cost.vars = x.cost.vars || []).push({ v: camp().vars[0].id, n: 1 }); rf(); }, { c: 'sm', i: 'mais' }), chk(x, 'react', 'Pode usar fora do turno'), chk(x, 'magic', 'É magia (o silêncio impede)'), E.comb(camp()).conc.on && chk(x, 'conc', 'Exige concentração')))
                 ];
             }
         });
@@ -9295,7 +9366,7 @@ function vttEditores(root) {
                     l[j] = n; rf(); }, () => { const j = l.findIndex((q) => q.id === it.id); if (j >= 0)
                     l.splice(j, 1); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + it.name }), delb(l, i, rf))));
                 const add = (l) => h('div', { class: 'row' }, btn('Da lista de itens', () => D.pickFrom('Itens', () => camp().items, (it) => { l.push({ ...E.clone(it), id: E.rid() }); rf(); }), { c: 'sm', i: 'mais' }), btn('Criar item', () => D.itemEd(null, (it) => { l.push({ ...it, id: E.rid() }); rf(); }), { c: 'sm' }));
-                return [h('div', { class: 'gf' }, ...camp().currencies.map((m) => f(m.name, inp(x.coins, m.id, { num: 1, min: 0 })))), fs('Inventário', own(x.inv), add(x.inv)), gm && fs('Loja', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!x.shop?.open, onchange: (e) => { x.shop = { rate: 50, endless: true, stock: [], ...x.shop, open: e.target.checked }; rf(); } }), 'Vende itens para outros personagens'), x.shop?.open && h('div', { class: 'col' }, h('div', { class: 'rr' }, h('span', {}, 'Compra dos jogadores por'), inp(x.shop, 'rate', { num: 1, c: 'n', t: 'Percentual de compra' }), h('span', {}, '% do preço')), chk(x.shop, 'endless', 'Sempre tem moedas para comprar'), own(x.shop.stock, 1), add(x.shop.stock)))];
+                return [h('div', { class: 'gf' }, ...camp().currencies.map((m) => f(m.name, inp(x.coins, m.id, { num: 1, min: 0 })))), fs('Inventário', own(x.inv), add(x.inv)), gm && D.saqueAba?.(x, rf), gm && fs('Loja', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!x.shop?.open, onchange: (e) => { x.shop = { rate: 50, endless: true, stock: [], ...x.shop, open: e.target.checked }; rf(); } }), 'Vende itens para outros personagens'), x.shop?.open && h('div', { class: 'col' }, h('div', { class: 'rr' }, h('span', {}, 'Compra dos jogadores por'), inp(x.shop, 'rate', { num: 1, c: 'n', t: 'Percentual de compra' }), h('span', {}, '% do preço')), chk(x.shop, 'endless', 'Sempre tem moedas para comprar'), own(x.shop.stock, 1), add(x.shop.stock)))];
             }],
         ...(D.fasesAba ? [['Estágios', D.fasesAba]] : [])
     ];
@@ -11466,6 +11537,1013 @@ function vttTabelas(root) {
     };
 }
 /*
+ * Ataques improvisados: um ataque montado na hora com pontos, usado uma vez e que não fica na ficha.
+ *
+ * Os pontos vêm de um espaço de magia (cada nível dá um tanto). Todos os custos ficam em camp.impro, e quem os muda é o
+ * mestre (Mestre, Ataques improvisados); ausente = E.IMPRO(). Custo vazio ('') = só combinando com o mestre.
+ * O rascunho d vira uma ação comum em E.improAcao, que segue o caminho de sempre: mira, reações, dados e registro.
+ * A ação leva cost.impro = {n: nível do espaço (0 = nenhum), cura, pts, max}, conferido e gasto pelo motor.
+ * Espaços: na tabela "espacos" da ficha, quando o modelo tem uma (D&D 5e); senão em char.espacos = {nível: {t, u}}.
+ */
+function vttImproviso(root) {
+    "use strict";
+    const E = root.E;
+    const int = (v, max = 9999) => E.clamp(Math.trunc(Number(v)) || 0, 0, max);
+    const semPreco = (c) => c === "" || c == null;
+    const n1 = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+    const rodadas = (n) => n + (n === 1 ? " rodada" : " rodadas");
+    /* ---------- custos padrão ---------- */
+    const dados = () => ({ dados: [[4, 2], [6, 3], [8, 4], [10, 5], [12, 6], [20, 9]].map(([d, c]) => ({ d, c })), bonus: 2, attr: 2, cada: 2, soma: 1 });
+    const ef = (id, name, c, good = false, eff = "", max = 0) => ({ id, name, c, good, eff, max });
+    E.IMPRO = () => ({
+        on: true, k: "tp_acao", volta: "", semEsp: false, curaUma: true, curaX: 2,
+        niveis: [30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 1000].map((p, i) => ({ n: i + 1, p })),
+        porNivel: [25, 27, 29, 31, 33, 35, 37, 39, 41, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 65].map((p, i) => ({ n: i + 1, p })),
+        dano: dados(), acerto: { ...dados(), certo: 23 },
+        alcance: { l: [.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 12, 14].map((m, c) => ({ m, c })), maisM: 2, maisC: 1, inf: 25 },
+        area: { l: [.25, .5, .75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9].map((m, i) => ({ m, c: i * 2 + 2 })), inf: 30 },
+        alvos: { l: [0, 13, 23, 30, 35].map((c, i) => ({ m: i + 1, c })), inf: 40 },
+        efeitos: [
+            ef("fraqueza1", "Fraqueza 1", 5, false, "fraqueza"), ef("fraqueza2", "Fraqueza 2", 10), ef("lentidao", "Lentidão", 2, false, "lento"), ef("paralisia", "Paralisia", 5, false, "atordoado"),
+            ef("desorientado", "Desorientado", 4), ef("cansado1", "Cansado 1", 3), ef("cansado2", "Cansado 2", 8), ef("cansado3", "Cansado 3", 13),
+            ef("veneno", "Veneno", "", false, "veneno"), ef("queimadura", "Queimadura", "", false, "queimando"), ef("radiacao", "Radiação", ""), ef("sangramento", "Sangramento", "", false, "sangrando"),
+            ef("doente", "Doente", 8), ef("naoletal", "Não letal", 6), ef("fortalecimento1", "Fortalecimento 1", 5, true, "forca"), ef("fortalecimento2", "Fortalecimento 2", 10, true),
+            ef("aceleracao1", "Aceleração 1", 2, true), ef("aceleracao2", "Aceleração 2", 5, true, "acelerado"), ef("resistencia1", "Resistência 1", 6, true, "resistencia"), ef("resistencia2", "Resistência 2", 9, true),
+            ef("imune", "Imune", 8, true), ef("invulneravel", "Invulnerável", 15, true, "", 1), ef("imortalidade", "Imortalidade", 13, true, "imortal", 1),
+        ],
+    });
+    /** Custos da campanha, com o padrão no que faltar. */
+    E.impro = (camp) => {
+        const a = E.IMPRO(), b = camp?.impro;
+        if (!b)
+            return a;
+        const r = { ...a, ...b };
+        for (const k of ["dano", "acerto", "alcance", "area", "alvos"])
+            r[k] = { ...a[k], ...b[k] };
+        return r;
+    };
+    /* ---------- espaços de magia ---------- */
+    const tabela = (camp, c) => { const x = E.fieldDef(camp, c, "espacos"); return x?.type === "tabela" && ["circulo", "total", "usados"].every((k) => (x.cols || []).some((z) => z.id === k)) ? x : null; };
+    const nivelDe = (r, i) => +(/\d+/.exec(String(r.circulo ?? ""))?.[0] ?? i + 1);
+    E.espacosNaFicha = (camp, c) => !!tabela(camp, c);
+    /** [{n, p: pontos, total, usados}], um por nível que o mestre definiu. */
+    E.espacos = (w, c) => {
+        const x = tabela(w.camp, c), l = x ? c.fields?.espacos || x.rows || [] : [];
+        return E.impro(w.camp).niveis.map((q) => {
+            const r = x ? l.find((z, i) => nivelDe(z, i) === +q.n) : c.espacos?.[q.n];
+            return { n: +q.n, p: +q.p || 0, total: int(x ? r?.total : r?.t), usados: int(x ? r?.usados : r?.u) };
+        });
+    };
+    /** O que gravar na ficha para mudar um nível: v = {total?, usados?}. */
+    E.espacoMuda = (camp, c, n, v) => {
+        const x = tabela(camp, c);
+        if (!x) {
+            const a = c.espacos?.[n];
+            return { espacos: { ...c.espacos, [n]: { t: v.total ?? a?.t ?? 0, u: v.usados ?? a?.u ?? 0 } } };
+        }
+        const l = c.fields?.espacos || x.rows || [], i = l.findIndex((z, j) => nivelDe(z, j) === n);
+        return { fields: { ...c.fields, espacos: i < 0 ? [...l, { circulo: n + "º", total: 0, usados: 0, ...v }] : l.map((z, j) => (j === i ? { ...z, ...v } : z)) } };
+    };
+    E.improFalta = (w, c, q) => {
+        if (q.n) {
+            const s = E.espacos(w, c).find((z) => z.n === q.n);
+            if (!s || s.usados >= s.total)
+                return "sem espaço de magia de nível " + q.n;
+        }
+        return q.cura && E.impro(w.camp).curaUma && c.uses?.impro_cura ? "já usou uma cura improvisada desde o último descanso" : "";
+    };
+    E.improGasta = (tx, c, q) => {
+        if (q.cura)
+            c.uses = { ...c.uses, impro_cura: 1 };
+        const s = q.n && E.espacos(tx, c).find((z) => z.n === q.n);
+        const x = q.pts + " de " + q.max + " pontos";
+        if (!s) {
+            if (!q.fixo)
+                tx.say("text", { t: c.id, x: "improvisa com " + x });
+            return;
+        }
+        Object.assign(c, E.espacoMuda(tx.camp, c, q.n, { usados: s.usados + 1 }));
+        tx.say("text", { t: c.id, x: (q.fixo ? "gasta um espaço de magia de nível " + q.n : "improvisa com um espaço de magia de nível " + q.n + ": " + x) + ". Ainda tem " + (s.total - s.usados - 1) + " de " + s.total });
+    };
+    E.improDescansa = (tx, c, cov) => {
+        const g = E.impro(tx.camp);
+        /* desligado, os espaços só voltam para quem tem ação da ficha que gasta espaço */
+        if ((!g.on && !(c.actions || []).some((a) => a.cost?.impro?.n)) || (g.volta && !cov.includes(g.volta)))
+            return;
+        if (c.uses?.impro_cura) {
+            c.uses = { ...c.uses };
+            delete c.uses.impro_cura;
+        }
+        const l = E.espacos(tx, c).filter((z) => z.usados);
+        for (const z of l)
+            Object.assign(c, E.espacoMuda(tx.camp, c, z.n, { usados: 0 }));
+        if (l.length)
+            tx.say("text", { t: c.id, x: "recupera os espaços de magia" });
+    };
+    /* ---------- pontos ---------- */
+    /** Quanto o rascunho pode gastar. d.esp = nível do espaço, 'lv' (sem espaço, pelo nível do personagem) ou 'gm'. */
+    E.improPontos = (w, c, d) => {
+        const g = E.impro(w.camp);
+        if (d.esp === "gm")
+            return Infinity;
+        if (d.esp !== "lv")
+            return +g.niveis.find((q) => +q.n === +d.esp)?.p || 0;
+        const nv = E.nivel(w, c), l = g.porNivel.slice().sort((a, b) => a.n - b.n);
+        return +(l.filter((q) => +q.n <= nv).pop() || l[0])?.p || 0;
+    };
+    /** Dados de um tipo só, mais bônus, mais um atributo. A cada t.cada dados, o total sobe t.soma. */
+    E.improDados = (t, n, d, b, a) => {
+        const q = int(n, 200), x = t.dados.find((z) => +z.d === +d);
+        if (q && (!x || semPreco(x.c)))
+            return "";
+        return (q ? q * +x.c + (+t.cada > 0 ? Math.floor(q / +t.cada) * (+t.soma || 0) : 0) : 0) + int(b) * (+t.bonus || 0) + (a ? +t.attr || 0 : 0);
+    };
+    const formula = (n, d, b, a) => [int(n, 200) && int(n, 200) + "d" + d, a, int(b)].filter(Boolean).join("+") || "0";
+    /** Distâncias à venda: as da tabela e, depois dela, de tanto em tanto, até onde o alcance infinito compensa. */
+    E.improAlcances = (g) => {
+        const t = g.alcance, o = t.l.slice().sort((a, b) => a.m - b.m), u = o[o.length - 1];
+        if (u && !semPreco(u.c) && +t.maisM > 0 && +t.maisC > 0)
+            for (let k = 1; k <= 60; k++) {
+                const c = +u.c + k * t.maisC;
+                if (!semPreco(t.inf) && c >= +t.inf)
+                    break;
+                if (k > 30 && semPreco(t.inf))
+                    break;
+                o.push({ m: Math.round((+u.m + k * t.maisM) * 100) / 100, c });
+            }
+        return o;
+    };
+    const preco = (l, inf, v) => (v === "inf" ? inf : l.find((q) => +q.m === +v)?.c);
+    const efeitos = (g, d) => (d.effs || []).map((q) => ({ ...q, x: E.byId(g.efeitos, q.id) })).filter((q) => q.x).map((q) => ({ ...q, r: E.clamp(int(q.r) || 1, 1, +q.x.max || 99) }));
+    const temArea = (d) => d.area === "inf" || +d.area > 0;
+    const tem = (d) => d.tipo === "dano" || d.tipo === "cura";
+    /* o que sobra só para quem usa não precisa de alvo, alcance nem acerto */
+    const soEu = (d, l) => !tem(d) && l.length > 0 && l.every((q) => q.em === "self") && !String(d.txt || "").trim();
+    const precisaAcertar = (d, l) => d.who !== "allies" && !soEu(d, l) && (d.tipo === "dano" || l.some((q) => q.em !== "self" && !q.x.good));
+    E.improPrecisa = (camp, d) => { const l = efeitos(E.impro(camp), d); return { eu: soEu(d, l), acertar: precisaAcertar(d, l) }; };
+    /** Custo de cada parte e o total. combinar = partes sem preço, que só o mestre libera. */
+    E.improConta = (camp, d) => {
+        const g = E.impro(camp), l = efeitos(g, d), eu = soEu(d, l), partes = { dado: 0, acerto: 0, alcance: 0, area: 0, alvos: 0, efeitos: 0, extra: int(d.pts) }, combinar = [];
+        const poe = (k, v, nome, x = 1) => { if (semPreco(v))
+            combinar.push(nome);
+        else
+            partes[k] += Math.max(0, +v || 0) * x; };
+        if (tem(d))
+            poe("dado", E.improDados(g.dano, d.dn, d.dd, d.db, d.da), "d" + d.dd, d.tipo === "cura" ? +g.curaX || 1 : 1);
+        if (!eu) {
+            if (d.certo)
+                poe("acerto", g.acerto.certo, "impossível de errar");
+            else
+                poe("acerto", E.improDados(g.acerto, d.an, d.ad, d.ab, d.aa), "d" + d.ad + " no acerto");
+            if (d.area !== "inf")
+                poe("alcance", preco(E.improAlcances(g), g.alcance.inf, d.alc), "este alcance");
+            if (temArea(d))
+                poe("area", preco(g.area.l, g.area.inf, d.area), "esta área");
+            else
+                poe("alvos", preco(g.alvos.l, g.alvos.inf, d.alvos), "este número de alvos");
+        }
+        for (const q of l)
+            poe("efeitos", q.x.c, q.x.name, q.r);
+        return { partes, combinar, total: Object.values(partes).reduce((a, b) => a + b, 0) };
+    };
+    /** Por que não dá para usar este rascunho ('' = pode). */
+    E.improErro = (w, c, d, gm = false) => {
+        const g = E.impro(w.camp), l = efeitos(g, d), k = E.improConta(w.camp, d), max = E.improPontos(w, c, d);
+        if (!g.on && !gm)
+            return "O mestre desligou os ataques improvisados.";
+        if ((d.esp === "gm" && !gm) || (d.esp === "lv" && !g.semEsp && !gm) || !d.esp)
+            return "Escolha um espaço de magia.";
+        if (tem(d) && formula(d.dn, d.dd, d.db, d.da) === "0")
+            return d.tipo === "cura" ? "Escolha quanto cura." : "Escolha quanto dano causa.";
+        if (!tem(d) && !l.length && !String(d.txt || "").trim())
+            return "Escolha o que o ataque faz.";
+        if (!soEu(d, l)) {
+            if (!d.certo && !int(d.an) && (int(d.ab) || d.aa))
+                return "O acerto precisa de pelo menos um dado.";
+            if (!d.certo && !int(d.an) && precisaAcertar(d, l))
+                return "Compre dados de acerto: contra quem não é aliado, o ataque precisa vencer a CA.";
+            if (temArea(d) && d.area !== "inf" && ["cone", "linha"].includes(d.forma) && +d.area < (+w.camp.cell || 1.5))
+                return "Cone e linha precisam de pelo menos " + n1(+w.camp.cell || 1.5) + " " + (w.camp.unit || "m") + ", o tamanho de uma casa.";
+        }
+        if (gm && d.esp === "gm")
+            return "";
+        if (k.combinar.length)
+            return "Só combinando com o mestre: " + k.combinar.join(", ") + ".";
+        return k.total > max ? "Passou " + (k.total - max) + (k.total - max === 1 ? " ponto" : " pontos") + " do limite de " + max + "." : "";
+    };
+    /* ---------- vira uma ação ---------- */
+    E.improNovo = (w, c, gm = false) => {
+        const g = E.impro(w.camp), s = E.espacos(w, c).find((q) => q.usados < q.total);
+        const dado = (t, d) => (t.dados.some((q) => +q.d === d) ? d : +t.dados[0]?.d || 6);
+        return { name: "", esp: s ? s.n : g.semEsp ? "lv" : gm ? "gm" : "", tipo: "dano", dt: w.camp.dtypes?.[0]?.id || "", dn: 1, dd: dado(g.dano, 6), db: 0, da: "", an: 1, ad: dado(g.acerto, 10), ab: 0, aa: "", certo: false, alc: +g.alcance.l[0]?.m || .5, area: 0, forma: "circulo", eu: false, alvos: 1, who: "enemies", down: false, conc: false, effs: [], txt: "", pts: 0 };
+    };
+    E.improAcao = (w, c, d) => {
+        const camp = w.camp, g = E.impro(camp), l = efeitos(g, d), eu = soEu(d, l), cell = +camp.cell || 1.5, s = w.scenes?.[c.scene], tudo = Math.max(+s?.w || 0, +s?.h || 0, 50) * 2;
+        const casas = (m) => Math.round((+m / cell) * 100) / 100, any = d.who === "any", infA = d.area === "inf";
+        const target = { mode: eu ? "self" : infA ? (any ? "around" : d.who) : temArea(d) ? "area" : d.alvos === "inf" || +d.alvos > 1 ? "multi" : "single", who: d.who, range: infA ? 0 : d.alc === "inf" ? tudo : casas(d.alc), n: d.alvos === "inf" ? 99 : +d.alvos || 1, shape: d.forma || "circulo", size: infA ? tudo : casas(d.area), width: 1, los: !infA, down: d.tipo === "cura" && !!d.down, incSelf: any && !!d.eu };
+        const steps = [], f = formula(d.dn, d.dd, d.db, d.da), txt = String(d.txt || "").trim().slice(0, 300);
+        if (d.tipo === "dano")
+            steps.push(E.newStep("damage", { f, dt: d.dt }));
+        if (d.tipo === "cura")
+            steps.push(E.newStep("heal", { f }));
+        for (const q of l)
+            steps.push(E.newStep("effect", { eff: q.x.eff || "", rounds: q.r, stacks: 1, impro: q.x.id, nome: q.x.name, good: !!q.x.good, ...(q.em === "self" ? { when: "cast", to: "self" } : {}) }));
+        if (txt)
+            steps.push(E.newStep("say", { x: txt, when: "cast", to: "self" }));
+        const k = E.improConta(camp, d).total, esp = d.esp === "gm" || d.esp === "lv" ? 0 : +d.esp;
+        return E.newAction({
+            id: "impro", name: String(d.name || "").trim().slice(0, 60) || (d.tipo === "cura" ? "Cura improvisada" : d.tipo === "dano" ? "Ataque improvisado" : "Magia improvisada"), icon: d.tipo === "cura" ? "coracao" : d.tipo === "dano" ? "raio" : "espiral",
+            desc: "Improvisado " + (d.esp === "gm" ? "pelo mestre: " + k + " pontos." : (esp ? "com um espaço de nível " + esp : "sem gastar espaço") + ": " + k + " de " + E.improPontos(w, c, d) + " pontos."),
+            cost: { act: 1, k: g.k || "tp_acao", vars: [], ...(d.esp === "gm" ? {} : { impro: { n: esp, cura: d.tipo === "cura", pts: k, max: E.improPontos(w, c, d) } }) },
+            target, steps, magic: d.esp !== "lv", conc: !!d.conc,
+            hit: !eu && !d.certo && int(d.an) ? { mode: "ca", n: int(d.an, 60), d: +d.ad, bonus: formula(0, 0, d.ab, d.aa), adv: 0, crit: "", mult: 2 } : { mode: "auto" },
+        });
+    };
+    /* efeito comprado: usa o efeito da campanha ligado a ele; sem ligação, fica só a marca com nome e duração.
+       Em quem está no próprio turno, o fim deste turno não conta como rodada: senão, 1 rodada acabaria na hora */
+    E.improEfeito = (tx, src, id, b) => {
+        const c = tx.chars[id];
+        if (!c)
+            return;
+        const acha = (l) => (l || []).find((e) => (E.byId(tx.camp.effects, b.eff) ? e.def === b.eff : e.impro === b.impro));
+        if (E.byId(tx.camp.effects, b.eff))
+            E.giveEffect(tx, src, id, b.eff, b.rounds, 1);
+        else {
+            const e = acha(c.effects);
+            if (e) {
+                e.rounds = Math.max(e.rounds || 0, b.rounds);
+                e.by = src;
+            }
+            else
+                c.effects = [...(c.effects || []), { id: E.rid(), impro: b.impro, name: b.nome, icon: b.good ? "estrela" : "quebra", color: b.good ? "#8fd6ff" : "#ffb454", good: !!b.good, desc: "Só o nome e a duração. O que ele faz fica com o mestre.", mods: [], triggers: [], flags: {}, rounds: b.rounds, stacks: 1, by: src }];
+            Object.assign(acha(c.effects), E.concTag(tx, src));
+            tx.say("text", { t: id, x: "fica com " + b.nome + " por " + rodadas(b.rounds) });
+            if (src)
+                E.emit(tx, "effGiven", src, 1, { other: id, eff: b.nome });
+            E.emit(tx, "effGot", id, 1, { other: src, eff: b.nome });
+        }
+        const e = acha(tx.chars[id]?.effects);
+        if (e && E.turnId(tx) === id && e.rounds === b.rounds)
+            e.rounds++;
+    };
+    /** O improviso vira uma ação comum da ficha. n = nível do espaço que ela gasta a cada uso (0 = nenhum). */
+    E.improFixa = (w, c, d, n = 0) => {
+        const a = E.improAcao(w, c, d), l = E.restList(w.camp), volta = E.byId(l, E.impro(w.camp).volta)?.id || (E.byId(l, "curto") || l[0])?.id || "longo";
+        a.id = "a" + E.rid();
+        a.desc = "";
+        delete a.cost.impro;
+        if (n)
+            a.cost.impro = { n, fixo: 1 };
+        if (d.tipo === "cura" && E.impro(w.camp).curaUma)
+            Object.assign(a.cost, { uses: 1, reset: volta });
+        return a;
+    };
+    if (!root.D)
+        return;
+    /* ---------- janela de quem ataca ---------- */
+    const { S, D, h, btn, ic } = root;
+    const { f, inp, sel, chk, fs, area } = D.F;
+    const I = (root.IMPRO = {}), U = () => root.U, mestre = () => U().gm && !U().view, un = () => S.camp.unit || "m";
+    const pts = (c, gm = false) => (semPreco(c) ? (gm ? "sem preço" : "fale com o mestre") : c + (+c === 1 ? " ponto" : " pontos"));
+    /* o último rascunho de cada personagem, para repetir ou corrigir sem montar tudo de novo. Some ao recarregar */
+    const rasc = new Map();
+    I.mostra = (c) => !!c && !c.tpl && c.kind !== "objeto" && !S.readonly && U().can(c) && (mestre() || (() => { const g = E.impro(S.camp); return g.on && (g.semEsp || E.espacos(S.world(), c).some((q) => q.total > 0)); })());
+    I.botao = (c) => I.mostra(c) && h("button", { class: "ac imb", title: "Montar um ataque ou magia na hora, com pontos, sem guardar na ficha", onclick: () => I.janela(c.id) }, ic("mais"), h("span", {}, "Improvisar"));
+    /* quem pode mudar quantos espaços o personagem tem: a mesma regra da ficha */
+    const mudaEsp = (c) => mestre() || (U().can(c) && (E.espacosNaFicha(S.camp, c) ? E.sheetOf(S.camp, c)?.fill !== false : !!S.camp.settings?.playersEdit));
+    I.janela = (id) => {
+        const aberta = D.stack.find((m) => m.key === "impro" + id);
+        if (aberta) {
+            aberta.raise();
+            return aberta;
+        }
+        if (!S.chars[id])
+            return;
+        if (!rasc.has(id))
+            rasc.set(id, E.improNovo(S.world(), S.chars[id], mestre()));
+        const d = rasc.get(id), marcas = {};
+        let rodape = null, verEsp = false;
+        const conta = (k) => (marcas[k] = h("span", { class: "tag imc" }));
+        const parte = (t, k, ...x) => fs([t, " ", conta(k)], ...x);
+        /* refaz só os números, sem redesenhar os campos enquanto a pessoa digita */
+        const pinta = () => {
+            const c = S.chars[id];
+            if (!c || !rodape)
+                return;
+            const w = S.world(), k = E.improConta(S.camp, d), max = E.improPontos(w, c, d), er = E.improErro(w, c, d, mestre());
+            for (const q in marcas)
+                marcas[q].textContent = pts(q === "alvo" ? k.partes.alcance + k.partes.area + k.partes.alvos : k.partes[q]);
+            rodape.replaceChildren(h("b", { class: k.total > max ? "imx" : "" }, k.total + (max < Infinity ? " de " + max : "") + " pontos"), ...(er ? [h("small", {}, er)] : []));
+        };
+        const m = D.open({
+            float: true, key: "impro" + id, title: "Improvisar: " + S.chars[id].name, w: 640, draft: null,
+            body: (_, rf) => {
+                const c = S.chars[id], w = S.world(), g = E.impro(S.camp), gm = mestre();
+                for (const k in marcas)
+                    delete marcas[k];
+                if (!c)
+                    return h("p", { class: "note" }, "Este personagem não existe mais.");
+                const l = E.espacos(w, c), tenho = l.filter((q) => q.total > 0), pr = E.improPrecisa(S.camp, d);
+                const cell = +S.camp.cell || 1.5, casas = (v) => { const n = Math.floor(v / cell + 1e-6); return n < 1 ? "menos de 1 casa" : n + (n === 1 ? " casa" : " casas"); };
+                const fonte = (v, t, x, off = false) => h("button", { type: "button", "aria-pressed": String(d.esp === v), disabled: off, onclick: () => { d.esp = v; rf(); } }, h("b", {}, t), h("small", {}, x));
+                const grava = (n, v) => { const q = S.chars[id]; if (q)
+                    S.patch("char", id, E.espacoMuda(S.camp, q, n, v)); };
+                const attrs = [["", "sem atributo"], ...S.camp.attrs.map((a) => { const v = E.stat(w, c, "attr:" + a.id); return [a.id, a.name + " (" + (v > 0 ? "+" : "") + v + ")"]; })];
+                const dado = (t, p) => h("div", { class: "gf" }, f("Quantos dados", inp(d, p + "n", { num: 1, min: 0, max: 200, step: 1 })), f("Tipo de dado", sel(d, p + "d", t.dados.map((q) => [q.d, "d" + q.d + " (" + pts(q.c) + ")"]), rf, { num: 1 })), f("Bônus fixo", inp(d, p + "b", { num: 1, min: 0, step: 1 }), pts(t.bonus) + " por +1"), f("Somar atributo", sel(d, p + "a", attrs, rf), pts(t.attr)));
+                const faixa = (t, inf, tx, infT) => [...t.map((q) => [q.m, tx(+q.m) + " (" + pts(q.c) + ")"]), ["inf", infT + " (" + pts(inf) + ")"]];
+                const val = (k) => () => { if (d[k] !== "inf")
+                    d[k] = +d[k]; rf(); };
+                return [
+                    I.grimorio(id, d, rf),
+                    f("Nome", inp(d, "name", { len: 60, ph: "ex.: Lança de gelo" })),
+                    fs("De onde vêm os pontos", h("div", { class: "imn" }, ...tenho.map((q) => fonte(q.n, "Nível " + q.n, q.p + " pontos, " + Math.max(0, q.total - q.usados) + " de " + q.total, q.usados >= q.total)), (g.semEsp || d.esp === "lv") && fonte("lv", "Sem espaço", E.improPontos(w, c, { esp: "lv" }) + " pontos, pelo nível " + E.nivel(w, c)), gm && fonte("gm", "Mestre", "sem limite e sem gastar")), !tenho.length && h("small", {}, "Este personagem ainda não tem espaços de magia."), mudaEsp(c) && h("button", { type: "button", class: "lk", style: "justify-self:start", "aria-expanded": String(verEsp), onclick: () => { verEsp = !verEsp; rf(); } }, verEsp ? "Esconder os espaços" : "Mudar quantos espaços " + c.name + " tem"), mudaEsp(c) && verEsp && h("div", { class: "imn" }, ...l.map((q) => h("div", { class: "ime" }, h("b", {}, "Nível " + q.n), ...["total", "usados"].map((k) => h("label", {}, k === "total" ? "Tem" : "Usou", h("input", { type: "number", id: "ime" + id + q.n + k, min: 0, max: 99, value: q[k], "aria-label": (k === "total" ? "Quantos espaços de nível " : "Quantos já usou de nível ") + q.n, onchange: (e) => grava(q.n, { [k]: int(e.target.value, 99) }) }))))))),
+                    parte("O que faz", "dado", h("span", { class: "seg", style: "justify-self:start" }, ...[["dano", "Dano"], ["cura", "Cura"], ["nada", "Só efeito"]].map(([v, t]) => h("button", { type: "button", "aria-pressed": String(d.tipo === v), onclick: () => { if (d.tipo !== v)
+                            d.who = v === "cura" ? "allies" : v === "dano" ? "enemies" : d.who; d.tipo = v; rf(); } }, t))), tem(d) && dado(g.dano, "d"), d.tipo === "dano" && f("Tipo de dano", sel(d, "dt", S.camp.dtypes.map((q) => [q.id, q.name]))), d.tipo === "cura" && h("small", {}, "Curar custa " + g.curaX + " vezes o preço" + (g.curaUma && d.esp !== "gm" ? ", e só dá para improvisar uma cura por descanso." : ".")), d.tipo === "cura" && chk(d, "down", "Só em personagens caídos")),
+                    parte("Efeitos", "efeitos", ...d.effs.map((q, i) => { const x = E.byId(g.efeitos, q.id); return h("div", { class: "rr" }, sel(q, "id", g.efeitos.map((z) => [z.id, z.name + " (" + pts(z.c, gm) + ")"]), () => { q.em = E.byId(g.efeitos, q.id)?.good && d.who === "enemies" ? "self" : "alvo"; rf(); }, { t: "Efeito" }), sel(q, "em", [["alvo", "no alvo"], ["self", "em quem usa"]], rf, { t: "Em quem" }), +x?.max === 1 ? h("small", {}, "só 1 rodada") : [inp(q, "r", { num: 1, min: 1, max: +x?.max || 99, step: 1, c: "n", t: "Quantas rodadas" }), h("span", {}, "rodadas")], D.F.delb(d.effs, i, rf)); }), g.efeitos.length > 0 && h("div", {}, btn("Efeito", () => { const x = g.efeitos.find((z) => !semPreco(z.c)) || g.efeitos[0]; d.effs.push({ id: x.id, r: 1, em: x.good && d.who === "enemies" ? "self" : "alvo" }); rf(); }, { c: "sm", i: "mais" })), d.effs.length > 0 && h("small", {}, "O preço vale por rodada."), E.comb(S.camp).conc.on && chk(d, "conc", "Exige concentração: acaba se quem usou perder a concentração")),
+                    !pr.eu && parte("Acerto", "acerto", !semPreco(g.acerto.certo) && chk(d, "certo", "Impossível de errar (" + pts(g.acerto.certo) + ")", rf), !d.certo && dado(g.acerto, "a"), !d.certo && h("small", {}, pr.acertar ? "A soma precisa alcançar a CA do alvo." : "Não precisa: sem dados aqui, funciona sempre.")),
+                    !pr.eu && parte("Alcance, área e alvos", "alvo", h("div", { class: "gf" }, f("Pode atingir", sel(d, "who", [["enemies", "só inimigos"], ["allies", "só aliados"], ["any", "qualquer um"]], rf)), d.area !== "inf" && f("Alcance", sel(d, "alc", faixa(E.improAlcances(g), g.alcance.inf, (v) => n1(v) + " " + un(), "Infinito"), val("alc")), d.alc === "inf" ? "" : +d.alc < cell * 2 ? "corpo a corpo: casas vizinhas" : casas(+d.alc)), f("Área", sel(d, "area", [[0, "Sem área"], ...faixa(g.area.l, g.area.inf, (v) => n1(v) + " " + un(), "Todos na cena")], val("area")), +d.area > 0 ? (["cone", "linha"].includes(d.forma) ? "comprimento: " : "raio: ") + casas(+d.area) : ""), +d.area > 0 && f("Forma", sel(d, "forma", [["circulo", "Círculo"], ["quadrado", "Quadrado"], ["cone", "Cone"], ["linha", "Linha"]], rf)), !temArea(d) && f("Alvos", sel(d, "alvos", faixa(g.alvos.l, g.alvos.inf, (v) => String(v), "Sem limite"), val("alvos")))), temArea(d) && d.who === "any" && chk(d, "eu", "Também atinge quem usa")),
+                    parte("Combinado com o mestre", "extra", h("div", { class: "gf" }, h("div", { style: "grid-column:1/-1" }, f("O que mais acontece", (() => { const a = area(d, "txt", { ph: "Para o que não está nas tabelas. Aparece no registro." }); a.maxLength = 300; return a; })())), f("Pontos combinados", inp(d, "pts", { num: 1, min: 0, step: 1 })))),
+                ];
+            },
+            foot: (q) => {
+                rodape = h("div", { class: "imt", "aria-live": "polite" });
+                pinta();
+                return [btn("Recomeçar", () => { for (const k in d)
+                        delete d[k]; Object.assign(d, E.improNovo(S.world(), S.chars[id], mestre())); q.refresh(); }, { c: "sm" }), btn("Guardar", () => I.guarda(id, d), { c: "sm", t: "Guardar no grimório ou como ataque da ficha" }), rodape, btn("Escolher o alvo", () => {
+                        const c = S.chars[id];
+                        if (!c)
+                            return q.close();
+                        const w = S.world(), er = E.improErro(w, c, d, mestre());
+                        if (er)
+                            return U().toast(er);
+                        const act = { ...E.improAcao(w, c, d), rasc: E.clone(d) }, u = E.usable(w, c, act, { gm: mestre() });
+                        if (!u.ok)
+                            return U().toast(act.name + ": " + u.why.join("; ") + ".");
+                        const eu = act.target.mode === "self";
+                        U().startAim(c, act);
+                        if (eu || U().aim)
+                            q.close();
+                    }, { c: "go", i: "alvo" })];
+            },
+        });
+        m.live = true;
+        for (const t of ["input", "change"])
+            m.el.addEventListener(t, pinta);
+        return m;
+    };
+    /* ---------- grimório e ataque da ficha ----------
+       char.grim = [{id, d}]: rascunhos para repetir, sempre gastando de novo. Como ataque da ficha, o mestre aprova. */
+    const GRIM = 40, nomeDe = (d) => String(d.name || "").trim() || (d.tipo === "cura" ? "Cura improvisada" : d.tipo === "dano" ? "Ataque improvisado" : "Magia improvisada");
+    const direto = (c) => mestre() || (U().can(c) && !!S.camp.settings?.playersEdit);
+    const resumoDe = (c, d) => { const a = E.improAcao(S.world(), c, d); return [E.actionText(S.camp, a), a.steps.map((s) => E.stepText(S.camp, s)).join(", ")].filter(Boolean).join(". "); };
+    I.grimorio = (id, d, rf) => {
+        const c = S.chars[id], l = c?.grim || [];
+        return l.length > 0 && h("details", { open: !d.name }, h("summary", { class: "lk" }, "Grimório (" + l.length + ")"), h("div", {}, ...l.map((q) => h("div", { class: "li" }, ic("livro"), h("span", { class: "t" }, h("b", {}, nomeDe(q.d)), h("small", {}, E.improConta(S.camp, q.d).total + " pontos. " + resumoDe(c, q.d))), btn("Usar", () => {
+            const w = S.world(), n = S.chars[id], x = E.clone(q.d), s = E.espacos(w, n).find((z) => z.n === x.esp);
+            /* o nível guardado acabou: tenta o menor que ainda tenha espaço e aguente o preço */
+            if (typeof x.esp === "number" && (!s || s.usados >= s.total)) {
+                const t = E.improConta(S.camp, x).total, o = E.espacos(w, n).filter((z) => z.usados < z.total && z.p >= t).sort((a, b) => a.p - b.p)[0];
+                if (o)
+                    x.esp = o.n;
+            }
+            if (x.esp === "gm" && !mestre())
+                x.esp = E.improNovo(w, n).esp;
+            for (const k in d)
+                delete d[k];
+            Object.assign(d, E.improNovo(w, n, mestre()), x);
+            rf();
+            U().toast("“" + nomeDe(d) + "” pronto para usar.");
+        }, { c: "sm" }), btn("", () => { const n = S.chars[id]; if (n)
+            S.patch("char", id, { grim: (n.grim || []).filter((z) => z.id !== q.id) }); }, { c: "sm ic", i: "lixo", t: "Tirar " + nomeDe(q.d) + " do grimório" })))));
+    };
+    I.noGrimorio = (id, d) => {
+        const c = S.chars[id], l = c?.grim || [], n = E.slug(nomeDe(d)), i = l.findIndex((q) => E.slug(nomeDe(q.d)) === n);
+        if (!c)
+            return;
+        if (i < 0 && l.length >= GRIM)
+            return U().toast("O grimório está cheio. Tire algum antes.");
+        const q = { id: i < 0 ? E.rid() : l[i].id, d: { ...E.clone(d), name: nomeDe(d) } };
+        S.patch("char", id, { grim: i < 0 ? [...l, q] : l.map((z, j) => (j === i ? q : z)) });
+        U().toast("“" + nomeDe(d) + "” está no grimório de " + c.name + ".");
+    };
+    /** Quem pode editar a ficha guarda direto; os outros pedem ao mestre pelo registro. */
+    I.fixa = (id, d, pedido) => {
+        const c = S.chars[id];
+        if (!c)
+            return U().toast("Este personagem não existe mais.");
+        if (!direto(c)) {
+            if (S.log.some((e) => e.k === "guarda" && !e.undone && e.c === id && E.slug(nomeDe(e.d)) === E.slug(nomeDe(d))))
+                return U().toast("Você já pediu este. Espere o mestre responder.");
+            S.addLog({ k: "guarda", c: id, as: c.name, d: { ...E.clone(d), name: nomeDe(d) }, x: nomeDe(d), priv: true });
+            return U().toast("Pedido enviado ao mestre.");
+        }
+        const st = { name: nomeDe(d), n: typeof d.esp === "number" ? d.esp : 0 }, total = E.improConta(S.camp, d).total, lv = E.improPontos(S.world(), c, { esp: "lv" });
+        D.open({
+            title: "Guardar na ficha de " + c.name, w: 460, draft: null,
+            body: () => [h("p", {}, resumoDe(c, d) + "."), h("p", { class: "note" }, "Custa " + total + " pontos. Pela tabela de ataques, " + c.name + " tem " + lv + " no nível " + E.nivel(S.world(), c) + "."),
+                f("Nome", inp(st, "name", { len: 60 })), f("Cada uso gasta", sel(st, "n", [[0, "nenhum espaço de magia"], ...E.impro(S.camp).niveis.map((q) => [+q.n, "um espaço de nível " + q.n])], null, { num: 1 })),
+                d.tipo === "cura" && E.impro(S.camp).curaUma && h("small", {}, "Por ser cura, fica com 1 uso por descanso. Dá para mudar depois, na edição da ação.")],
+            foot: (m) => [btn("Voltar", () => m.close()), h("span", { class: "sp" }), btn("Guardar na ficha", () => {
+                    const n = S.chars[id];
+                    if (!n)
+                        return m.close();
+                    const a = E.improFixa(S.world(), n, { ...d, name: st.name }, +st.n);
+                    S.patch("char", id, { actions: [...(n.actions || []), a] });
+                    m.close();
+                    U().toast("“" + a.name + "” agora está na ficha de " + n.name + ".");
+                    if (pedido) {
+                        S.patchLog(pedido.id, { undone: true, res: "sim" });
+                        if (pedido.by !== S.me.id)
+                            S.addLog({ k: "aviso", i: "ok", to: [pedido.by], x: "O mestre aprovou: “" + a.name + "” agora está na ficha de " + n.name + "." });
+                    }
+                }, { c: "go", i: "ok" })],
+        });
+    };
+    I.guarda = (id, d) => {
+        const er = E.improErro(S.world(), S.chars[id], d, mestre());
+        if (er && !/^Escolha um espaço/.test(er))
+            return U().toast(er);
+        const x = E.clone(d);
+        D.open({ title: "Guardar “" + nomeDe(x) + "”", w: 440, draft: null, body: (_, __, m) => h("div", {}, h("button", { type: "button", class: "li", onclick: () => { m.close(); I.noGrimorio(id, x); } }, ic("livro"), h("span", { class: "t" }, h("b", {}, "No grimório"), h("small", {}, "Um rascunho para repetir depois. Cada uso gasta pontos e espaço de novo."))), h("button", { type: "button", class: "li", onclick: () => { m.close(); I.fixa(id, x); } }, ic("espada"), h("span", { class: "t" }, h("b", {}, "Como ataque da ficha"), h("small", {}, direto(S.chars[id]) ? "Vira uma ação definitiva, sem precisar montar." : "Vira uma ação definitiva, se o mestre aprovar.")))) });
+    };
+    /** Depois de usar um improviso: oferece guardar. */
+    I.usou = (id, act) => {
+        const d = act?.rasc;
+        if (!d || !S.chars[id])
+            return;
+        if ((S.chars[id].grim || []).some((q) => E.slug(nomeDe(q.d)) === E.slug(nomeDe(d))))
+            return;
+        const p = U().toast("Gostou de “" + nomeDe(d) + "”?", 12000);
+        p.append(" ", btn("Guardar", () => { p.remove(); I.guarda(id, d); }, { c: "sm go" }));
+    };
+    /** Pedido no registro. */
+    I.pedido = (e) => {
+        const c = S.chars[e.c], g = mestre();
+        return h("div", { class: "en pv" }, h("header", { class: "n" }, h("span", {}, (e.as || e.nick || "Alguém") + " quer guardar “" + e.x + "” na ficha")), h("ul", {}, h("li", { class: "s" }, c ? E.improConta(S.camp, e.d).total + " pontos. " + resumoDe(c, e.d) : "Este personagem não existe mais."), e.undone ? h("li", {}, h("b", {}, e.res === "sim" ? "Aprovado." : "Recusado.")) : g && !S.readonly ? h("li", { class: "row" }, c && btn("Aprovar", () => I.fixa(e.c, e.d, e), { c: "sm go" }), btn("Recusar", () => { S.patchLog(e.id, { undone: true, res: "nao" }); if (e.by !== S.me.id)
+            S.addLog({ k: "aviso", i: "x", to: [e.by], x: "O mestre recusou guardar “" + e.x + "” na ficha." }); }, { c: "sm" })) : h("li", { class: "s" }, "Esperando o mestre.")));
+    };
+    /** Campo do editor de ações: a ação gasta um espaço de magia. */
+    I.campo = (cost, rf) => {
+        const st = { n: cost.impro?.fixo ? +cost.impro.n : 0 };
+        return f("Gasta espaço de magia", sel(st, "n", [[0, "não"], ...E.impro(S.camp).niveis.map((q) => [+q.n, "nível " + q.n])], () => { if (st.n)
+            cost.impro = { n: st.n, fixo: 1 };
+        else
+            delete cost.impro; rf(); }, { num: 1 }));
+    };
+    /* ---------- custos, para o mestre ---------- */
+    I.resumo = (c) => (E.impro(c).on ? "Custos em pontos e espaços de magia" : "Desligados para os jogadores");
+    const num = (o, k, t, blank = false) => inp(o, k, { num: 1, min: 0, c: "n", t, ...(blank ? { blank: 1, ph: "—" } : {}) });
+    I.config = () => D.open({
+        float: true, key: "improcfg", title: "Ataques improvisados", w: 700, draft: E.clone(E.impro(S.camp)),
+        check: (d) => (!d.niveis.length ? "Deixe pelo menos um nível de espaço." : !d.dano.dados.length || !d.acerto.dados.length ? "Deixe pelo menos um dado no dano e no acerto." : !d.alcance.l.length || !d.alvos.l.length ? "Deixe pelo menos um alcance e um número de alvos." : d.efeitos.some((q) => !q.name.trim()) ? "Dê um nome a cada efeito." : ""),
+        save: (d) => {
+            const v = (x) => (semPreco(x) ? "" : Math.max(0, +x || 0)), ord = (l, k, min, c = "c") => { const o = new Map(); for (const q of l)
+                if (+q[k] >= min)
+                    o.set(+q[k], { [k]: +q[k], [c]: c === "p" ? +v(q[c]) || 0 : v(q[c]) }); return [...o.values()].sort((a, b) => a[k] - b[k]); };
+            d.niveis = ord(d.niveis, "n", 1, "p");
+            d.porNivel = ord(d.porNivel, "n", 1, "p");
+            for (const t of [d.dano, d.acerto]) {
+                t.dados = ord(t.dados, "d", 2);
+                for (const k of ["bonus", "attr", "cada", "soma"])
+                    t[k] = +v(t[k]) || 0;
+            }
+            d.alcance.l = ord(d.alcance.l, "m", 0);
+            d.area.l = ord(d.area.l, "m", .01);
+            d.alvos.l = ord(d.alvos.l, "m", 1);
+            for (const [o, k] of [[d.acerto, "certo"], [d.alcance, "inf"], [d.area, "inf"], [d.alvos, "inf"]])
+                o[k] = v(o[k]);
+            d.alcance.maisM = +v(d.alcance.maisM) || 0;
+            d.alcance.maisC = +v(d.alcance.maisC) || 0;
+            d.curaX = +v(d.curaX) || 1;
+            d.efeitos = d.efeitos.map((q) => ({ ...q, name: q.name.trim(), c: v(q.c), max: int(q.max) }));
+            S.setCamp({ impro: d });
+        },
+        foot: (m) => btn("Voltar ao padrão", () => D.ask("Voltar aos custos padrão?", "Todas as tabelas desta janela voltam aos valores de fábrica quando você salvar.", "Voltar ao padrão", () => { m.draft = E.IMPRO(); m.refresh(); }), { c: "sm" }),
+        tabs: (() => {
+            /* tabela de duas colunas: o que se compra e o preço */
+            const lista = (o, k, a, an, rf, novo, b = "c", bn = "pts") => h("div", { class: "col" }, h("div", { class: "imn iml" }, ...o[k].map((q, i) => h("div", { class: "rr imp" }, ["nível", "d"].includes(an) && h("span", {}, an), num(q, a, an), !["nível", "d"].includes(an) && h("span", {}, an), num(q, b, "Pontos", b === "c"), h("span", {}, bn), D.F.delb(o[k], i, rf)))), h("div", {}, btn("Linha", () => { o[k].push(novo(o[k][o[k].length - 1])); rf(); }, { c: "sm", i: "mais" })));
+            const dado = (t, rf) => [lista(t, "dados", "d", "d", rf, (u) => ({ d: (+u?.d || 2) + 2, c: +u?.c || 1 })), h("div", { class: "gf" }, f("Cada +1 fixo", num(t, "bonus", "Cada +1 fixo")), f("Bônus de atributo", num(t, "attr", "Bônus de atributo")), f("A cada quantos dados", num(t, "cada", "A cada quantos dados"), "0 = nunca encarece"), f("Soma ao total", num(t, "soma", "Soma ao total")))];
+            const mais = (o, k, t) => f(t, num(o, k, t, true), "Vazio = só combinando");
+            return [
+                ["Geral", (d, rf) => [
+                        h("p", {}, "Quem tem espaço de magia monta um ataque na hora, paga com os pontos do espaço e usa. Ele não fica guardado na ficha."),
+                        chk(d, "on", "Jogadores podem improvisar"),
+                        h("div", { class: "gf" }, f("Improvisar gasta", sel(d, "k", E.actKinds(S.camp).map((k) => [k.id, k.name]))), f("Espaços voltam", sel(d, "volta", [["", "com qualquer descanso"], ...E.restList(S.camp).map((r) => [r.id, "com " + r.name.toLowerCase()]), ["nunca", "só à mão"]]))),
+                        fs("Pontos de cada espaço de magia", lista(d, "niveis", "n", "nível", rf, (u) => ({ n: (+u?.n || 0) + 1, p: +u?.p || 30 }), "p")),
+                        chk(d, "semEsp", "Também dá para improvisar sem gastar espaço, com os pontos do nível do personagem", rf),
+                        d.semEsp && fs("Pontos por nível do personagem", lista(d, "porNivel", "n", "nível", rf, (u) => ({ n: (+u?.n || 0) + 1, p: (+u?.p || 23) + 2 }), "p"))
+                    ]],
+                ["Dano e cura", (d, rf) => [...dado(d.dano, rf), fs("Cura", h("div", { class: "gf" }, f("Multiplica o custo por", num(d, "curaX", "Multiplica o custo por"))), chk(d, "curaUma", "Só uma cura improvisada por descanso"))]],
+                ["Acerto", (d, rf) => [...dado(d.acerto, rf), h("div", { class: "gf" }, mais(d.acerto, "certo", "Impossível de errar"))]],
+                ["Alcance e alvos", (d, rf) => [
+                        fs("Alcance", lista(d.alcance, "l", "m", un(), rf, (u) => ({ m: (+u?.m || 0) + 1, c: (+u?.c || 0) + 1 })), h("div", { class: "gf" }, f("Depois da tabela, a cada (" + un() + ")", num(d.alcance, "maisM", "Depois da tabela, a cada")), f("Custa mais", num(d.alcance, "maisC", "Custa mais"), "0 = a tabela é o limite"), mais(d.alcance, "inf", "Infinito"))),
+                        fs("Área (raio ou comprimento)", lista(d.area, "l", "m", un(), rf, (u) => ({ m: (+u?.m || 0) + 1, c: (+u?.c || 0) + 2 })), h("div", { class: "gf" }, mais(d.area, "inf", "Todos na cena"))),
+                        fs("Número de alvos", lista(d.alvos, "l", "m", "alvos", rf, (u) => ({ m: (+u?.m || 0) + 1, c: (+u?.c || 0) + 5 })), h("div", { class: "gf" }, mais(d.alvos, "inf", "Sem limite")))
+                    ]],
+                ["Efeitos", (d, rf) => [
+                        h("p", {}, "O preço é por rodada. Vazio = só combinando com você. Em “Vale como”, escolha qual efeito da campanha ele aplica; sem isso, a peça só ganha a marca com o nome e a duração."),
+                        ...d.efeitos.map((q, i) => h("div", { class: "st" }, h("div", { class: "row nw" }, h("span", { style: "flex:1" }, inp(q, "name", { t: "Nome do efeito", ph: "Nome do efeito", len: 40 })), D.F.delb(d.efeitos, i, rf)), h("div", { class: "gf" }, f("Pontos por rodada", num(q, "c", "Pontos por rodada", true)), f("Máximo de rodadas", num(q, "max", "Máximo de rodadas"), "0 = sem limite"), f("Vale como", sel(q, "eff", [["", "só a marca"], ...S.camp.effects.map((e) => [e.id, e.name])], null, { none: "efeito apagado: só a marca" })), chk(q, "good", "É um efeito bom")))),
+                        h("div", {}, btn("Efeito", () => { d.efeitos.push({ id: "e" + E.rid(), name: "", c: 5, good: false, eff: "", max: 0 }); rf(); }, { c: "sm", i: "mais" }))
+                    ]],
+            ];
+        })(),
+    });
+}
+/*
+ * Regras de combate: concentração, personagem caído (testes contra a morte), saque e números do combate.
+ *
+ * camp.comb = {conc, morte, fim}: o que o mestre mudou; ler sempre por E.comb(camp).
+ * Concentração: char.conc = {id, name, tem}. Tudo que a ação criou leva a marca desse id (efeito, bloco e luz em .conc,
+ *   invocado em .porConc) e some junto com ela. tem = criou alguma coisa; sem nada sobrando, a concentração acaba sozinha.
+ * Caído: char.morte = {ok, falha, fim}, que só vale com char.down. Na ficha de D&D, os contadores são os campos dela.
+ * Saque: sai da bolsa de quem caiu, mais char.saque = [{p: chance, f: quantos, o: 'i:item' ou 'm:moeda'}], sorteado uma vez.
+ * Placar: o navegador do mestre junta as jogadas do combate (entradas do registro com cb = número do combate).
+ */
+function vttCombate(root) {
+    "use strict";
+    const E = root.E;
+    E.COMB = () => ({
+        conc: { on: true, attr: "", min: 10, div: 2, stun: true },
+        morte: { on: true, quem: "pj", f: "1d20", cd: 10, ok: 3, falha: 3, extremos: true, dano: true, trava: true },
+        fim: { placar: true, saque: true },
+    });
+    E.comb = (camp) => { const a = E.COMB(), b = camp?.comb || {}; for (const k in a)
+        a[k] = { ...a[k], ...b[k] }; return a; };
+    const pjs = (w) => Object.values(w.chars).filter((c) => c.kind === "pj" && !c.tpl);
+    const amigo = (w, x) => pjs(w).some((p) => p.id === x.id || E.rel(w, p, x) === "ally");
+    /* ---------- concentração ---------- */
+    E.concAttr = (camp) => { const l = camp.attrs || [], q = E.comb(camp).conc.attr; return (E.byId(l, q) || l.find((a) => /^(con|constituicao|vig|vigor)$/.test(E.slug(a.id)) || /^(constituicao|vigor)$/.test(E.slug(a.name))) || l[0])?.id || ""; };
+    E.concAntes = (tx, id, act) => {
+        if (!act.conc || !E.comb(tx.camp).conc.on)
+            return;
+        if (tx.chars[id].conc)
+            E.concFim(tx, id, "troca");
+        tx.conc = { id: E.rid(), de: id, n: 0 };
+    };
+    E.concTag = (tx, src) => { if (!tx.conc || src !== tx.conc.de)
+        return {}; tx.conc.n++; return { conc: tx.conc.id }; };
+    E.concDepois = (tx, id, act) => {
+        const k = tx.conc, c = tx.chars[id];
+        tx.conc = null;
+        /* errou tudo: não há o que manter. Ação que só narra ou muda números vale mesmo sem deixar nada no mapa */
+        if (k && (k.n || !/"type":"(effect|blocks|summon|light|test|chain)"/.test(JSON.stringify(act.steps || [])))) {
+            if (c && !c.down) {
+                c.conc = { id: k.id, name: act.name, tem: k.n > 0 };
+                tx.say("conc", { t: id, n: act.name, x: "comeca" });
+            }
+            else
+                solta(tx, k.id);
+        }
+        E.concLimpa(tx);
+    };
+    /* tira do mundo tudo que leva esta marca */
+    const solta = (tx, k) => {
+        for (const c of Object.values(tx.chars)) {
+            const l = (c.effects || []).filter((e) => e.conc === k);
+            if (!l.length)
+                continue;
+            c.effects = c.effects.filter((e) => e.conc !== k);
+            tx.say("text", { t: c.id, x: "não está mais sob " + l.map((e) => E.effDef(tx, e).name).join(", ") });
+        }
+        for (const s of Object.values(tx.scenes))
+            for (const q of ["blocks", "lights"])
+                if ((s[q] || []).some((b) => b.conc === k))
+                    s[q] = s[q].filter((b) => b.conc !== k);
+        for (const c of Object.values(tx.chars))
+            if (c.porConc === k) {
+                tx.say("text", { x: c.name + " desaparece" });
+                tx.drop(c.id);
+            }
+    };
+    /** como: 'perde' (dano, queda), 'fim' (por vontade) ou 'troca' (começou outra). */
+    E.concFim = (tx, id, como = "fim") => {
+        const c = tx.chars[id], k = c?.conc;
+        if (!k)
+            return;
+        delete c.conc;
+        tx.say("conc", { t: id, n: k.name, x: como });
+        solta(tx, k.id);
+    };
+    /** Acaba com as concentrações que não seguram mais nada. tudo = fim do combate: também as que nunca seguraram. */
+    E.concLimpa = (tx, tudo = false) => {
+        if (tx.conc)
+            return;
+        const l = Object.values(tx.chars).filter((c) => c.conc && (c.conc.tem || tudo));
+        if (!l.length)
+            return;
+        const vivas = new Set();
+        for (const c of Object.values(tx.chars)) {
+            if (c.porConc)
+                vivas.add(c.porConc);
+            for (const e of c.effects || [])
+                if (e.conc)
+                    vivas.add(e.conc);
+        }
+        for (const s of Object.values(tx.scenes))
+            for (const b of [...(s.blocks || []), ...(s.lights || [])])
+                if (b.conc)
+                    vivas.add(b.conc);
+        for (const c of l)
+            if (!vivas.has(c.conc.id)) {
+                tx.say("conc", { t: c.id, n: c.conc.name, x: "fim" });
+                delete c.conc;
+            }
+    };
+    E.concCD = (camp, dano) => { const g = E.comb(camp).conc; return Math.max(+g.min || 0, +g.div > 0 ? Math.floor(dano / +g.div) : 0); };
+    E.sofreu = (tx, id, dano) => {
+        const c = tx.chars[id], g = E.comb(tx.camp).conc;
+        if (!c?.conc || c.down || !g.on)
+            return;
+        const r = E.test(tx, id, E.concAttr(tx.camp), E.concCD(tx.camp, dano));
+        if (!r.ok)
+            E.concFim(tx, id, "perde");
+    };
+    E.atordoou = (tx, id) => { const g = E.comb(tx.camp).conc; if (g.on && g.stun)
+        E.concFim(tx, id, "perde"); };
+    E.concSolta = (w, id) => { const tx = new E.Tx(w), c = tx.chars[id]; if (!c?.conc)
+        return null; E.concFim(tx, id, "fim"); E.settle(tx); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: "Concentração" }; return out; };
+    /* ---------- caído ---------- */
+    const naFicha = (camp, c) => ["morte_ok", "morte_falha"].every((k) => E.fieldDef(camp, c, k)?.type === "cont");
+    const vale = (w, c) => { const g = E.comb(w.camp).morte; return !!c && !c.tpl && g.on && (g.quem === "todos" ? !["objeto", "totem", "invocado"].includes(c.kind) : c.kind === "pj"); };
+    /** Situação de quem está caído: {ok, falha, fim: '' | 'estavel' | 'morto'}, ou null se os testes não valem para ele. */
+    E.morte = (w, c) => {
+        if (!c?.down || !vale(w, c))
+            return null;
+        const g = E.comb(w.camp).morte, x = naFicha(w.camp, c), ok = +(x ? c.fields?.morte_ok : c.morte?.ok) || 0, falha = +(x ? c.fields?.morte_falha : c.morte?.falha) || 0;
+        return { ok, falha, fim: falha >= g.falha ? "morto" : ok >= g.ok ? "estavel" : "" };
+    };
+    const guarda = (camp, c, ok, falha) => (naFicha(camp, c) ? { fields: { ...c.fields, morte_ok: ok, morte_falha: falha } } : { morte: { ok, falha } });
+    const zera = (tx, id) => { const c = tx.chars[id]; if (c && vale(tx, c))
+        Object.assign(c, guarda(tx.camp, c, 0, 0)); };
+    /** O que gravar junto quando o mestre levanta alguém à mão. */
+    E.mortePatch = (w, c) => (vale(w, c) ? guarda(w.camp, c, 0, 0) : {});
+    E.morto = (w, c) => !!E.comb(w.camp).morte.trava && E.morte(w, c)?.fim === "morto";
+    E.caiu = (tx, id) => { E.concFim(tx, id, "perde"); zera(tx, id); };
+    E.levantou = zera;
+    const conta = (tx, c, ok, falha, linha) => {
+        const g = E.comb(tx.camp).morte, a = Math.min(+g.ok, ok), b = Math.min(+g.falha, falha);
+        Object.assign(c, guarda(tx.camp, c, a, b));
+        tx.say("morte", { t: c.id, s: a, f: b, ms: +g.ok, mf: +g.falha, fim: b >= g.falha ? "morto" : a >= g.ok ? "estavel" : "", ...linha });
+    };
+    /* ferido no chão: conta como falha, e quem estava estável volta a correr risco */
+    E.noChao = (tx, id, crit = false) => {
+        const c = tx.chars[id], m = E.morte(tx, c);
+        if (!m || m.fim === "morto" || !E.comb(tx.camp).morte.dano)
+            return;
+        conta(tx, c, m.fim ? 0 : m.ok, m.falha + (crit ? 2 : 1), { dano: 1, ok: false, q: crit ? 2 : 1 });
+    };
+    const testa = (tx, id) => {
+        const c = tx.chars[id], m = E.morte(tx, c), g = E.comb(tx.camp).morte;
+        if (!m || m.fim)
+            return;
+        const r = E.roll(g.f, E.getter(tx, c)), l = r.dice.flatMap((q) => q.r.filter((_, i) => q.k[i])), nat = l.reduce((a, b) => a + b, 0), um = l.length === 1 ? r.dice[0].s : 0, total = Math.trunc(r.total), cd = +g.cd || 0;
+        const volta = g.extremos && um > 1 && nat === um, feio = g.extremos && um > 1 && nat === 1, ok = volta || (!feio && total >= cd);
+        tx.fx.push({ k: "roll", t: id, nat, total, vs: cd, ok, n: "Teste contra a morte", ...(l.length > 1 ? { r: l } : {}), pd: r.dice[0]?.s || 20 });
+        const linha = { nat, b: total - nat, total, cd, ok, q: feio ? 2 : 1 };
+        if (!volta)
+            return conta(tx, c, m.ok + (ok ? 1 : 0), m.falha + (ok ? 0 : linha.q), linha);
+        tx.say("morte", { t: id, ...linha, fim: "volta" });
+        c.hp = 1;
+        c.down = false;
+        zera(tx, id);
+    };
+    E.turnoCaido = testa;
+    E.morteTeste = (w, id) => { const tx = new E.Tx(w), c = tx.chars[id]; if (!E.morte(tx, c) || E.morte(tx, c).fim)
+        return null; testa(tx, id); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: "Teste contra a morte" }; return out; };
+    /* peça copiada começa sem nada disso */
+    const faseZera = E.faseZera;
+    E.faseZera = (c) => { faseZera(c); for (const k of ["conc", "morte", "porConc", "sorteado"])
+        delete c[k]; };
+    /* ---------- saque ---------- */
+    /** Quem caiu e carrega alguma coisa. ids = só entre estes; sem ids, todos da cena. */
+    E.saqueQuem = (w, sid, ids) => Object.values(w.chars).filter((c) => c.down && !c.tpl && c.kind !== "pj" && (ids ? ids.includes(c.id) : c.scene === sid) && !amigo(w, c)
+        && ((c.inv || []).length > 0 || Object.values(c.coins || {}).some((n) => +n > 0) || (!c.sorteado && (c.saque || []).length > 0)));
+    /** Sorteia o que faltava e lista tudo. Nada é gravado até E.saqueDivide. */
+    E.saqueMonta = (w, l) => {
+        const itens = [], moedas = {}, sorte = {};
+        for (const c of l) {
+            const s = (sorte[c.id] = { inv: [], coins: {} });
+            if (!c.sorteado)
+                for (const q of c.saque || []) {
+                    if (E.rng() * 100 >= (q.p === "" || q.p == null ? 100 : +q.p))
+                        continue;
+                    const n = Math.max(0, Math.trunc(E.roll(String(q.f || 1), E.getter(w, c)).total)), [t, id] = String(q.o || "").split(":");
+                    if (!n)
+                        continue;
+                    if (t === "m" && E.byId(w.camp.currencies, id))
+                        s.coins[id] = (s.coins[id] || 0) + n;
+                    else if (t === "i") {
+                        const it = E.byId(w.camp.items, id);
+                        if (it)
+                            s.inv.push({ ...E.clone(it), id: E.rid(), qty: n });
+                    }
+                }
+            for (const it of [...(c.inv || []), ...s.inv])
+                itens.push({ de: c.id, id: it.id, name: it.name, icon: it.icon, desc: it.desc, qty: Math.max(1, +it.qty || 1), para: "" });
+            for (const m of w.camp.currencies || []) {
+                const n = (+c.coins?.[m.id] || 0) + (s.coins[m.id] || 0);
+                if (n > 0)
+                    moedas[m.id] = (moedas[m.id] || 0) + n;
+            }
+        }
+        return { de: l.map((c) => c.id), sorte, itens, moedas: Object.entries(moedas).map(([cur, n]) => ({ cur, n, para: "igual" })) };
+    };
+    /** d = o que saiu de E.saqueMonta, com para em cada linha; quem = entre quem as moedas são divididas. */
+    E.saqueDivide = (w, d, quem) => {
+        const tx = new E.Tx(w), de = d.de.map((i) => tx.chars[i]).filter(Boolean), ganha = {}, vivos = quem.filter((i) => tx.chars[i]);
+        const nota = (i, x) => (ganha[i] = ganha[i] || []).push(x);
+        /* o sorteado entra na bolsa de quem caiu: o que ninguém levar continua com ele e não é sorteado de novo */
+        for (const c of de)
+            if (!c.sorteado && (c.saque || []).length) {
+                const s = d.sorte[c.id];
+                c.inv = [...(c.inv || []), ...E.clone(s?.inv || [])];
+                c.coins = { ...c.coins };
+                for (const k in s?.coins || {})
+                    c.coins[k] = (+c.coins[k] || 0) + s.coins[k];
+                c.sorteado = true;
+            }
+        for (const q of d.itens) {
+            const a = tx.chars[q.de], b = tx.chars[q.para], i = (a?.inv || []).findIndex((z) => z.id === q.id);
+            if (!b || i < 0)
+                continue;
+            const it = a.inv[i], tem = Math.max(1, +it.qty || 1), n = E.clamp(Math.trunc(+q.qty || 1), 1, tem);
+            b.inv = E.addItem(b.inv, { ...E.clone(it), qty: n, on: false });
+            if (n >= tem)
+                a.inv.splice(i, 1);
+            else
+                it.qty = tem - n;
+            nota(b.id, n + "× " + it.name);
+        }
+        for (const q of d.moedas) {
+            const m = E.byId(tx.camp.currencies, q.cur), l = q.para === "igual" ? vivos : tx.chars[q.para] ? [q.para] : [];
+            if (!m || !l.length)
+                continue;
+            let tot = 0;
+            for (const c of de) {
+                tot += Math.max(0, Math.trunc(+c.coins?.[q.cur] || 0));
+                c.coins = { ...c.coins, [q.cur]: 0 };
+            }
+            l.forEach((i, k) => { const n = Math.floor(tot / l.length) + (k < tot % l.length ? 1 : 0), c = tx.chars[i]; if (!n)
+                return; c.coins = { ...c.coins, [q.cur]: (+c.coins?.[q.cur] || 0) + n }; nota(i, n + " " + (m.short || m.name)); });
+        }
+        if (!Object.keys(ganha).length)
+            return { err: "Escolha quem fica com alguma coisa." };
+        for (const i in ganha)
+            tx.say("ganha", { t: i, x: ganha[i].join(", ") });
+        const out = tx.done();
+        out.head = { title: "Saque" };
+        return out;
+    };
+    /* ---------- números do combate ---------- */
+    /** De uma entrada do registro, só o que o placar usa. */
+    E.placarCorta = (w, e) => {
+        const hd = e.head || {}, a = hd.title === "Ajuste de vida" ? null : hd.actor || null, meu = {}, nm = {};
+        const l = (e.lines || []).filter((q) => ["hit", "dmg", "heal", "down"].includes(q.k)).map((q) => ({ k: q.k, t: q.t, ...(q.a ? { a: +q.a } : {}), ...(q.ok ? { ok: 1 } : {}), ...(q.crit ? { crit: 1 } : {}), ...(q.k === "hit" && q.nat === (q.r?.length || 1) ? { um: 1 } : {}) }));
+        for (const i of new Set([a, ...l.map((q) => q.t)].filter(Boolean))) {
+            const c = w.chars[i];
+            nm[i] = c?.name || e.nm?.[i] || (i === a ? hd.name : "") || "?";
+            meu[i] = c ? (c.hidden ? -1 : amigo(w, c) ? 1 : 0) : i === a && amigo(w, { id: i, team: hd.team }) ? 1 : 0;
+        }
+        return { a, n: hd.title || "", l, nm, meu };
+    };
+    /** Soma tudo. Só o grupo aparece com nome; os inimigos entram juntos. null = não houve luta. */
+    E.placarSoma = (w, l, rod = 0) => {
+        const p = new Map(), ini = { dano: 0, caidos: 0 };
+        let maior = null;
+        const de = (q, i) => { if (!i || q.meu[i] !== 1)
+            return null; if (!p.has(i))
+            p.set(i, { id: i, n: q.nm[i], dano: 0, sofreu: 0, cura: 0, ataques: 0, acertos: 0, crit: 0, um: 0, caiu: 0, derrubou: 0 }); return p.get(i); };
+        for (const q of l)
+            for (const x of q.l) {
+                const a = de(q, q.a), t = de(q, x.t), foe = !t;
+                if (x.k === "hit" && a) {
+                    a.ataques++;
+                    if (x.ok)
+                        a.acertos++;
+                    if (x.crit)
+                        a.crit++;
+                    if (x.um)
+                        a.um++;
+                }
+                else if (x.k === "dmg") {
+                    if (t) {
+                        t.sofreu += x.a || 0;
+                        if (q.a && !a)
+                            ini.dano += x.a || 0;
+                    }
+                    if (a && foe) {
+                        a.dano += x.a || 0;
+                        if ((x.a || 0) > (maior?.a || 0))
+                            maior = { a: x.a, n: a.n, em: q.meu[x.t] === -1 ? "" : q.nm[x.t], com: q.n };
+                    }
+                }
+                else if (x.k === "heal" && a)
+                    a.cura += x.a || 0;
+                else if (x.k === "down") {
+                    if (t)
+                        t.caiu++;
+                    else {
+                        ini.caidos++;
+                        if (a)
+                            a.derrubou++;
+                    }
+                }
+            }
+        const g = [...p.values()].sort((a, b) => b.dano - a.dano || b.cura - a.cura);
+        if (!g.some((q) => q.dano || q.ataques || q.sofreu || q.cura))
+            return null;
+        const vida = pjs(w).filter((c) => p.has(c.id)).reduce((n, c) => n + E.stat(w, c, "hpMax"), 0), sofreu = pjs(w).reduce((n, c) => n + (p.get(c.id)?.sofreu || 0), 0);
+        return { rod, l: g, ini, maior, pct: vida ? Math.round((100 * sofreu) / vida) : 0 };
+    };
+    if (!root.D)
+        return;
+    /* ---------- tela ---------- */
+    const { S, D, h, btn, ic, disc } = root;
+    const { f, inp, sel, chk, fs, ff } = D.F;
+    const C = (root.COMB = {}), U = () => root.U, mestre = () => U().gm && !U().view, run = (fn, o) => U().run(fn, o);
+    /** Situação do personagem, na barra e na ficha. */
+    C.linha = (c) => {
+        const w = S.world(), m = E.morte(w, c), g = E.comb(S.camp).morte, pode = !S.readonly && U().can(c), l = [];
+        if (c.conc)
+            l.push(h("span", { class: "vv cnc", title: "Se levar dano, faz um teste para não perder" }, "Concentração: " + c.conc.name, pode && h("button", { type: "button", title: "Deixar de se concentrar", "aria-label": "Deixar de se concentrar em " + c.conc.name, onclick: () => D.ask("Deixar de se concentrar?", "Acaba tudo o que “" + c.conc.name + "” estava mantendo.", "Deixar", () => run((v) => E.concSolta(v, c.id))) }, ic("x"))));
+        if (m) {
+            l.push(h("span", { class: "vv" + (m.fim === "morto" ? " mrt" : "") }, m.fim === "morto" ? "Morto" : m.fim === "estavel" ? "Caído, mas estável" : "Contra a morte: " + m.ok + " de " + g.ok + " sucessos, " + m.falha + " de " + g.falha + " falhas"));
+            const cb = S.camp.combat, luta = cb?.on && cb.order.some((o) => o.id === c.id);
+            if (!m.fim && pode && (!luta || mestre()))
+                l.push(btn("Testar contra a morte", () => run((v) => E.morteTeste(v, c.id)), { c: "sm go", i: "dado" }));
+        }
+        return l;
+    };
+    C.avisoMira = (A) => { const c = S.chars[A.actor]; return A.act.conc && c?.conc && E.comb(S.camp).conc.on ? "Acaba com a concentração em " + c.conc.name + "." : ""; };
+    /* ---------- fim do combate ---------- */
+    let z = null;
+    const chave = () => "mesa.placar." + S.cid;
+    const junta = () => {
+        if (!S.cid || !S.camp || !S.isGM())
+            return;
+        if (z?.k !== chave())
+            z = { n: -1, e: {}, ...S.ls.get(chave()), k: chave() };
+        let mud = false;
+        for (const e of S.log) {
+            if (typeof e.cb !== "number" || e.cb < z.n)
+                continue;
+            if (e.cb > z.n) {
+                z.n = e.cb;
+                z.e = {};
+                mud = true;
+            }
+            if (e.undone) {
+                if (z.e[e.id]) {
+                    delete z.e[e.id];
+                    mud = true;
+                }
+            }
+            else if (!z.e[e.id]) {
+                z.e[e.id] = E.placarCorta(S.world(), e);
+                mud = true;
+            }
+        }
+        if (mud)
+            S.ls.set(z.k, { n: z.n, e: z.e });
+    };
+    S.on((k) => { if (S.ready && (k.has("log") || k.has("ready")))
+        junta(); });
+    /** Encerra o combate e mostra o placar e o saque. */
+    C.encerra = async () => {
+        const cb = S.camp.combat, g = E.comb(S.camp).fim, ids = cb.order.map((o) => o.id), n = cb.n || 0, rod = cb.round, sid = cb.scene;
+        junta();
+        const p = await run(E.endCombat);
+        if (!p)
+            return;
+        const s = g.placar && z?.n === n ? E.placarSoma(S.world(), Object.values(z.e), rod) : null;
+        if (s) {
+            S.addLog({ k: "placar", p: s });
+            C.placar(s);
+        }
+        if (g.saque && E.saqueQuem(S.world(), sid, ids).length)
+            C.saque(sid, ids);
+    };
+    const melhor = (p, k) => p.l.reduce((a, b) => (b[k] > (a?.[k] || 0) ? b : a), null);
+    const destaques = (p) => {
+        const d = melhor(p, "dano"), c = melhor(p, "cura"), k = melhor(p, "crit"), u = melhor(p, "um"), vz = (n) => n + (n === 1 ? " vez" : " vezes");
+        return [d && "Mais dano: " + d.n + ", " + d.dano + ".", p.maior && "Maior golpe: " + p.maior.a + ", de " + p.maior.n + (p.maior.em ? " em " + p.maior.em : "") + (p.maior.com ? " (" + p.maior.com + ")" : "") + ".", c && "Mais cura: " + c.n + ", " + c.cura + ".", k && "Mais críticos: " + k.n + ", " + vz(k.crit) + ".", u && "Mais azar: " + u.n + " tirou o mínimo no acerto " + vz(u.um) + "."].filter(Boolean);
+    };
+    const equilibrio = (p) => { const q = p.l.reduce((n, x) => n + x.caiu, 0); return "O grupo perdeu " + p.pct + "% da vida total e derrubou " + p.ini.caidos + (p.ini.caidos === 1 ? " inimigo" : " inimigos") + ". " + (q ? (q === 1 ? "1 queda" : q + " quedas") + " no grupo." : "Ninguém do grupo caiu."); };
+    C.placar = (p) => D.open({
+        float: true, key: "placar", title: "Números do combate", w: 760, draft: null,
+        body: () => [h("p", {}, (p.rod ? p.rod + (p.rod === 1 ? " rodada. " : " rodadas. ") : "") + equilibrio(p)), h("ul", { class: "plu" }, ...destaques(p).map((x) => h("li", {}, x))),
+            h("div", { class: "plw" }, h("table", { class: "plt" }, h("thead", {}, h("tr", {}, ...["Quem", "Dano", "Sofreu", "Cura", "Acertos", "Críticos", "Mínimos", "Derrubou", "Caiu"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", {}, ...p.l.map((q) => h("tr", {}, h("th", { scope: "row" }, q.n), ...[q.dano, q.sofreu, q.cura, q.ataques ? q.acertos + "/" + q.ataques : "–", q.crit, q.um, q.derrubou, q.caiu].map((x) => h("td", {}, x)))))))],
+        foot: (m) => btn("Fechar", () => m.close(), { c: "go" }),
+    });
+    C.cartao = (e) => h("div", { class: "en" }, h("header", { class: "n" }, h("span", {}, "Números do combate")), h("ul", {}, ...destaques(e.p).map((x) => h("li", {}, x)), h("li", {}, btn("Ver tudo", () => C.placar(e.p), { c: "sm" }))));
+    /* ---------- saque ---------- */
+    C.saque = (sid, ids) => {
+        const w = S.world(), l = E.saqueQuem(w, sid || root.M.scene()?.id, ids);
+        if (!l.length)
+            return U().toast("Nenhum inimigo caído desta cena carrega alguma coisa.");
+        const aqui = sid || root.M.scene()?.id, grupo = pjs(w).sort((a, b) => (b.scene === aqui ? 1 : 0) - (a.scene === aqui ? 1 : 0) || a.name.localeCompare(b.name));
+        if (!grupo.length)
+            return U().toast("Não há personagem de jogador para receber o saque.");
+        const st = E.saqueMonta(w, l), quem = new Set(grupo.filter((c) => c.scene === aqui && E.morte(w, c)?.fim !== "morto").map((c) => c.id));
+        if (!quem.size)
+            grupo.forEach((c) => quem.add(c.id));
+        const gente = grupo.map((c) => [c.id, c.name]);
+        return D.open({
+            float: true, key: "saque", title: "Saque", w: 600, draft: null,
+            body: (_, rf) => [h("p", {}, "De " + l.map((c) => c.name).join(", ") + ". O que ninguém levar continua com quem caiu."),
+                st.moedas.length > 0 && fs("Dinheiro", ...st.moedas.map((q) => { const m = E.byId(S.camp.currencies, q.cur); return h("div", { class: "rr" }, ic("moeda"), h("b", { style: "flex:1" }, q.n + " " + (m?.name || "").toLowerCase()), sel(q, "para", [["igual", "dividir igualmente"], ...gente, ["", "deixar"]], rf, { t: "Quem fica com " + (m?.name || "") })); }), st.moedas.some((q) => q.para === "igual") && h("div", { class: "row" }, h("small", {}, "Dividir entre:"), ...grupo.map((c) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: quem.has(c.id), onchange: (e) => { e.target.checked ? quem.add(c.id) : quem.delete(c.id); } }), c.name)))),
+                st.itens.length > 0 && fs("Itens", ...st.itens.map((q, i) => h("div", { class: "li sqi" }, ic(q.icon || "mochila"), h("span", { class: "t" }, h("b", {}, q.name + (q.qty > 1 ? " ×" + q.qty : "")), h("small", {}, "de " + (S.chars[q.de]?.name || "?"))), q.qty > 1 && btn("Separar 1", () => { q.qty--; st.itens.splice(i + 1, 0, { ...q, qty: 1, para: "" }); rf(); }, { c: "sm", t: "Separar 1 " + q.name + " para dar a outra pessoa" }), sel(q, "para", [["", "deixar"], ...gente], null, { t: "Quem fica com " + q.name })))),
+            ],
+            foot: (m) => [btn("Agora não", () => m.close()), h("span", { class: "sp" }), btn("Entregar", async () => { if (await run((v) => E.saqueDivide(v, st, [...quem])))
+                    m.close(); }, { c: "go", i: "ok" })],
+        });
+    };
+    /** Na edição da ficha: o que pode cair além da bolsa. */
+    D.saqueAba = (x, rf) => {
+        if (x.kind === "pj")
+            return null;
+        const o = [...S.camp.currencies.map((m) => ["m:" + m.id, m.name]), ...S.camp.items.map((i) => ["i:" + i.id, i.name])], l = x.saque || [];
+        return fs("Saque sorteado", h("small", {}, "Se ele cair, o inventário e as moedas acima já entram no saque. Aqui ficam as coisas que só às vezes aparecem."), ...l.map((q, i) => h("div", { class: "rr imp" }, inp(q, "p", { num: 1, min: 0, max: 100, c: "n", t: "Chance em %" }), h("span", {}, "% de ter"), D.F.form(q, "f", { bare: 1, ph: "ex.: 2d6", t: "Quantos" }), sel(q, "o", o, null, { req: 1, t: "O quê" }), D.F.delb(l, i, rf))), x.sorteado && h("small", {}, "Já foi sorteado nesta peça."), h("div", { class: "row" }, btn("Sorteio", () => { x.saque = [...l, { p: 50, f: "1", o: o[0]?.[0] || "" }]; rf(); }, { c: "sm", i: "mais" }), x.sorteado && btn("Sortear de novo", () => { x.sorteado = null; rf(); }, { c: "sm" })));
+    };
+    /* ---------- o que o mestre controla ---------- */
+    C.resumo = (c) => { const g = E.comb(c), l = [g.conc.on && "Concentração", g.morte.on && "Testes contra a morte", g.fim.placar && "Números", g.fim.saque && "Saque"].filter(Boolean); return l.join(", ") || "Tudo desligado"; };
+    const n = (o, k, min = 0) => inp(o, k, { num: 1, min, step: 1 });
+    C.config = () => D.open({
+        float: true, key: "combcfg", title: "Regras de combate", w: 560, draft: E.comb(S.camp),
+        check: (d) => { const e = E.formulaError(d.morte.f, S.camp); return e ? "Corrija os dados do teste contra a morte: " + e : +d.morte.ok < 1 || +d.morte.falha < 1 ? "Sucessos e falhas precisam ser pelo menos 1." : ""; },
+        save: (d) => S.setCamp({ comb: d }),
+        foot: (m) => btn("Voltar ao padrão", () => { m.draft = E.COMB(); m.refresh(); }, { c: "sm" }),
+        tabs: [
+            ["Concentração", (d, rf) => [
+                    chk(d.conc, "on", "Usar concentração", rf),
+                    h("p", {}, "Marque “Exige concentração” na edição da ação ou no improviso. Cada personagem mantém uma por vez. Se perder, somem os efeitos, blocos, luzes e invocados que ela criou."),
+                    d.conc.on && h("div", { class: "gf" }, f("Atributo do teste", sel(d.conc, "attr", [["", "automático (" + (E.byId(S.camp.attrs, E.concAttr({ ...S.camp, comb: null }))?.name || "nenhum") + ")"], ...S.camp.attrs.map((a) => [a.id, a.name])])), f("Dificuldade mínima", n(d.conc, "min")), f("Ou o dano dividido por", n(d.conc, "div"))),
+                    d.conc.on && h("small", {}, "Vale a dificuldade maior das duas. Com 0 no segundo campo, a dificuldade é sempre a mínima."),
+                    d.conc.on && chk(d.conc, "stun", "Quem perde o turno (atordoado) também perde a concentração")
+                ]],
+            ["Caído", (d, rf) => [
+                    chk(d.morte, "on", "Quem está caído faz testes contra a morte", rf),
+                    ...(!d.morte.on ? [] : [h("p", {}, "No combate, a mesa rola sozinha quando chega a vez de quem está caído. Fora dele, há um botão na ficha."),
+                        h("div", { class: "gf" }, f("Vale para", sel(d.morte, "quem", [["pj", "personagens dos jogadores"], ["todos", "todos os personagens"]])), ff("Dados", d.morte, "f"), f("Dificuldade", n(d.morte, "cd")), f("Sucessos para estabilizar", n(d.morte, "ok", 1)), f("Falhas para morrer", n(d.morte, "falha", 1))),
+                        chk(d.morte, "extremos", "Com um dado só: o máximo levanta com 1 de vida, e o 1 vale duas falhas"), chk(d.morte, "dano", "Ser ferido no chão conta como falha"), chk(d.morte, "trava", "Quem morreu só volta se o mestre levantar")])
+                ]],
+            ["Fim do combate", (d) => [
+                    chk(d.fim, "placar", "Mostrar os números do combate para todos"), h("small", {}, "Dano, cura, acertos, críticos e quedas do grupo. Os inimigos não aparecem um por um."),
+                    chk(d.fim, "saque", "Abrir o saque para mim, se os inimigos caídos carregam alguma coisa"), h("small", {}, "O que cada um carrega fica na ficha dele, em Itens e loja.")
+                ]],
+        ],
+    });
+}
+/*
+ * Missões: quadro na aba Livros.
+ *
+ * camp.missoes = [{id, name, desc, l: [{id, x, ok, gm}], premio, nota, vis, fim: '' | 'feita' | 'falhou', t}].
+ * vis = os jogadores veem; l[].gm = objetivo que só o mestre vê; nota = anotação secreta do mestre.
+ */
+function vttMissoes(root) {
+    "use strict";
+    if (!root.D)
+        return;
+    const { S, E, D, h, btn, ic } = root;
+    const { f, inp, chk, fs, area } = D.F;
+    const Q = (root.MIS = {}), U = () => root.U, mestre = () => U().gm && !U().view, lista = () => S.camp?.missoes || [];
+    const grava = (id, p) => S.setCamp({ missoes: lista().map((q) => (q.id === id ? { ...q, ...p } : q)) });
+    const avisa = (x, i = "estrela") => S.addLog({ k: "aviso", i, x });
+    Q.resumo = () => { const a = lista().filter((q) => !q.fim).length, b = lista().filter((q) => !q.fim && !q.vis).length; return !lista().length ? "Objetivos, recompensas e segredos" : a + " em andamento" + (b ? ", " + b + (b === 1 ? " escondida" : " escondidas") : ""); };
+    Q.edita = (id) => {
+        const q = lista().find((z) => z.id === id);
+        return D.open({
+            float: true, key: "missao" + (id || ""), title: q ? "Missão: " + q.name : "Nova missão", w: 600, draft: q ? E.clone(q) : { id: "q" + E.rid(), name: "", desc: "", l: [], premio: "", nota: "", vis: false, fim: "" },
+            check: (d) => (d.name.trim() ? "" : "Dê um nome para a missão."),
+            save: (d) => {
+                const n = { ...d, name: d.name.trim(), l: d.l.map((x) => ({ ...x, x: x.x.trim() })).filter((x) => x.x), t: d.t || Date.now() }, antes = lista().find((z) => z.id === n.id);
+                S.setCamp({ missoes: antes ? lista().map((z) => (z.id === n.id ? n : z)) : [...lista(), n] });
+                if (n.vis && !antes?.vis && !n.fim)
+                    avisa("Nova missão: " + n.name);
+            },
+            del: q ? () => S.setCamp({ missoes: lista().filter((z) => z.id !== id) }) : null,
+            body: (d, rf) => [f("Nome", inp(d, "name", { len: 80, ph: "ex.: A ponte quebrada" })), f("O que está acontecendo", area(d, "desc")),
+                fs("Objetivos", ...d.l.map((x, i) => h("div", { class: "rr" }, h("input", { type: "checkbox", checked: !!x.ok, "aria-label": "Cumprido", style: "flex:none;width:auto", onchange: (e) => { x.ok = e.target.checked; } }), h("span", { style: "flex:1 1 180px;display:grid" }, inp(x, "x", { len: 160, t: "Objetivo", ph: "ex.: Falar com o ferreiro" })), chk(x, "gm", "Só eu vejo"), D.F.delb(d.l, i, rf))), h("div", {}, btn("Objetivo", () => { d.l.push({ id: E.rid(), x: "", ok: false, gm: false }); rf(); }, { c: "sm", i: "mais" }))),
+                f("Recompensa", inp(d, "premio", { len: 200, ph: "ex.: 200 pratas e um favor do prefeito" })), f("Anotações secretas", area(d, "nota"), "Os jogadores não veem."), chk(d, "vis", "Os jogadores já conhecem esta missão")],
+        });
+    };
+    const encerra = (q, fim) => { grava(q.id, { fim }); if (q.vis && fim)
+        avisa(fim === "feita" ? "Missão cumprida: " + q.name + (q.premio ? ". Recompensa: " + q.premio : "") : "Missão fracassada: " + q.name, fim === "feita" ? "estrela" : "quebra"); };
+    const cartao = (q, g) => {
+        const l = (q.l || []).filter((x) => g || !x.gm);
+        return h("div", { class: "mis" + (q.fim ? " fim" : "") }, h("div", { class: "row nw" }, h("b", { style: "flex:1" }, q.name), q.fim ? h("span", { class: "tag" }, q.fim === "feita" ? "Cumprida" : "Fracassou") : g && !q.vis && h("span", { class: "tag" }, ic("oculto"), "Escondida"), g && btn("", () => Q.edita(q.id), { c: "sm ic", i: "editar", t: "Editar a missão " + q.name })), q.desc && h("p", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, q.desc), ...l.map((x) => h("label", { class: "ck" + (x.ok ? " feito" : "") }, h("input", { type: "checkbox", id: "mo" + q.id + x.id, checked: !!x.ok, disabled: !g, onchange: (e) => { const n = lista().find((z) => z.id === q.id); if (!n)
+                return; grava(q.id, { l: n.l.map((z) => (z.id === x.id ? { ...z, ok: e.target.checked } : z)) }); if (e.target.checked && q.vis && !x.gm)
+                avisa("Objetivo cumprido: " + x.x); } }), h("span", {}, x.x, g && x.gm && h("small", {}, " (só você vê)")))), q.premio && h("small", {}, "Recompensa: " + q.premio), g && q.nota && h("p", { class: "note", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, q.nota), g && h("div", { class: "row" }, !q.fim && !q.vis && btn("Mostrar aos jogadores", () => { grava(q.id, { vis: true }); avisa("Nova missão: " + q.name); }, { c: "sm go", i: "vigia" }), !q.fim && btn("Cumprida", () => encerra(q, "feita"), { c: "sm" }), !q.fim && btn("Fracassou", () => encerra(q, "falhou"), { c: "sm" }), q.fim && btn("Reabrir", () => encerra(q, ""), { c: "sm" })));
+    };
+    /** O quadro, na aba Livros. */
+    Q.secao = () => {
+        const g = mestre() && !S.readonly, l = lista().filter((q) => mestre() || q.vis).sort((a, b) => (a.fim ? 1 : 0) - (b.fim ? 1 : 0) || (b.t || 0) - (a.t || 0)), ab = l.filter((q) => !q.fim), fe = l.filter((q) => q.fim);
+        if (!l.length && !g)
+            return null;
+        return h("div", { class: "sec" }, h("h3", {}, "Missões", g && btn("Nova missão", () => Q.edita(), { c: "sm", i: "mais" })), !ab.length && h("small", {}, fe.length ? "Nenhuma em andamento." : "Nenhuma missão ainda."), ...ab.map((q) => cartao(q, g)), fe.length > 0 && h("details", {}, h("summary", { class: "lk" }, "Encerradas (" + fe.length + ")"), ...fe.map((q) => cartao(q, g))));
+    };
+}
+/*
  * Mostrar imagem: o mestre abre uma figura grande na tela dos jogadores.
  *
  * A figura vira uma página do diário (note.img), então quem entra depois também a encontra lá. O sinal só avisa qual
@@ -12828,7 +13906,7 @@ function vttInterface(root) {
                 const num = h('b', {}, '?'), d = h('span', { class: 'd20' });
                 d.innerHTML = D20;
                 d.append(num);
-                const st = h('strong', {}, x.test ? 'Teste de ' + attrN(x.test) : e.head?.title || 'Ataque'), p = h('small', {}, nameOf(e, x.t)), z = h('div', { class: d3 ? 'dz' : 'dz roll' }, !d3 && d, h('p', {}, st, p));
+                const st = h('strong', {}, x.n || (x.test ? 'Teste de ' + attrN(x.test) : e.head?.title || 'Ataque')), p = h('small', {}, nameOf(e, x.t)), z = h('div', { class: d3 ? 'dz' : 'dz roll' }, !d3 && d, h('p', {}, st, p));
                 box.replaceChildren(z);
                 const pn = x.r?.length || 1, pd = x.pd || 20;
                 const t0 = performance.now(), dur = 560 * sp;
@@ -12940,6 +14018,12 @@ function vttInterface(root) {
                     play(e);
                 if (fresh && e.k === 'chat' && (e.to?.includes(S.me.id) || (e.priv && isGM())))
                     U.toast('Recado de ' + (e.as || e.nick || 'alguém') + pvTxt(e) + ': ' + String(e.x || '').slice(0, 90), 5200);
+                if (fresh && e.k === 'aviso' && e.to?.includes(S.me.id))
+                    U.toast(e.x, 5200);
+                if (fresh && e.k === 'guarda' && isGM())
+                    U.toast((e.as || e.nick || 'Alguém') + ' quer guardar “' + e.x + '” na ficha. Veja na aba Mesa.', 5200);
+                if (fresh && e.k === 'placar' && e.p)
+                    root.COMB?.placar(e.p);
                 if (fresh && e.fx?.length) {
                     for (const x of e.fx)
                         if ((x.k === 'dmg' || x.k === 'heal') && !M.hold.has(x.t) && x.hp != null)
@@ -13145,7 +14229,7 @@ function vttInterface(root) {
         if (cb?.on) {
             const cur = S.chars[E.turnId(W())], mine = cur && U.can(cur);
             x = [h('b', {}, 'Rodada ' + cb.round), h('div', { class: 'q' }, ...cb.order.map((o, i) => { const c = S.chars[o.id]; if (!c || (!isGM() && (c.hidden || !M.sees(c.id))))
-                    return null; return h('button', { class: i === cb.i ? 'on' : '', title: c.name + ', iniciativa ' + o.v, 'aria-label': c.name + (i === cb.i ? ', vez atual' : ''), onclick: () => { U.select(c.id); M.center(c.id); } }, disc(c)); }).filter(Boolean)), (isGM() || mine) && !S.readonly && btn('Passar a vez', () => run(E.nextTurn), { c: 'sm' }), isGM() && !S.readonly && h('button', { title: 'Quem está no combate', 'aria-label': 'Quem está no combate', style: 'padding:8px;font-size:15px', onclick: () => fightDlg() }, ic('elenco')), isGM() && !S.readonly && h('button', { title: 'Encerrar o combate', 'aria-label': 'Encerrar o combate', style: 'padding:8px;font-size:15px', onclick: () => D.ask('Encerrar o combate?', 'Efeitos com duração, invocações temporárias e variáveis de combate voltam ao começo.', 'Encerrar', () => run(E.endCombat)) }, ic('x'))];
+                    return null; return h('button', { class: i === cb.i ? 'on' : '', title: c.name + ', iniciativa ' + o.v, 'aria-label': c.name + (i === cb.i ? ', vez atual' : ''), onclick: () => { U.select(c.id); M.center(c.id); } }, disc(c)); }).filter(Boolean)), (isGM() || mine) && !S.readonly && btn('Passar a vez', () => run(E.nextTurn), { c: 'sm' }), isGM() && !S.readonly && h('button', { title: 'Quem está no combate', 'aria-label': 'Quem está no combate', style: 'padding:8px;font-size:15px', onclick: () => fightDlg() }, ic('elenco')), isGM() && !S.readonly && h('button', { title: 'Encerrar o combate', 'aria-label': 'Encerrar o combate', style: 'padding:8px;font-size:15px', onclick: () => D.ask('Encerrar o combate?', 'Efeitos com duração, invocações temporárias e variáveis de combate voltam ao começo.', 'Encerrar', () => root.COMB ? root.COMB.encerra() : run(E.endCombat)) }, ic('x'))];
         }
         else if (isGM() && s && !S.readonly)
             x = [btn('Iniciar combate', () => fightDlg(), { c: 'sm', i: 'espada' })];
@@ -13243,8 +14327,8 @@ function vttInterface(root) {
             pad();
             return;
         }
-        el.replaceChildren(h('div', { class: 'me' }, h('button', { class: 'id', style: 'background:' + M.rgba(M.teamColor(c), 1), title: 'Abrir a ficha em uma janela', onclick: () => { U.sel = c.id; M.kick(); openWin(c.id); } }, ic('janela'), disc(c), h('b', {}, c.name), h('small', { style: 'color:inherit;font-weight:600' }, 'CA ' + E.stat(w, c, 'ca') + (c.down ? ', caído' : '')), hpBar(c)), h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.stat(w, c, 'move')), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', { class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => { U.para = ''; bar(); if (U.tab === 'registro')
-                body(); } }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })), h('div', { class: 'acts' }, ...favs(c).map((k, i) => favBtn(w, c, k, i + 1, acts)).filter(Boolean), ...porTipo(w, c, acts.filter((a) => !favs(c).includes('a:' + a.id))), !acts.length && !favs(c).length && h('span', { class: 'note' }, 'Sem ações. Abra a ficha para criar.')))));
+        el.replaceChildren(h('div', { class: 'me' }, h('button', { class: 'id', style: 'background:' + M.rgba(M.teamColor(c), 1), title: 'Abrir a ficha em uma janela', onclick: () => { U.sel = c.id; M.kick(); openWin(c.id); } }, ic('janela'), disc(c), h('b', {}, c.name), h('small', { style: 'color:inherit;font-weight:600' }, 'CA ' + E.stat(w, c, 'ca') + (c.down ? ', caído' : '')), hpBar(c)), h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(root.COMB?.linha(c) || []), ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.stat(w, c, 'move')), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', { class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => { U.para = ''; bar(); if (U.tab === 'registro')
+                body(); } }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })), h('div', { class: 'acts' }, ...favs(c).map((k, i) => favBtn(w, c, k, i + 1, acts)).filter(Boolean), root.IMPRO?.botao(c), ...porTipo(w, c, acts.filter((a) => !favs(c).includes('a:' + a.id))), !acts.length && !favs(c).length && h('span', { class: 'note' }, 'Sem ações. Abra a ficha para criar.')))));
         const q = el.querySelector('.acts');
         if (q)
             q.scrollLeft = y;
@@ -13449,7 +14533,8 @@ function vttInterface(root) {
         M.kick();
         const faz = (x) => run((w) => { const c = w.chars[A.actor]; if (!c)
             return null; const u = E.usable(w, c, A.act, { gm: isGM() }); if (!u.ok)
-            return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i) => w.chars[i]), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, ...x }); });
+            return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i) => w.chars[i]), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, ...x }); }).then((p) => { if (p && A.act.rasc)
+            root.IMPRO?.usou(A.actor, A.act); return p; });
         return root.REAGE ? root.REAGE.ataque(A, faz) : faz();
     }
     function aimBar() {
@@ -13458,8 +14543,8 @@ function vttInterface(root) {
             if (!A.valid[id])
                 info(A, id); if (A.areaCells)
             prev(A); bar(); M.kick(); };
-        const msg = g.mode === 'single' ? 'Clique no alvo.' : g.mode === 'multi' ? n + ' de ' + g.n + ' alvos escolhidos.' : A.free ? A.cells.length + ' de ' + (A.free.n || 1) + ' casas escolhidas.' : isPt ? (A.pin ? 'Confirme ou escolha outro lugar.' : 'Clique no lugar.') : n ? n + (n > 1 ? ' personagens atingidos.' : ' personagem atingido.') : 'Ninguém na área.';
-        return h('div', { class: 'aimb' }, h('h3', {}, ic(A.act.icon), A.act.name), h('span', {}, msg), A.act.hit?.mode === 'ca' && h('span', { class: 'seg' }, ...[[-1, 'Desvantagem'], [0, 'Normal'], [1, 'Vantagem']].map(([v, t]) => h('button', { 'aria-pressed': String(A.adv === v), onclick: () => { A.adv = v; re(); } }, t))), A.act.hit?.mode === 'ca' && (() => { const pl = E.hitPool(W(), S.chars[A.actor], A.act, {}, null), up = () => { for (const id in A.valid || {})
+        const msg = g.mode === 'single' ? 'Clique no alvo.' : g.mode === 'multi' ? n + (+g.n >= 99 ? '' : ' de ' + g.n) + ' alvos escolhidos.' : A.free ? A.cells.length + ' de ' + (A.free.n || 1) + ' casas escolhidas.' : isPt ? (A.pin ? 'Confirme ou escolha outro lugar.' : 'Clique no lugar.') : n ? n + (n > 1 ? ' personagens atingidos.' : ' personagem atingido.') : 'Ninguém na área.';
+        return h('div', { class: 'aimb' }, h('h3', {}, ic(A.act.icon), A.act.name), h('span', {}, msg), root.COMB?.avisoMira(A) && h('span', { class: 'imx' }, root.COMB.avisoMira(A)), A.act.hit?.mode === 'ca' && h('span', { class: 'seg' }, ...[[-1, 'Desvantagem'], [0, 'Normal'], [1, 'Vantagem']].map(([v, t]) => h('button', { 'aria-pressed': String(A.adv === v), onclick: () => { A.adv = v; re(); } }, t))), A.act.hit?.mode === 'ca' && (() => { const pl = E.hitPool(W(), S.chars[A.actor], A.act, {}, null), up = () => { for (const id in A.valid || {})
             if (!A.valid[id])
                 info(A, id); if (A.areaCells)
             prev(A); M.kick(); }, one = (k, v, t) => h('input', { type: 'number', id: 'aim' + k, min: 1, value: A[k] ?? v, 'aria-label': t, title: t, oninput: (e) => { A[k] = +e.target.value > 0 ? Math.floor(+e.target.value) : null; up(); } }); return h('span', { class: 'row nw', title: 'Dados desta rolagem' }, 'Rola', one('dn', pl.n, 'Quantos dados'), 'd', one('dd', pl.d, 'Faces do dado')); })(), A.act.hit?.mode === 'ca' && h('label', { class: 'row nw' }, 'Bônus', h('input', { type: 'number', id: 'aimb', value: A.bonus, oninput: (e) => { A.bonus = +e.target.value || 0; for (const id in A.valid || {})
@@ -13557,7 +14642,7 @@ function vttInterface(root) {
             bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i) => h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), h('small', {}, i.desc)), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v) => E.equip(v, c.id, i.id, !i.on), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
             notas: () => c.notes && (edit || o.demo) && h('p', { style: 'white-space:pre-wrap' }, c.notes)
         };
-        const T = { vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X = { acoes: () => mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n) => mudaLista(c.id, 'traits', (l) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e) => run((v) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o; })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' }) };
+        const T = { vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X = { acoes: () => [mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), root.IMPRO?.mostra(c) && btn('Improvisar', () => root.IMPRO.janela(c.id), { c: 'sm', i: 'raio', t: 'Montar um ataque na hora, sem guardar na ficha' })], vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n) => mudaLista(c.id, 'traits', (l) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e) => run((v) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o; })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' }) };
         const part = (q) => { const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n)
             return null; const t = q.title || T[q.kind]; return h('div', { class: 'sec', inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, t, !o.demo && X[q.kind]?.()), n); };
         const md = o.model || E.sheetOf(S.camp, c), secs = md ? (md.sections.some((q) => q.kind === 'conteudo') ? md.sections : [{ kind: 'conteudo' }, ...md.sections]) : SH.STD.map((kind) => ({ kind })), tb = [...new Set(secs.map((q) => (q.tab || '').trim()).filter(Boolean))], key = c.id + (md?.id || '');
@@ -13568,7 +14653,7 @@ function vttInterface(root) {
         if (o.demo)
             return main.filter(Boolean);
         return [!cw && h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('h2', {}, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c), c.tpl && 'modelo', c.hidden && 'escondido'].filter(Boolean).join(', '))),
-            h('div', { class: 'sec' }, h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && btn(c.hidden ? 'Mostrar' : 'Esconder', () => S.patch('char', c.id, { hidden: !c.hidden }), { c: 'sm', i: c.hidden ? 'vigia' : 'oculto' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp) }), { c: 'sm' })), D.faseLinha?.(c, mexe)),
+            h('div', { class: 'sec' }, h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && btn(c.hidden ? 'Mostrar' : 'Esconder', () => S.patch('char', c.id, { hidden: !c.hidden }), { c: 'sm', i: c.hidden ? 'vigia' : 'oculto' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp), ...E.mortePatch(W(), c) }), { c: 'sm' })), !c.tpl && (l => l.length > 0 && h('div', { class: 'row' }, ...l))(root.COMB?.linha(c) || []), D.faseLinha?.(c, mexe)),
             gm && !c.tpl && h('div', { class: 'sec' }, h('div', { class: 'g2' }, f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s; })()), f('Quem controla', (() => { const ps = Object.values(S.players).filter((p) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s; })()))),
             ...main];
     }
@@ -13736,6 +14821,9 @@ function vttInterface(root) {
                 return l.fixed ? h('li', {}, n, ': iniciativa ', h('b', {}, l.total)) : h('li', {}, n, ': ', h('span', { class: 'dd m' }, l.nat), sg(l.b) + ' = ', h('b', {}, l.total));
             case 'turn': return h('li', {}, veil(l.t) ? 'Vez de alguém que vocês não veem.' : ['Vez de ', n, '.']);
             case 'round': return h('li', {}, h('b', {}, 'Rodada ' + l.n));
+            case 'conc': return h('li', { class: 's' }, n, { comeca: ' se concentra em ', perde: ' perde a concentração em ' }[l.x] || ' deixa de se concentrar em ', h('b', {}, l.n), '.');
+            case 'ganha': return h('li', {}, n, ' recebe ', h('b', {}, l.x), '.');
+            case 'morte': return h('li', {}, n, l.dano ? ' foi ferido no chão. ' : [' luta contra a morte: ', h('span', { class: 'dd m' }, l.nat), l.b ? sg(l.b) + ' = ' + l.total : '', ' contra CD ' + l.cd + '. '], h('b', { style: 'color:var(' + (l.ok ? '--okc' : '--red') + ')' }, l.fim === 'volta' ? 'Volta com 1 de vida!' : l.fim === 'estavel' ? 'Fica estável.' : l.fim === 'morto' ? 'Morre.' : l.ok ? 'Sucesso.' : l.q > 1 ? l.q + ' falhas.' : 'Falha.'), !l.fim && h('small', {}, ' ' + l.s + ' de ' + l.ms + ' sucessos, ' + l.f + ' de ' + l.mf + ' falhas'));
             case 'text': return h('li', { class: 's' }, l.t ? n : null, l.t ? ' ' : null, l.x);
         }
         return null;
@@ -13748,6 +14836,12 @@ function vttInterface(root) {
             return h('div', { class: 'ch' + pv }, h('b', {}, (e.as || e.nick || 'Alguém') + pvTxt(e) + ': '), e.x);
         if (e.k === 'tempo')
             return h('div', { class: 'sy' }, ic('relogio'), e.x);
+        if (e.k === 'aviso')
+            return h('div', { class: 'sy' }, ic(e.i || 'estrela'), e.x);
+        if (e.k === 'guarda' && e.d)
+            return root.IMPRO.pedido(e);
+        if (e.k === 'placar' && e.p)
+            return root.COMB.cartao(e);
         if (e.k === 'roll')
             return h('div', { class: 'en' + pv }, h('header', { class: 'n' }, h('span', {}, (e.as || e.nick || 'Alguém') + (e.lab ? ': ' + e.lab : ' rola ' + e.f) + pvTxt(e))), h('ul', {}, h('li', {}, h('b', { style: 'font:700 22px/1.2 var(--titulo)' }, e.total), ' ', ...dies(e.dice, 24), e.lab && h('small', {}, ' ' + e.f))));
         if (e.k === 'book')
@@ -13890,7 +14984,8 @@ function vttInterface(root) {
         const row = (c) => {
             const w = W(), on = c.scene === s?.id && !c.tpl, nc = gm ? Object.values(S.chars).filter((q) => q.copia === c.id && q.scene === s?.id).length : 0;
             const el = h('div', { class: 'li', draggable: gm && !S.readonly ? 'true' : null, ondragstart: pega('char', c.id), style: U.sel === c.id ? 'background:var(--bg2)' : '' }, disc(c), h('button', { class: 't', style: 'text-align:left', onclick: () => { U.sel = c.id; if (on)
-                    M.center(c.id); bar(); openTab('ficha'); } }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') : E.team(w, c)?.name || '')), (gm || U.can(c)) && btn('', () => openWin(c.id), { c: 'sm ic', i: 'janela', t: 'Abrir a ficha de ' + c.name + ' em janela' }), gm && !S.readonly && (c.tpl ? btn('Pôr', () => spawn(c), { c: 'sm', t: 'Colocar uma cópia no mapa' }) : on ? [btn('', () => maisUma(c), { c: 'sm ic', i: 'mais', t: 'Pôr mais uma ' + c.name + ' nesta cena' }), btn('', () => S.patch('char', c.id, { scene: null }), { c: 'sm ic', i: 'menos', t: 'Tirar do mapa' })] : btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' })), !gm && podeCriar() && U.can(c) && !c.scene && btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' }), gm && !S.readonly && btn('', () => { const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; if (on) {
+                    M.center(c.id); bar(); openTab('ficha'); } }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') : E.team(w, c)?.name || '')), (gm || U.can(c)) && btn('', () => openWin(c.id), { c: 'sm ic', i: 'janela', t: 'Abrir a ficha de ' + c.name + ' em janela' }), gm && !S.readonly && (c.tpl ? btn('Pôr', () => spawn(c), { c: 'sm', t: 'Colocar uma cópia no mapa' }) : on ? [btn('', () => maisUma(c), { c: 'sm ic', i: 'mais', t: 'Pôr mais uma ' + c.name + ' nesta cena' }), btn('', () => S.patch('char', c.id, { scene: null }), { c: 'sm ic', i: 'menos', t: 'Tirar do mapa' })] : btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' })), !gm && podeCriar() && U.can(c) && !c.scene && btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' }), gm && !S.readonly && btn('', () => { const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; for (const k of ['conc', 'morte', 'porConc', 'sorteado'])
+                delete n[k]; if (on) {
                 const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1 }, M.onScene());
                 if (p) {
                     n.x = p.x;
@@ -13933,18 +15028,18 @@ function vttInterface(root) {
     function diary() {
         const gm = isGM(), l = Object.values(S.notes).filter((n) => gm || n.shared || n.by === S.me.id || n.para?.includes(S.me.id)).sort((a, b) => (b.t || 0) - (a.t || 0));
         const ed = (n) => D.open({ float: true, title: n ? 'Diário: ' + n.name : 'Nova página', w: 640, draft: n ? E.clone(n) : { id: 'n' + E.rid(), name: '', text: '', shared: !gm, by: S.me.id }, check: (x) => x.name.trim() ? '' : 'Dê um título.', save: (x) => S.put('note', { ...x, t: Date.now() }), del: n && (gm || n.by === S.me.id) ? () => S.del('note', n.id) : null, body: (x) => [f('Título', inp(x, 'name')), f('Texto', (() => { const a = D.F.area(x, 'text'); a.style.minHeight = '260px'; return a; })()), root.MOSTRA?.campo(x), chk(x, 'shared', 'Todos na mesa podem ler')] });
-        return [B.list(), h('div', { class: 'sec' }, h('h3', {}, 'Diário'), h('p', {}, 'Pistas, história e recados.'), !S.readonly && h('div', { class: 'row' }, btn('Escrever página', () => ed(null), { c: 'go', i: 'mais' }), gm && root.MOSTRA && btn('Mostrar imagem', () => root.MOSTRA.janela(), { i: 'olho' }))), ...l.map((n) => h('div', { class: 'sec' }, h('h3', {}, n.name, (gm || n.by === S.me.id) && btn('', () => ed(n), { c: 'sm ic', i: 'editar', t: 'Editar ' + n.name })), n.img && root.MOSTRA?.figura(n), n.text && h('p', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' }, n.text), h('small', {}, n.shared ? 'Visível para todos' : n.para?.length ? 'Só para ' + n.para.map(pName).join(', ') : 'Só você vê' + (gm ? '' : ' e o mestre'))))];
+        return [root.MIS?.secao(), B.list(), h('div', { class: 'sec' }, h('h3', {}, 'Diário'), h('p', {}, 'Pistas, história e recados.'), !S.readonly && h('div', { class: 'row' }, btn('Escrever página', () => ed(null), { c: 'go', i: 'mais' }), gm && root.MOSTRA && btn('Mostrar imagem', () => root.MOSTRA.janela(), { i: 'olho' }))), ...l.map((n) => h('div', { class: 'sec' }, h('h3', {}, n.name, (gm || n.by === S.me.id) && btn('', () => ed(n), { c: 'sm ic', i: 'editar', t: 'Editar ' + n.name })), n.img && root.MOSTRA?.figura(n), n.text && h('p', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' }, n.text), h('small', {}, n.shared ? 'Visível para todos' : n.para?.length ? 'Só para ' + n.para.map(pName).join(', ') : 'Só você vê' + (gm ? '' : ' e o mestre'))))];
     }
     /* ---------- mestre ---------- */
     function gmTab() {
         const s = M.scene(), go = (i, t, d, fn) => h('button', { class: 'li', onclick: fn }, ic(i), h('span', { class: 't' }, h('b', {}, t), h('small', {}, d)), ic('dir')), c = S.camp;
-        return [h('div', { class: 'sec soc' }, D.F.f('Ver a mesa como', viewSel({}))), h('div', { class: 'sec' }, h('h3', {}, 'Regras'), h('div', {}, go('ciclo', 'Variáveis', c.vars.map((v) => v.name).join(', ') || 'Crie contadores como o Ciclo', () => D.list('vars')), go('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects')), go('estrela', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits')), go('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions')), go('bloco', 'Blocos', c.kinds.filter((k) => !k.tile).map((k) => k.name).join(', '), () => D.list('kinds')), go('pocao', 'Itens', c.items.length + ' itens', () => D.list('items')), go('ficha', 'Modelos de ficha', c.sheets.length ? c.sheets.map((q) => q.name).join(', ') : 'Monte a ficha do seu sistema', SH.list), go('ficha', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela()), go('livro', 'Livro de regras', Object.values(S.books).map((q) => q.name).join(', ') || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create()), root.TAB && go('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela()), go('raio', 'Tipos de ação', E.actKinds(c).map((k) => k.name).join(', '), D.actKinds), go('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics), go('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings))),
+        return [h('div', { class: 'sec soc' }, D.F.f('Ver a mesa como', viewSel({}))), h('div', { class: 'sec' }, h('h3', {}, 'Regras'), h('div', {}, go('ciclo', 'Variáveis', c.vars.map((v) => v.name).join(', ') || 'Crie contadores como o Ciclo', () => D.list('vars')), go('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects')), go('estrela', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits')), go('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions')), go('bloco', 'Blocos', c.kinds.filter((k) => !k.tile).map((k) => k.name).join(', '), () => D.list('kinds')), go('pocao', 'Itens', c.items.length + ' itens', () => D.list('items')), go('ficha', 'Modelos de ficha', c.sheets.length ? c.sheets.map((q) => q.name).join(', ') : 'Monte a ficha do seu sistema', SH.list), go('ficha', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela()), go('livro', 'Livro de regras', Object.values(S.books).map((q) => q.name).join(', ') || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create()), root.TAB && go('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela()), root.IMPRO && go('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config()), root.COMB && go('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config()), go('raio', 'Tipos de ação', E.actKinds(c).map((k) => k.name).join(', '), D.actKinds), go('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics), go('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings))),
             h('div', { class: 'sec' }, h('h3', {}, 'Pessoas'), h('div', {}, root.ENC && go('caveira', 'Encontros prontos', root.ENC.resumo(c), () => root.ENC.janela()), root.CRIA && go('elenco', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config()), go('escudo', 'Times', c.teams.map((t) => t.name).join(', '), D.teams), go('elenco', 'Jogadores', Object.keys(S.players).length + ' na mesa', players), go('cama', 'Tipos de descanso', E.restList(c).map((r) => r.name).join(', '), D.rests)), h('div', { class: 'col' }, ...[['playersCreate', 'Jogadores podem criar os próprios personagens'], ['playersEdit', 'Jogadores podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n)))),
             h('div', { class: 'sec' }, h('h3', {}, 'Cenas', btn('Criar cena', () => D.scene(null), { c: 'sm', i: 'mais' })), h('div', {}, ...Object.values(S.scenes).map((x) => h('div', { class: 'li' }, ic('piso'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? ', aberta agora' : ''))), x.id !== s?.id && h('span', { class: 'row nw', style: 'gap:4px' }, btn('Abrir', () => U.goScene(x.id), { c: 'sm' }), btn('Ir com heróis', () => bring(x), { c: 'sm', t: 'Abrir a cena e levar os personagens dos jogadores' })), btn('', () => D.scene(x), { c: 'sm ic', i: 'editar', t: 'Editar ' + x.name }))))),
             s && h('div', { class: 'sec' }, h('h3', {}, 'Grade e movimento desta cena'), ...gridCtl(s, 'g')),
             s && h('div', { class: 'sec' }, h('h3', {}, 'Luz desta cena'), h('input', { type: 'range', id: 'amb', min: 0, max: 100, value: Math.round((s.ambient || 0) * 100), 'aria-label': 'Luz do ambiente', onchange: (e) => S.patch('scene', s.id, { ambient: e.target.value / 100, sky: false }) }), h('div', { class: 'row' }, ...[['Breu', 0], ['Noite', .15], ['Penumbra', .45], ['Dia', 1]].map(([n, v]) => btn(n, () => S.patch('scene', s.id, { ambient: v, sky: false }), { c: 'sm' }))), S.camp.clock?.on && h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'ceu', checked: !!s.sky, onchange: (e) => { S.patch('scene', s.id, { sky: e.target.checked }); if (e.target.checked)
                     ceuSegue(); } }), 'Segue a hora do relógio')),
-            h('div', { class: 'sec' }, h('h3', {}, 'Mesa'), h('div', {}, root.MOSTRA && go('olho', 'Mostrar imagem', 'Abre na tela dos jogadores e guarda no diário', () => root.MOSTRA.janela()), go('relogio', 'Relógio do mundo', S.camp.clock?.on ? fmtData(relDef()) : 'Desligado', relogioDlg), go('som', 'Sons', sons().length ? sons().length + (sons().length > 1 ? ' sons' : ' som') + (tocando().length ? ', tocando agora' : '') : 'Músicas, ambientes e efeitos', sonsWin), go('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg))),
+            h('div', { class: 'sec' }, h('h3', {}, 'Mesa'), h('div', {}, root.MOSTRA && go('olho', 'Mostrar imagem', 'Abre na tela dos jogadores e guarda no diário', () => root.MOSTRA.janela()), root.MIS && go('estrela', 'Missões', root.MIS.resumo(), () => openTab('diario')), root.COMB && go('mochila', 'Saque dos caídos', 'Divide o que os inimigos caídos desta cena carregam', () => root.COMB.saque()), go('relogio', 'Relógio do mundo', S.camp.clock?.on ? fmtData(relDef()) : 'Desligado', relogioDlg), go('som', 'Sons', sons().length ? sons().length + (sons().length > 1 ? ' sons' : ' som') + (tocando().length ? ', tocando agora' : '') : 'Músicas, ambientes e efeitos', sonsWin), go('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg))),
             h('div', { class: 'sec' }, h('h3', {}, 'Campanha'), h('div', {}, go('campanha', 'Trocar ou criar campanha', Object.keys(S.index).length + (Object.keys(S.index).length === 1 ? ' campanha' : ' campanhas'), () => L.leave())), h('div', { class: 'row' }, S.index[S.cid] && btn('Nome e capa', () => L.edit(S.index[S.cid]), { c: 'sm', i: 'editar' }), btn('Exportar', exportDlg, { c: 'sm', i: 'baixar' }), btn('Limpar conversa', () => D.ask('Limpar o registro?', 'Todas as mensagens e rolagens somem para todos.', 'Limpar', S.clearLog), { c: 'sm' })))];
     }
     async function exportDlg() {
@@ -14877,6 +15972,9 @@ function vttLiga() {
     vttCriador(window);
     vttEncontros(window);
     vttTabelas(window);
+    vttImproviso(window);
+    vttCombate(window);
+    vttMissoes(window);
     if (tela) {
         vttMostrar(window);
         vttFichas(window);

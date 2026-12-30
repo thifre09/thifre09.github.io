@@ -15,7 +15,6 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/ts/**/*.ts",
-    "src/pages/**/*.ts"
+    "src/**/*.ts"
   ]
 }
