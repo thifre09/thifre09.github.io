@@ -16334,7 +16334,7 @@ function vttInterface(root) {
  * O import é feito aqui dentro para a mesa abrir mesmo quando o Supabase não carrega.
  */
 async function vttConta() {
-    const [G, Auth] = await Promise.all([import("../../global/scripts/global.js"), import("../../supabase/auth.js")]);
+    const [G, Auth] = await Promise.all([import("../../../../global/scripts/global.js"), import("../../../../supabase/auth.js")]);
     const COLUNA = "thifreVTT";
     /** Id da conta cujos dados a mesa usa (a escolhida no painel de admin, se houver), ou null sem login. */
     async function usuario() {

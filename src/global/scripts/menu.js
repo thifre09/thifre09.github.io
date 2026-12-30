@@ -815,7 +815,7 @@ async function showAdminIcon() {
     }
     if (await Auth.isAdmin()) {
         const adminIcon = document.getElementById("admin-icon");
-        adminIcon.style.display = "block";
+        adminIcon.style.display = "flex";
     }
 }
 async function loadUsers() {

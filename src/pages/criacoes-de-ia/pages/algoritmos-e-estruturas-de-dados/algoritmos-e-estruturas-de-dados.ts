@@ -1,4 +1,4 @@
-import { setupTabNavigation } from "../../global/scripts/global.js";
+import { setupTabNavigation } from "../../../../global/scripts/global.js";
 
 /*
  * Estruturas de Dados e Algoritmos: todo o código TypeScript da página em um único arquivo.

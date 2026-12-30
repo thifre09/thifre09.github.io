@@ -1,4 +1,4 @@
-import { setupTabNavigation } from "../../global/scripts/global.js";
+import { setupTabNavigation } from "../../../../global/scripts/global.js";
 /** Nome exibido de cada linguagem, na ordem em que as abas aparecem. */
 const codeLanguages = {
     typescript: "TypeScript",

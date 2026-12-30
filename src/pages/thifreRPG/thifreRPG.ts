@@ -13,9 +13,9 @@ type RuleNode = {
 };
 
 const rules: Record<string, RuleNode> = {
-    "demonstracao-framework": {
-        title: "Demonstração do framework"
-    },
+    // "demonstracao-framework": {
+    //     title: "Demonstração do framework"
+    // },
     "introducao": {
         title: "Introdução"
     },

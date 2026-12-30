@@ -46,18 +46,15 @@
  *
  * Testes: testes/simulador-de-mundos.test.mjs (rode "npm test"). Eles importam o JS compilado.
  */
-
 // #region 1. Utilidades
-
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export function suave(a: number, b: number, v: number) {
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export function suave(a, b, v) {
     const t = clamp((v - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
 }
-
 /** Transforma um texto (como a semente digitada) num número de 32 bits. */
-export function hashTexto(s: string): number {
+export function hashTexto(s) {
     let h = 2166136261 >>> 0;
     for (let i = 0; i < s.length; i++) {
         h ^= s.charCodeAt(i);
@@ -65,18 +62,16 @@ export function hashTexto(s: string): number {
     }
     return h >>> 0;
 }
-
 /** Continua um hash com os bytes de um vetor. Usado nos testes e para conferir se dois mundos são iguais. */
-export function hashBytes(h: number, b: Uint8Array): number {
+export function hashBytes(h, b) {
     for (let i = 0; i < b.length; i++) {
         h ^= b[i];
         h = Math.imul(h, 16777619);
     }
     return h >>> 0;
 }
-
 /** Estado inicial do gerador a partir de um número (splitmix32). */
-export function estadoAleatorio(semente: number): number[] {
+export function estadoAleatorio(semente) {
     let s = semente >>> 0;
     const f = () => {
         s = (s + 0x9e3779b9) >>> 0;
@@ -87,17 +82,16 @@ export function estadoAleatorio(semente: number): number[] {
     };
     return [f(), f(), f(), f()];
 }
-
 /**
  * Gerador aleatório sfc32. O estado (4 números) fica dentro do mundo (m.rng) e é salvo junto com ele,
  * por isso a simulação continua igual depois de salvar e abrir de novo.
  */
 export class Aleatorio {
-    s: number[];
-    constructor(estado: number[]) {
+    s;
+    constructor(estado) {
         this.s = estado;
     }
-    proximo(): number {
+    proximo() {
         const s = this.s;
         let a = s[0] >>> 0, b = s[1] >>> 0, c = s[2] >>> 0, d = s[3] >>> 0;
         const t = (((a + b) >>> 0) + d) >>> 0;
@@ -106,25 +100,30 @@ export class Aleatorio {
         b = (c + (c << 3)) >>> 0;
         c = ((c << 21) | (c >>> 11)) >>> 0;
         c = (c + t) >>> 0;
-        s[0] = a; s[1] = b; s[2] = c; s[3] = d;
+        s[0] = a;
+        s[1] = b;
+        s[2] = c;
+        s[3] = d;
         return t / 4294967296;
     }
-    int(n: number) {
+    int(n) {
         return Math.floor(this.proximo() * n);
     }
-    entre(a: number, b: number) {
+    entre(a, b) {
         return a + (b - a) * this.proximo();
     }
-    chance(p: number) {
+    chance(p) {
         return this.proximo() < p;
     }
     normal() {
         const u = 1 - this.proximo(), v = this.proximo();
         return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
     }
-    poisson(l: number) {
-        if (l <= 0) return 0;
-        if (l > 30) return Math.max(0, Math.round(l + Math.sqrt(l) * this.normal()));
+    poisson(l) {
+        if (l <= 0)
+            return 0;
+        if (l > 30)
+            return Math.max(0, Math.round(l + Math.sqrt(l) * this.normal()));
         const L = Math.exp(-l);
         let k = 0, p = 1;
         do {
@@ -134,13 +133,12 @@ export class Aleatorio {
         return k - 1;
     }
     /** Arredonda sorteando: 2,3 vira 2 em 70% das vezes e 3 em 30%. */
-    arredondar(v: number) {
+    arredondar(v) {
         const b = Math.floor(v);
         return b + (this.proximo() < v - b ? 1 : 0);
     }
 }
-
-function gradiente(h: number, x: number, y: number) {
+function gradiente(h, x, y) {
     switch (h & 7) {
         case 0: return x + y;
         case 1: return -x + y;
@@ -152,21 +150,24 @@ function gradiente(h: number, x: number, y: number) {
         default: return -y;
     }
 }
-
 /** Ruído simplex 2D com semente, mais as somas de oitavas usadas no relevo e no clima. */
 export class Ruido {
-    private p = new Uint8Array(512);
-    constructor(semente: number) {
+    p = new Uint8Array(512);
+    constructor(semente) {
         const r = new Aleatorio(estadoAleatorio(semente));
         const q = new Uint8Array(256);
-        for (let i = 0; i < 256; i++) q[i] = i;
+        for (let i = 0; i < 256; i++)
+            q[i] = i;
         for (let i = 255; i > 0; i--) {
             const j = r.int(i + 1);
-            const t = q[i]; q[i] = q[j]; q[j] = t;
+            const t = q[i];
+            q[i] = q[j];
+            q[j] = t;
         }
-        for (let i = 0; i < 512; i++) this.p[i] = q[i & 255];
+        for (let i = 0; i < 512; i++)
+            this.p[i] = q[i & 255];
     }
-    n2(x: number, y: number): number {
+    n2(x, y) {
         const F2 = 0.3660254037844386, G2 = 0.21132486540518713;
         const s = (x + y) * F2;
         const i = Math.floor(x + s), j = Math.floor(y + s);
@@ -178,15 +179,24 @@ export class Ruido {
         const ii = i & 255, jj = j & 255, p = this.p;
         let n = 0;
         let t0 = 0.5 - x0 * x0 - y0 * y0;
-        if (t0 > 0) { t0 *= t0; n += t0 * t0 * gradiente(p[ii + p[jj]], x0, y0); }
+        if (t0 > 0) {
+            t0 *= t0;
+            n += t0 * t0 * gradiente(p[ii + p[jj]], x0, y0);
+        }
         let t1 = 0.5 - x1 * x1 - y1 * y1;
-        if (t1 > 0) { t1 *= t1; n += t1 * t1 * gradiente(p[ii + i1 + p[jj + j1]], x1, y1); }
+        if (t1 > 0) {
+            t1 *= t1;
+            n += t1 * t1 * gradiente(p[ii + i1 + p[jj + j1]], x1, y1);
+        }
         let t2 = 0.5 - x2 * x2 - y2 * y2;
-        if (t2 > 0) { t2 *= t2; n += t2 * t2 * gradiente(p[ii + 1 + p[jj + 1]], x2, y2); }
+        if (t2 > 0) {
+            t2 *= t2;
+            n += t2 * t2 * gradiente(p[ii + 1 + p[jj + 1]], x2, y2);
+        }
         return 70 * n;
     }
     /** Soma de oitavas (fractal). Resultado perto de -1..1. */
-    fbm(x: number, y: number, oitavas: number, persistencia = 0.5): number {
+    fbm(x, y, oitavas, persistencia = 0.5) {
         let a = 1, f = 1, s = 0, n = 0;
         for (let o = 0; o < oitavas; o++) {
             s += a * this.n2(x * f, y * f);
@@ -197,7 +207,7 @@ export class Ruido {
         return s / n;
     }
     /** Ruído de cristas, bom para cordilheiras. Resultado de 0 a 1. */
-    cristas(x: number, y: number, oitavas: number): number {
+    cristas(x, y, oitavas) {
         let a = 1, f = 1, s = 0, n = 0;
         for (let o = 0; o < oitavas; o++) {
             const v = 1 - Math.abs(this.n2(x * f, y * f));
@@ -209,96 +219,80 @@ export class Ruido {
         return s / n;
     }
 }
-
 /** Fila de prioridade (menor chave primeiro). Usada para encher depressões e achar o caminho da água. */
 class Heap {
-    k: Float64Array;
-    v: Int32Array;
+    k;
+    v;
     n = 0;
-    constructor(cap: number) {
+    constructor(cap) {
         this.k = new Float64Array(cap);
         this.v = new Int32Array(cap);
     }
-    push(chave: number, valor: number) {
+    push(chave, valor) {
         if (this.n >= this.k.length) {
             const k = new Float64Array(this.k.length * 2), v = new Int32Array(this.k.length * 2);
-            k.set(this.k); v.set(this.v);
-            this.k = k; this.v = v;
+            k.set(this.k);
+            v.set(this.v);
+            this.k = k;
+            this.v = v;
         }
         let i = this.n++;
         const K = this.k, V = this.v;
         while (i > 0) {
             const p = (i - 1) >> 1;
-            if (K[p] < chave || (K[p] === chave && V[p] < valor)) break;
-            K[i] = K[p]; V[i] = V[p];
+            if (K[p] < chave || (K[p] === chave && V[p] < valor))
+                break;
+            K[i] = K[p];
+            V[i] = V[p];
             i = p;
         }
-        K[i] = chave; V[i] = valor;
+        K[i] = chave;
+        V[i] = valor;
     }
-    pop(): number {
+    pop() {
         const K = this.k, V = this.v;
         const topo = V[0];
         const n = --this.n;
         const ck = K[n], cv = V[n];
         let i = 0;
-        for (; ;) {
+        for (;;) {
             let f = 2 * i + 1;
-            if (f >= n) break;
-            if (f + 1 < n && (K[f + 1] < K[f] || (K[f + 1] === K[f] && V[f + 1] < V[f]))) f++;
-            if (ck < K[f] || (ck === K[f] && cv < V[f])) break;
-            K[i] = K[f]; V[i] = V[f];
+            if (f >= n)
+                break;
+            if (f + 1 < n && (K[f + 1] < K[f] || (K[f + 1] === K[f] && V[f + 1] < V[f])))
+                f++;
+            if (ck < K[f] || (ck === K[f] && cv < V[f]))
+                break;
+            K[i] = K[f];
+            V[i] = V[f];
             i = f;
         }
-        K[i] = ck; V[i] = cv;
+        K[i] = ck;
+        V[i] = cv;
         return topo;
     }
 }
-
-export function bytesParaBase64(b: Uint8Array): string {
+export function bytesParaBase64(b) {
     let s = "";
     const C = 0x8000;
     for (let i = 0; i < b.length; i += C) {
-        s += String.fromCharCode.apply(null, b.subarray(i, i + C) as unknown as number[]);
+        s += String.fromCharCode.apply(null, b.subarray(i, i + C));
     }
     return btoa(s);
 }
-
-export function base64ParaBytes(t: string): Uint8Array {
+export function base64ParaBytes(t) {
     const s = atob(t);
     const b = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    for (let i = 0; i < s.length; i++)
+        b[i] = s.charCodeAt(i);
     return b;
 }
-
-// #endregion
-
-// #region 2. Dados (biomas, espécies, regras, condições iniciais, acontecimentos)
-
-export interface Bioma {
-    id: string;
-    nome: string;
-    /** Cor com a vegetação cheia. */
-    cor: number[];
-    /** Cor do chão sem vegetação. */
-    solo: number[];
-    /** Vegetação máxima que o bioma sustenta (0 a 1). */
-    K: number;
-    /** Velocidade de crescimento das plantas por dia. */
-    cresc: number;
-    /** Quanto custa andar por ele (1 = normal). 99 = os animais não entram. */
-    custo: number;
-    agua?: "salgada" | "doce";
-    /** Cor no mapa de biomas. */
-    cv: number[];
-}
-
 /** Números dos biomas. Os mundos salvos guardam esses números: só acrescente biomas no fim da lista. */
 export const B = {
     OCEANO: 0, LAGO: 1, RIO: 2, PRAIA: 3, DESERTO: 4, SAVANA: 5, TROPICAL: 6, CAMPO: 7,
     TEMPERADA: 8, TAIGA: 9, TUNDRA: 10, GELO: 11, MONTANHA: 12, PANTANO: 13,
-} as const;
-
-export const BIOMAS: Bioma[] = [
+};
+export const BIOMAS = [
     { id: "oceano", nome: "Oceano", cor: [30, 82, 150], solo: [30, 82, 150], K: 0, cresc: 0, custo: 99, agua: "salgada", cv: [26, 72, 140] },
     { id: "lago", nome: "Lago", cor: [56, 124, 192], solo: [56, 124, 192], K: 0, cresc: 0, custo: 99, agua: "doce", cv: [70, 150, 215] },
     { id: "rio", nome: "Rio", cor: [66, 142, 214], solo: [176, 156, 118], K: 0, cresc: 0, custo: 3, agua: "doce", cv: [95, 175, 240] },
@@ -314,76 +308,7 @@ export const BIOMAS: Bioma[] = [
     { id: "montanha", nome: "Montanha", cor: [112, 122, 92], solo: [128, 120, 112], K: 0.15, cresc: 0.03, custo: 2.2, cv: [136, 124, 118] },
     { id: "pantano", nome: "Pântano", cor: [62, 112, 72], solo: [92, 92, 62], K: 0.85, cresc: 0.08, custo: 2, cv: [78, 126, 108] },
 ];
-
-export type Dieta = "herbivoro" | "carnivoro" | "onivoro";
-export type Modo = "individual" | "agregado";
-
-export interface Especie {
-    id: string;
-    nome: string;
-    plural: string;
-    cor: string;
-    dieta: Dieta;
-    /** Ids das espécies que ela caça. */
-    presas: string[];
-    /** Peso em kg: decide quanto alimento uma presa rende e quão difícil é caçá-la. */
-    massa: number;
-    /** Tiles andados por passo. */
-    vel: number;
-    /** Distância (em tiles) em que enxerga comida, água, presas e predadores. */
-    visao: number;
-    /** Energia gasta por dia (a energia vai de 0 a 1). */
-    metabolismo: number;
-    /** Energia ganha por unidade de vegetação comida. */
-    ganhoVeg: number;
-    /** Dias de vida em média. */
-    vidaMedia: number;
-    /** Idade (dias) em que começa a se reproduzir. */
-    maturidade: number;
-    /** Dias entre uma ninhada e outra. */
-    intervaloRepro: number;
-    /** Filhotes por ninhada, em média. */
-    ninhada: number;
-    /** Temperatura em que vive melhor (°C). */
-    tempIdeal: number;
-    /** Quanto a temperatura pode fugir da ideal antes de fazer mal (°C). */
-    tolerancia: number;
-    /** Aumento da sede por dia (0 = não precisa beber). Plantas e presas também matam um pouco a sede. */
-    sede: number;
-    /** Máximo de indivíduos por tile antes da superlotação aumentar as mortes. */
-    densidadeMax: number;
-    /** Biomas onde se alimenta melhor. */
-    habitat: number[];
-    /** Descansa de dia em vez de à noite. */
-    noturno: boolean;
-    /** Como os novos membros são simulados: um por um, ou como população agregada. */
-    modo: Modo;
-    /** Multiplica a chance de uma caçada dar certo. */
-    ataque: number;
-    /** Divide a chance de ser caçado. */
-    defesa: number;
-    /** Inteligência. Com 100 ou mais (e mãos), a espécie começa a fundar povos. */
-    cerebro: number;
-    /** Partes do corpo (ids de PARTES). Os efeitos delas já estão nos números acima. */
-    partes: string[];
-    /** Id da espécie de onde veio ("" = não descende de nenhuma). */
-    origem: string;
-    /** Passo em que surgiu. */
-    surgiu: number;
-    /** Quantas espécies houve antes dela na linhagem (0 = original). */
-    geracao: number;
-    /** Começo do nome, que as espécies filhas herdam. */
-    raiz: string;
-    /** Passo em que fundou o primeiro povo (-1 = ainda não). */
-    sapiente: number;
-}
-
-/** O que fica na árvore da vida de uma espécie extinta que já saiu do catálogo. */
-export type Fossil = Pick<Especie, "id" | "nome" | "plural" | "cor" | "dieta" | "massa" | "cerebro" | "partes" | "origem" | "surgiu" | "geracao" | "sapiente"> & { extinta: number; pico: number };
-
-type DadosEspecie = Omit<Especie, "ataque" | "defesa" | "origem" | "surgiu" | "geracao" | "sapiente">;
-
-export const ESPECIES_PADRAO: Especie[] = ([
+export const ESPECIES_PADRAO = [
     {
         id: "coelho", nome: "Coelho", plural: "Coelhos", cor: "#e3c79c", dieta: "herbivoro", presas: [], massa: 2,
         vel: 1.1, visao: 4, metabolismo: 0.3, ganhoVeg: 6, vidaMedia: 900, maturidade: 100, intervaloRepro: 45,
@@ -426,69 +351,33 @@ export const ESPECIES_PADRAO: Especie[] = ([
         habitat: [B.CAMPO, B.PANTANO, B.TEMPERADA, B.TROPICAL, B.SAVANA], noturno: false, modo: "agregado",
         cerebro: 4, partes: [], raiz: "prim",
     },
-] as DadosEspecie[]).map((s) => ({ ...s, ataque: 1, defesa: 1, origem: "", surgiu: 0, geracao: 0, sapiente: -1 }));
-
+].map((s) => ({ ...s, ataque: 1, defesa: 1, origem: "", surgiu: 0, geracao: 0, sapiente: -1 }));
 /** Limites de cada número de uma espécie, usados pelo editor e para validar mundos importados. */
-export const LIMITES_ESPECIE: Record<string, [number, number]> = {
+export const LIMITES_ESPECIE = {
     massa: [0.1, 5000], vel: [0.2, 5], visao: [1, 30], metabolismo: [0.01, 1], ganhoVeg: [0, 20],
     vidaMedia: [30, 20000], maturidade: [5, 5000], intervaloRepro: [5, 2000], ninhada: [0.2, 12],
     tempIdeal: [-30, 45], tolerancia: [2, 40], sede: [0, 2], densidadeMax: [0.001, 5], ataque: [0.2, 5],
     defesa: [0.2, 5], cerebro: [0, 150],
 };
-
-export interface Regras {
-    /** °C somados ao mundo todo (mudança climática). */
-    tempGlobal: number;
-    /** Multiplicador da chuva no mundo todo. */
-    chuvaGlobal: number;
-    crescimentoPlantas: number;
-    reproducao: number;
-    mortalidade: number;
-    /** Tamanho das mutações dos genes (0 = filhos iguais aos pais). */
-    mutacao: number;
-    migracao: number;
-    eventosAleatorios: boolean;
-    frequenciaEventos: number;
-    incendios: boolean;
-    doencas: boolean;
-    /** Máximo de indivíduos simulados um por um, por espécie. O excesso vira população agregada. */
-    limiteIndividuos: number;
-    /** Multiplica a velocidade da história humana: crescimento das cidades e pesquisa. */
-    ritmoHistoria: number;
-    /** Multiplica a vontade dos povos de começar guerras. */
-    agressividade: number;
-    /** Multiplica a chance de revoluções, golpes e cidades que se separam. */
-    revoltas: number;
-    /** Velocidade da evolução: espécies novas, partes do corpo e inteligência (0 = as espécies não mudam). */
-    evolucao: number;
-    /** Quantas espécies vivas o mundo aguenta antes de parar de criar novas. */
-    limiteEspecies: number;
-}
-
-export const REGRAS_PADRAO: Regras = {
+export const REGRAS_PADRAO = {
     tempGlobal: 0, chuvaGlobal: 1, crescimentoPlantas: 1, reproducao: 1, mortalidade: 1, mutacao: 1,
     migracao: 1, eventosAleatorios: true, frequenciaEventos: 1, incendios: true, doencas: true, limiteIndividuos: 800,
     ritmoHistoria: 1, agressividade: 1, revoltas: 1, evolucao: 1, limiteEspecies: 24,
 };
-
-export const LIMITES_REGRAS: Record<string, [number, number]> = {
+export const LIMITES_REGRAS = {
     tempGlobal: [-20, 20], chuvaGlobal: [0, 3], crescimentoPlantas: [0, 3], reproducao: [0, 3], mortalidade: [0, 3],
     mutacao: [0, 5], migracao: [0, 5], frequenciaEventos: [0, 5], limiteIndividuos: [0, 3000],
     ritmoHistoria: [0.25, 4], agressividade: [0, 3], revoltas: [0, 3], evolucao: [0, 10], limiteEspecies: [2, 60],
 };
-
-export type TipoInicio = "sem-vida" | "vegetacao" | "primordial" | "ecossistema" | "personalizado";
-
-export const CONDICOES: Record<TipoInicio, { nome: string; descricao: string; vegetacao: boolean }> = {
+export const CONDICOES = {
     "sem-vida": { nome: "Mundo sem vida", descricao: "Só geografia e clima. Você planta e solta os organismos depois.", vegetacao: false },
     vegetacao: { nome: "Só vegetação", descricao: "Plantas espalhadas pelos biomas, sem animais.", vegetacao: true },
     primordial: { nome: "Vida primitiva", descricao: "Um só bicho simples. Todas as outras espécies evoluem a partir dele.", vegetacao: true },
     ecossistema: { nome: "Ecossistema", descricao: "Plantas, herbívoros e predadores. A diversidade escolhe quantas espécies.", vegetacao: true },
     personalizado: { nome: "Personalizado", descricao: "Você escolhe as espécies, a quantidade e como cada uma é simulada.", vegetacao: true },
 };
-
 /** Espécies de cada nível de diversidade da condição "Ecossistema" (quantidade para um mundo de 256x256). */
-export const DIVERSIDADE: Record<string, { id: string; quantidade: number }[]> = {
+export const DIVERSIDADE = {
     baixa: [{ id: "coelho", quantidade: 3000 }, { id: "raposa", quantidade: 120 }],
     media: [{ id: "coelho", quantidade: 3000 }, { id: "cervo", quantidade: 240 }, { id: "lobo", quantidade: 12 }],
     alta: [
@@ -496,22 +385,7 @@ export const DIVERSIDADE: Record<string, { id: string; quantidade: number }[]> =
         { id: "lobo", quantidade: 12 }, { id: "raposa", quantidade: 120 },
     ],
 };
-
-export interface TipoEvento {
-    id: string;
-    nome: string;
-    descricao: string;
-    raio: number;
-    /** Duração em dias [mínimo, máximo]. 0 = acontece de uma vez. */
-    duracao: [number, number];
-    /** °C somados na área. */
-    temp?: number;
-    /** Multiplicador da chuva na área. */
-    chuva?: number;
-    precisaEspecie?: boolean;
-}
-
-export const EVENTOS: TipoEvento[] = [
+export const EVENTOS = [
     { id: "seca", nome: "Seca", descricao: "Quase não chove na região por meses.", raio: 45, duracao: [60, 150], temp: 2, chuva: 0.08 },
     { id: "calor", nome: "Onda de calor", descricao: "A temperatura sobe muito por alguns dias.", raio: 55, duracao: [8, 25], temp: 10, chuva: 0.6 },
     { id: "frio", nome: "Onda de frio", descricao: "A temperatura cai muito por alguns dias.", raio: 55, duracao: [8, 25], temp: -13 },
@@ -520,30 +394,13 @@ export const EVENTOS: TipoEvento[] = [
     { id: "epidemia", nome: "Epidemia", descricao: "Uma doença contagiosa começa numa espécie.", raio: 20, duracao: [0, 0], precisaEspecie: true },
     { id: "meteoro", nome: "Meteoro", descricao: "Abre uma cratera, mata tudo por perto, começa incêndios e esfria o mundo por um tempo.", raio: 9, duracao: [0, 0] },
 ];
-
 export const ESTADOS = ["vagando", "comendo", "bebendo", "fugindo", "caçando", "descansando", "procurando comida", "procurando água", "procurando parceiro"];
-export const EST = { VAGANDO: 0, COMENDO: 1, BEBENDO: 2, FUGINDO: 3, CACANDO: 4, DESCANSANDO: 5, BUSCA_COMIDA: 6, BUSCA_AGUA: 7, BUSCA_PAR: 8 } as const;
-
+export const EST = { VAGANDO: 0, COMENDO: 1, BEBENDO: 2, FUGINDO: 3, CACANDO: 4, DESCANSANDO: 5, BUSCA_COMIDA: 6, BUSCA_AGUA: 7, BUSCA_PAR: 8 };
 export const CAUSAS = ["velhice", "fome", "sede", "frio", "calor", "predação", "doença", "fogo", "afogamento", "remoção", "meteoro", "superlotação", "caça humana"];
-export const CAUSA = { VELHICE: 0, FOME: 1, SEDE: 2, FRIO: 3, CALOR: 4, PREDACAO: 5, DOENCA: 6, FOGO: 7, AFOGAMENTO: 8, REMOCAO: 9, METEORO: 10, LOTACAO: 11, CACA: 12 } as const;
-
-// ----- Civilizações -----
-
-export interface Tecnologia {
-    id: string;
-    nome: string;
-    /** Índice em ERAS. */
-    era: number;
-    /** Pontos de pesquisa. Sai mais barato quando um povo vizinho ou parceiro de comércio já conhece. */
-    custo: number;
-    requer: string[];
-    efeito: string;
-}
-
+export const CAUSA = { VELHICE: 0, FOME: 1, SEDE: 2, FRIO: 3, CALOR: 4, PREDACAO: 5, DOENCA: 6, FOGO: 7, AFOGAMENTO: 8, REMOCAO: 9, METEORO: 10, LOTACAO: 11, CACA: 12 };
 export const ERAS = ["Idade da Pedra", "Idade do Bronze", "Idade do Ferro", "Era Clássica", "Era das Descobertas"];
-
 /** Árvore de tecnologias. Para criar uma nova, acrescente aqui e use temTec() no sistema que ela muda. */
-export const TECNOLOGIAS: Tecnologia[] = [
+export const TECNOLOGIAS = [
     { id: "coleta", nome: "Caça e coleta", era: 0, custo: 0, requer: [], efeito: "Vivem do que a natureza dá: plantas, frutos, caça e pesca." },
     { id: "agricultura", nome: "Agricultura", era: 0, custo: 120, requer: ["coleta"], efeito: "Fazendas: o campo vira plantação, que rende muito mais comida que a coleta. A colheita depende do clima." },
     { id: "pastoreio", nome: "Pastoreio", era: 0, custo: 120, requer: ["coleta"], efeito: "Rebanhos nos campos e savanas: mais comida da terra que não é plantação." },
@@ -563,21 +420,7 @@ export const TECNOLOGIAS: Tecnologia[] = [
     { id: "imprensa", nome: "Imprensa", era: 4, custo: 6000, requer: ["filosofia", "engenharia"], efeito: "Livros: pesquisa e cultura bem mais rápidas, e mais revoluções. Permite universidades." },
     { id: "polvora", nome: "Pólvora", era: 4, custo: 7000, requer: ["engenharia", "ferro"], efeito: "Armas de fogo: exércitos muito mais fortes e muralhas bem menos úteis." },
 ];
-
-export interface TipoEdificio {
-    id: string;
-    nome: string;
-    /** Tecnologia necessária (null = nenhuma). */
-    requer: string | null;
-    max: number;
-    /** Custo do primeiro nível. Cada nível seguinte custa 60% a mais. */
-    custo: { madeira: number; pedra: number; metal: number };
-    /** População mínima para cada nível. */
-    popMin: number;
-    efeito: string;
-}
-
-export const EDIFICIOS: TipoEdificio[] = [
+export const EDIFICIOS = [
     { id: "casas", nome: "Casas", requer: null, max: 40, custo: { madeira: 25, pedra: 0, metal: 0 }, popMin: 0, efeito: "Cada nível dá moradia para mais 250 pessoas." },
     { id: "celeiro", nome: "Celeiro", requer: "ceramica", max: 3, custo: { madeira: 60, pedra: 20, metal: 0 }, popMin: 400, efeito: "Guarda mais comida, e ela estraga menos." },
     { id: "templo", nome: "Templo", requer: null, max: 3, custo: { madeira: 50, pedra: 40, metal: 0 }, popMin: 500, efeito: "Mais fé, felicidade e cultura. Do 2º nível em diante pede Arquitetura." },
@@ -591,10 +434,7 @@ export const EDIFICIOS: TipoEdificio[] = [
     { id: "hospital", nome: "Hospital", requer: "medicina", max: 2, custo: { madeira: 60, pedra: 80, metal: 10 }, popMin: 2000, efeito: "Menos mortes por doença." },
     { id: "universidade", nome: "Universidade", requer: "imprensa", max: 2, custo: { madeira: 80, pedra: 160, metal: 20 }, popMin: 4000, efeito: "Muito mais pesquisa e cultura." },
 ];
-
-export type Governo = "tribo" | "chefia" | "monarquia" | "imperio" | "republica" | "teocracia";
-
-export const GOVERNOS: Record<Governo, { nome: string; requer: string | null; descricao: string; imposto: number; pesquisa: number; estabilidade: number; guerra: number }> = {
+export const GOVERNOS = {
     tribo: { nome: "Tribo", requer: null, descricao: "Os mais velhos decidem em conselho. Funciona bem com pouca gente.", imposto: 0.4, pesquisa: 0.9, estabilidade: 0.05, guerra: 0.9 },
     chefia: { nome: "Chefia", requer: null, descricao: "Um chefe forte manda em várias aldeias.", imposto: 0.7, pesquisa: 1, estabilidade: 0.03, guerra: 1.2 },
     monarquia: { nome: "Monarquia", requer: "escrita", descricao: "Um rei ou uma rainha governa, e o trono passa de pais para filhos.", imposto: 1, pesquisa: 1.05, estabilidade: 0.04, guerra: 1.1 },
@@ -602,22 +442,17 @@ export const GOVERNOS: Record<Governo, { nome: string; requer: string | null; de
     republica: { nome: "República", requer: "filosofia", descricao: "Os cidadãos elegem quem governa por alguns anos.", imposto: 0.9, pesquisa: 1.25, estabilidade: 0.02, guerra: 0.7 },
     teocracia: { nome: "Teocracia", requer: null, descricao: "Os sacerdotes governam em nome da religião oficial.", imposto: 0.9, pesquisa: 0.85, estabilidade: 0.06, guerra: 1 },
 };
-
-export const PAPEIS: Record<string, string> = {
+export const PAPEIS = {
     lider: "Líder", general: "General", sacerdote: "Sacerdote", mercador: "Mercador", explorador: "Explorador",
     sabio: "Sábio", artista: "Artista", comum: "Habitante",
 };
-
 /** A que cada religião é dedicada. */
-export const CULTOS: Record<string, string> = {
+export const CULTOS = {
     natureza: "a natureza", sol: "o sol", mar: "o mar", ancestrais: "os ancestrais", guerra: "a guerra", colheita: "a colheita",
     lua: "a lua", ceu: "o céu",
 };
-
 // #endregion
-
 // #region 3. Mundo (estado completo e calendário)
-
 export const FORMATO = "simulador-de-mundos";
 export const VERSAO_FORMATO = 3;
 /** Lado de um chunk, em tiles. O ambiente e as populações agregadas são processados chunk por chunk. */
@@ -629,516 +464,17 @@ export const DIAS_ANO = DIAS_MES * MESES_ANO;
 export const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 export const TAM_MIN = 64;
 export const TAM_MAX = 512;
-
-export interface ConfigMundo {
-    nome: string;
-    descricao: string;
-    semente: string;
-    largura: number;
-    altura: number;
-    /** Fração do mapa coberta por oceano. */
-    agua: number;
-    continentes: "um" | "varios" | "arquipelago";
-    /** 0 a 1. */
-    montanhas: number;
-    /** Temperatura média do mundo (°C). */
-    temperatura: number;
-    /** 0 = mesma temperatura em todo lugar; 1 = polos gelados e equador quente. */
-    variacaoClima: number;
-    /** Multiplicador da chuva. */
-    umidade: number;
-    /** Quanto da vegetação máxima já começa plantada (0 a 1). */
-    vegetacao: number;
-    inicio: { tipo: TipoInicio; diversidade?: string; especies: { id: string; quantidade: number; modo: Modo }[] };
-    /** Quantos povos começam no mundo (cada um é uma tribo de caçadores e coletores). */
-    povos: number;
-}
-
-export function configPadrao(): ConfigMundo {
+export function configPadrao() {
     return {
         nome: "Novo mundo", descricao: "", semente: "mundo", largura: 192, altura: 192, agua: 0.5, continentes: "um",
         montanhas: 0.5, temperatura: 14, variacaoClima: 0.8, umidade: 1, vegetacao: 0.7,
         inicio: { tipo: "ecossistema", diversidade: "media", especies: [] }, povos: 4,
     };
 }
-
-export interface Genes {
-    /** Multiplica a velocidade. */
-    vel: number;
-    /** Multiplica o tamanho: guarda mais energia e aguenta mais frio, mas gasta mais. */
-    tam: number;
-    /** Multiplica a visão. */
-    visao: number;
-    /** Multiplica a fertilidade: mais filhotes, mas cada ninhada cansa mais. */
-    fert: number;
-    /** °C somados à temperatura ideal da espécie. */
-    temp: number;
-}
-
-export interface Agente {
-    id: number;
-    /** Índice da espécie em m.especies. */
-    e: number;
-    x: number;
-    y: number;
-    /** Direção para onde anda (radianos). */
-    dir: number;
-    /** Idade em dias. */
-    idade: number;
-    energia: number;
-    saude: number;
-    sede: number;
-    /** Dias de doença que faltam (0 = saudável). */
-    doenca: number;
-    /** Dias de imunidade que faltam depois de sarar. */
-    imune: number;
-    /** Dias até poder ter filhotes de novo. */
-    cria: number;
-    estado: number;
-    /** Id do alvo (presa ou predador) ou -1. */
-    alvo: number;
-    /** Passos perseguindo a presa atual. */
-    persegue: number;
-    /** Passos até voltar a perseguir presas (depois de desistir de uma perseguição). */
-    cansa: number;
-    /** Carne guardada da última caça (em unidades de energia). Estraga aos poucos. */
-    reserva: number;
-    /** 0 = fêmea, 1 = macho. */
-    sexo: number;
-    geracao: number;
-    filhos: number;
-    /** Passo em que nasceu. */
-    nasc: number;
-    g: Genes;
-    /** Última causa de dano, que vira a causa da morte. */
-    causa: number;
-}
-
-/** População agregada de uma espécie dentro de um chunk: só a quantidade e as médias dos genes. */
-export interface Pool {
-    n: number;
-    g: Genes;
-    /** Fração doente (0 a 1). */
-    inf: number;
-}
-
-export interface EventoAtivo {
-    id: number;
-    tipo: string;
-    x: number;
-    y: number;
-    raio: number;
-    /** Dia em que começou e dia em que acaba. */
-    inicio: number;
-    fim: number;
-}
-
-export interface Registro {
-    /** Número de ordem (só cresce). */
-    n: number;
-    p: number;
-    tipo: string;
-    txt: string;
-    x?: number;
-    y?: number;
-    /** Povo envolvido (para filtrar o histórico de uma civilização). */
-    povo?: number;
-}
-
-export interface Amostra {
-    p: number;
-    /** População total por espécie (indivíduos + agregados). */
-    pop: number[];
-    /** Só os indivíduos. */
-    ind: number[];
-    nasc: number[];
-    mort: number[];
-    /** Médias da terra firme. */
-    veg: number;
-    temp: number;
-    umid: number;
-    chuva: number;
-    fogo: number;
-    /** Pessoas no mundo inteiro, nascimentos e mortes de pessoas (no dia ou no mês). */
-    hum?: number;
-    hnasc?: number;
-    hmort?: number;
-    /** População de cada povo vivo: [id, pessoas]. */
-    povos?: [number, number][];
-}
-
-/** Valores de um povo, de 0 a 1. Decidem o que ele pesquisa, constrói, se faz guerra, se reza, se comercia. */
-export interface Cultura {
-    guerra: number;
-    comercio: number;
-    fe: number;
-    saber: number;
-    /** Apego às tradições: aguenta mais as crises, mas aceita mudanças mais devagar. */
-    tradicao: number;
-}
-
-export interface Lingua {
-    id: number;
-    nome: string;
-    /** Raiz usada no nome do povo e da língua. */
-    raiz: string;
-    cons: string[];
-    vog: string[];
-    /** Formas de sílaba (C = consoante, V = vogal). */
-    padroes: string[];
-    fimCidade: string[];
-    fimPessoa: string[];
-    /** Sufixos de nome: [povo (plural), adjetivo feminino, nome da língua]. */
-    sufixo: [string, string, string];
-    /** Língua de onde veio (-1 = nenhuma). */
-    origem: number;
-    criada: number;
-    cor: number[];
-    /** Passo em que deixou de ser falada (-1 = ainda falada). */
-    extinta: number;
-}
-
-export interface Religiao {
-    id: number;
-    nome: string;
-    culto: string;
-    /** 0 a 1: quanto rejeita a guerra. */
-    pacifismo: number;
-    /** 0 a 1: quanto se espalha. */
-    proselitismo: number;
-    /** Povo onde nasceu. */
-    fundador: number;
-    profeta: string;
-    criada: number;
-    /** Religião de onde se separou (-1 = nenhuma). */
-    origem: number;
-    cor: number[];
-    extinta: number;
-}
-
-export interface Povo {
-    id: number;
-    nome: string;
-    /** Adjetivo no feminino (para "língua karuana", "cidade karuana"). */
-    adj: string;
-    cor: number[];
-    lingua: number;
-    /** Religião oficial (-1 = nenhuma). */
-    religiao: number;
-    cultura: Cultura;
-    governo: Governo;
-    tec: string[];
-    pesquisa: number;
-    pesquisando: string;
-    tesouro: number;
-    /** 0 a 1. Baixa demais por muito tempo leva a revoluções e cidades que se separam. */
-    estabilidade: number;
-    /** Cansaço da guerra, de 0 a 1. */
-    cansaco: number;
-    /** Id da pessoa que governa (-1 = ninguém). */
-    lider: number;
-    capital: number;
-    /** Opinião sobre cada povo conhecido, de -100 a 100 (chave = id do outro povo). */
-    relacoes: Record<string, number>;
-    guerras: number[];
-    aliados: number[];
-    /** Até que passo não pode declarar guerra a cada povo (depois de um tratado de paz). */
-    tregua: Record<string, number>;
-    fundado: number;
-    /** Passo em que deixou de existir (-1 = vivo). */
-    caiu: number;
-    causaQueda: string;
-    /** Povo de onde se separou (-1 = nenhum). */
-    origem: number;
-    picoPop: number;
-    picoCidades: number;
-    /** Sobrenome da família que governa (monarquias e impérios). */
-    dinastia: string;
-    /** Passo da próxima eleição (repúblicas). */
-    eleicao: number;
-    /** Meses seguidos com estabilidade muito baixa. */
-    crise: number;
-    conquistas: number;
-    derrotas: number;
-    /** Crônica do povo: os acontecimentos mais importantes (os mais antigos saem quando passa de 60). */
-    marcos: { p: number; tipo: string; txt: string }[];
-    /** Id da espécie que fundou o povo ("" = humanos), o nome dela e quanto o corpo ajuda nas batalhas. */
-    especie: string;
-    especieNome: string;
-    forca: number;
-}
-
-export interface Cidade {
-    id: number;
-    nome: string;
-    povo: number;
-    x: number;
-    y: number;
-    fundada: number;
-    pop: number;
-    comida: number;
-    madeira: number;
-    pedra: number;
-    metal: number;
-    bens: number;
-    /** Nível de cada edifício. */
-    edificios: Record<string, number>;
-    /** Edifício em construção ("" = nenhum) e quanto já foi feito (0 a 1). */
-    obra: string;
-    progresso: number;
-    felicidade: number;
-    /** Fração doente (0 a 1) e dias de imunidade depois de uma peste. */
-    doenca: number;
-    imune: number;
-    /** Fração de seguidores de cada religião (chave = id). O resto não segue nenhuma. */
-    crencas: Record<string, number>;
-    religiao: number;
-    lingua: number;
-    /** Pontos de cultura acumulados: aumentam o território. */
-    cultura: number;
-    /** Alcance do território, em tiles. */
-    raio: number;
-    /** Guarnição (faz parte da população). */
-    soldados: number;
-    /** Falta de comida recente (0 = nenhuma, 1 = nada para comer). */
-    fome: number;
-    /** Povo que fundou a cidade. */
-    origem: number;
-    /** 0 a 1. Cidades conquistadas começam pouco leais. */
-    lealdade: number;
-    /** Produção do último dia, trabalhadores por setor e preços locais (para a tela e o comércio). */
-    prod: Record<string, number>;
-    trab: Record<string, number>;
-    precos: Record<string, number>;
-    /** Id do exército que cerca a cidade (0 = nenhum). */
-    cercada: number;
-}
-
-export interface Tracos {
-    ambicao: number;
-    coragem: number;
-    bondade: number;
-    fe: number;
-    curiosidade: number;
-    ganancia: number;
-}
-
-/** Quanto cada necessidade está satisfeita (0 = nada, 1 = totalmente). */
-export interface Necessidades {
-    seguranca: number;
-    riqueza: number;
-    prestigio: number;
-    proposito: number;
-}
-
-export interface Pessoa {
-    id: number;
-    nome: string;
-    familia: string;
-    povo: number;
-    cidade: number;
-    /** Passo em que nasceu. */
-    nasc: number;
-    sexo: number;
-    papel: string;
-    tracos: Tracos;
-    nec: Necessidades;
-    /** Fama, de 0 em diante. */
-    prestigio: number;
-    vivo: boolean;
-    morte: number;
-    causa: string;
-    feitos: { p: number; txt: string }[];
-    doUsuario: boolean;
-}
-
-export interface Exercito {
-    id: number;
-    povo: number;
-    x: number;
-    y: number;
-    soldados: number;
-    moral: number;
-    /** Cidade alvo e cidade de onde saiu. */
-    alvo: number;
-    origem: number;
-    general: number;
-    /** 0 = marchando, 1 = cercando, 2 = voltando. */
-    estado: number;
-    /** Passos parado sem conseguir avançar, ou dias de cerco. */
-    dias: number;
-}
-
-export interface Rota {
-    a: number;
-    b: number;
-    /** Mercadorias por dia que a rota aguenta. */
-    volume: number;
-    mar: boolean;
-    /** Valor (em moedas) do que passou no mês corrente e no mês passado. */
-    valor: number;
-    mes: number;
-}
-
-export interface Contagem {
-    nasc: number[];
-    mort: number[];
-    causas: number[][];
-}
-
-/** Informações recalculadas que não precisam ser salvas. */
-export interface Runtime {
-    /** Chunks cujo relevo ou bioma mudou (a tela redesenha). */
-    sujoTerreno: Set<number>;
-    /** A água doce mudou e a distância até ela precisa ser recalculada. */
-    sujoAgua: boolean;
-    /** Efeito dos acontecimentos em cada chunk, recalculado todo dia a partir de m.eventos. */
-    evTemp: Float32Array;
-    evChuva: Float32Array;
-    /** Grade espacial dos agentes, refeita a cada passo. */
-    GW: number;
-    GH: number;
-    gradeIni: Int32Array;
-    gradeLista: Int32Array;
-    /** Indivíduos por chunk e espécie ([e * nChunks + c]), refeito a cada passo. */
-    indChunk: Int32Array;
-    porId: Map<number, Agente>;
-    /** Indivíduos vivos por espécie, contados a cada passo. */
-    contInd: number[];
-    /** Índices das presas e dos predadores de cada espécie. */
-    presasIdx: number[][];
-    predIdx: number[][];
-    ruido?: Ruido;
-    ruidoMin?: Ruido;
-    /** Índices das civilizações, refeitos ao abrir o mundo. */
-    povoPorId: Map<number, Povo>;
-    cidPorId: Map<number, Cidade>;
-    pesPorId: Map<number, Pessoa>;
-    /** Tiles do território de cada cidade e quanto de cada chunk ela cobre (refeitos com o território). */
-    tilesCid: Map<number, number[]>;
-    chunksCid: Map<number, [number, number][]>;
-    /** Tiles de fronteira entre cada par de povos ("a|b", com a < b). */
-    fronteiras: Map<string, number>;
-    /** O território ou o uso da terra mudou (a tela redesenha). */
-    sujoTerr: boolean;
-    /** Rotas de cada cidade (refeitas com as rotas). */
-    rotasCid: Map<number, Rota[]>;
-    /** As espécies mudaram: refazer presas, predadores e concorrentes. */
-    sujoEsp: boolean;
-    /** Concorrentes de cada espécie: [índice, semelhança]. */
-    rivais: [number, number][][];
-    /** prato[e * n + q]: quanto a espécie q come das mesmas plantas que a espécie e (0 a 1). */
-    prato: Float32Array;
-    /** Limite de indivíduos por espécie, menor quando há muitas espécies simuladas um por um. */
-    limInd: number;
-    /** Avisos para a tela: o catálogo de espécies mudou, ou os índices do histórico mudaram. */
-    mudouCatalogo: boolean;
-    refazHistorico: boolean;
-}
-
-export interface Mundo {
-    formato: string;
-    versao: number;
-    id: string;
-    nome: string;
-    descricao: string;
-    criado: number;
-    modificado: number;
-    config: ConfigMundo;
-    W: number;
-    H: number;
-    CW: number;
-    CH: number;
-    passo: number;
-    rng: number[];
-    proximoId: number;
-    nivelMar: number;
-    elev: Float32Array;
-    bioma: Uint8Array;
-    /** Temperatura média anual "normal" do tile, sem estações nem mudanças (°C). */
-    tempBase: Float32Array;
-    /** Chuva anual normal (0 a 1). */
-    chuvaBase: Float32Array;
-    /** Clima dos últimos anos (média que anda). É ele que decide o bioma. */
-    tempClima: Float32Array;
-    chuvaClima: Float32Array;
-    /** Somas do ano corrente. */
-    tempAcum: Float32Array;
-    chuvaAcum: Float32Array;
-    /** Mudanças de clima que o usuário pintou numa região. */
-    tempMod: Float32Array;
-    chuvaMod: Float32Array;
-    umid: Float32Array;
-    veg: Float32Array;
-    neve: Float32Array;
-    /** Chuva dos últimos dias (média que anda), para o mapa de precipitação. */
-    chuvaRec: Float32Array;
-    /** Dias de fogo (0 = sem fogo). */
-    fogo: Uint8Array;
-    /** Dias que a marca de queimado ainda fica. */
-    cinza: Uint8Array;
-    /** 1 = rio ou lago sem água por causa da falta de chuva. */
-    seco: Uint8Array;
-    /** Vazão do rio (0 a 1). */
-    fluxo: Float32Array;
-    /** Distância (tiles) até a água doce mais próxima. 65535 = nenhuma. */
-    distAgua: Uint16Array;
-    vegChunk: Float32Array;
-    tempChunk: Float32Array;
-    aguaChunk: Float32Array;
-    /** Chuva dos últimos ~30 dias comparada com a normal (1 = normal). */
-    chuva30: Float32Array;
-    terraChunk: Uint16Array;
-    umidChunk: Float32Array;
-    /** Bioma mais comum de cada chunk. */
-    domChunk: Uint8Array;
-    clima: { anomalia: number; inverno: number };
-    eventos: EventoAtivo[];
-    proximoEvento: number;
-    incendio: { ativo: boolean; area: number; x: number; y: number; queimando: number };
-    especies: Especie[];
-    fosseis: Fossil[];
-    agentes: Agente[];
-    /** pools[e][c]: população agregada da espécie e no chunk c. */
-    pools: (Pool | null)[][];
-    regras: Regras;
-    historico: Registro[];
-    seq: number;
-    diario: Amostra[];
-    mensal: Amostra[];
-    hoje: Contagem;
-    mes: Contagem;
-    total: Contagem;
-    extintas: Record<string, number>;
-    introduzidas: Record<string, number>;
-    picos: number[];
-    avisos: Record<string, number>;
-    comandos: { p: number; c: Comando }[];
-    erro: { sistema: string; msg: string; p: number } | null;
-    /** Cidade dona de cada tile (0 = ninguém). */
-    terr: Int32Array;
-    /** Uso da terra de cada tile (veja USO). */
-    uso: Uint8Array;
-    povos: Povo[];
-    cidades: Cidade[];
-    pessoas: Pessoa[];
-    exercitos: Exercito[];
-    linguas: Lingua[];
-    religioes: Religiao[];
-    rotas: Rota[];
-    /** Próximo id das coisas das civilizações (povos, cidades, pessoas, exércitos, línguas e religiões). */
-    proximoCivil: number;
-    /** Nascimentos e mortes de pessoas no dia e no mês: [nascimentos, mortes]. */
-    humHoje: number[];
-    humMes: number[];
-    t: Runtime;
-}
-
 export const MAX_DIARIO = 720;
 export const MAX_HISTORICO = 4000;
 export const MAX_COMANDOS = 20000;
-
-export function dataDe(passo: number) {
+export function dataDe(passo) {
     const dia = Math.floor(passo / PASSOS_DIA);
     const diaAno = dia % DIAS_ANO;
     return {
@@ -1150,43 +486,39 @@ export function dataDe(passo: number) {
         hora: (passo % PASSOS_DIA) * 6,
     };
 }
-
-export function textoData(passo: number, comHora = false) {
+export function textoData(passo, comHora = false) {
     const d = dataDe(passo);
     return `${d.diaMes} de ${MESES[d.mes]} do ano ${d.ano}` + (comHora ? `, ${String(d.hora).padStart(2, "0")}h` : "");
 }
-
 /** -1 no auge do inverno do norte, 1 no auge do verão do norte (meados de julho). */
-export function sazonal(diaAno: number) {
+export function sazonal(diaAno) {
     return Math.sin((2 * Math.PI * (diaAno - 105)) / DIAS_ANO);
 }
-
 /** Latitude de 1 (borda de cima, norte) a -1 (borda de baixo, sul). */
-export function latitude(m: { H: number }, y: number) {
+export function latitude(m, y) {
     return m.H > 1 ? 1 - (2 * y) / (m.H - 1) : 0;
 }
-
-export function estacao(diaAno: number, lat: number) {
+export function estacao(diaAno, lat) {
     const s = sazonal(diaAno) * (lat < 0 ? -1 : 1);
     const subindo = Math.cos((2 * Math.PI * (diaAno - 105)) / DIAS_ANO) * (lat < 0 ? -1 : 1) > 0;
-    if (Math.abs(lat) < 0.15) return "Estação tropical";
-    if (s > 0.5) return "Verão";
-    if (s < -0.5) return "Inverno";
+    if (Math.abs(lat) < 0.15)
+        return "Estação tropical";
+    if (s > 0.5)
+        return "Verão";
+    if (s < -0.5)
+        return "Inverno";
     return subindo ? "Primavera" : "Outono";
 }
-
-export const ehAgua = (b: number) => b === B.OCEANO || b === B.LAGO || b === B.RIO;
+export const ehAgua = (b) => b === B.OCEANO || b === B.LAGO || b === B.RIO;
 /** Água que os animais não atravessam. */
-export const bloqueia = (b: number) => b === B.OCEANO || b === B.LAGO;
-export const ehTerra = (b: number) => !ehAgua(b);
-
-export function chunkDe(m: Mundo, x: number, y: number) {
+export const bloqueia = (b) => b === B.OCEANO || b === B.LAGO;
+export const ehTerra = (b) => !ehAgua(b);
+export function chunkDe(m, x, y) {
     return ((y / CHUNK) | 0) * m.CW + ((x / CHUNK) | 0);
 }
-
-export function normalizarConfig(c: Partial<ConfigMundo>): ConfigMundo {
+export function normalizarConfig(c) {
     const p = configPadrao();
-    const num = (v: unknown, a: number, b: number, d: number) => (typeof v === "number" && isFinite(v) ? clamp(v, a, b) : d);
+    const num = (v, a, b, d) => (typeof v === "number" && isFinite(v) ? clamp(v, a, b) : d);
     const inicio = c.inicio && CONDICOES[c.inicio.tipo] ? c.inicio : p.inicio;
     return {
         nome: String(c.nome ?? p.nome).slice(0, 80) || p.nome,
@@ -1211,8 +543,7 @@ export function normalizarConfig(c: Partial<ConfigMundo>): ConfigMundo {
         povos: Math.round(num(c.povos, 0, 16, 0)),
     };
 }
-
-function novoRuntime(m: { W: number; H: number; CW: number; CH: number }): Runtime {
+function novoRuntime(m) {
     const GW = Math.ceil(m.W / 8), GH = Math.ceil(m.H / 8);
     return {
         sujoTerreno: new Set(), sujoAgua: false,
@@ -1224,16 +555,14 @@ function novoRuntime(m: { W: number; H: number; CW: number; CH: number }): Runti
         sujoEsp: true, rivais: [], prato: new Float32Array(0), limInd: 0, mudouCatalogo: false, refazHistorico: false,
     };
 }
-
-function contagemVazia(n: number): Contagem {
+function contagemVazia(n) {
     return { nasc: new Array(n).fill(0), mort: new Array(n).fill(0), causas: Array.from({ length: n }, () => new Array(CAUSAS.length).fill(0)) };
 }
-
-function mundoVazio(cfg: ConfigMundo, id: string, agora: number): Mundo {
+function mundoVazio(cfg, id, agora) {
     const W = cfg.largura, H = cfg.altura, N = W * H;
     const CW = Math.ceil(W / CHUNK), CH = Math.ceil(H / CHUNK), NC = CW * CH;
     const especies = ESPECIES_PADRAO.map((e) => ({ ...e, presas: [...e.presas], habitat: [...e.habitat], partes: [...e.partes] }));
-    const m: Mundo = {
+    const m = {
         formato: FORMATO, versao: VERSAO_FORMATO, id, nome: cfg.nome, descricao: cfg.descricao, criado: agora, modificado: agora,
         config: cfg, W, H, CW, CH, passo: 0, rng: estadoAleatorio(hashTexto(cfg.semente) ^ 0x5eed), proximoId: 1, nivelMar: 0.5,
         elev: new Float32Array(N), bioma: new Uint8Array(N), tempBase: new Float32Array(N), chuvaBase: new Float32Array(N),
@@ -1249,17 +578,16 @@ function mundoVazio(cfg: ConfigMundo, id: string, agora: number): Mundo {
         historico: [], seq: 0, diario: [], mensal: [], hoje: contagemVazia(especies.length), mes: contagemVazia(especies.length),
         total: contagemVazia(especies.length), extintas: {}, introduzidas: {}, picos: new Array(especies.length).fill(0),
         avisos: {}, comandos: [], erro: null, terr: new Int32Array(N), uso: new Uint8Array(N), povos: [], cidades: [], pessoas: [],
-        exercitos: [], linguas: [], religioes: [], rotas: [], proximoCivil: 1, humHoje: [0, 0], humMes: [0, 0], t: null as unknown as Runtime,
+        exercitos: [], linguas: [], religioes: [], rotas: [], proximoCivil: 1, humHoje: [0, 0], humMes: [0, 0], t: null,
     };
     m.t = novoRuntime(m);
     return m;
 }
-
 /**
  * Cria um mundo novo a partir da configuração. A mesma configuração (com a mesma semente) gera sempre o
  * mesmo mundo. Com soTerreno, para na geografia (usado na prévia da tela de criação).
  */
-export function criarMundo(entrada: Partial<ConfigMundo>, id = "mundo", agora = 0, soTerreno = false): Mundo {
+export function criarMundo(entrada, id = "mundo", agora = 0, soTerreno = false) {
     const cfg = normalizarConfig(entrada);
     const m = mundoVazio(cfg, id, agora);
     const semente = hashTexto(cfg.semente);
@@ -1271,25 +599,25 @@ export function criarMundo(entrada: Partial<ConfigMundo>, id = "mundo", agora = 
         m.tempClima[i] = m.tempBase[i];
         m.chuvaClima[i] = m.chuvaBase[i];
     }
-    for (let i = 0; i < m.W * m.H; i++) if (!ehAgua(m.bioma[i])) m.bioma[i] = classificarTile(m, i);
+    for (let i = 0; i < m.W * m.H; i++)
+        if (!ehAgua(m.bioma[i]))
+            m.bioma[i] = classificarTile(m, i);
     prepararRecursos(m, semente);
-    if (soTerreno) return m;
+    if (soTerreno)
+        return m;
     recalcularAgua(m);
-    for (let c = 0; c < m.CW * m.CH; c++) agregarChunk(m, c);
+    for (let c = 0; c < m.CW * m.CH; c++)
+        agregarChunk(m, c);
     registrar(m, "mundo", `Mundo criado (semente "${cfg.semente}", ${m.W}x${m.H}).`);
     povoar(m);
     povoarCivil(m);
     return m;
 }
-
 // #endregion
-
 // #region 4. Terreno (relevo, oceanos, lagos, rios e biomas)
-
 /** Quantos °C o pico mais alto é mais frio que o nível do mar. */
 const LAPSO = 30;
-
-function gerarRelevo(m: Mundo, semente: number) {
+function gerarRelevo(m, semente) {
     const { W, H, config: cfg, elev } = m;
     const r1 = new Ruido(semente ^ 0x1234567), r2 = new Ruido(semente ^ 0x7654321), r3 = new Ruido(semente ^ 0x0badf00d);
     const S = Math.max(W, H);
@@ -1304,39 +632,42 @@ function gerarRelevo(m: Mundo, semente: number) {
             const borda = Math.max(Math.abs(nx), Math.abs(ny));
             const wx = r3.fbm(u * 2 + 11, v * 2 + 3, 3) * 0.3, wy = r3.fbm(u * 2 + 31, v * 2 + 17, 3) * 0.3;
             let e = r1.fbm((u + wx) * f + ox, (v + wy) * f + oy, 6) * 0.5 + 0.5;
-            if (cfg.continentes === "um") e = e * 0.6 + (1 - d * 1.3) * 0.55;
-            else if (cfg.continentes === "varios") e = e * 0.95 + 0.08 - 0.4 * suave(0.72, 1, borda);
-            else e = e + 0.04 - 0.35 * suave(0.7, 1, borda);
+            if (cfg.continentes === "um")
+                e = e * 0.6 + (1 - d * 1.3) * 0.55;
+            else if (cfg.continentes === "varios")
+                e = e * 0.95 + 0.08 - 0.4 * suave(0.72, 1, borda);
+            else
+                e = e + 0.04 - 0.35 * suave(0.7, 1, borda);
             const cr = r2.cristas(u * f * 2.2 + 5 + ox, v * f * 2.2 + 9 + oy, 5);
             e += cfg.montanhas * 0.45 * cr * cr * suave(0.42, 0.66, e);
             elev[y * W + x] = e;
-            if (e < min) min = e;
-            if (e > max) max = e;
+            if (e < min)
+                min = e;
+            if (e > max)
+                max = e;
         }
     }
     const faixa = max - min || 1;
-    for (let i = 0; i < W * H; i++) elev[i] = (elev[i] - min) / faixa;
+    for (let i = 0; i < W * H; i++)
+        elev[i] = (elev[i] - min) / faixa;
     const ordenado = Float32Array.from(elev).sort();
     m.nivelMar = ordenado[Math.min(W * H - 1, Math.floor(W * H * cfg.agua))];
-    for (let i = 0; i < W * H; i++) m.bioma[i] = elev[i] < m.nivelMar ? B.OCEANO : B.CAMPO;
+    for (let i = 0; i < W * H; i++)
+        m.bioma[i] = elev[i] < m.nivelMar ? B.OCEANO : B.CAMPO;
 }
-
 /** Altura acima do mar, de 0 (praia) a 1 (pico mais alto). */
-export function alturaRel(m: Mundo, i: number) {
+export function alturaRel(m, i) {
     return Math.max(0, (m.elev[i] - m.nivelMar) / (1 - m.nivelMar || 1));
 }
-
 /** Temperatura média anual só pela latitude, sem o relevo. */
-export function tempLatitude(m: Mundo, y: number) {
+export function tempLatitude(m, y) {
     const L = Math.abs(latitude(m, y));
     return m.config.temperatura + m.config.variacaoClima * (14 - 32 * Math.pow(L, 1.3));
 }
-
-function tempNormal(m: Mundo, i: number) {
+function tempNormal(m, i) {
     return tempLatitude(m, (i / m.W) | 0) - alturaRel(m, i) * LAPSO;
 }
-
-function gerarClima(m: Mundo, semente: number) {
+function gerarClima(m, semente) {
     const { W, H, elev, nivelMar, config: cfg } = m;
     const N = W * H;
     const transp = new Float32Array(N);
@@ -1360,11 +691,14 @@ function gerarClima(m: Mundo, semente: number) {
             antes = elev[i];
         }
     }
-    const terra: number[] = [];
-    for (let i = 0; i < N; i++) if (elev[i] >= nivelMar) terra.push(transp[i]);
+    const terra = [];
+    for (let i = 0; i < N; i++)
+        if (elev[i] >= nivelMar)
+            terra.push(transp[i]);
     terra.sort((a, b) => a - b);
     const ref = terra.length ? terra[Math.floor(terra.length * 0.95)] || 1 : 1;
-    for (let i = 0; i < N; i++) transp[i] = Math.min(1, transp[i] / ref);
+    for (let i = 0; i < N; i++)
+        transp[i] = Math.min(1, transp[i] / ref);
     borrar(transp, W, H, 2);
     borrar(transp, W, H, 2);
     const r = new Ruido(semente ^ 0x51ed);
@@ -1380,33 +714,45 @@ function gerarClima(m: Mundo, semente: number) {
         }
     }
 }
-
-function borrar(a: Float32Array, W: number, H: number, r: number) {
+function borrar(a, W, H, r) {
     const tmp = new Float32Array(a.length);
     for (let y = 0; y < H; y++) {
         let s = 0, n = 0;
         for (let x = -r; x < W + r; x++) {
-            if (x + r < W) { s += a[y * W + x + r]; n++; }
-            if (x - r - 1 >= 0) { s -= a[y * W + x - r - 1]; n--; }
-            if (x >= 0 && x < W) tmp[y * W + x] = s / n;
+            if (x + r < W) {
+                s += a[y * W + x + r];
+                n++;
+            }
+            if (x - r - 1 >= 0) {
+                s -= a[y * W + x - r - 1];
+                n--;
+            }
+            if (x >= 0 && x < W)
+                tmp[y * W + x] = s / n;
         }
     }
     for (let x = 0; x < W; x++) {
         let s = 0, n = 0;
         for (let y = -r; y < H + r; y++) {
-            if (y + r < H) { s += tmp[(y + r) * W + x]; n++; }
-            if (y - r - 1 >= 0) { s -= tmp[(y - r - 1) * W + x]; n--; }
-            if (y >= 0 && y < H) a[y * W + x] = s / n;
+            if (y + r < H) {
+                s += tmp[(y + r) * W + x];
+                n++;
+            }
+            if (y - r - 1 >= 0) {
+                s -= tmp[(y - r - 1) * W + x];
+                n--;
+            }
+            if (y >= 0 && y < H)
+                a[y * W + x] = s / n;
         }
     }
 }
-
 /**
  * Lagos e rios. Enche as depressões a partir do mar (priority-flood): o que ficou embaixo d'água e é fundo
  * vira lago. Cada tile sabe para onde a água desce, então somando a chuva de cima para baixo os tiles que
  * recebem muita água viram rio, sempre ligados até um lago ou o mar.
  */
-function gerarAgua(m: Mundo) {
+function gerarAgua(m) {
     const { W, H, elev, nivelMar } = m;
     const N = W * H;
     const cheio = Float32Array.from(elev);
@@ -1428,9 +774,11 @@ function gerarAgua(m: Mundo) {
         ordem[no++] = i;
         const x = i % W;
         for (let k = 0; k < 4; k++) {
-            if ((k === 0 && x === 0) || (k === 1 && x === W - 1)) continue;
+            if ((k === 0 && x === 0) || (k === 1 && x === W - 1))
+                continue;
             const j = i + viz[k];
-            if (j < 0 || j >= N || visto[j]) continue;
+            if (j < 0 || j >= N || visto[j])
+                continue;
             visto[j] = 1;
             cheio[j] = Math.max(elev[j], cheio[i] + 1e-6);
             desce[j] = i;
@@ -1438,13 +786,15 @@ function gerarAgua(m: Mundo) {
         }
     }
     // Lagos: só as depressões mais fundas (no máximo 3% da terra).
-    const prof: number[] = [];
+    const prof = [];
     let terra = 0;
     for (let i = 0; i < N; i++) {
-        if (elev[i] < nivelMar) continue;
+        if (elev[i] < nivelMar)
+            continue;
         terra++;
         const p = cheio[i] - elev[i];
-        if (p > 0.003) prof.push(p);
+        if (p > 0.003)
+            prof.push(p);
     }
     prof.sort((a, b) => b - a);
     const limiteLago = Math.max(0.006, prof[Math.floor(terra * 0.03)] ?? 0);
@@ -1458,50 +808,65 @@ function gerarAgua(m: Mundo) {
     const acc = new Float32Array(N);
     for (let k = N - 1; k >= 0; k--) {
         const i = ordem[k];
-        if (elev[i] < nivelMar && m.bioma[i] === B.OCEANO) continue;
+        if (elev[i] < nivelMar && m.bioma[i] === B.OCEANO)
+            continue;
         acc[i] += m.chuvaBase[i] + 0.05;
-        if (desce[i] >= 0) acc[desce[i]] += acc[i];
+        if (desce[i] >= 0)
+            acc[desce[i]] += acc[i];
     }
-    const vazoes: number[] = [];
-    for (let i = 0; i < N; i++) if (m.bioma[i] !== B.OCEANO && m.bioma[i] !== B.LAGO) vazoes.push(acc[i]);
+    const vazoes = [];
+    for (let i = 0; i < N; i++)
+        if (m.bioma[i] !== B.OCEANO && m.bioma[i] !== B.LAGO)
+            vazoes.push(acc[i]);
     vazoes.sort((a, b) => a - b);
     const limiteRio = Math.max(12, vazoes[Math.floor(vazoes.length * 0.978)] ?? Infinity);
     for (let i = 0; i < N; i++) {
-        if (m.bioma[i] === B.OCEANO || m.bioma[i] === B.LAGO) continue;
+        if (m.bioma[i] === B.OCEANO || m.bioma[i] === B.LAGO)
+            continue;
         if (acc[i] >= limiteRio) {
             m.bioma[i] = B.RIO;
             m.fluxo[i] = clamp(0.25 + (0.75 * Math.log(acc[i] / limiteRio)) / Math.log(40), 0.25, 1);
         }
     }
-    for (let i = 0; i < N; i++) if (m.bioma[i] === B.LAGO) m.fluxo[i] = 1;
+    for (let i = 0; i < N; i++)
+        if (m.bioma[i] === B.LAGO)
+            m.fluxo[i] = 1;
 }
-
 /** Bioma pelo clima. temp em °C, chuva de 0 a 1, er = altura acima do mar (0 a 1). */
-export function classificarBioma(temp: number, chuva: number, er: number, costa: boolean, pertoAgua: boolean): number {
-    if (temp < -9) return B.GELO;
-    if (er > 0.62) return temp < -3 ? B.GELO : B.MONTANHA;
-    if (costa && er < 0.025 && temp > -2) return B.PRAIA;
-    if (pertoAgua && chuva > 0.6 && er < 0.1 && temp > 4) return B.PANTANO;
-    if (temp < -3) return B.TUNDRA;
-    if (temp < 4) return chuva > 0.3 ? B.TAIGA : B.TUNDRA;
-    if (temp < 19) return chuva < 0.17 ? B.DESERTO : chuva < 0.42 ? B.CAMPO : B.TEMPERADA;
+export function classificarBioma(temp, chuva, er, costa, pertoAgua) {
+    if (temp < -9)
+        return B.GELO;
+    if (er > 0.62)
+        return temp < -3 ? B.GELO : B.MONTANHA;
+    if (costa && er < 0.025 && temp > -2)
+        return B.PRAIA;
+    if (pertoAgua && chuva > 0.6 && er < 0.1 && temp > 4)
+        return B.PANTANO;
+    if (temp < -3)
+        return B.TUNDRA;
+    if (temp < 4)
+        return chuva > 0.3 ? B.TAIGA : B.TUNDRA;
+    if (temp < 19)
+        return chuva < 0.17 ? B.DESERTO : chuva < 0.42 ? B.CAMPO : B.TEMPERADA;
     return chuva < 0.2 ? B.DESERTO : chuva < 0.48 ? B.SAVANA : B.TROPICAL;
 }
-
-function classificarTile(m: Mundo, i: number): number {
+function classificarTile(m, i) {
     const { W, H } = m;
     const x = i % W, y = (i / W) | 0;
     let costa = false;
-    if (x > 0 && m.bioma[i - 1] === B.OCEANO) costa = true;
-    else if (x < W - 1 && m.bioma[i + 1] === B.OCEANO) costa = true;
-    else if (y > 0 && m.bioma[i - W] === B.OCEANO) costa = true;
-    else if (y < H - 1 && m.bioma[i + W] === B.OCEANO) costa = true;
+    if (x > 0 && m.bioma[i - 1] === B.OCEANO)
+        costa = true;
+    else if (x < W - 1 && m.bioma[i + 1] === B.OCEANO)
+        costa = true;
+    else if (y > 0 && m.bioma[i - W] === B.OCEANO)
+        costa = true;
+    else if (y < H - 1 && m.bioma[i + W] === B.OCEANO)
+        costa = true;
     const perto = m.distAgua[i] <= 2;
     const chuva = m.chuvaClima[i] + (perto ? 0.12 : 0);
     return classificarBioma(m.tempClima[i], chuva, alturaRel(m, i), costa, perto);
 }
-
-function prepararRecursos(m: Mundo, semente: number) {
+function prepararRecursos(m, semente) {
     const { W, H } = m;
     const r = new Ruido(semente ^ 0xbeef);
     const comPlantas = CONDICOES[m.config.inicio.tipo].vegetacao;
@@ -1516,9 +881,8 @@ function prepararRecursos(m: Mundo, semente: number) {
         }
     }
 }
-
 /** Distância até a água doce (busca em largura) e quanto de água cada chunk tem. */
-export function recalcularAgua(m: Mundo) {
+export function recalcularAgua(m) {
     const { W, H, bioma, seco } = m;
     const N = W * H;
     const d = m.distAgua;
@@ -1534,10 +898,22 @@ export function recalcularAgua(m: Mundo) {
     while (ini < fim) {
         const i = fila[ini++];
         const x = i % W, nd = d[i] + 1;
-        if (x > 0 && d[i - 1] > nd) { d[i - 1] = nd; fila[fim++] = i - 1; }
-        if (x < W - 1 && d[i + 1] > nd) { d[i + 1] = nd; fila[fim++] = i + 1; }
-        if (i >= W && d[i - W] > nd) { d[i - W] = nd; fila[fim++] = i - W; }
-        if (i + W < N && d[i + W] > nd) { d[i + W] = nd; fila[fim++] = i + W; }
+        if (x > 0 && d[i - 1] > nd) {
+            d[i - 1] = nd;
+            fila[fim++] = i - 1;
+        }
+        if (x < W - 1 && d[i + 1] > nd) {
+            d[i + 1] = nd;
+            fila[fim++] = i + 1;
+        }
+        if (i >= W && d[i - W] > nd) {
+            d[i - W] = nd;
+            fila[fim++] = i - W;
+        }
+        if (i + W < N && d[i + W] > nd) {
+            d[i + W] = nd;
+            fila[fim++] = i + W;
+        }
     }
     for (let c = 0; c < m.CW * m.CH; c++) {
         const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
@@ -1545,9 +921,11 @@ export function recalcularAgua(m: Mundo) {
         for (let y = y0; y < Math.min(H, y0 + CHUNK); y++) {
             for (let x = x0; x < Math.min(W, x0 + CHUNK); x++) {
                 const i = y * W + x;
-                if (ehAgua(bioma[i])) continue;
+                if (ehAgua(bioma[i]))
+                    continue;
                 terra++;
-                if (d[i] <= 3) perto++;
+                if (d[i] <= 3)
+                    perto++;
             }
         }
         m.terraChunk[c] = terra;
@@ -1555,9 +933,8 @@ export function recalcularAgua(m: Mundo) {
     }
     m.t.sujoAgua = false;
 }
-
 /** Recalcula as médias de um chunk (vegetação e temperatura) a partir dos tiles. */
-function agregarChunk(m: Mundo, c: number) {
+function agregarChunk(m, c) {
     const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
     let veg = 0, temp = 0, umid = 0, n = 0;
     const dia = dataDe(m.passo).diaAno;
@@ -1565,7 +942,8 @@ function agregarChunk(m: Mundo, c: number) {
     for (let y = y0; y < Math.min(m.H, y0 + CHUNK); y++) {
         for (let x = x0; x < Math.min(m.W, x0 + CHUNK); x++) {
             const i = y * m.W + x;
-            if (ehAgua(m.bioma[i])) continue;
+            if (ehAgua(m.bioma[i]))
+                continue;
             veg += m.veg[i];
             temp += temperatura(m, i, dia);
             umid += m.umid[i];
@@ -1578,58 +956,50 @@ function agregarChunk(m: Mundo, c: number) {
     m.umidChunk[c] = n ? umid / n : 1;
     m.domChunk[c] = n ? hist.indexOf(Math.max(...hist)) : B.OCEANO;
 }
-
 // #endregion
-
 // #region 5. Ambiente (temperatura, chuva, umidade, neve, plantas, fogo e água doce)
-
-function ruidoTempo(m: Mundo) {
+function ruidoTempo(m) {
     return (m.t.ruido ??= new Ruido(hashTexto(m.config.semente) ^ 0x7e3a11));
 }
-
 /** Amplitude das estações numa linha do mapa (°C), já com o sinal do hemisfério. */
-function estacaoLinha(m: Mundo, y: number, diaAno: number) {
+function estacaoLinha(m, y, diaAno) {
     const lat = latitude(m, y);
     const amp = 1 + (2 + 14 * Math.abs(lat)) * m.config.variacaoClima;
     return amp * sazonal(diaAno) * (lat < 0 ? -1 : 1);
 }
-
 /** Temperatura de hoje num tile (°C). */
-export function temperatura(m: Mundo, i: number, diaAno: number): number {
+export function temperatura(m, i, diaAno) {
     const x = i % m.W, y = (i / m.W) | 0;
-    return (
-        m.tempBase[i] + m.tempMod[i] + m.regras.tempGlobal + m.clima.anomalia - m.clima.inverno +
-        estacaoLinha(m, y, diaAno) + m.t.evTemp[chunkDe(m, x, y)]
-    );
+    return (m.tempBase[i] + m.tempMod[i] + m.regras.tempGlobal + m.clima.anomalia - m.clima.inverno +
+        estacaoLinha(m, y, diaAno) + m.t.evTemp[chunkDe(m, x, y)]);
 }
-
 /** Quanto está chovendo hoje num chunk, comparado com o normal (o "tempo" que anda pelo mapa). */
-function fatorTempo(m: Mundo, c: number, dia: number) {
+function fatorTempo(m, c, dia) {
     const cx = c % m.CW, cy = (c / m.CW) | 0;
     return Math.max(0, 1 + 1.7 * ruidoTempo(m).fbm(cx * 0.45 + dia * 0.09, cy * 0.45 + dia * 0.04, 2));
 }
-
 /** Chuva de hoje num tile, na escala da chuva anual (1 = um dia de chuva normal num lugar muito chuvoso). */
-export function chuvaHoje(m: Mundo, i: number, dia: number) {
+export function chuvaHoje(m, i, dia) {
     const x = i % m.W, y = (i / m.W) | 0, c = chunkDe(m, x, y);
     const s = sazonal(dia % DIAS_ANO) * (latitude(m, y) < 0 ? -1 : 1);
     return m.chuvaBase[i] * m.chuvaMod[i] * m.regras.chuvaGlobal * fatorTempo(m, c, dia) * (1 + 0.3 * s) * m.t.evChuva[c];
 }
-
 /** Fator de crescimento das plantas pela temperatura. */
-function plantaTemp(T: number) {
-    if (T <= 0) return 0;
-    if (T < 12) return T / 12;
-    if (T < 30) return 1;
+function plantaTemp(T) {
+    if (T <= 0)
+        return 0;
+    if (T < 12)
+        return T / 12;
+    if (T < 30)
+        return 1;
     return Math.max(0, 1 - (T - 30) / 12);
 }
-
 /**
  * Um dia de ambiente num chunk: chuva, neve, umidade do solo, crescimento das plantas, fogo, rios e as
  * somas que decidem o bioma no fim do ano. Cada chunk é atualizado uma vez por dia (um quarto dos chunks
  * em cada passo), o que divide o trabalho e não deixa a tela travar.
  */
-function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
+function atualizarChunk(m, c, rng) {
     const { W, H, regras } = m;
     const d = dataDe(m.passo);
     const dia = d.dia, diaAno = d.diaAno;
@@ -1659,14 +1029,21 @@ function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
             m.chuvaRec[i] = m.chuvaRec[i] * 0.85 + R * 0.15;
             m.tempAcum[i] += T;
             m.chuvaAcum[i] += R;
-            if (m.cinza[i] > 0) m.cinza[i]--;
+            if (m.cinza[i] > 0)
+                m.cinza[i]--;
             if (b === B.RIO || b === B.LAGO) {
                 const lago = b === B.LAGO;
                 const nv = lago ? nivel30 : m.fluxo[i] * nivel30;
                 const seca = lago ? nv < 0.2 : nv < 0.17;
                 const cheia = lago ? nv > 0.35 : nv > 0.24;
-                if (!m.seco[i] && seca) { m.seco[i] = 1; m.t.sujoAgua = true; }
-                else if (m.seco[i] && cheia) { m.seco[i] = 0; m.t.sujoAgua = true; }
+                if (!m.seco[i] && seca) {
+                    m.seco[i] = 1;
+                    m.t.sujoAgua = true;
+                }
+                else if (m.seco[i] && cheia) {
+                    m.seco[i] = 0;
+                    m.t.sujoAgua = true;
+                }
             }
             if (ehAgua(b)) {
                 m.umid[i] = 1;
@@ -1677,7 +1054,8 @@ function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
             let u = m.umid[i];
             if (T < 0) {
                 m.neve[i] = Math.min(1, m.neve[i] + 0.075 * R);
-            } else {
+            }
+            else {
                 u += 0.05 * R;
                 if (m.neve[i] > 0) {
                     const derrete = Math.min(m.neve[i], 0.01 * T);
@@ -1687,7 +1065,8 @@ function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
             }
             u -= 0.0625 * clamp((T + 5) / 25, 0.05, 2) * u;
             const da = m.distAgua[i];
-            if (da <= 2) u = Math.max(u, 0.5 - 0.1 * da);
+            if (da <= 2)
+                u = Math.max(u, 0.5 - 0.1 * da);
             u = clamp(u, 0, 1);
             m.umid[i] = u;
             // Plantas
@@ -1700,47 +1079,64 @@ function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
                     m.fogo[i] = 0;
                     m.cinza[i] = 60;
                     m.incendio.queimando--;
-                } else if (regras.incendios) {
+                }
+                else if (regras.incendios) {
                     espalharFogo(m, i, T, R, rng);
                 }
-            } else {
+            }
+            else {
                 const K = bi.K;
                 if (K <= 0) {
                     v *= 0.9;
-                } else {
+                }
+                else {
                     const fT = plantaTemp(T), fW = suave(0.06, 0.4, u);
                     // Crescimento logístico mais a rebrota das raízes (o termo 0,05 K), que deixa a vegetação
                     // voltar depressa depois de comida, mas não onde ela nunca existiu.
-                    if (v < K) v += bi.cresc * cresc * fT * fW * (v + (v > 0.005 ? 0.05 * K : 0)) * (1 - v / K);
-                    else v -= (v - K) * 0.03;
+                    if (v < K)
+                        v += bi.cresc * cresc * fT * fW * (v + (v > 0.005 ? 0.05 * K : 0)) * (1 - v / K);
+                    else
+                        v -= (v - K) * 0.03;
                     if (v < 0.03 && fT * fW > 0) {
                         let viz = 0;
-                        if (x > 0) viz += m.veg[i - 1];
-                        if (x < W - 1) viz += m.veg[i + 1];
-                        if (y > 0) viz += m.veg[i - W];
-                        if (y < H - 1) viz += m.veg[i + W];
+                        if (x > 0)
+                            viz += m.veg[i - 1];
+                        if (x < W - 1)
+                            viz += m.veg[i + 1];
+                        if (y > 0)
+                            viz += m.veg[i - W];
+                        if (y < H - 1)
+                            viz += m.veg[i + W];
                         v += 0.005 * viz * fT * fW * cresc;
                     }
-                    if (u < 0.05) v -= v * 0.02;
+                    if (u < 0.05)
+                        v -= v * 0.02;
                     // Na estiagem, as plantas murcham onde o solo secou (perto de rios e lagos elas aguentam).
-                    if (estiagem > 0 && u < 0.3) v -= v * 0.025 * estiagem * (1 - u / 0.3);
-                    if (m.neve[i] > 0.5) v -= v * 0.004;
+                    if (estiagem > 0 && u < 0.3)
+                        v -= v * 0.025 * estiagem * (1 - u / 0.3);
+                    if (m.neve[i] > 0.5)
+                        v -= v * 0.004;
                 }
                 if (regras.incendios && v > 0.25 && u < 0.18 && T > 18) {
                     const f = v * (T - 18) * (0.18 - u);
-                    if (f > melhorFogo) { melhorFogo = f; candidato = i; }
+                    if (f > melhorFogo) {
+                        melhorFogo = f;
+                        candidato = i;
+                    }
                 }
             }
             v = clamp(v, 0, 1);
             // Fazendas, minas e bairros não deixam a mata voltar
             const us = m.uso[i];
-            if (us) v = Math.min(v, us === 1 ? 0.35 : 0.06);
+            if (us)
+                v = Math.min(v, us === 1 ? 0.35 : 0.06);
             m.veg[i] = v;
             vegTot += v;
             tempTot += T;
             umidTot += u;
             hist[b]++;
-            if (m.fogo[i] > 0) queimando++;
+            if (m.fogo[i] > 0)
+                queimando++;
             n++;
         }
     }
@@ -1754,20 +1150,21 @@ function atualizarChunk(m: Mundo, c: number, rng: Aleatorio): number {
     }
     return queimando;
 }
-
-function espalharFogo(m: Mundo, i: number, T: number, R: number, rng: Aleatorio) {
+function espalharFogo(m, i, T, R, rng) {
     const { W, H } = m;
     const x = i % W, y = (i / W) | 0;
     const viz = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
     for (const j of viz) {
-        if (j < 0 || m.fogo[j] > 0 || m.cinza[j] > 0 || ehAgua(m.bioma[j])) continue;
+        if (j < 0 || m.fogo[j] > 0 || m.cinza[j] > 0 || ehAgua(m.bioma[j]))
+            continue;
         const p = 0.5 * m.veg[j] * Math.pow(1 - m.umid[j], 1.5) * (T > -5 ? 1 : 0.2) * (R > 0.6 ? 0.2 : 1);
-        if (rng.chance(p)) acenderFogo(m, j);
+        if (rng.chance(p))
+            acenderFogo(m, j);
     }
 }
-
-function acenderFogo(m: Mundo, i: number) {
-    if (m.fogo[i] > 0 || ehAgua(m.bioma[i])) return;
+function acenderFogo(m, i) {
+    if (m.fogo[i] > 0 || ehAgua(m.bioma[i]))
+        return;
     m.fogo[i] = 1;
     if (!m.incendio.ativo) {
         m.incendio.ativo = true;
@@ -1779,11 +1176,10 @@ function acenderFogo(m: Mundo, i: number) {
     m.incendio.area++;
     m.incendio.queimando++;
 }
-
 /** Fim do ano: o clima médio anda na direção do clima do ano e os biomas mudam se o clima mudou. */
-function fimDoAno(m: Mundo) {
+function fimDoAno(m) {
     const N = m.W * m.H;
-    const mudancas = new Map<string, number>();
+    const mudancas = new Map();
     for (let i = 0; i < N; i++) {
         const tAno = m.tempAcum[i] / DIAS_ANO, cAno = m.chuvaAcum[i] / DIAS_ANO;
         m.tempAcum[i] = 0;
@@ -1791,7 +1187,8 @@ function fimDoAno(m: Mundo) {
         m.tempClima[i] = m.tempClima[i] * 0.6 + tAno * 0.4;
         m.chuvaClima[i] = m.chuvaClima[i] * 0.6 + cAno * 0.4;
         const b = m.bioma[i];
-        if (ehAgua(b)) continue;
+        if (ehAgua(b))
+            continue;
         const nb = classificarTile(m, i);
         if (nb !== b) {
             m.bioma[i] = nb;
@@ -1805,46 +1202,46 @@ function fimDoAno(m: Mundo) {
     if (total >= Math.max(30, N * 0.002)) {
         const [k, q] = lista[0];
         const [de, para] = k.split(">").map(Number);
-        registrar(
-            m, "bioma",
-            `O clima mudou ${total} tiles de bioma. A maior mudança: ${q} tiles de ${BIOMAS[de].nome.toLowerCase()} viraram ${BIOMAS[para].nome.toLowerCase()}.`,
-        );
+        registrar(m, "bioma", `O clima mudou ${total} tiles de bioma. A maior mudança: ${q} tiles de ${BIOMAS[de].nome.toLowerCase()} viraram ${BIOMAS[para].nome.toLowerCase()}.`);
     }
 }
-
 /** Efeito de cada acontecimento ativo em cada chunk (recalculado todo dia). */
-function efeitosEventos(m: Mundo) {
+function efeitosEventos(m) {
     const NC = m.CW * m.CH;
     m.t.evTemp.fill(0);
     m.t.evChuva.fill(1);
     for (const ev of m.eventos) {
         const tipo = EVENTOS.find((t) => t.id === ev.tipo);
-        if (!tipo || (tipo.temp === undefined && tipo.chuva === undefined)) continue;
+        if (!tipo || (tipo.temp === undefined && tipo.chuva === undefined))
+            continue;
         for (let c = 0; c < NC; c++) {
             const cx = (c % m.CW) * CHUNK + CHUNK / 2, cy = ((c / m.CW) | 0) * CHUNK + CHUNK / 2;
             const dd = Math.hypot(cx - ev.x, cy - ev.y);
             const w = 1 - suave(ev.raio * 0.6, ev.raio + CHUNK / 2, dd);
-            if (w <= 0) continue;
-            if (tipo.temp) m.t.evTemp[c] += tipo.temp * w;
-            if (tipo.chuva !== undefined) m.t.evChuva[c] *= lerp(1, tipo.chuva, w);
+            if (w <= 0)
+                continue;
+            if (tipo.temp)
+                m.t.evTemp[c] += tipo.temp * w;
+            if (tipo.chuva !== undefined)
+                m.t.evChuva[c] *= lerp(1, tipo.chuva, w);
         }
     }
 }
-
-function terraAleatoria(m: Mundo, rng: Aleatorio, tentativas = 40): number {
+function terraAleatoria(m, rng, tentativas = 40) {
     for (let k = 0; k < tentativas; k++) {
         const i = rng.int(m.W * m.H);
-        if (!ehAgua(m.bioma[i])) return i;
+        if (!ehAgua(m.bioma[i]))
+            return i;
     }
     return -1;
 }
-
 /** Clima do dia e acontecimentos naturais. */
-function climaDoDia(m: Mundo, rng: Aleatorio) {
+function climaDoDia(m, rng) {
     const d = dataDe(m.passo);
     m.clima.anomalia = m.clima.anomalia * 0.985 + 0.25 * rng.normal();
     m.clima.inverno *= 0.996;
-    if (m.clima.inverno < 0.01) m.clima.inverno = 0;
+    if (m.clima.inverno < 0.01)
+        m.clima.inverno = 0;
     for (const ev of [...m.eventos]) {
         if (d.dia > ev.fim) {
             m.eventos = m.eventos.filter((e) => e !== ev);
@@ -1854,14 +1251,18 @@ function climaDoDia(m: Mundo, rng: Aleatorio) {
     }
     if (m.regras.eventosAleatorios && m.regras.frequenciaEventos > 0) {
         const f = m.regras.frequenciaEventos;
-        const sorteia = (id: string, p: number, quando?: (s: number) => boolean) => {
-            if (!rng.chance(p * f)) return;
+        const sorteia = (id, p, quando) => {
+            if (!rng.chance(p * f))
+                return;
             const i = terraAleatoria(m, rng);
-            if (i < 0) return;
+            if (i < 0)
+                return;
             const x = i % m.W, y = (i / m.W) | 0;
             const s = sazonal(d.diaAno) * (latitude(m, y) < 0 ? -1 : 1);
-            if (quando && !quando(s)) return;
-            if (m.eventos.some((e) => e.tipo === id && Math.hypot(e.x - x, e.y - y) < e.raio)) return;
+            if (quando && !quando(s))
+                return;
+            if (m.eventos.some((e) => e.tipo === id && Math.hypot(e.x - x, e.y - y) < e.raio))
+                return;
             iniciarEvento(m, id, x, y, undefined, undefined, rng, false);
         };
         sorteia("seca", 0.0012, (s) => s > -0.3);
@@ -1871,17 +1272,14 @@ function climaDoDia(m: Mundo, rng: Aleatorio) {
     }
     efeitosEventos(m);
 }
-
 /**
  * Começa um acontecimento. Usado pelos sorteios da natureza e pela ferramenta "Acontecimentos".
  * Devolve uma mensagem de erro quando não dá para começar.
  */
-export function iniciarEvento(
-    m: Mundo, tipoId: string, x: number, y: number, raio: number | undefined, espId: string | undefined,
-    rng: Aleatorio, doUsuario: boolean,
-): string | null {
+export function iniciarEvento(m, tipoId, x, y, raio, espId, rng, doUsuario) {
     const tipo = EVENTOS.find((t) => t.id === tipoId);
-    if (!tipo) return "Acontecimento desconhecido.";
+    if (!tipo)
+        return "Acontecimento desconhecido.";
     const r = clamp(raio ?? tipo.raio, 1, 200);
     x = clamp(Math.round(x), 0, m.W - 1);
     y = clamp(Math.round(y), 0, m.H - 1);
@@ -1895,18 +1293,23 @@ export function iniciarEvento(
                 acesos++;
             }
         });
-        if (!acesos) return "Não há vegetação para queimar aqui.";
-        if (doUsuario) registrar(m, "intervencao", `Você começou um incêndio${quem}.`, x, y);
+        if (!acesos)
+            return "Não há vegetação para queimar aqui.";
+        if (doUsuario)
+            registrar(m, "intervencao", `Você começou um incêndio${quem}.`, x, y);
         return null;
     }
     if (tipo.id === "epidemia" && espId === "humanos") {
         let n = 0;
-        for (const c of m.cidades) if (Math.hypot(c.x - x, c.y - y) <= r && iniciarPeste(m, c, doUsuario)) n++;
+        for (const c of m.cidades)
+            if (Math.hypot(c.x - x, c.y - y) <= r && iniciarPeste(m, c, doUsuario))
+                n++;
         return n ? null : "Não há cidades sem peste perto daqui.";
     }
     if (tipo.id === "epidemia") {
         const e = m.especies.findIndex((s) => s.id === espId);
-        if (e < 0) return "Escolha a espécie que vai adoecer.";
+        if (e < 0)
+            return "Escolha a espécie que vai adoecer.";
         let doentes = 0;
         for (const a of m.agentes) {
             if (a.e === e && a.saude > 0 && Math.hypot(a.x - x, a.y - y) <= r && a.imune <= 0) {
@@ -1921,7 +1324,8 @@ export function iniciarEvento(
                 doentes += p.n * 0.05;
             }
         }
-        if (doentes < 1) return `Não há ${m.especies[e].plural.toLowerCase()} perto daqui.`;
+        if (doentes < 1)
+            return `Não há ${m.especies[e].plural.toLowerCase()} perto daqui.`;
         registrar(m, "doenca", `Uma epidemia começou entre ${m.especies[e].plural.toLowerCase()}${quem}.`, x, y);
         return null;
     }
@@ -1936,9 +1340,8 @@ export function iniciarEvento(
     efeitosEventos(m);
     return null;
 }
-
-function meteoro(m: Mundo, x: number, y: number, r: number) {
-    const mudou: number[] = [];
+function meteoro(m, x, y, r) {
+    const mudou = [];
     porRaio(m, x, y, r * 2.2, (i, dd) => {
         const t = dd / r;
         if (t < 1) {
@@ -1946,11 +1349,13 @@ function meteoro(m: Mundo, x: number, y: number, r: number) {
             m.veg[i] = 0;
             m.fogo[i] = 0;
             m.cinza[i] = 120;
-        } else if (t < 1.4) {
+        }
+        else if (t < 1.4) {
             m.elev[i] = Math.min(1, m.elev[i] + 0.03 * (1 - Math.abs(t - 1.2) / 0.2));
             m.veg[i] = 0;
             m.cinza[i] = 90;
-        } else if (!ehAgua(m.bioma[i]) && m.veg[i] > 0.05) {
+        }
+        else if (!ehAgua(m.bioma[i]) && m.veg[i] > 0.05) {
             acenderFogo(m, i);
         }
         mudou.push(i);
@@ -1964,104 +1369,99 @@ function meteoro(m: Mundo, x: number, y: number, r: number) {
         }
         m.tempBase[i] = tempNormal(m, i);
     }
-    for (const i of mudou) if (!ehAgua(m.bioma[i])) m.bioma[i] = classificarTile(m, i);
-    for (const c of chunksNoRaio(m, x, y, r * 2.2)) m.t.sujoTerreno.add(c);
+    for (const i of mudou)
+        if (!ehAgua(m.bioma[i]))
+            m.bioma[i] = classificarTile(m, i);
+    for (const c of chunksNoRaio(m, x, y, r * 2.2))
+        m.t.sujoTerreno.add(c);
     matarNoRaio(m, x, y, r * 1.5, -1, CAUSA.METEORO);
     danoCidades(m, x, y, r * 1.5, 0.9, "Um meteoro");
     m.clima.inverno += 3;
     m.t.sujoAgua = true;
 }
-
 /** Chama f para cada tile dentro do raio (com a distância ao centro). */
-export function porRaio(m: Mundo, x: number, y: number, r: number, f: (i: number, d: number) => void) {
+export function porRaio(m, x, y, r, f) {
     const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(m.W - 1, Math.ceil(x + r));
     const y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(m.H - 1, Math.ceil(y + r));
     for (let yy = y0; yy <= y1; yy++) {
         for (let xx = x0; xx <= x1; xx++) {
             const d = Math.hypot(xx - x, yy - y);
-            if (d <= r) f(yy * m.W + xx, d);
+            if (d <= r)
+                f(yy * m.W + xx, d);
         }
     }
 }
-
-export function chunksNoRaio(m: Mundo, x: number, y: number, r: number): number[] {
-    const out: number[] = [];
+export function chunksNoRaio(m, x, y, r) {
+    const out = [];
     const cx0 = Math.max(0, Math.floor((x - r) / CHUNK)), cx1 = Math.min(m.CW - 1, Math.floor((x + r) / CHUNK));
     const cy0 = Math.max(0, Math.floor((y - r) / CHUNK)), cy1 = Math.min(m.CH - 1, Math.floor((y + r) / CHUNK));
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) out.push(cy * m.CW + cx);
+    for (let cy = cy0; cy <= cy1; cy++)
+        for (let cx = cx0; cx <= cx1; cx++)
+            out.push(cy * m.CW + cx);
     return out;
 }
-
 // #endregion
-
 // #region 6. Vida (espécies, indivíduos, populações agregadas e genes)
-
-export const GENES_BASE: Genes = { vel: 1, tam: 1, visao: 1, fert: 1, temp: 0 };
-export const LIMITES_GENES: Record<keyof Genes, [number, number]> = {
+export const GENES_BASE = { vel: 1, tam: 1, visao: 1, fert: 1, temp: 0 };
+export const LIMITES_GENES = {
     vel: [0.4, 2.5], tam: [0.4, 2.5], visao: [0.4, 2.5], fert: [0.3, 3], temp: [-25, 25],
 };
-const GENES_MULT = ["vel", "tam", "visao", "fert"] as const;
-
-function limitarGenes(g: Genes): Genes {
-    for (const k of Object.keys(LIMITES_GENES) as (keyof Genes)[]) {
+const GENES_MULT = ["vel", "tam", "visao", "fert"];
+function limitarGenes(g) {
+    for (const k of Object.keys(LIMITES_GENES)) {
         const v = g[k];
         g[k] = isFinite(v) ? clamp(v, LIMITES_GENES[k][0], LIMITES_GENES[k][1]) : GENES_BASE[k];
     }
     return g;
 }
-
 /** Genes de um filhote: média dos pais mais uma mutação pequena (Regras > Mutação). */
-function genesFilho(rng: Aleatorio, a: Genes, b: Genes, mut: number): Genes {
+function genesFilho(rng, a, b, mut) {
     const g = { ...GENES_BASE };
-    for (const k of GENES_MULT) g[k] = ((a[k] + b[k]) / 2) * (1 + rng.normal() * 0.05 * mut);
+    for (const k of GENES_MULT)
+        g[k] = ((a[k] + b[k]) / 2) * (1 + rng.normal() * 0.05 * mut);
     g.temp = (a.temp + b.temp) / 2 + rng.normal() * 0.6 * mut;
     return limitarGenes(g);
 }
-
 /** Sorteia genes ao redor de uma média (ao tirar indivíduos de uma população agregada). */
-function genesVariados(rng: Aleatorio, media: Genes, sd = 0.06): Genes {
+function genesVariados(rng, media, sd = 0.06) {
     const g = { ...GENES_BASE };
-    for (const k of GENES_MULT) g[k] = media[k] * (1 + rng.normal() * sd);
+    for (const k of GENES_MULT)
+        g[k] = media[k] * (1 + rng.normal() * sd);
     g.temp = media.temp + rng.normal() * sd * 20;
     return limitarGenes(g);
 }
-
 /** De 0 a 1: quanto a temperatura faz bem. Bichos maiores aguentam melhor o frio e pior o calor. */
-export function aptidaoTemp(esp: Especie, g: Genes, T: number): number {
+export function aptidaoTemp(esp, g, T) {
     let d = T - (esp.tempIdeal + g.temp);
-    if (d < 0) d = Math.min(0, d + (g.tam - 1) * 6);
-    else d += Math.max(0, (g.tam - 1) * 3);
+    if (d < 0)
+        d = Math.min(0, d + (g.tam - 1) * 6);
+    else
+        d += Math.max(0, (g.tam - 1) * 3);
     return Math.exp(-(d * d) / (2 * esp.tolerancia * esp.tolerancia));
 }
-
 /** Energia que uma presa rende para um predador (0 a 1). */
-function ganhoPresa(pred: Especie, massaPresa: number) {
+function ganhoPresa(pred, massaPresa) {
     return Math.min(1, massaPresa / (pred.massa * 0.15));
 }
-
 /** Chance de uma caçada dar certo: presas grandes e rápidas são mais difíceis. */
-function chanceCaca(pred: Especie, gp: Genes, presa: Especie, gq: Genes) {
+function chanceCaca(pred, gp, presa, gq) {
     const massa = Math.pow(Math.min(1, (pred.massa * gp.tam * 2) / (presa.massa * gq.tam)), 0.7);
     const vel = clamp((pred.vel * gp.vel) / (presa.vel * gq.vel), 0.5, 1.5);
     const corpo = clamp(pred.ataque / presa.defesa, 0.35, 2.2) * (1 + 0.4 * (esperteza(pred) - esperteza(presa)));
     return Math.min(0.9, 0.5 * massa * vel * corpo);
 }
-
 const RESERVA = BIOMAS.map((b) => 0.15 * b.K);
-
 /** Parte da vegetação que os animais não alcançam (raízes, sementes): 15% do máximo do bioma. */
-export function reservaVeg(b: number) {
+export function reservaVeg(b) {
     return RESERVA[b];
 }
-
 /** O habitat da espécie rende mais comida; fora dele, bem menos. */
-function habitatMult(esp: Especie, b: number) {
+function habitatMult(esp, b) {
     return esp.habitat.includes(b) ? 1.2 : 0.8;
 }
-
-export function novoAgente(m: Mundo, e: number, x: number, y: number, g: Genes, idade: number, rng: Aleatorio): Agente {
+export function novoAgente(m, e, x, y, g, idade, rng) {
     const esp = m.especies[e];
-    const a: Agente = {
+    const a = {
         id: m.proximoId++, e, x, y, dir: rng.entre(0, Math.PI * 2), idade, energia: 0.8, saude: 1, sede: 0.2, doenca: 0,
         imune: 0, cria: rng.entre(0, esp.intervaloRepro * 0.5), estado: EST.VAGANDO, alvo: -1, persegue: 0, cansa: 0, reserva: 0, sexo: rng.int(2), geracao: 0,
         filhos: 0, nasc: m.passo, g, causa: CAUSA.VELHICE,
@@ -2070,38 +1470,36 @@ export function novoAgente(m: Mundo, e: number, x: number, y: number, g: Genes, 
     m.t.porId.set(a.id, a);
     return a;
 }
-
-function contarMorte(m: Mundo, e: number, causa: number, n: number) {
-    if (n <= 0) return;
+function contarMorte(m, e, causa, n) {
+    if (n <= 0)
+        return;
     m.hoje.mort[e] += n;
     m.mes.mort[e] += n;
     m.total.mort[e] += n;
     m.mes.causas[e][causa] += n;
     m.total.causas[e][causa] += n;
 }
-
-function contarNascimento(m: Mundo, e: number, n: number) {
-    if (n <= 0) return;
+function contarNascimento(m, e, n) {
+    if (n <= 0)
+        return;
     m.hoje.nasc[e] += n;
     m.mes.nasc[e] += n;
     m.total.nasc[e] += n;
 }
-
-export function morrer(m: Mundo, a: Agente, causa: number) {
-    if (a.saude <= -1) return;
+export function morrer(m, a, causa) {
+    if (a.saude <= -1)
+        return;
     a.saude = -1;
     a.causa = causa;
     m.t.porId.delete(a.id);
     contarMorte(m, a.e, causa, 1);
 }
-
 /** Tira o agente da simulação sem contar como morte (quando ele vira parte de uma população agregada). */
-function sumir(m: Mundo, a: Agente) {
+function sumir(m, a) {
     a.saude = -2;
     m.t.porId.delete(a.id);
 }
-
-export function poolDe(m: Mundo, e: number, c: number, criar = true): Pool | null {
+export function poolDe(m, e, c, criar = true) {
     let p = m.pools[e][c];
     if (!p && criar) {
         p = { n: 0, g: { ...GENES_BASE }, inf: 0 };
@@ -2109,34 +1507,40 @@ export function poolDe(m: Mundo, e: number, c: number, criar = true): Pool | nul
     }
     return p;
 }
-
 /** Soma um grupo a uma população agregada, misturando as médias dos genes. */
-function juntarNoPool(p: Pool, n: number, g: Genes, inf = 0) {
+function juntarNoPool(p, n, g, inf = 0) {
     const t = p.n + n;
-    if (t <= 0) return;
-    for (const k of Object.keys(GENES_BASE) as (keyof Genes)[]) p.g[k] = (p.g[k] * p.n + g[k] * n) / t;
+    if (t <= 0)
+        return;
+    for (const k of Object.keys(GENES_BASE))
+        p.g[k] = (p.g[k] * p.n + g[k] * n) / t;
     p.inf = (p.inf * p.n + inf * n) / t;
     p.n = t;
 }
-
-export function populacao(m: Mundo, e: number) {
+export function populacao(m, e) {
     let n = 0;
-    for (const a of m.agentes) if (a.e === e && a.saude > 0) n++;
+    for (const a of m.agentes)
+        if (a.e === e && a.saude > 0)
+            n++;
     let pool = 0;
-    for (const p of m.pools[e]) if (p) pool += p.n;
+    for (const p of m.pools[e])
+        if (p)
+            pool += p.n;
     return { ind: n, agr: pool, total: n + pool };
 }
-
 /** Monta a grade espacial (células de 8x8 tiles) e conta os indivíduos por chunk. */
-function montarGrade(m: Mundo) {
+function montarGrade(m) {
     const t = m.t;
     const n = m.agentes.length;
     const NC = m.CW * m.CH, NE = m.especies.length;
     const cel = new Int32Array(n);
     t.gradeIni.fill(0);
-    if (t.gradeLista.length < n) t.gradeLista = new Int32Array(Math.max(64, n * 2));
-    if (t.indChunk.length !== NE * NC) t.indChunk = new Int32Array(NE * NC);
-    else t.indChunk.fill(0);
+    if (t.gradeLista.length < n)
+        t.gradeLista = new Int32Array(Math.max(64, n * 2));
+    if (t.indChunk.length !== NE * NC)
+        t.indChunk = new Int32Array(NE * NC);
+    else
+        t.indChunk.fill(0);
     t.contInd = new Array(NE).fill(0);
     for (let k = 0; k < n; k++) {
         const a = m.agentes[k];
@@ -2148,25 +1552,28 @@ function montarGrade(m: Mundo) {
             t.contInd[a.e]++;
         }
     }
-    for (let c = 0; c < t.GW * t.GH; c++) t.gradeIni[c + 1] += t.gradeIni[c];
+    for (let c = 0; c < t.GW * t.GH; c++)
+        t.gradeIni[c + 1] += t.gradeIni[c];
     const pos = t.gradeIni.slice(0, t.GW * t.GH);
-    for (let k = 0; k < n; k++) t.gradeLista[pos[cel[k]]++] = k;
+    for (let k = 0; k < n; k++)
+        t.gradeLista[pos[cel[k]]++] = k;
     const umPorUm = m.especies.reduce((s, x, e) => s + (x.modo === "individual" && t.contInd[e] > 0 ? 1 : 0), 0);
     t.limInd = Math.floor(Math.min(m.regras.limiteIndividuos, (m.regras.limiteIndividuos * 3) / Math.max(1, umPorUm)));
-    if (!t.sujoEsp && t.presasIdx.length === NE) return;
+    if (!t.sujoEsp && t.presasIdx.length === NE)
+        return;
     t.sujoEsp = false;
-    t.rivais = m.especies.map((s, e) => m.especies.map((q, k): [number, number] => [k, k === e ? 0 : semelhanca(s, q)]).filter(([, v]) => v > 0.05));
+    t.rivais = m.especies.map((s, e) => m.especies.map((q, k) => [k, k === e ? 0 : semelhanca(s, q)]).filter(([, v]) => v > 0.05));
     t.prato = new Float32Array(NE * NE);
-    for (let e = 0; e < NE; e++) for (let q = 0; q < NE; q++) {
-        const s = m.especies[e], o = m.especies[q];
-        t.prato[e * NE + q] = !s.geracao && !o.geracao ? 1 : 0.12 + 1.4 * semelhanca(s, o);
-    }
+    for (let e = 0; e < NE; e++)
+        for (let q = 0; q < NE; q++) {
+            const s = m.especies[e], o = m.especies[q];
+            t.prato[e * NE + q] = !s.geracao && !o.geracao ? 1 : 0.12 + 1.4 * semelhanca(s, o);
+        }
     t.presasIdx = m.especies.map((s) => s.presas.map((id) => m.especies.findIndex((q) => q.id === id)).filter((q) => q >= 0));
     t.predIdx = m.especies.map((_, e) => m.especies.map((_, q) => q).filter((q) => t.presasIdx[q].includes(e)));
 }
-
 /** Chama f para cada agente vivo a até r tiles de (x, y). */
-function vizinhos(m: Mundo, x: number, y: number, r: number, f: (a: Agente, d2: number) => void) {
+function vizinhos(m, x, y, r, f) {
     const t = m.t;
     const gx0 = clamp((x - r) >> 3, 0, t.GW - 1), gx1 = clamp((x + r) >> 3, 0, t.GW - 1);
     const gy0 = clamp((y - r) >> 3, 0, t.GH - 1), gy1 = clamp((y + r) >> 3, 0, t.GH - 1);
@@ -2176,17 +1583,19 @@ function vizinhos(m: Mundo, x: number, y: number, r: number, f: (a: Agente, d2: 
             const c = gy * t.GW + gx;
             for (let k = t.gradeIni[c]; k < t.gradeIni[c + 1]; k++) {
                 const a = m.agentes[t.gradeLista[k]];
-                if (!a || a.saude <= 0) continue;
+                if (!a || a.saude <= 0)
+                    continue;
                 const dx = a.x - x, dy = a.y - y, d2 = dx * dx + dy * dy;
-                if (d2 <= r2) f(a, d2);
+                if (d2 <= r2)
+                    f(a, d2);
             }
         }
     }
 }
-
 /** Anda na direção a.dir, desviando de oceano e lago. */
-function mover(m: Mundo, a: Agente, dist: number) {
-    if (dist <= 0) return;
+function mover(m, a, dist) {
+    if (dist <= 0)
+        return;
     const { W, H } = m;
     const b0 = m.bioma[(a.y | 0) * W + (a.x | 0)];
     const voa = m.especies[a.e].partes.includes("asas");
@@ -2195,10 +1604,12 @@ function mover(m: Mundo, a: Agente, dist: number) {
     for (const dv of desvios) {
         const ang = a.dir + dv;
         let nx = a.x + Math.cos(ang) * dist, ny = a.y + Math.sin(ang) * dist;
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H)
+            continue;
         nx = clamp(nx, 0, W - 0.001);
         ny = clamp(ny, 0, H - 0.001);
-        if (!voa && bloqueia(m.bioma[(ny | 0) * W + (nx | 0)])) continue;
+        if (!voa && bloqueia(m.bioma[(ny | 0) * W + (nx | 0)]))
+            continue;
         a.x = nx;
         a.y = ny;
         a.dir = ang;
@@ -2206,44 +1617,44 @@ function mover(m: Mundo, a: Agente, dist: number) {
     }
     a.dir += Math.PI * 0.5;
 }
-
-function rumo(a: Agente, x: number, y: number) {
+function rumo(a, x, y) {
     a.dir = Math.atan2(y - a.y, x - a.x);
 }
-
 /** Há água parada (poças, orvalho) no chunk? Acontece quando o solo está bem úmido. */
-function temPoca(m: Mundo, c: number) {
+function temPoca(m, c) {
     return m.umidChunk[c] > 0.5;
 }
-
 /**
  * Chunk com a maior nota a até 2 chunks de distância (os mais longe valem um pouco menos). Usado para
  * procurar comida, água ou presas fora do alcance da visão.
  */
-function melhorChunk(m: Mundo, c: number, nota: (v: number) => number): number {
+function melhorChunk(m, c, nota) {
     const cx = c % m.CW, cy = (c / m.CW) | 0;
     let melhor = c, mn = nota(c);
     for (let dy = -2; dy <= 2; dy++) {
         for (let dx = -2; dx <= 2; dx++) {
             const nx = cx + dx, ny = cy + dy;
-            if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= m.CW || ny >= m.CH) continue;
+            if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= m.CW || ny >= m.CH)
+                continue;
             const v = ny * m.CW + nx;
-            if (!m.terraChunk[v]) continue;
+            if (!m.terraChunk[v])
+                continue;
             const n = nota(v) * Math.pow(0.85, Math.max(Math.abs(dx), Math.abs(dy)));
-            if (n > mn) { mn = n; melhor = v; }
+            if (n > mn) {
+                mn = n;
+                melhor = v;
+            }
         }
     }
     return melhor;
 }
-
-function irParaChunk(m: Mundo, a: Agente, alvo: number, rng: Aleatorio) {
+function irParaChunk(m, a, alvo, rng) {
     const x = (alvo % m.CW) * CHUNK + CHUNK / 2, y = ((alvo / m.CW) | 0) * CHUNK + CHUNK / 2;
     rumo(a, x, y);
     a.dir += rng.normal() * 0.35;
 }
-
 /** Um passo (6 horas) de um indivíduo: gastar energia, sofrer, decidir e agir. */
-function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number) {
+function agir(m, a, rng, diaAno, fase) {
     const esp = m.especies[a.e], g = a.g, R = m.regras;
     const dt = 1 / PASSOS_DIA;
     const ti = (a.y | 0) * m.W + (a.x | 0);
@@ -2252,33 +1663,45 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
     const dorme = esp.noturno ? fase === 2 : fase === 0;
     // Gastos e sofrimentos
     let custo = esp.metabolismo * dt * (0.55 + 0.45 * g.vel * g.vel) * Math.pow(g.tam, 0.75) * (0.9 + 0.1 * g.visao);
-    if (dorme) custo *= 0.6;
+    if (dorme)
+        custo *= 0.6;
     a.energia -= custo;
     a.idade += dt;
     a.cria -= dt;
-    if (a.imune > 0) a.imune -= dt;
-    if (a.cansa > 0) a.cansa--;
-    if (a.reserva > 0) a.reserva = a.reserva > 0.01 ? a.reserva * 0.99 : 0;
+    if (a.imune > 0)
+        a.imune -= dt;
+    if (a.cansa > 0)
+        a.cansa--;
+    if (a.reserva > 0)
+        a.reserva = a.reserva > 0.01 ? a.reserva * 0.99 : 0;
     const apt = aptidaoTemp(esp, g, T);
     if (apt < 0.45) {
         a.saude -= (0.45 - apt) * 0.05;
         a.energia -= (0.45 - apt) * 0.02;
         a.causa = T < esp.tempIdeal + g.temp ? CAUSA.FRIO : CAUSA.CALOR;
     }
-    if (esp.sede > 0) a.sede += esp.sede * dt * (1 + Math.max(0, T - 25) / 15);
+    if (esp.sede > 0)
+        a.sede += esp.sede * dt * (1 + Math.max(0, T - 25) / 15);
     if (a.doenca > 0) {
         a.saude -= 0.035;
         a.causa = CAUSA.DOENCA;
         a.doenca -= dt;
-        if (a.doenca <= 0) { a.doenca = 0; a.imune = 120; }
+        if (a.doenca <= 0) {
+            a.doenca = 0;
+            a.imune = 120;
+        }
         vizinhos(m, a.x, a.y, 1.5, (b) => {
-            if (b !== a && b.e === a.e && b.doenca <= 0 && b.imune <= 0 && rng.chance(0.12)) b.doenca = 20;
+            if (b !== a && b.e === a.e && b.doenca <= 0 && b.imune <= 0 && rng.chance(0.12))
+                b.doenca = 20;
         });
         const p = m.pools[a.e][c];
-        if (p && p.n >= 1) p.inf = Math.min(1, p.inf + 0.002);
-    } else if (a.imune <= 0 && R.doencas) {
+        if (p && p.n >= 1)
+            p.inf = Math.min(1, p.inf + 0.002);
+    }
+    else if (a.imune <= 0 && R.doencas) {
         const p = m.pools[a.e][c];
-        if (p && p.inf > 0 && rng.chance(p.inf * 0.02)) a.doenca = 20;
+        if (p && p.inf > 0 && rng.chance(p.inf * 0.02))
+            a.doenca = 20;
     }
     if (m.fogo[ti] > 0) {
         a.saude -= 0.5;
@@ -2293,13 +1716,15 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
         a.sede = 1;
         a.saude -= 0.04;
         a.causa = CAUSA.SEDE;
-    } else if (a.energia > 0.3 && apt >= 0.45 && a.doenca <= 0) {
+    }
+    else if (a.energia > 0.3 && apt >= 0.45 && a.doenca <= 0) {
         a.saude = Math.min(1, a.saude + 0.02);
     }
     // Envelhecimento (risco que cresce com a idade, curva de Weibull)
     const lam = esp.vidaMedia * 1.1;
     const risco = ((4 / lam) * Math.pow(a.idade / lam, 3) + 0.00005) * dt * R.mortalidade;
-    if (rng.chance(risco)) a.causa = CAUSA.VELHICE, a.saude = 0;
+    if (rng.chance(risco))
+        a.causa = CAUSA.VELHICE, a.saude = 0;
     if (a.saude <= 0) {
         morrer(m, a, a.causa);
         return;
@@ -2309,13 +1734,16 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
     // 1. Fugir de predadores (do que está perseguindo este animal, ou de qualquer um muito perto) e do fogo
     const preds = m.t.predIdx[a.e];
     if (preds.length) {
-        let perto: Agente | null = null, menor = Infinity;
+        let perto = null, menor = Infinity;
         const fuga = Math.min(visao, 3 + visao * 0.4);
         vizinhos(m, a.x, a.y, fuga, (b, d2) => {
-            if (d2 < menor && preds.includes(b.e) && (d2 < 6 || (b.estado === EST.CACANDO && b.alvo === a.id))) { menor = d2; perto = b; }
+            if (d2 < menor && preds.includes(b.e) && (d2 < 6 || (b.estado === EST.CACANDO && b.alvo === a.id))) {
+                menor = d2;
+                perto = b;
+            }
         });
         if (perto) {
-            const p = perto as Agente;
+            const p = perto;
             rumo(a, 2 * a.x - p.x, 2 * a.y - p.y);
             a.dir += rng.normal() * 0.3;
             mover(m, a, vel * 1.1);
@@ -2331,7 +1759,8 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
         a.alvo = -1;
         return;
     }
-    if (a.estado !== EST.CACANDO) a.alvo = -1;
+    if (a.estado !== EST.CACANDO)
+        a.alvo = -1;
     // 2. Beber (as plantas também matam a sede: com comida aqui, comer vem primeiro)
     const comivelAqui = esp.dieta !== "carnivoro" && esp.ganhoVeg > 0 ? m.veg[ti] - reservaVeg(m.bioma[ti]) : 0;
     if (esp.sede > 0 && a.sede > 0.5 && !dorme && !(comivelAqui > 0.05 && a.energia < 0.9 && a.sede < 0.95)) {
@@ -2348,16 +1777,24 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
             const op = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
             for (const [dx, dy] of op) {
                 const nx = x + dx, ny = y + dy;
-                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
+                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                    continue;
                 const dd = m.distAgua[ny * m.W + nx];
-                if (dd < bd) { bd = dd; bx = nx; by = ny; }
+                if (dd < bd) {
+                    bd = dd;
+                    bx = nx;
+                    by = ny;
+                }
             }
             rumo(a, bx + 0.5, by + 0.5);
             mover(m, a, vel);
-        } else {
+        }
+        else {
             const alvo = melhorChunk(m, c, (v) => Math.max(m.aguaChunk[v], m.umidChunk[v]));
-            if (alvo !== c) irParaChunk(m, a, alvo, rng);
-            else a.dir += rng.normal() * 0.2;
+            if (alvo !== c)
+                irParaChunk(m, a, alvo, rng);
+            else
+                a.dir += rng.normal() * 0.2;
             mover(m, a, vel);
         }
         return;
@@ -2372,7 +1809,8 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
         return;
     }
     if (fome && !dorme) {
-        if (esp.dieta !== "herbivoro" && cacar(m, a, esp, vel, visao, c, rng)) return;
+        if (esp.dieta !== "herbivoro" && cacar(m, a, esp, vel, visao, c, rng))
+            return;
         if (esp.dieta !== "carnivoro" && esp.ganhoVeg > 0) {
             const v = m.veg[ti];
             const comivel = v - reservaVeg(m.bioma[ti]);
@@ -2389,41 +1827,56 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
             for (let k = 0; k < 8; k++) {
                 const ang = rng.entre(0, Math.PI * 2), r = rng.entre(1, visao * 2);
                 const nx = a.x + Math.cos(ang) * r, ny = a.y + Math.sin(ang) * r;
-                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
+                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                    continue;
                 const j = (ny | 0) * m.W + (nx | 0);
-                if (bloqueia(m.bioma[j])) continue;
+                if (bloqueia(m.bioma[j]))
+                    continue;
                 const s = (m.veg[j] - reservaVeg(m.bioma[j])) * habitatMult(esp, m.bioma[j]) ** 3 - r * 0.01;
-                if (s > bs) { bs = s; bx = nx; by = ny; }
+                if (s > bs) {
+                    bs = s;
+                    bx = nx;
+                    by = ny;
+                }
             }
-            if (bs > 0.1 && (bx !== a.x || by !== a.y)) rumo(a, bx, by);
+            if (bs > 0.1 && (bx !== a.x || by !== a.y))
+                rumo(a, bx, by);
             else {
                 const alvo = melhorChunk(m, c, (k) => (m.vegChunk[k] / Math.max(1, m.terraChunk[k])) * habitatMult(esp, m.domChunk[k]) ** 3);
-                if (alvo !== c) irParaChunk(m, a, alvo, rng);
-                else a.dir += rng.normal() * 0.6;
+                if (alvo !== c)
+                    irParaChunk(m, a, alvo, rng);
+                else
+                    a.dir += rng.normal() * 0.6;
             }
             mover(m, a, vel);
             a.estado = EST.BUSCA_COMIDA;
             return;
         }
         const alvo = melhorChunk(m, c, (k) => presasNoChunk(m, a.e, k) / Math.max(1, m.terraChunk[k]));
-        if (alvo !== c) irParaChunk(m, a, alvo, rng);
-        else a.dir += rng.normal() * 0.4;
+        if (alvo !== c)
+            irParaChunk(m, a, alvo, rng);
+        else
+            a.dir += rng.normal() * 0.4;
         mover(m, a, vel * 0.9);
         a.estado = EST.BUSCA_COMIDA;
         return;
     }
     // 4. Reproduzir (só se a vizinhança não está lotada: cada espécie tem um território)
     if (a.sexo === 0 && !dorme && a.idade >= esp.maturidade && a.cria <= 0 && a.energia > 0.55 && !lotado(m, a, esp, visao * 2)) {
-        let par: Agente | null = null, menor = Infinity;
+        let par = null, menor = Infinity;
         vizinhos(m, a.x, a.y, visao * 2, (b, d2) => {
-            if (b.e === a.e && b.sexo === 1 && b.idade >= esp.maturidade && d2 < menor) { menor = d2; par = b; }
+            if (b.e === a.e && b.sexo === 1 && b.idade >= esp.maturidade && d2 < menor) {
+                menor = d2;
+                par = b;
+            }
         });
         const pool = m.pools[a.e][c];
-        let gPai: Genes | null = null, geracao = a.geracao;
+        let gPai = null, geracao = a.geracao;
         if (par) {
-            gPai = (par as Agente).g;
-            geracao = Math.max(geracao, (par as Agente).geracao);
-        } else if (pool && pool.n >= 2) {
+            gPai = par.g;
+            geracao = Math.max(geracao, par.geracao);
+        }
+        else if (pool && pool.n >= 2) {
             gPai = pool.g;
         }
         if (gPai) {
@@ -2431,13 +1884,18 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
             return;
         }
         a.estado = EST.BUSCA_PAR;
-        let alvo: Agente | null = null;
+        let alvo = null;
         menor = Infinity;
         vizinhos(m, a.x, a.y, visao * 4, (b, d2) => {
-            if (b.e === a.e && b.sexo === 1 && d2 < menor) { menor = d2; alvo = b; }
+            if (b.e === a.e && b.sexo === 1 && d2 < menor) {
+                menor = d2;
+                alvo = b;
+            }
         });
-        if (alvo) rumo(a, (alvo as Agente).x, (alvo as Agente).y);
-        else a.dir += rng.normal() * 0.3;
+        if (alvo)
+            rumo(a, alvo.x, alvo.y);
+        else
+            a.dir += rng.normal() * 0.3;
         mover(m, a, vel * 0.8);
         return;
     }
@@ -2446,31 +1904,36 @@ function agir(m: Mundo, a: Agente, rng: Aleatorio, diaAno: number, fase: number)
         a.estado = EST.DESCANSANDO;
         return;
     }
-    let perto: Agente | null = null, menor = Infinity;
+    let perto = null, menor = Infinity;
     vizinhos(m, a.x, a.y, visao * 2, (b, d2) => {
-        if (b !== a && b.e === a.e && d2 < menor) { menor = d2; perto = b; }
+        if (b !== a && b.e === a.e && d2 < menor) {
+            menor = d2;
+            perto = b;
+        }
     });
-    if (perto && menor > 25) rumo(a, (perto as Agente).x, (perto as Agente).y);
+    if (perto && menor > 25)
+        rumo(a, perto.x, perto.y);
     a.dir += rng.normal() * 0.5;
     manterHabitat(m, a, esp, vel * 0.45, visao, rng);
     mover(m, a, vel * 0.45);
     a.estado = EST.VAGANDO;
 }
-
-function emHabitat(m: Mundo, esp: Especie, x: number, y: number) {
-    if (x < 0 || y < 0 || x >= m.W || y >= m.H) return false;
+function emHabitat(m, esp, x, y) {
+    if (x < 0 || y < 0 || x >= m.W || y >= m.H)
+        return false;
     return esp.habitat.includes(m.bioma[(y | 0) * m.W + (x | 0)]);
 }
-
 /**
  * Quem passeia tende a ficar no próprio habitat: se o próximo passo sai dele, tenta outra direção; se já está
  * fora, procura o habitat por perto e vai para lá.
  */
-function manterHabitat(m: Mundo, a: Agente, esp: Especie, passo: number, visao: number, rng: Aleatorio) {
-    if (!esp.habitat.length) return;
+function manterHabitat(m, a, esp, passo, visao, rng) {
+    if (!esp.habitat.length)
+        return;
     const aqui = emHabitat(m, esp, a.x, a.y);
     const r = aqui ? Math.max(1, passo * 2) : visao;
-    if (aqui && emHabitat(m, esp, a.x + Math.cos(a.dir) * r, a.y + Math.sin(a.dir) * r)) return;
+    if (aqui && emHabitat(m, esp, a.x + Math.cos(a.dir) * r, a.y + Math.sin(a.dir) * r))
+        return;
     for (let k = 0; k < 8; k++) {
         const ang = aqui ? a.dir + rng.normal() * 1.5 : rng.entre(0, Math.PI * 2);
         if (emHabitat(m, esp, a.x + Math.cos(ang) * r, a.y + Math.sin(ang) * r)) {
@@ -2479,13 +1942,13 @@ function manterHabitat(m: Mundo, a: Agente, esp: Especie, passo: number, visao: 
         }
     }
 }
-
-function nascer(m: Mundo, mae: Agente, gPai: Genes, geracao: number, c: number, rng: Aleatorio) {
+function nascer(m, mae, gPai, geracao, c, rng) {
     const esp = m.especies[mae.e], R = m.regras;
     const filhotes = rng.poisson(esp.ninhada * mae.g.fert * R.reproducao * clamp(mae.energia, 0.5, 1));
     mae.cria = esp.intervaloRepro / mae.g.fert;
     mae.energia -= 0.12 * Math.sqrt(Math.max(1, filhotes)) * Math.sqrt(mae.g.fert);
-    if (filhotes <= 0) return;
+    if (filhotes <= 0)
+        return;
     const pool = esp.modo === "agregado" ? poolDe(m, mae.e, c) : null;
     for (let k = 0; k < filhotes; k++) {
         const g = genesFilho(rng, mae.g, gPai, R.mutacao);
@@ -2495,29 +1958,29 @@ function nascer(m: Mundo, mae: Agente, gPai: Genes, geracao: number, c: number, 
             f.geracao = geracao + 1;
             f.cria = esp.maturidade;
             m.t.contInd[mae.e]++;
-        } else {
-            juntarNoPool(pool ?? poolDe(m, mae.e, c)!, 1, g);
+        }
+        else {
+            juntarNoPool(pool ?? poolDe(m, mae.e, c), 1, g);
         }
     }
     mae.filhos += filhotes;
     contarNascimento(m, mae.e, filhotes);
 }
-
 /** Há mais indivíduos da espécie num raio r do que a densidade máxima dela permite? */
-function lotado(m: Mundo, a: Agente, esp: Especie, r: number) {
+function lotado(m, a, esp, r) {
     const limite = Math.max(4, esp.densidadeMax * Math.PI * r * r);
     let n = 0;
-    vizinhos(m, a.x, a.y, r, (b) => { if (b.e === a.e || m.t.rivais[a.e].some(([q, s]) => q === b.e && s > 0.4)) n++; });
+    vizinhos(m, a.x, a.y, r, (b) => { if (b.e === a.e || m.t.rivais[a.e].some(([q, s]) => q === b.e && s > 0.4))
+        n++; });
     return n > limite;
 }
-
 /**
  * O caçador come a presa até se saciar. Se sobra carne (presa grande), os da mesma espécie por perto que estão
  * com fome comem o resto, como uma alcateia dividindo a caça.
  */
-function comerPresa(m: Mundo, a: Agente, esp: Especie, massaPresa: number, sede: number) {
+function comerPresa(m, a, esp, massaPresa, sede) {
     let resto = massaPresa / (esp.massa * 0.15);
-    const come = (b: Agente) => {
+    const come = (b) => {
         const q = Math.min(1 - b.energia, resto);
         b.energia += q;
         resto -= q;
@@ -2526,47 +1989,60 @@ function comerPresa(m: Mundo, a: Agente, esp: Especie, massaPresa: number, sede:
     come(a);
     if (resto >= 0.05) {
         vizinhos(m, a.x, a.y, esp.visao * a.g.visao, (b) => {
-            if (resto >= 0.05 && b !== a && b.e === a.e && b.energia < 0.9) come(b);
+            if (resto >= 0.05 && b !== a && b.e === a.e && b.energia < 0.9)
+                come(b);
         });
     }
-    if (resto > 0) a.reserva = Math.min(5, a.reserva + resto);
+    if (resto > 0)
+        a.reserva = Math.min(5, a.reserva + resto);
 }
-
 /**
  * Tenta caçar. Compara as opções pelo que rendem (chance de sucesso x energia da presa, descontando a
  * distância): perseguir uma presa individual à vista ou procurar presas das populações agregadas do chunk.
  * Perseguição que não dá certo em 10 passos é abandonada, e o predador descansa da caçada um tempo.
  */
-function cacar(m: Mundo, a: Agente, esp: Especie, vel: number, visao: number, c: number, rng: Aleatorio): boolean {
+function cacar(m, a, esp, vel, visao, c, rng) {
     const presas = m.t.presasIdx[a.e];
-    if (!presas.length) return false;
-    let alvo: Agente | null = null, valorAlvo = 0;
+    if (!presas.length)
+        return false;
+    let alvo = null, valorAlvo = 0;
     if (a.cansa <= 0) {
         vizinhos(m, a.x, a.y, visao, (b, d2) => {
-            if (!presas.includes(b.e)) return;
+            if (!presas.includes(b.e))
+                return;
             const pe = m.especies[b.e];
             const ch = chanceCaca(esp, a.g, pe, b.g) * (b.saude < 0.5 ? 1.5 : 1);
-            if (ch < 0.2) return;
+            if (ch < 0.2)
+                return;
             const v = (ch * ganhoPresa(esp, pe.massa * b.g.tam)) / (1 + Math.sqrt(d2) * 0.25);
-            if (v > valorAlvo) { valorAlvo = v; alvo = b; }
+            if (v > valorAlvo) {
+                valorAlvo = v;
+                alvo = b;
+            }
         });
     }
     const terra = Math.max(1, m.terraChunk[c]);
     let poolQ = -1, valorPool = 0, encontro = 0;
     for (const q of presas) {
         const p = m.pools[q][c];
-        if (!p || p.n < 1) continue;
+        if (!p || p.n < 1)
+            continue;
         const enc = 1 - Math.exp(-2 * visao * (p.n / terra));
         const pe = m.especies[q];
         const v = enc * chanceCaca(esp, a.g, pe, p.g) * ganhoPresa(esp, pe.massa * p.g.tam);
-        if (v > valorPool) { valorPool = v; poolQ = q; encontro = enc; }
+        if (v > valorPool) {
+            valorPool = v;
+            poolQ = q;
+            encontro = enc;
+        }
     }
     if (poolQ >= 0 && valorPool >= valorAlvo) {
         a.persegue = 0;
-        if (!rng.chance(encontro)) return false;
+        if (!rng.chance(encontro))
+            return false;
         a.estado = EST.CACANDO;
         a.alvo = -1;
-        const p = m.pools[poolQ][c]!, pe = m.especies[poolQ];
+        const p = m.pools[poolQ][c], pe = m.especies[poolQ];
         if (rng.chance(chanceCaca(esp, a.g, pe, p.g))) {
             p.n -= 1;
             contarMorte(m, poolQ, CAUSA.PREDACAO, 1);
@@ -2574,8 +2050,9 @@ function cacar(m: Mundo, a: Agente, esp: Especie, vel: number, visao: number, c:
         }
         return true;
     }
-    if (!alvo) return false;
-    const p = alvo as Agente;
+    if (!alvo)
+        return false;
+    const p = alvo;
     a.persegue = a.alvo === p.id ? a.persegue + 1 : 0;
     if (a.persegue > 10) {
         a.persegue = 0;
@@ -2598,41 +2075,41 @@ function cacar(m: Mundo, a: Agente, esp: Especie, vel: number, visao: number, c:
     }
     return true;
 }
-
-function passoAgentes(m: Mundo, rng: Aleatorio) {
+function passoAgentes(m, rng) {
     const d = dataDe(m.passo);
     const fase = m.passo % PASSOS_DIA;
     const n = m.agentes.length;
     for (let k = 0; k < n; k++) {
         const a = m.agentes[k];
-        if (a.saude <= 0) continue;
+        if (a.saude <= 0)
+            continue;
         agir(m, a, rng, d.diaAno, fase);
     }
     m.agentes = m.agentes.filter((a) => a.saude > 0);
 }
-
 /** Agentes vivos de uma espécie dentro de um chunk (usa a grade). */
-function agentesNoChunk(m: Mundo, c: number, e: number): Agente[] {
-    const out: Agente[] = [];
+function agentesNoChunk(m, c, e) {
+    const out = [];
     const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
     vizinhos(m, x0 + CHUNK / 2, y0 + CHUNK / 2, CHUNK * 0.75, (a) => {
-        if (a.e === e && a.x >= x0 && a.x < x0 + CHUNK && a.y >= y0 && a.y < y0 + CHUNK) out.push(a);
+        if (a.e === e && a.x >= x0 && a.x < x0 + CHUNK && a.y >= y0 && a.y < y0 + CHUNK)
+            out.push(a);
     });
     return out;
 }
-
 /**
  * Um dia das populações agregadas de um chunk. Elas comem a vegetação do chunk, caçam (outras populações e
  * também indivíduos), nascem, morrem pelas condições do lugar, ficam doentes, mudam os genes médios e
  * migram para chunks vizinhos melhores.
  */
-function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio) {
+function atualizarPools(m, c, fogoNoChunk, rng) {
     const NE = m.especies.length, NC = m.CW * m.CH, R = m.regras;
     const terra = m.terraChunk[c];
     if (!terra) {
         for (let e = 0; e < NE; e++) {
             const p = m.pools[e][c];
-            if (p && p.n > 0) migrarPool(m, e, c, p, p.n, rng, false);
+            if (p && p.n > 0)
+                migrarPool(m, e, c, p, p.n, rng, false);
             m.pools[e][c] = null;
         }
         return;
@@ -2652,29 +2129,34 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
     const dem = new Array(NE).fill(0);
     for (let e = 0; e < NE; e++) {
         const p = m.pools[e][c], esp = m.especies[e];
-        if (!p || p.n <= 0 || esp.dieta === "carnivoro" || esp.ganhoVeg <= 0) continue;
+        if (!p || p.n <= 0 || esp.dieta === "carnivoro" || esp.ganhoVeg <= 0)
+            continue;
         dem[e] = p.n * (esp.metabolismo / esp.ganhoVeg) * p.g.tam * (esp.dieta === "onivoro" ? 0.5 : 1);
         demanda += dem[e];
     }
-    const saciPlanta = new Array<number>(NE).fill(1);
+    const saciPlanta = new Array(NE).fill(1);
     const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
     const x1 = Math.min(m.W, x0 + CHUNK), y1 = Math.min(m.H, y0 + CHUNK);
     const hist = new Array(BIOMAS.length).fill(0);
     const comivelB = new Array(BIOMAS.length).fill(0);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const i = y * m.W + x, b = m.bioma[i];
-        hist[b]++;
-        comivelB[b] += Math.max(0, m.veg[i] - reservaVeg(b));
-    }
+    for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+            const i = y * m.W + x, b = m.bioma[i];
+            hist[b]++;
+            comivelB[b] += Math.max(0, m.veg[i] - reservaVeg(b));
+        }
     /** Fração da terra do chunk que é habitat da espécie. */
-    const fracHabitat = (esp: Especie) => esp.habitat.reduce((s, b) => s + hist[b], 0) / terra;
+    const fracHabitat = (esp) => esp.habitat.reduce((s, b) => s + hist[b], 0) / terra;
     if (demanda > 0) {
         // As populações pastam mais no próprio habitat: coelhos comem o campo, não a floresta dos cervos.
         const peso = new Array(BIOMAS.length).fill(0);
         let alcance = 0;
         for (let b = 0; b < BIOMAS.length; b++) {
-            if (!comivelB[b]) continue;
-            for (let e = 0; e < NE; e++) if (dem[e] > 0) peso[b] += (dem[e] / demanda) * (m.especies[e].habitat.includes(b) ? 1 : 0.1);
+            if (!comivelB[b])
+                continue;
+            for (let e = 0; e < NE; e++)
+                if (dem[e] > 0)
+                    peso[b] += (dem[e] / demanda) * (m.especies[e].habitat.includes(b) ? 1 : 0.1);
             alcance += peso[b] * comivelB[b];
         }
         // Raízes e sementes sustentam uns poucos mesmo na pior seca, e a vida recomeça a partir deles
@@ -2684,23 +2166,30 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
         // (capim, folhas altas, raízes), então várias espécies cabem no mesmo lugar.
         let comido = 0;
         for (let e = 0; e < NE; e++) {
-            if (dem[e] <= 0) continue;
+            if (dem[e] <= 0)
+                continue;
             let disputa = dem[e];
-            for (let q = 0; q < NE; q++) if (q !== e && dem[q] > 0) disputa += dem[q] * m.t.prato[e * NE + q];
+            for (let q = 0; q < NE; q++)
+                if (q !== e && dem[q] > 0)
+                    disputa += dem[q] * m.t.prato[e * NE + q];
             // Barriga grande aproveita também as plantas duras, que os pequenos deixam
             const s = m.especies[e], Ae = A * (s.geracao ? clamp(Math.pow(s.massa / 2, 0.25), 0.4, 2.5) : 1);
             saciPlanta[e] = Ae > 0 ? Ae / (Ae + disputa) : 0;
             comido += dem[e] * saciPlanta[e];
         }
-        if (comido > A) for (let e = 0; e < NE; e++) saciPlanta[e] *= A / comido;
+        if (comido > A)
+            for (let e = 0; e < NE; e++)
+                saciPlanta[e] *= A / comido;
         comido = Math.min(comido, alcance * 0.4);
         if (alcance > 0 && comido > 0) {
             const f = peso.map((w) => Math.max(0, 1 - (comido * w) / alcance));
-            for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-                const i = y * m.W + x, b = m.bioma[i];
-                const piso = reservaVeg(b);
-                if (m.veg[i] > piso) m.veg[i] = piso + (m.veg[i] - piso) * f[b];
-            }
+            for (let y = y0; y < y1; y++)
+                for (let x = x0; x < x1; x++) {
+                    const i = y * m.W + x, b = m.bioma[i];
+                    const piso = reservaVeg(b);
+                    if (m.veg[i] > piso)
+                        m.veg[i] = piso + (m.veg[i] - piso) * f[b];
+                }
             m.vegChunk[c] = V - comido;
         }
     }
@@ -2723,7 +2212,7 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             const ataque = (esp.geracao ? 7 : 4) * esp.vel * p.g.visao;
             const manuseio = presas.map((q) => clamp(ganhoPresa(esp, m.especies[q].massa) / (2 * esp.metabolismo), 0.1, 10));
             let ocupado = 0;
-            const dens: number[] = [];
+            const dens = [];
             presas.forEach((q, k) => {
                 const pq = m.pools[q][c];
                 const d = ((pq ? pq.n : 0) + (m.t.indChunk[q * NC + c] || 0)) / terra;
@@ -2732,7 +2221,8 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             });
             let energia = 0;
             presas.forEach((q, k) => {
-                if (dens[k] <= 0) return;
+                if (dens[k] <= 0)
+                    return;
                 const pe = m.especies[q];
                 const pq = m.pools[q][c];
                 const tentativas = (p.n * ataque * dens[k]) / (1 + ocupado);
@@ -2740,7 +2230,8 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
                 if (esp.geracao || pe.geracao) {
                     // As últimas presas da região se escondem bem, e quem já comeu plantas caça com menos vontade
                     sucesso *= dens[k] / (dens[k] + 0.08 * pe.densidadeMax);
-                    if (esp.dieta === "onivoro") sucesso *= 1 - 0.7 * clamp(saciPlanta[e], 0, 1);
+                    if (esp.dieta === "onivoro")
+                        sucesso *= 1 - 0.7 * clamp(saciPlanta[e], 0, 1);
                 }
                 let mortos = tentativas * sucesso;
                 const nPool = pq ? pq.n : 0;
@@ -2750,13 +2241,16 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
                 if (mortosInd > 0) {
                     const vitimas = agentesNoChunk(m, c, q);
                     mortosInd = Math.min(mortosInd, vitimas.length);
-                    for (let v = 0; v < mortosInd; v++) morrer(m, vitimas[v], CAUSA.PREDACAO);
+                    for (let v = 0; v < mortosInd; v++)
+                        morrer(m, vitimas[v], CAUSA.PREDACAO);
                 }
                 let mortosPool = Math.min(mortos * (1 - parteInd), nPool * 0.5);
                 if (pq && mortosPool > 0) {
                     pq.n -= mortosPool;
                     contarMorte(m, q, CAUSA.PREDACAO, mortosPool);
-                } else mortosPool = 0;
+                }
+                else
+                    mortosPool = 0;
                 mortos = mortosPool + mortosInd;
                 energia += mortos * ganhoPresa(esp, pe.massa);
             });
@@ -2780,12 +2274,13 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
         // Nascimentos
         const porCabeca = (0.5 * 0.6 * esp.ninhada * p.g.fert * R.reproducao) / esp.intervaloRepro;
         let nasc = p.n * porCabeca * Math.pow(saci, 1.5) * apt * w * temporada * Math.max(0, 1 - lot * 0.5);
-        if (p.n < 2) nasc *= p.n / 2;
+        if (p.n < 2)
+            nasc *= p.n / 2;
         nasc = Math.max(0, nasc * (1 + 0.2 * rng.normal()));
         // Bichos grandes gastam menos por quilo e aguentam mais tempo com fome
         const folego = clamp(esp.metabolismo / 0.3, 0.2, 1.3);
         // Mortes por causa
-        const causas: [number, number][] = [
+        const causas = [
             [CAUSA.VELHICE, (R.mortalidade / esp.vidaMedia) * (1 + 0.5 * (p.g.fert - 1))],
             [CAUSA.FOME, 0.05 * folego * (1 - saci) * (1 - saci)],
             [CAUSA.SEDE, 0.03 * Math.max(0, 0.7 - w) ** 2 / 0.49],
@@ -2794,13 +2289,16 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             [CAUSA.DOENCA, p.inf * 0.06],
             [CAUSA.FOGO, fracFogo * 0.5],
         ];
-        let mortTot = 0, maior: number = CAUSA.VELHICE, maiorN = 0;
+        let mortTot = 0, maior = CAUSA.VELHICE, maiorN = 0;
         for (const [causa, taxa] of causas) {
             const mm = Math.min(p.n, p.n * taxa * (1 + 0.2 * rng.normal()));
             if (mm > 0) {
                 contarMorte(m, e, causa, mm);
                 mortTot += mm;
-                if (mm > maiorN) { maiorN = mm; maior = causa; }
+                if (mm > maiorN) {
+                    maiorN = mm;
+                    maior = causa;
+                }
             }
         }
         p.n = Math.max(0, p.n + nasc - mortTot);
@@ -2812,15 +2310,18 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
             p.g.temp += clamp(((T - ideal) / esp.tolerancia) * 0.15 * f, -0.2, 0.2) * R.mutacao;
             p.g.tam += (-0.02 * (1 - saci) + 0.01 * (1 - apt) * (T < ideal ? 1 : -1) - (R.evolucao > 0 ? 0.04 * (p.g.tam - 1) : 0)) * f * R.mutacao;
             p.g.vel += (0.03 * Math.min(1, pressaoPred * 5) - 0.005 * (1 - saci)) * f * R.mutacao;
-            for (const k of GENES_MULT) p.g[k] *= 1 + rng.normal() * 0.01 * R.mutacao * Math.sqrt(f);
+            for (const k of GENES_MULT)
+                p.g[k] *= 1 + rng.normal() * 0.01 * R.mutacao * Math.sqrt(f);
             limitarGenes(p.g);
         }
         // Doença (modelo SIR simples dentro do chunk)
         if (p.inf > 0) {
             const contato = Math.min(2, p.n / (terra * esp.densidadeMax * 0.5));
             p.inf = clamp(p.inf + 0.25 * contato * p.inf * (1 - p.inf) - 0.08 * p.inf, 0, 1);
-            if (p.inf < 0.002) p.inf = 0;
-        } else if (R.doencas && p.n > 20 && lot > 0.8 && rng.chance(0.0004 * R.frequenciaEventos * (lot - 0.8))) {
+            if (p.inf < 0.002)
+                p.inf = 0;
+        }
+        else if (R.doencas && p.n > 20 && lot > 0.8 && rng.chance(0.0004 * R.frequenciaEventos * (lot - 0.8))) {
             p.inf = 0.03;
             avisar(m, "doenca" + esp.id, 90, "doenca", `Uma doença apareceu entre ${esp.plural.toLowerCase()} numa região superlotada.`, c);
         }
@@ -2841,27 +2342,30 @@ function atualizarPools(m: Mundo, c: number, fogoNoChunk: number, rng: Aleatorio
         }
     }
 }
-
 /** Manda parte de uma população para os chunks vizinhos, mais para os melhores. Devolve quantos foram. */
-function migrarPool(m: Mundo, e: number, c: number, p: Pool, quantos: number, rng: Aleatorio, escolher: boolean): number {
+function migrarPool(m, e, c, p, quantos, rng, escolher) {
     const esp = m.especies[e];
     const cx = c % m.CW, cy = (c / m.CW) | 0;
-    const viz: number[] = [];
+    const viz = [];
     // Quem voa passa por cima da água até a próxima terra (no máximo 5 regiões adiante)
     const alcance = esp.partes.includes("asas") ? 5 : 1;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         for (let k = 1; k <= alcance; k++) {
             const x = cx + dx * k, y = cy + dy * k;
-            if (x < 0 || y < 0 || x >= m.CW || y >= m.CH) break;
+            if (x < 0 || y < 0 || x >= m.CW || y >= m.CH)
+                break;
             const v = y * m.CW + x;
-            if (k === 1 || m.terraChunk[v]) viz.push(v);
-            if (m.terraChunk[v]) break;
+            if (k === 1 || m.terraChunk[v])
+                viz.push(v);
+            if (m.terraChunk[v])
+                break;
         }
     }
     const NC = m.CW * m.CH;
     const pesos = viz.map((v) => {
         const t = m.terraChunk[v];
-        if (!t) return 0;
+        if (!t)
+            return 0;
         const veg = m.vegChunk[v] / t;
         const agua = esp.sede > 0 ? Math.max(0.15, m.aguaChunk[v]) : 1;
         const q = m.pools[e][v];
@@ -2870,20 +2374,21 @@ function migrarPool(m: Mundo, e: number, c: number, p: Pool, quantos: number, rn
         return (escolher ? comida * agua * aptidaoTemp(esp, p.g, m.tempChunk[v]) : 1) * (t / (CHUNK * CHUNK)) / (1 + lot);
     });
     const soma = pesos.reduce((s, v) => s + v, 0);
-    if (soma <= 0 || quantos <= 0) return 0;
+    if (soma <= 0 || quantos <= 0)
+        return 0;
     let foi = 0;
     viz.forEach((v, k) => {
         const n = (quantos * pesos[k]) / soma;
-        if (n <= 0) return;
-        juntarNoPool(poolDe(m, e, v)!, n, p.g, p.inf);
+        if (n <= 0)
+            return;
+        juntarNoPool(poolDe(m, e, v), n, p.g, p.inf);
         foi += n;
     });
     p.n -= foi;
     return foi;
 }
-
 /** Comida que um predador acharia no chunk: cada presa conta pela energia que rende. */
-function presasNoChunk(m: Mundo, e: number, c: number) {
+function presasNoChunk(m, e, c) {
     const NC = m.CW * m.CH, esp = m.especies[e];
     let n = 0;
     for (const q of m.t.presasIdx[e]) {
@@ -2892,11 +2397,11 @@ function presasNoChunk(m: Mundo, e: number, c: number) {
     }
     return n;
 }
-
 /** Tira k indivíduos de uma população agregada e passa a simular cada um. Devolve quantos saíram. */
-export function individualizar(m: Mundo, e: number, c: number, k: number, rng: Aleatorio): number {
+export function individualizar(m, e, c, k, rng) {
     const p = m.pools[e][c];
-    if (!p) return 0;
+    if (!p)
+        return 0;
     const esp = m.especies[e];
     k = Math.min(Math.floor(p.n), Math.floor(k));
     const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
@@ -2906,90 +2411,108 @@ export function individualizar(m: Mundo, e: number, c: number, k: number, rng: A
         for (let t = 0; t < 30; t++) {
             const x = x0 + rng.int(Math.min(CHUNK, m.W - x0)), y = y0 + rng.int(Math.min(CHUNK, m.H - y0));
             const j = y * m.W + x;
-            if (!bloqueia(m.bioma[j])) { i = j; if (m.veg[j] > 0.1) break; }
+            if (!bloqueia(m.bioma[j])) {
+                i = j;
+                if (m.veg[j] > 0.1)
+                    break;
+            }
         }
-        if (i < 0) break;
+        if (i < 0)
+            break;
         const a = novoAgente(m, e, (i % m.W) + rng.proximo(), ((i / m.W) | 0) + rng.proximo(), genesVariados(rng, p.g), rng.entre(esp.maturidade * 0.3, esp.vidaMedia * 0.5), rng);
         a.energia = 0.7;
-        if (p.inf > 0 && rng.chance(p.inf)) a.doenca = 15;
+        if (p.inf > 0 && rng.chance(p.inf))
+            a.doenca = 15;
         feitos++;
     }
     p.n -= feitos;
-    if (p.n < 0.5) m.pools[e][c] = null;
+    if (p.n < 0.5)
+        m.pools[e][c] = null;
     return feitos;
 }
-
 /** Junta indivíduos às populações agregadas dos chunks onde estão. Devolve quantos foram juntados. */
-export function agregar(m: Mundo, lista: Agente[]): number {
+export function agregar(m, lista) {
     let n = 0;
     for (const a of lista) {
-        if (a.saude <= 0) continue;
+        if (a.saude <= 0)
+            continue;
         const c = chunkDe(m, a.x | 0, a.y | 0);
-        juntarNoPool(poolDe(m, a.e, c)!, 1, a.g, a.doenca > 0 ? 1 : 0);
+        juntarNoPool(poolDe(m, a.e, c), 1, a.g, a.doenca > 0 ? 1 : 0);
         sumir(m, a);
         n++;
     }
     m.agentes = m.agentes.filter((a) => a.saude > 0);
     return n;
 }
-
 /** Mata organismos num círculo (espécie e, ou todas com -1). Devolve quantos morreram. */
-export function matarNoRaio(m: Mundo, x: number, y: number, r: number, e: number, causa: number, fracao = 1): number {
+export function matarNoRaio(m, x, y, r, e, causa, fracao = 1) {
     let mortos = 0;
     for (const a of m.agentes) {
         if (a.saude > 0 && (e < 0 || a.e === e) && Math.hypot(a.x - x, a.y - y) <= r) {
-            if (causa === CAUSA.REMOCAO) sumir(m, a), contarMorte(m, a.e, CAUSA.REMOCAO, 1);
-            else morrer(m, a, causa);
+            if (causa === CAUSA.REMOCAO)
+                sumir(m, a), contarMorte(m, a.e, CAUSA.REMOCAO, 1);
+            else
+                morrer(m, a, causa);
             mortos++;
         }
     }
     m.agentes = m.agentes.filter((a) => a.saude > 0);
     for (const c of chunksNoRaio(m, x, y, r)) {
         const t = m.terraChunk[c];
-        if (!t) continue;
+        if (!t)
+            continue;
         let dentro = 0;
         const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
         porRaio(m, x, y, r, (i) => {
             const tx = i % m.W, ty = (i / m.W) | 0;
-            if (tx >= x0 && tx < x0 + CHUNK && ty >= y0 && ty < y0 + CHUNK && !ehAgua(m.bioma[i])) dentro++;
+            if (tx >= x0 && tx < x0 + CHUNK && ty >= y0 && ty < y0 + CHUNK && !ehAgua(m.bioma[i]))
+                dentro++;
         });
         const f = Math.min(1, (dentro / t) * fracao);
         for (let k = 0; k < m.especies.length; k++) {
-            if (e >= 0 && k !== e) continue;
+            if (e >= 0 && k !== e)
+                continue;
             const p = m.pools[k][c];
-            if (!p || f <= 0) continue;
+            if (!p || f <= 0)
+                continue;
             const q = p.n * f;
             p.n -= q;
             contarMorte(m, k, causa, q);
             mortos += q;
-            if (p.n < 0.5) m.pools[k][c] = null;
+            if (p.n < 0.5)
+                m.pools[k][c] = null;
         }
     }
     return mortos;
 }
-
 /** Solta organismos perto de (x, y). Devolve quantos foram criados ou uma mensagem de erro. */
-export function soltar(m: Mundo, e: number, x: number, y: number, raio: number, qtd: number, modo: Modo, rng: Aleatorio): number | string {
+export function soltar(m, e, x, y, raio, qtd, modo, rng) {
     const esp = m.especies[e];
     qtd = Math.max(0, Math.floor(qtd));
-    if (!qtd) return "Escolha uma quantidade maior que zero.";
+    if (!qtd)
+        return "Escolha uma quantidade maior que zero.";
     if (modo === "agregado") {
         const cs = chunksNoRaio(m, x, y, raio).filter((c) => m.terraChunk[c] > 0);
-        if (!cs.length) return "Não há terra firme aqui.";
-        for (const c of cs) juntarNoPool(poolDe(m, e, c)!, qtd / cs.length, GENES_BASE);
+        if (!cs.length)
+            return "Não há terra firme aqui.";
+        for (const c of cs)
+            juntarNoPool(poolDe(m, e, c), qtd / cs.length, GENES_BASE);
         contarNascimento(m, e, 0);
         return qtd;
     }
     const livres = Math.max(0, m.regras.limiteIndividuos - populacao(m, e).ind);
     const n = Math.min(qtd, livres);
-    if (!n) return `Já há ${m.regras.limiteIndividuos} ${esp.plural.toLowerCase()} simulados um por um (o limite das Regras). Solte como população agregada.`;
+    if (!n)
+        return `Já há ${m.regras.limiteIndividuos} ${esp.plural.toLowerCase()} simulados um por um (o limite das Regras). Solte como população agregada.`;
     let criados = 0;
     for (let k = 0; k < n; k++) {
         for (let t = 0; t < 30; t++) {
             const ang = rng.entre(0, Math.PI * 2), r = Math.sqrt(rng.proximo()) * raio;
             const nx = x + Math.cos(ang) * r, ny = y + Math.sin(ang) * r;
-            if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
-            if (bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)])) continue;
+            if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                continue;
+            if (bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)]))
+                continue;
             const a = novoAgente(m, e, nx, ny, genesVariados(rng, GENES_BASE, 0.05), rng.entre(esp.maturidade, esp.vidaMedia * 0.5), rng);
             a.energia = 0.8;
             criados++;
@@ -2998,13 +2521,13 @@ export function soltar(m: Mundo, e: number, x: number, y: number, raio: number, 
     }
     return criados || "Não há terra firme aqui.";
 }
-
 /** Coloca as espécies da condição inicial escolhida. */
-function povoar(m: Mundo) {
+function povoar(m) {
     const rng = new Aleatorio(m.rng);
     for (const item of m.config.inicio.especies) {
         const e = m.especies.findIndex((s) => s.id === item.id);
-        if (e < 0 || item.quantidade <= 0) continue;
+        if (e < 0 || item.quantidade <= 0)
+            continue;
         const esp = m.especies[e];
         montarGrade(m);
         if (item.modo === "individual") {
@@ -3014,19 +2537,22 @@ function povoar(m: Mundo) {
             for (let k = 0; k < limite * 40 && criados < limite; k++) {
                 const i = rng.int(m.W * m.H);
                 const b = m.bioma[i];
-                if (ehAgua(b) || b === B.GELO) continue;
+                if (ehAgua(b) || b === B.GELO)
+                    continue;
                 const T = m.tempBase[i];
                 const agua = esp.sede > 0 ? (m.distAgua[i] <= 12 || m.umid[i] > 0.45 ? 1 : 0.1) : 1;
                 const ci = chunkDe(m, i % m.W, (i / m.W) | 0);
                 const comida = esp.dieta === "carnivoro" ? clamp((presasNoChunk(m, e, ci) / Math.max(1, m.terraChunk[ci])) * 15, 0.02, 1) : clamp(m.veg[i] * 2, 0.05, 1);
                 const bom = aptidaoTemp(esp, GENES_BASE, T) * comida * habitatMult(esp, b) ** 3 * agua * 0.6;
-                if (!rng.chance(bom)) continue;
+                if (!rng.chance(bom))
+                    continue;
                 // Um grupo (manada, alcateia) ao redor do lugar sorteado.
                 const cx = i % m.W, cy = (i / m.W) | 0;
                 for (let g = 0; g < grupo && criados < limite; g++) {
                     for (let t = 0; t < 20; t++) {
                         const nx = cx + rng.entre(-4, 4), ny = cy + rng.entre(-4, 4);
-                        if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H || bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)])) continue;
+                        if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H || bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)]))
+                            continue;
                         const a = novoAgente(m, e, nx, ny, genesVariados(rng, GENES_BASE, 0.05), rng.entre(esp.maturidade * 0.4, esp.vidaMedia * 0.6), rng);
                         a.sexo = g % 2;
                         criados++;
@@ -3034,41 +2560,42 @@ function povoar(m: Mundo) {
                     }
                 }
             }
-            if (item.quantidade > limite) juntarEspalhado(m, e, item.quantidade - limite);
-        } else {
+            if (item.quantidade > limite)
+                juntarEspalhado(m, e, item.quantidade - limite);
+        }
+        else {
             juntarEspalhado(m, e, item.quantidade);
         }
         m.introduzidas[esp.id] = 0;
         registrar(m, "especie", `${esp.plural} introduzidos: ${item.quantidade} (${item.modo === "individual" ? "um por um" : "população agregada"}).`);
     }
 }
-
 /** Espalha uma população agregada pelos chunks, mais onde há comida e clima bom. */
-function juntarEspalhado(m: Mundo, e: number, qtd: number) {
+function juntarEspalhado(m, e, qtd) {
     const esp = m.especies[e];
     const NC = m.CW * m.CH;
     const pesos = new Float64Array(NC);
     let soma = 0;
     for (let c = 0; c < NC; c++) {
         const t = m.terraChunk[c];
-        if (!t) continue;
+        if (!t)
+            continue;
         const comida = esp.dieta === "carnivoro" ? presasNoChunk(m, e, c) / t + 0.001 : m.vegChunk[c] / t + 0.02;
         pesos[c] = t * comida * aptidaoTemp(esp, GENES_BASE, m.tempChunk[c]) * (esp.habitat.includes(m.domChunk[c]) ? 1.3 : 1);
         soma += pesos[c];
     }
-    if (soma <= 0) return;
+    if (soma <= 0)
+        return;
     for (let c = 0; c < NC; c++) {
         const n = (qtd * pesos[c]) / soma;
-        if (n >= 0.5) juntarNoPool(poolDe(m, e, c)!, n, GENES_BASE);
+        if (n >= 0.5)
+            juntarNoPool(poolDe(m, e, c), n, GENES_BASE);
     }
 }
-
 // #endregion
-
 // #region 6b. Civilizações: povos, cidades, território e economia
-
 /** Uso da terra de cada tile. */
-export const USO = { NATURAL: 0, FAZENDA: 1, CIDADE: 2, MINA: 3 } as const;
+export const USO = { NATURAL: 0, FAZENDA: 1, CIDADE: 2, MINA: 3 };
 export const NOMES_USO = ["Natural", "Fazenda", "Cidade", "Mina"];
 /** Quanto cada bioma rende como fazenda (antes do clima do dia). */
 const FERT_BIOMA = [0, 0, 0, 0.3, 0.12, 0.75, 0.65, 1, 0.9, 0.45, 0.18, 0, 0.12, 0.5];
@@ -3076,128 +2603,122 @@ export const MAX_CIDADES = 300;
 const MAX_PESSOAS_GUARDADAS = 500;
 const MAX_FEITOS = 10;
 const ANO_PASSOS = DIAS_ANO * PASSOS_DIA;
-const BENS = ["comida", "madeira", "pedra", "metal", "bens"] as const;
-type Bem = (typeof BENS)[number];
-
-export const temTec = (p: Povo, id: string) => p.tec.includes(id);
-export const povoDe = (m: Mundo, id: number) => m.t.povoPorId.get(id);
-export const cidadeDe = (m: Mundo, id: number) => m.t.cidPorId.get(id);
-export const pessoaDe = (m: Mundo, id: number) => m.t.pesPorId.get(id);
-export const linguaDe = (m: Mundo, id: number) => m.linguas.find((l) => l.id === id);
-export const religiaoDe = (m: Mundo, id: number) => m.religioes.find((r) => r.id === id);
-export const povosVivos = (m: Mundo) => m.povos.filter((p) => p.caiu < 0);
-export const cidadesDe = (m: Mundo, povo: number) => m.cidades.filter((c) => c.povo === povo);
-export const emGuerra = (a: Povo, b: number) => a.guerras.includes(b);
-export const idadeAnos = (m: Mundo, p: Pessoa) => Math.floor(((p.vivo ? m.passo : p.morte) - p.nasc) / ANO_PASSOS);
-
+const BENS = ["comida", "madeira", "pedra", "metal", "bens"];
+export const temTec = (p, id) => p.tec.includes(id);
+export const povoDe = (m, id) => m.t.povoPorId.get(id);
+export const cidadeDe = (m, id) => m.t.cidPorId.get(id);
+export const pessoaDe = (m, id) => m.t.pesPorId.get(id);
+export const linguaDe = (m, id) => m.linguas.find((l) => l.id === id);
+export const religiaoDe = (m, id) => m.religioes.find((r) => r.id === id);
+export const povosVivos = (m) => m.povos.filter((p) => p.caiu < 0);
+export const cidadesDe = (m, povo) => m.cidades.filter((c) => c.povo === povo);
+export const emGuerra = (a, b) => a.guerras.includes(b);
+export const idadeAnos = (m, p) => Math.floor(((p.vivo ? m.passo : p.morte) - p.nasc) / ANO_PASSOS);
 /** Moradia: 150 pessoas mais 250 por nível de casas; cada aqueduto dá 25% a mais. */
-export function moradia(c: Cidade) {
+export function moradia(c) {
     return (150 + 250 * (c.edificios.casas || 0)) * (1 + 0.25 * (c.edificios.aqueduto || 0));
 }
-
 /** Pessoas de um povo, somando as cidades e os exércitos em campanha. */
-export function populacaoPovo(m: Mundo, id: number) {
+export function populacaoPovo(m, id) {
     let n = 0;
-    for (const c of m.cidades) if (c.povo === id) n += c.pop;
-    for (const e of m.exercitos) if (e.povo === id) n += e.soldados;
+    for (const c of m.cidades)
+        if (c.povo === id)
+            n += c.pop;
+    for (const e of m.exercitos)
+        if (e.povo === id)
+            n += e.soldados;
     return n;
 }
-
-export function populacaoHumana(m: Mundo) {
+export function populacaoHumana(m) {
     let n = 0;
-    for (const c of m.cidades) n += c.pop;
-    for (const e of m.exercitos) n += e.soldados;
+    for (const c of m.cidades)
+        n += c.pop;
+    for (const e of m.exercitos)
+        n += e.soldados;
     return n;
 }
-
-function corHsl(h: number, s: number, l: number): number[] {
-    const k = (n: number) => (n + h / 30) % 12;
+function corHsl(h, s, l) {
+    const k = (n) => (n + h / 30) % 12;
     const a = s * Math.min(l, 1 - l);
-    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
     return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }
-
 /** Cores bem separadas: cada nova anda o "ângulo de ouro" no círculo das cores. */
-function novaCor(n: number, giro: number, s = 0.62, l = 0.56) {
+function novaCor(n, giro, s = 0.62, l = 0.56) {
     return corHsl((n * 137.508 + giro) % 360, s, l);
 }
-
 const TIPOS_MARCO = new Set(["civilizacao", "guerra", "diplomacia", "politica", "religiao", "tecnologia", "cultura"]);
 const MAX_MARCOS = 60;
-
 /** Registra no histórico do mundo e, se for importante, na crônica do povo (e do outro povo envolvido). */
-export function registrarCivil(m: Mundo, tipo: string, txt: string, c?: { x: number; y: number } | null, povo?: number, outro?: number) {
+export function registrarCivil(m, tipo, txt, c, povo, outro) {
     registrar(m, tipo, txt, c ? c.x : undefined, c ? c.y : undefined);
-    if (povo === undefined) return;
+    if (povo === undefined)
+        return;
     m.historico[m.historico.length - 1].povo = povo;
-    if (!TIPOS_MARCO.has(tipo)) return;
+    if (!TIPOS_MARCO.has(tipo))
+        return;
     for (const id of outro !== undefined && outro !== povo ? [povo, outro] : [povo]) {
         const p = m.t.povoPorId.get(id);
-        if (!p) continue;
+        if (!p)
+            continue;
         p.marcos.push({ p: m.passo, tipo, txt });
-        if (p.marcos.length > MAX_MARCOS) p.marcos.splice(0, p.marcos.length - MAX_MARCOS);
+        if (p.marcos.length > MAX_MARCOS)
+            p.marcos.splice(0, p.marcos.length - MAX_MARCOS);
     }
 }
-
 // ----- Línguas e nomes -----
-
 const CONSOANTES = ["p", "t", "k", "m", "n", "s", "l", "r", "b", "d", "g", "v", "z", "h", "ch", "f", "j", "x", "lh", "nh", "th", "c"];
 const VOGAIS = ["a", "e", "i", "o", "u", "a", "o", "ai", "ei", "ou", "ia", "y"];
 const PADROES = ["CV", "CV", "CVC", "V", "CVV", "VC"];
-const SUFIXOS: [string, string, string][] = [
+const SUFIXOS = [
     ["anos", "ana", "ano"], ["enses", "ense", "ense"], ["ios", "ia", "io"], ["itas", "ita", "ita"], ["eses", "esa", "ês"],
     ["inos", "ina", "ino"], ["acos", "aca", "aco"], ["ecos", "eca", "eco"], ["ulos", "ula", "ulo"],
 ];
 const FINS_RELIGIAO = ["ismo", "ismo", "ianismo", "aria", "ita"];
-
-function sortear<T>(rng: Aleatorio, l: readonly T[]): T {
+function sortear(rng, l) {
     return l[rng.int(l.length)];
 }
-
-function escolherVarios<T>(rng: Aleatorio, l: readonly T[], n: number): T[] {
+function escolherVarios(rng, l, n) {
     const c = [...new Set(l)];
-    const out: T[] = [];
-    while (out.length < n && c.length) out.push(c.splice(rng.int(c.length), 1)[0]);
+    const out = [];
+    while (out.length < n && c.length)
+        out.push(c.splice(rng.int(c.length), 1)[0]);
     return out;
 }
-
-function silaba(l: Lingua, rng: Aleatorio) {
+function silaba(l, rng) {
     let s = "";
-    for (const ch of sortear(rng, l.padroes)) s += ch === "C" ? sortear(rng, l.cons) : sortear(rng, l.vog);
+    for (const ch of sortear(rng, l.padroes))
+        s += ch === "C" ? sortear(rng, l.cons) : sortear(rng, l.vog);
     return s;
 }
-
-function limparPalavra(w: string) {
+function limparPalavra(w) {
     return w
         .replace(/([aeiouy])([aeiouy])[aeiouy]+/g, "$1$2")
         .replace(/([^aeiouy])\1+/g, "$1")
         .replace(/(lh|nh|h|j)$/, "")
         .replace(/^(lh|nh)/, "l");
 }
-
-function palavra(l: Lingua, rng: Aleatorio, min: number, max: number) {
+function palavra(l, rng, min, max) {
     for (let t = 0; t < 8; t++) {
         let w = "";
         const n = min + rng.int(max - min + 1);
-        for (let k = 0; k < n; k++) w += silaba(l, rng);
+        for (let k = 0; k < n; k++)
+            w += silaba(l, rng);
         w = limparPalavra(w);
-        if (w.length >= 2 && w.length <= 9) return w;
+        if (w.length >= 2 && w.length <= 9)
+            return w;
     }
     return "ka";
 }
-
 /** Palavras de verdade que os sorteios de sílabas não devem formar. */
 const NOME_RUIM = /^(sad|naz|fasc|rac|sex|mach|canib|satan|terror|nud)|merda|puta|porra|bucet|caralh|cacet|foder|viad|bosta|cagad|estup/i;
-
-export const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function juntar(a: string, suf: string) {
+export const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function juntar(a, suf) {
     return /[aeiouy]$/.test(a) && /^[aeiouyê]/.test(suf) && a.length > 2 ? a.slice(0, -1) + suf : a + suf;
 }
-
 /** Cria uma língua nova, ou uma que nasce de outra (troca alguns sons, sílabas e sufixos). */
-export function novaLingua(m: Mundo, rng: Aleatorio, base?: Lingua): Lingua {
-    let cons: string[], vog: string[], padroes: string[], sufixo: [string, string, string];
+export function novaLingua(m, rng, base) {
+    let cons, vog, padroes, sufixo;
     if (base) {
         cons = [...base.cons];
         vog = [...base.vog];
@@ -3206,26 +2727,32 @@ export function novaLingua(m: Mundo, rng: Aleatorio, base?: Lingua): Lingua {
         const trocas = 1 + rng.int(3);
         for (let k = 0; k < trocas; k++) {
             const novo = sortear(rng, CONSOANTES);
-            if (!cons.includes(novo)) cons[rng.int(cons.length)] = novo;
+            if (!cons.includes(novo))
+                cons[rng.int(cons.length)] = novo;
         }
         if (rng.chance(0.5)) {
             const v = sortear(rng, VOGAIS);
-            if (!vog.includes(v)) vog[rng.int(vog.length)] = v;
+            if (!vog.includes(v))
+                vog[rng.int(vog.length)] = v;
         }
-        if (rng.chance(0.4)) padroes[rng.int(padroes.length)] = sortear(rng, PADROES);
-        if (rng.chance(0.5)) sufixo = sortear(rng, SUFIXOS);
-    } else {
+        if (rng.chance(0.4))
+            padroes[rng.int(padroes.length)] = sortear(rng, PADROES);
+        if (rng.chance(0.5))
+            sufixo = sortear(rng, SUFIXOS);
+    }
+    else {
         cons = escolherVarios(rng, CONSOANTES, 6 + rng.int(5));
         vog = escolherVarios(rng, VOGAIS, 3 + rng.int(3));
         padroes = escolherVarios(rng, PADROES, 2 + rng.int(2));
         sufixo = sortear(rng, SUFIXOS);
     }
-    const l: Lingua = {
+    const l = {
         id: m.proximoCivil++, nome: "", raiz: "", cons, vog, padroes, fimCidade: [], fimPessoa: [], sufixo,
         origem: base ? base.id : -1, criada: m.passo, cor: novaCor(m.linguas.length, 200, 0.55, 0.6), extinta: -1,
     };
     l.raiz = palavra(l, rng, 1, 2);
-    for (let t = 0; t < 6 && (l.raiz.length < 3 || NOME_RUIM.test(l.raiz) || m.linguas.some((o) => o.raiz === l.raiz)); t++) l.raiz = palavra(l, rng, 2, 2);
+    for (let t = 0; t < 6 && (l.raiz.length < 3 || NOME_RUIM.test(l.raiz) || m.linguas.some((o) => o.raiz === l.raiz)); t++)
+        l.raiz = palavra(l, rng, 2, 2);
     const simples = l.cons.filter((c) => c.length === 1);
     for (let k = 0; k < 3; k++) {
         l.fimCidade.push(limparPalavra(silaba(l, rng)));
@@ -3235,41 +2762,35 @@ export function novaLingua(m: Mundo, rng: Aleatorio, base?: Lingua): Lingua {
     m.linguas.push(l);
     return l;
 }
-
-function nomeCidade(m: Mundo, l: Lingua, rng: Aleatorio) {
+function nomeCidade(m, l, rng) {
     let n = "";
     for (let t = 0; t < 8; t++) {
         n = maiuscula(limparPalavra(palavra(l, rng, 1, 2) + sortear(rng, l.fimCidade)));
-        if (n.length > 10) n = n.slice(0, 10);
-        if (!NOME_RUIM.test(n) && !m.cidades.some((c) => c.nome === n)) break;
+        if (n.length > 10)
+            n = n.slice(0, 10);
+        if (!NOME_RUIM.test(n) && !m.cidades.some((c) => c.nome === n))
+            break;
     }
     return n;
 }
-
-function nomePessoa(l: Lingua, rng: Aleatorio) {
+function nomePessoa(l, rng) {
     let n = "";
-    for (let t = 0; t < 4 && (!n || NOME_RUIM.test(n)); t++) n = maiuscula(limparPalavra(palavra(l, rng, 1, 2) + sortear(rng, l.fimPessoa)));
+    for (let t = 0; t < 4 && (!n || NOME_RUIM.test(n)); t++)
+        n = maiuscula(limparPalavra(palavra(l, rng, 1, 2) + sortear(rng, l.fimPessoa)));
     return n;
 }
-
-function culturaAleatoria(rng: Aleatorio, base?: Cultura): Cultura {
-    const v = (k: keyof Cultura) => (base ? clamp(base[k] + rng.normal() * 0.12, 0.02, 0.98) : clamp(0.5 + rng.normal() * 0.22, 0.02, 0.98));
+function culturaAleatoria(rng, base) {
+    const v = (k) => (base ? clamp(base[k] + rng.normal() * 0.12, 0.02, 0.98) : clamp(0.5 + rng.normal() * 0.22, 0.02, 0.98));
     return { guerra: v("guerra"), comercio: v("comercio"), fe: v("fe"), saber: v("saber"), tradicao: v("tradicao") };
 }
-
 /** 0 = culturas iguais, 1 = opostas em tudo. */
-export function distanciaCultural(a: Cultura, b: Cultura) {
+export function distanciaCultural(a, b) {
     return (Math.abs(a.guerra - b.guerra) + Math.abs(a.comercio - b.comercio) + Math.abs(a.fe - b.fe) + Math.abs(a.saber - b.saber) + Math.abs(a.tradicao - b.tradicao)) / 5;
 }
-
 // ----- Criação -----
-
-export function novoPovo(
-    m: Mundo, rng: Aleatorio,
-    o: { lingua?: Lingua; cultura?: Cultura; origem?: Povo; religiao?: number; tec?: string[]; governo?: Governo; nome?: string; especie?: Especie } = {},
-): Povo {
+export function novoPovo(m, rng, o = {}) {
     const l = o.lingua ?? novaLingua(m, rng);
-    const p: Povo = {
+    const p = {
         id: m.proximoCivil++, nome: o.nome || maiuscula(juntar(l.raiz, l.sufixo[0])), adj: juntar(l.raiz, l.sufixo[1]),
         cor: novaCor(m.povos.length, hashTexto(m.config.semente) % 360), lingua: l.id, religiao: o.religiao ?? -1,
         cultura: o.cultura ?? culturaAleatoria(rng), governo: o.governo ?? "tribo", tec: o.tec ? [...o.tec] : ["coleta"],
@@ -3293,12 +2814,11 @@ export function novoPovo(
     m.t.povoPorId.set(p.id, p);
     return p;
 }
-
-export function novaPessoa(m: Mundo, rng: Aleatorio, povo: Povo, cid: Cidade, papel: string, anos: number, familia?: string): Pessoa {
-    const l = linguaDe(m, cid.lingua) ?? linguaDe(m, povo.lingua)!;
+export function novaPessoa(m, rng, povo, cid, papel, anos, familia) {
+    const l = linguaDe(m, cid.lingua) ?? linguaDe(m, povo.lingua);
     const cul = povo.cultura;
-    const meio = (v: number) => clamp(0.5 * rng.proximo() + 0.5 * v + rng.normal() * 0.08, 0, 1);
-    const p: Pessoa = {
+    const meio = (v) => clamp(0.5 * rng.proximo() + 0.5 * v + rng.normal() * 0.08, 0, 1);
+    const p = {
         id: m.proximoCivil++, nome: nomePessoa(l, rng), familia: familia ?? maiuscula(palavra(l, rng, 2, 2)), povo: povo.id, cidade: cid.id,
         nasc: m.passo - Math.round(anos * ANO_PASSOS), sexo: rng.int(2), papel,
         tracos: {
@@ -3312,72 +2832,77 @@ export function novaPessoa(m: Mundo, rng: Aleatorio, povo: Povo, cid: Cidade, pa
     m.t.pesPorId.set(p.id, p);
     return p;
 }
-
-export function feito(m: Mundo, p: Pessoa, txt: string, fama = 1) {
+export function feito(m, p, txt, fama = 1) {
     p.feitos.push({ p: m.passo, txt });
-    if (p.feitos.length > MAX_FEITOS) p.feitos.splice(0, p.feitos.length - MAX_FEITOS);
+    if (p.feitos.length > MAX_FEITOS)
+        p.feitos.splice(0, p.feitos.length - MAX_FEITOS);
     p.prestigio += fama;
     p.nec.proposito = Math.min(1, p.nec.proposito + 0.5);
     p.nec.prestigio = Math.min(1, p.nec.prestigio + 0.1 * fama);
 }
-
-export function fertBase(m: Mundo, i: number) {
+export function fertBase(m, i) {
     const b = m.bioma[i];
     let f = FERT_BIOMA[b] ?? 0;
     const d = m.distAgua[i];
-    if (d <= 1) f = Math.max(f, b === B.DESERTO || b === B.TUNDRA ? 0.7 : f) * 1.3;
-    else if (d <= 3) f *= 1.1;
+    if (d <= 1)
+        f = Math.max(f, b === B.DESERTO || b === B.TUNDRA ? 0.7 : f) * 1.3;
+    else if (d <= 3)
+        f *= 1.1;
     return Math.min(1.4, f);
 }
-
-export function minerioDe(m: Mundo, i: number) {
+export function minerioDe(m, i) {
     const r = (m.t.ruidoMin ??= new Ruido((hashTexto(m.config.semente) ^ 0x51ab) >>> 0));
     const x = i % m.W, y = (i / m.W) | 0;
     const v = (r.fbm(x / 14, y / 14, 3) + 1) / 2;
     return clamp((v - 0.5) * 2.5, 0, 1) * (m.bioma[i] === B.MONTANHA ? 1.3 : 0.8);
 }
-
 /** Nota de um lugar para fundar uma cidade (zero ou menos = não serve). */
-export function notaLocal(m: Mundo, i: number, ideal = 17) {
+export function notaLocal(m, i, ideal = 17) {
     const b = m.bioma[i];
-    if (ehAgua(b) || b === B.GELO || b === B.MONTANHA) return -1;
+    if (ehAgua(b) || b === B.GELO || b === B.MONTANHA)
+        return -1;
     let s = fertBase(m, i) * 2 + m.veg[i] * 0.4;
     const d = m.distAgua[i];
-    if (d <= 1) s += 1;
-    else if (d <= 3) s += 0.5;
+    if (d <= 1)
+        s += 1;
+    else if (d <= 3)
+        s += 0.5;
     const x = i % m.W, y = (i / m.W) | 0;
     let mar = false;
     porRaio(m, x, y, 2.5, (j) => {
-        if (m.bioma[j] === B.OCEANO || m.bioma[j] === B.LAGO) mar = true;
+        if (m.bioma[j] === B.OCEANO || m.bioma[j] === B.LAGO)
+            mar = true;
     });
-    if (mar) s += 0.5;
+    if (mar)
+        s += 0.5;
     const T = m.tempClima[i];
     s -= Math.max(0, Math.abs(T - ideal) - 9) * 0.08;
     return s;
 }
-
 /** Distância até a cidade mais perto (Infinity se não houver). */
-export function distCidade(m: Mundo, x: number, y: number, ignorar = 0) {
+export function distCidade(m, x, y, ignorar = 0) {
     let d = Infinity;
-    for (const c of m.cidades) if (c.id !== ignorar) d = Math.min(d, Math.hypot(c.x - x, c.y - y));
+    for (const c of m.cidades)
+        if (c.id !== ignorar)
+            d = Math.min(d, Math.hypot(c.x - x, c.y - y));
     return d;
 }
-
 /** A linha entre dois pontos passa só por terra (ou também pela água, com barcos)? */
-export function caminhoLivre(m: Mundo, x0: number, y0: number, x1: number, y1: number, mar: boolean) {
-    if (mar) return true;
+export function caminhoLivre(m, x0, y0, x1, y1, mar) {
+    if (mar)
+        return true;
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5);
     for (let k = 1; k < n; k++) {
         const x = Math.round(x0 + ((x1 - x0) * k) / n), y = Math.round(y0 + ((y1 - y0) * k) / n);
-        if (bloqueia(m.bioma[y * m.W + x])) return false;
+        if (bloqueia(m.bioma[y * m.W + x]))
+            return false;
     }
     return true;
 }
-
-export function fundarCidade(m: Mundo, rng: Aleatorio, povo: Povo, i: number, pop: number, origem?: Cidade): Cidade {
-    const l = linguaDe(m, origem ? origem.lingua : povo.lingua) ?? linguaDe(m, povo.lingua)!;
+export function fundarCidade(m, rng, povo, i, pop, origem) {
+    const l = linguaDe(m, origem ? origem.lingua : povo.lingua) ?? linguaDe(m, povo.lingua);
     const rel = origem ? origem.religiao : povo.religiao;
-    const c: Cidade = {
+    const c = {
         id: m.proximoCivil++, nome: nomeCidade(m, l, rng), povo: povo.id, x: i % m.W, y: (i / m.W) | 0, fundada: m.passo, pop,
         comida: pop * 20, madeira: 20, pedra: 0, metal: 0, bens: pop * 0.2, edificios: { casas: Math.ceil(pop / 250) }, obra: "",
         progresso: 0, felicidade: 0.6, doenca: 0, imune: 0, crencas: rel >= 0 ? { [rel]: origem ? origem.crencas[rel] ?? 0.5 : 0.6 } : {},
@@ -3386,24 +2911,24 @@ export function fundarCidade(m: Mundo, rng: Aleatorio, povo: Povo, i: number, po
     };
     m.cidades.push(c);
     m.t.cidPorId.set(c.id, c);
-    if (povo.capital < 0 || !cidadeDe(m, povo.capital)) povo.capital = c.id;
+    if (povo.capital < 0 || !cidadeDe(m, povo.capital))
+        povo.capital = c.id;
     m.uso[i] = USO.CIDADE;
     m.t.sujoTerr = true;
     return c;
 }
-
-export function criarTribo(m: Mundo, rng: Aleatorio, i: number, nome?: string, pop?: number, especie?: Especie) {
+export function criarTribo(m, rng, i, nome, pop, especie) {
     const p = novoPovo(m, rng, { nome, especie });
     const c = fundarCidade(m, rng, p, i, pop ?? 120 + rng.int(60));
     escolherLider(m, p, rng);
     registrarCivil(m, "civilizacao", `Os ${p.nome}${especie ? ` (${especie.plural.toLowerCase()})` : ""} vivem em ${c.nome}, uma aldeia de caçadores e coletores.`, c, p.id);
     return p;
 }
-
 /** Coloca as tribos do começo nos melhores lugares, longe umas das outras. */
-export function povoarCivil(m: Mundo) {
+export function povoarCivil(m) {
     const n = m.config.povos;
-    if (!n) return;
+    if (!n)
+        return;
     const rng = new Aleatorio(m.rng);
     const esp = Math.max(14, Math.sqrt((m.W * m.H) / n) * 0.55);
     for (let k = 0; k < n; k++) {
@@ -3411,27 +2936,28 @@ export function povoarCivil(m: Mundo) {
         for (let t = 0; t < 700; t++) {
             const i = rng.int(m.W * m.H);
             const s = notaLocal(m, i);
-            if (s <= nota) continue;
-            if (distCidade(m, i % m.W, (i / m.W) | 0) < esp) continue;
+            if (s <= nota)
+                continue;
+            if (distCidade(m, i % m.W, (i / m.W) | 0) < esp)
+                continue;
             melhor = i;
             nota = s;
         }
-        if (melhor < 0) break;
+        if (melhor < 0)
+            break;
         criarTribo(m, rng, melhor);
     }
     recalcularTerritorio(m);
-    for (const c of m.cidades) usoDaTerra(m, c);
+    for (const c of m.cidades)
+        usoDaTerra(m, c);
     calcularRotas(m);
 }
-
 // ----- Território -----
-
-export function raioCidade(c: Cidade) {
+export function raioCidade(c) {
     return clamp(2.6 + Math.sqrt(c.pop) / 10 + Math.min(2, c.cultura / 8000), 2.6, 10);
 }
-
 /** Cada tile fica com a cidade que tem mais influência sobre ele (a dona atual leva uma pequena vantagem). */
-export function recalcularTerritorio(m: Mundo) {
+export function recalcularTerritorio(m) {
     const N = m.W * m.H;
     const melhor = new Float32Array(N);
     const novo = new Int32Array(N);
@@ -3439,7 +2965,8 @@ export function recalcularTerritorio(m: Mundo) {
         c.raio = raioCidade(c);
         const rAgua = Math.min(c.raio, 3.5);
         porRaio(m, c.x, c.y, c.raio, (i, d) => {
-            if (bloqueia(m.bioma[i]) && d > rAgua) return;
+            if (bloqueia(m.bioma[i]) && d > rAgua)
+                return;
             const s = c.raio - d + (m.terr[i] === c.id ? 0.6 : 0) + 0.01;
             if (s > melhor[i]) {
                 melhor[i] = s;
@@ -3447,32 +2974,38 @@ export function recalcularTerritorio(m: Mundo) {
             }
         });
     }
-    for (const c of m.cidades) novo[c.y * m.W + c.x] = c.id;
+    for (const c of m.cidades)
+        novo[c.y * m.W + c.x] = c.id;
     for (let i = 0; i < N; i++) {
-        if (novo[i] === m.terr[i]) continue;
+        if (novo[i] === m.terr[i])
+            continue;
         m.t.sujoTerr = true;
-        if (!novo[i] || m.uso[i] === USO.CIDADE) m.uso[i] = USO.NATURAL;
-        else if (m.uso[i] !== USO.NATURAL && cidadeDe(m, m.terr[i])?.povo !== cidadeDe(m, novo[i])?.povo) m.uso[i] = USO.NATURAL;
+        if (!novo[i] || m.uso[i] === USO.CIDADE)
+            m.uso[i] = USO.NATURAL;
+        else if (m.uso[i] !== USO.NATURAL && cidadeDe(m, m.terr[i])?.povo !== cidadeDe(m, novo[i])?.povo)
+            m.uso[i] = USO.NATURAL;
     }
     m.terr.set(novo);
-    for (const c of m.cidades) m.uso[c.y * m.W + c.x] = USO.CIDADE;
+    for (const c of m.cidades)
+        m.uso[c.y * m.W + c.x] = USO.CIDADE;
     indexarTerritorio(m);
 }
-
 /** Refaz as listas de tiles e chunks de cada cidade e as fronteiras entre povos (a partir de m.terr). */
-export function indexarTerritorio(m: Mundo) {
+export function indexarTerritorio(m) {
     const t = m.t, W = m.W, N = m.W * m.H;
     t.tilesCid = new Map();
     t.chunksCid = new Map();
     t.fronteiras = new Map();
-    for (const c of m.cidades) t.tilesCid.set(c.id, []);
-    const povoDoTile = (i: number) => {
+    for (const c of m.cidades)
+        t.tilesCid.set(c.id, []);
+    const povoDoTile = (i) => {
         const id = m.terr[i];
         return id ? t.cidPorId.get(id)?.povo ?? 0 : 0;
     };
     for (let i = 0; i < N; i++) {
         const id = m.terr[i];
-        if (!id) continue;
+        if (!id)
+            continue;
         const l = t.tilesCid.get(id);
         if (!l) {
             m.terr[i] = 0;
@@ -3482,16 +3015,18 @@ export function indexarTerritorio(m: Mundo) {
         const pa = povoDoTile(i);
         const x = i % W;
         for (const j of [x < W - 1 ? i + 1 : -1, i + W < N ? i + W : -1]) {
-            if (j < 0 || !m.terr[j] || m.terr[j] === id) continue;
+            if (j < 0 || !m.terr[j] || m.terr[j] === id)
+                continue;
             const pb = povoDoTile(j);
-            if (!pb || pb === pa) continue;
+            if (!pb || pb === pa)
+                continue;
             const k = pa < pb ? `${pa}|${pb}` : `${pb}|${pa}`;
             t.fronteiras.set(k, (t.fronteiras.get(k) ?? 0) + 1);
         }
     }
     for (const c of m.cidades) {
-        const cont = new Map<number, number>();
-        for (const i of t.tilesCid.get(c.id)!) {
+        const cont = new Map();
+        for (const i of t.tilesCid.get(c.id)) {
             const ch = chunkDe(m, i % W, (i / W) | 0);
             cont.set(ch, (cont.get(ch) ?? 0) + 1);
         }
@@ -3499,25 +3034,26 @@ export function indexarTerritorio(m: Mundo) {
     }
     t.sujoTerr = true;
 }
-
-export function fronteira(m: Mundo, a: number, b: number) {
+export function fronteira(m, a, b) {
     return m.t.fronteiras.get(a < b ? `${a}|${b}` : `${b}|${a}`) ?? 0;
 }
-
 /**
  * Decide o uso da terra de uma cidade: o centro e os bairros viram cidade, os melhores campos viram fazendas
  * (com Agricultura) e os morros com minério viram minas (com Mineração). O que sobra continua natural.
  */
-export function usoDaTerra(m: Mundo, c: Cidade) {
+export function usoDaTerra(m, c) {
     const p = povoDe(m, c.povo);
     const tiles = m.t.tilesCid.get(c.id);
-    if (!p || !tiles) return;
+    if (!p || !tiles)
+        return;
     const W = m.W;
-    const dist = (i: number) => Math.hypot((i % W) - c.x, ((i / W) | 0) - c.y);
+    const dist = (i) => Math.hypot((i % W) - c.x, ((i / W) | 0) - c.y);
     const terra = tiles.filter((i) => !ehAgua(m.bioma[i]));
-    const mudar = (i: number, u: number) => {
-        if (m.uso[i] === u) return;
-        if (u === USO.FAZENDA && m.veg[i] > 0.5) c.madeira += 15 * m.veg[i];
+    const mudar = (i, u) => {
+        if (m.uso[i] === u)
+            return;
+        if (u === USO.FAZENDA && m.veg[i] > 0.5)
+            c.madeira += 15 * m.veg[i];
         m.uso[i] = u;
         m.t.sujoTerr = true;
     };
@@ -3525,66 +3061,71 @@ export function usoDaTerra(m: Mundo, c: Cidade) {
     const perto = [...terra].sort((a, b) => dist(a) - dist(b) || a - b);
     const urb = new Set(perto.slice(0, nUrb));
     urb.add(c.y * W + c.x);
-    const minas = new Set<number>();
+    const minas = new Set();
     if (temTec(p, "mineracao")) {
         const nMin = Math.min(6, 1 + Math.floor(c.pop / 1200));
-        const nota = (i: number) => minerioDe(m, i) + (m.bioma[i] === B.MONTANHA ? 0.4 : 0);
+        const nota = (i) => minerioDe(m, i) + (m.bioma[i] === B.MONTANHA ? 0.4 : 0);
         const cand = terra.filter((i) => !urb.has(i) && (m.bioma[i] === B.MONTANHA || minerioDe(m, i) > 0.15));
         cand.sort((a, b) => nota(b) - nota(a) || a - b);
-        for (const i of cand.slice(0, nMin)) minas.add(i);
+        for (const i of cand.slice(0, nMin))
+            minas.add(i);
     }
-    const faz = new Set<number>();
+    const faz = new Set();
     if (temTec(p, "agricultura")) {
         // Uma fazenda para cada ~24 pessoas, nos campos mais férteis e mais perto
         const n = Math.ceil((c.pop * 1.2) / 24);
-        const nota = (i: number) => fertBase(m, i) - dist(i) * 0.04;
+        const nota = (i) => fertBase(m, i) - dist(i) * 0.04;
         const cand = terra.filter((i) => !urb.has(i) && !minas.has(i) && fertBase(m, i) >= 0.25);
         cand.sort((a, b) => nota(b) - nota(a) || a - b);
-        for (const i of cand.slice(0, n)) faz.add(i);
+        for (const i of cand.slice(0, n))
+            faz.add(i);
     }
-    for (const i of terra) mudar(i, urb.has(i) ? USO.CIDADE : minas.has(i) ? USO.MINA : faz.has(i) ? USO.FAZENDA : USO.NATURAL);
-    for (const i of tiles) if (ehAgua(m.bioma[i]) && m.uso[i]) mudar(i, USO.NATURAL);
+    for (const i of terra)
+        mudar(i, urb.has(i) ? USO.CIDADE : minas.has(i) ? USO.MINA : faz.has(i) ? USO.FAZENDA : USO.NATURAL);
+    for (const i of tiles)
+        if (ehAgua(m.bioma[i]) && m.uso[i])
+            mudar(i, USO.NATURAL);
 }
-
 // ----- Economia -----
-
-export function custoEdificio(tipo: TipoEdificio, nivel: number) {
+export function custoEdificio(tipo, nivel) {
     const f = Math.pow(1.6, nivel);
     return { madeira: Math.round(tipo.custo.madeira * f), pedra: Math.round(tipo.custo.pedra * f), metal: Math.round(tipo.custo.metal * f) };
 }
-
-export const edificio = (id: string) => EDIFICIOS.find((e) => e.id === id);
-
+export const edificio = (id) => EDIFICIOS.find((e) => e.id === id);
 /** Nível usado no custo: as casas ficam mais caras a cada 6 níveis, os outros a cada nível. */
-export const nivelCusto = (c: Cidade, e: TipoEdificio) => (e.id === "casas" ? Math.floor((c.edificios.casas || 0) / 6) : c.edificios[e.id] || 0);
-
+export const nivelCusto = (c, e) => (e.id === "casas" ? Math.floor((c.edificios.casas || 0) / 6) : c.edificios[e.id] || 0);
 /** Pode construir mais um nível deste edifício? */
-export function podeConstruir(m: Mundo, c: Cidade, p: Povo, e: TipoEdificio) {
+export function podeConstruir(m, c, p, e) {
     const nv = c.edificios[e.id] || 0;
-    if (nv >= e.max) return false;
-    if (e.requer && !temTec(p, e.requer)) return false;
-    if (e.id === "templo" && nv >= 1 && !temTec(p, "arquitetura")) return false;
-    if (e.id === "porto" && !ehCosteira(m, c)) return false;
-    if (e.id === "casas") return true;
+    if (nv >= e.max)
+        return false;
+    if (e.requer && !temTec(p, e.requer))
+        return false;
+    if (e.id === "templo" && nv >= 1 && !temTec(p, "arquitetura"))
+        return false;
+    if (e.id === "porto" && !ehCosteira(m, c))
+        return false;
+    if (e.id === "casas")
+        return true;
     return c.pop >= e.popMin * Math.pow(nv + 1, 1.3);
 }
-
-function escolherObra(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
+function escolherObra(m, c, p, rng) {
     const mor = moradia(c);
-    const casas = edificio("casas")!;
+    const casas = edificio("casas");
     if (c.pop > mor * 0.8 && podeConstruir(m, c, p, casas)) {
         c.obra = "casas";
         return;
     }
     const cul = p.cultura, guerra = p.guerras.length > 0;
-    const nota: Record<string, number> = {
+    const nota = {
         celeiro: 1 + c.fome * 6, templo: 0.6 + cul.fe * 1.5, quartel: 0.4 + cul.guerra * 1.4 + (guerra ? 1.5 : 0),
         biblioteca: 0.5 + cul.saber * 1.6, mercado: 0.5 + cul.comercio * 1.5, porto: 0.6 + cul.comercio, muralha: 0.3 + cul.guerra + (guerra ? 2 : 0),
         monumento: 0.3 + cul.tradicao, aqueduto: c.pop > mor * 0.7 ? 2 : 0.3, hospital: 0.4 + c.doenca * 20, universidade: 0.6 + cul.saber,
     };
     let melhor = "", mv = 0;
     for (const e of EDIFICIOS) {
-        if (e.id === "casas" || !podeConstruir(m, c, p, e)) continue;
+        if (e.id === "casas" || !podeConstruir(m, c, p, e))
+            continue;
         const v = ((nota[e.id] ?? 0.5) * (0.7 + 0.6 * rng.proximo())) / (1 + (c.edificios[e.id] || 0));
         if (v > mv) {
             mv = v;
@@ -3593,11 +3134,11 @@ function escolherObra(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
     }
     c.obra = melhor;
 }
-
 /** Um dia da obra: primeiro junta o material, depois leva de 20 a 20×(nível+1) dias para ficar pronta. */
-function obraDia(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
+function obraDia(m, c, p, rng) {
     if (!c.obra) {
-        if (rng.chance(0.1)) escolherObra(m, c, p, rng);
+        if (rng.chance(0.1))
+            escolherObra(m, c, p, rng);
         return;
     }
     const e = edificio(c.obra);
@@ -3618,55 +3159,60 @@ function obraDia(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
         return;
     }
     c.progresso += e.id === "casas" ? 1 / 15 : 1 / (20 * (nv + 1));
-    if (c.progresso < 1) return;
+    if (c.progresso < 1)
+        return;
     c.edificios[e.id] = nv + 1;
     c.obra = "";
     c.progresso = 0;
-    if (e.id === "casas" || e.id === "celeiro") return;
+    if (e.id === "casas" || e.id === "celeiro")
+        return;
     const primeiro = nv === 0 && !m.cidades.some((o) => o !== c && o.povo === p.id && (o.edificios[e.id] || 0) > 0);
     if (primeiro || e.id === "monumento" || e.id === "universidade") {
         const nivel = nv ? `o ${nv + 1}º nível de ` : "";
         registrarCivil(m, "economia", `${c.nome} terminou ${nivel}${e.nome.toLowerCase()}${primeiro ? `, o primeiro dos ${p.nome}` : ""}.`, c, p.id);
     }
 }
-
 const TAXA_CACA = 0.0003;
-
 /**
  * Caça no território de uma cidade. Quem coleta também caça (presas), e quem cuida de rebanhos mata os
  * predadores. Cada animal no território tem uma chance por dia de ser morto, que cresce com o número de
  * caçadores. Devolve a carne obtida.
  */
-function cacaHumana(m: Mundo, c: Cidade, coletores: number, pastores: number, rng: Aleatorio) {
+function cacaHumana(m, c, coletores, pastores, rng) {
     const NE = m.especies.length;
-    const q = new Array<number>(NE).fill(0), carne = new Array<number>(NE).fill(0);
+    const q = new Array(NE).fill(0), carne = new Array(NE).fill(0);
     let algum = false;
     const minha = povoDe(m, c.povo)?.especie;
     for (let e = 0; e < NE; e++) {
         const esp = m.especies[e];
-        if (esp.sapiente >= 0 || esp.id === minha) continue; // gente não é caça
+        if (esp.sapiente >= 0 || esp.id === minha)
+            continue; // gente não é caça
         const pred = esp.dieta === "carnivoro";
         const vul = pred ? 0.35 : esp.massa < 5 ? 0.5 : esp.massa > 300 ? 0.7 : 1;
         const esforco = pred ? coletores * 0.3 + pastores : coletores;
         q[e] = 1 - Math.exp(-esforco * vul * TAXA_CACA);
         carne[e] = Math.min(200, esp.massa * (pred ? 0.15 : 0.4));
-        if (q[e] > 0) algum = true;
+        if (q[e] > 0)
+            algum = true;
     }
-    if (!algum) return 0;
+    if (!algum)
+        return 0;
     // Quanto mais raro o animal na região, mais difícil achar um: os últimos costumam escapar.
-    const achar = (n: number) => (n * n) / (n * n + 64);
+    const achar = (n) => (n * n) / (n * n + 64);
     const NC = m.CW * m.CH;
     let total = 0;
     for (const [ch, k] of m.t.chunksCid.get(c.id) ?? []) {
         const frac = Math.min(1, k / Math.max(1, m.terraChunk[ch]));
         for (let e = 0; e < NE; e++) {
             const p = m.pools[e][ch];
-            if (!p || !q[e]) continue;
+            if (!p || !q[e])
+                continue;
             const mortos = p.n * frac * q[e] * achar(p.n);
             p.n -= mortos;
             total += mortos * carne[e];
             contarMorte(m, e, CAUSA.CACA, mortos);
-            if (p.n < 0.5) m.pools[e][ch] = null;
+            if (p.n < 0.5)
+                m.pools[e][ch] = null;
         }
     }
     const W = m.W;
@@ -3678,9 +3224,7 @@ function cacaHumana(m: Mundo, c: Cidade, coletores: number, pastores: number, rn
     });
     return total;
 }
-
-const NAT: number[] = [], FLOR: number[] = [], PAST: number[] = [];
-
+const NAT = [], FLOR = [], PAST = [];
 /**
  * Um dia de uma cidade. Metade das pessoas (menos os soldados) trabalha. Primeiro elas buscam comida nas
  * fontes que rendem mais (fazendas, pesca, rebanhos, coleta e caça, cada uma com um limite de gente), até
@@ -3688,7 +3232,7 @@ const NAT: number[] = [], FLOR: number[] = [], PAST: number[] = [];
  * cultura do povo e o que a cidade precisa. Depois vêm a comida (fome), nascimentos, mortes, pestes, soldados,
  * impostos, felicidade, cultura, pesquisa, obras e preços.
  */
-function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number) {
+function diaCidade(m, c, p, rng, diaAno) {
     const W = m.W, ritmo = m.regras.ritmoHistoria;
     const tiles = m.t.tilesCid.get(c.id) ?? [];
     const T = temperatura(m, c.y * W + c.x, diaAno);
@@ -3700,17 +3244,20 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     for (const i of tiles) {
         const b = m.bioma[i];
         if (ehAgua(b)) {
-            if (!m.seco[i]) nAgua++;
+            if (!m.seco[i])
+                nAgua++;
             continue;
         }
         const u = m.uso[i];
         if (u === USO.FAZENDA) {
             fert += fertBase(m, i) * suave(0.03, 0.28, m.umid[i]);
             nFaz++;
-        } else if (u === USO.MINA) {
+        }
+        else if (u === USO.MINA) {
             nMina++;
             minerio += minerioDe(m, i);
-        } else if (u === USO.NATURAL) {
+        }
+        else if (u === USO.NATURAL) {
             const v = m.veg[i];
             // O que a terra dá não é só a vegetação de agora: raízes, frutos, ovos e bichos pequenos dependem do bioma
             const r = 0.5 * BIOMAS[b].K + 0.5 * v;
@@ -3720,31 +3267,38 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
                 pasto += r;
                 PAST.push(i);
             }
-            if (v > 0.4 && BIOMAS[b].K >= 0.7) FLOR.push(i);
-            if (b === B.MONTANHA) pedraSolo++;
+            if (v > 0.4 && BIOMAS[b].K >= 0.7)
+                FLOR.push(i);
+            if (b === B.MONTANHA)
+                pedraSolo++;
         }
     }
     const nNat = NAT.length;
     const ed = c.edificios;
     const cerco = c.cercada ? 0.4 : 1;
     const trabalhadores = Math.max(0, c.pop - c.soldados) * 0.5;
-    const g = (id: string, v: number) => (temTec(p, id) ? v : 1);
+    const g = (id, v) => (temTec(p, id) ? v : 1);
     // Comida: [setor, rendimento por trabalhador, máximo de trabalhadores]
-    const opc: [string, number, number][] = [];
+    const opc = [];
     const colheita = 0.35 + 0.65 * pt;
-    if (nFaz) opc.push(["fazenda", 3.2 * (fert / nFaz) * colheita * g("ferro", 1.2) * g("engenharia", 1.15) * cerco, nFaz * 10]);
-    if (nAgua) opc.push(["pesca", 2.4 * (1 + 0.4 * (ed.porto || 0)) * g("navegacao", 1.25) * cerco, Math.min(nAgua, 30) * 2]);
-    if (PAST.length && temTec(p, "pastoreio")) opc.push(["pastoreio", 4 * (pasto / PAST.length) * (0.4 + 0.6 * pt) * cerco, PAST.length * 2]);
-    if (nNat) opc.push(["coleta", 8 * (vegNat / nNat) * (0.5 + 0.5 * pt) * cerco, nNat * 2.5]);
+    if (nFaz)
+        opc.push(["fazenda", 3.2 * (fert / nFaz) * colheita * g("ferro", 1.2) * g("engenharia", 1.15) * cerco, nFaz * 10]);
+    if (nAgua)
+        opc.push(["pesca", 2.4 * (1 + 0.4 * (ed.porto || 0)) * g("navegacao", 1.25) * cerco, Math.min(nAgua, 30) * 2]);
+    if (PAST.length && temTec(p, "pastoreio"))
+        opc.push(["pastoreio", 4 * (pasto / PAST.length) * (0.4 + 0.6 * pt) * cerco, PAST.length * 2]);
+    if (nNat)
+        opc.push(["coleta", 8 * (vegNat / nNat) * (0.5 + 0.5 * pt) * cerco, nNat * 2.5]);
     opc.sort((a, b) => b[1] - a[1]);
     const meta = c.pop * 1.05 + Math.max(0, c.pop * 25 - c.comida) * 0.05;
     const maxComida = trabalhadores * 0.88;
-    const trab: Record<string, number> = {}, prod: Record<string, number> = {};
+    const trab = {}, prod = {};
     let comida = 0, usados = 0;
     for (const [s, r, cap] of opc) {
         trab[s] = 0;
         prod[s] = 0;
-        if (comida >= meta || usados >= maxComida || r <= 0.05) continue;
+        if (comida >= meta || usados >= maxComida || r <= 0.05)
+            continue;
         const w = Math.max(0, Math.min(cap, maxComida - usados, Math.ceil((meta - comida) / r)));
         trab[s] = w;
         prod[s] = w * r;
@@ -3754,11 +3308,13 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     // A coleta, os rebanhos e a caça gastam a natureza
     if (prod.coleta) {
         const tira = (prod.coleta / nNat) * 0.0004;
-        for (const i of NAT) m.veg[i] = Math.max(0, m.veg[i] - tira);
+        for (const i of NAT)
+            m.veg[i] = Math.max(0, m.veg[i] - tira);
     }
     if (prod.pastoreio) {
         const tira = (prod.pastoreio / PAST.length) * 0.0003;
-        for (const i of PAST) m.veg[i] = Math.max(0, m.veg[i] - tira);
+        for (const i of PAST)
+            m.veg[i] = Math.max(0, m.veg[i] - tira);
     }
     const carne = trab.coleta || trab.pastoreio ? cacaHumana(m, c, trab.coleta || 0, trab.pastoreio || 0, rng) : 0;
     prod.caca = carne;
@@ -3767,11 +3323,11 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     const livres = Math.max(0, trabalhadores - usados);
     const obra = c.obra && c.progresso === 0 ? edificio(c.obra) : undefined;
     const custo = obra ? custoEdificio(obra, nivelCusto(c, obra)) : { madeira: 30, pedra: 20, metal: 5 };
-    const falta = (k: "madeira" | "pedra" | "metal") => (obra ? custo[k] > c[k] : false);
-    const sobra = (v: number, lim: number) => (v > lim ? 0.15 : 1);
+    const falta = (k) => (obra ? custo[k] > c[k] : false);
+    const sobra = (v, lim) => (v > lim ? 0.15 : 1);
     const cul = p.cultura;
     const rotas = m.t.rotasCid.get(c.id)?.length ?? 0;
-    const pesos: Record<string, number> = {
+    const pesos = {
         madeira: (FLOR.length ? 0.2 : 0.04) * (falta("madeira") ? 2.5 : 1) * sobra(c.madeira, 300 + c.pop * 0.2),
         pedra: (0.1 + (falta("pedra") ? 0.3 : 0)) * sobra(c.pedra, 300 + c.pop * 0.2),
         metal: nMina && minerio > 0 ? (0.08 + (falta("metal") ? 0.25 : 0) + (p.guerras.length ? 0.1 : 0)) * sobra(c.metal, 150 + c.pop * 0.05) : 0,
@@ -3781,8 +3337,10 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
         comercio: rotas ? 0.04 + 0.14 * cul.comercio + 0.04 * (ed.mercado || 0) : 0,
     };
     let soma = 0;
-    for (const k in pesos) soma += pesos[k];
-    for (const k in pesos) trab[k] = soma > 0 ? (livres * pesos[k]) / soma : 0;
+    for (const k in pesos)
+        soma += pesos[k];
+    for (const k in pesos)
+        trab[k] = soma > 0 ? (livres * pesos[k]) / soma : 0;
     prod.madeira = trab.madeira * (FLOR.length ? 1.6 * clamp(FLOR.length / 6, 0.15, 1) : 0.3) * g("bronze", 1.15) * g("ferro", 1.15);
     prod.pedra = trab.pedra * (nMina ? 1.3 : pedraSolo ? 0.6 : 0.3) * g("ferro", 1.1);
     prod.metal = trab.metal * 0.4 * Math.min(1, (minerio / Math.max(1, nMina)) * 1.5) * g("bronze", 1.3);
@@ -3792,7 +3350,8 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     prod.comercio = trab.comercio;
     if (prod.madeira && FLOR.length) {
         const tira = (prod.madeira / FLOR.length) * 0.0025;
-        for (const i of FLOR) m.veg[i] = Math.max(0, m.veg[i] - tira);
+        for (const i of FLOR)
+            m.veg[i] = Math.max(0, m.veg[i] - tira);
     }
     c.madeira += prod.madeira;
     c.pedra += prod.pedra;
@@ -3811,7 +3370,8 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     if (c.comida >= c.pop) {
         c.comida -= c.pop;
         c.fome *= 0.92;
-    } else {
+    }
+    else {
         const f = 1 - c.comida / Math.max(1, c.pop);
         c.comida = 0;
         c.fome = Math.min(1, c.fome * 0.92 + f * 0.12);
@@ -3831,7 +3391,8 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
         mortes += c.pop * cura * letal;
         c.doenca += beta * c.doenca * S - cura;
         c.imune = Math.min(1, c.imune + cura * (1 - letal));
-        if (c.doenca < 0.0005) c.doenca = 0;
+        if (c.doenca < 0.0005)
+            c.doenca = 0;
     }
     c.imune = Math.max(0, c.imune - 0.0004);
     c.pop = Math.max(0, c.pop + nasc - mortes);
@@ -3844,11 +3405,8 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     const gov = GOVERNOS[p.governo];
     p.tesouro += c.pop * 0.0012 * gov.imposto * g("moeda", 1.35) * (1 + 0.15 * (ed.mercado || 0)) * (0.6 + 0.4 * c.lealdade) - c.soldados * 0.0035;
     // Felicidade, cultura e pesquisa
-    const alvoFel = clamp(
-        0.45 + Math.min(0.2, (c.bens / Math.max(1, c.pop)) * 0.2) + 0.06 * (ed.templo || 0) + (p.religiao >= 0 && c.religiao === p.religiao ? 0.05 : 0) -
-        c.fome * 0.6 - c.doenca * 1.5 - (guerra ? 0.08 : 0) - (c.pop > mor ? 0.1 : 0) + (c.lealdade - 0.5) * 0.2,
-        0, 1,
-    );
+    const alvoFel = clamp(0.45 + Math.min(0.2, (c.bens / Math.max(1, c.pop)) * 0.2) + 0.06 * (ed.templo || 0) + (p.religiao >= 0 && c.religiao === p.religiao ? 0.05 : 0) -
+        c.fome * 0.6 - c.doenca * 1.5 - (guerra ? 0.08 : 0) - (c.pop > mor ? 0.1 : 0) + (c.lealdade - 0.5) * 0.2, 0, 1);
     c.felicidade += (alvoFel - c.felicidade) * 0.05;
     c.cultura += 0.02 * Math.sqrt(c.pop) + 0.5 * (ed.templo || 0) + 2 * (ed.monumento || 0) + 0.5 * (ed.biblioteca || 0) + 1.5 * (ed.universidade || 0) + prod.fe * 2;
     p.pesquisa += prod.saber * gov.pesquisa * g("escrita", 1.2) * g("matematica", 1.15) * g("filosofia", 1.15) * g("imprensa", 1.5) * ritmo;
@@ -3864,102 +3422,108 @@ function diaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio, diaAno: number)
     c.prod = prod;
     c.trab = trab;
 }
-
 /** O comércio de um dia: cada rota leva mercadorias da cidade onde estão baratas para onde estão caras. */
-function comercioDia(m: Mundo) {
+function comercioDia(m) {
     for (const r of m.rotas) {
         const a = cidadeDe(m, r.a), b = cidadeDe(m, r.b);
-        if (!a || !b || a.cercada || b.cercada) continue;
+        if (!a || !b || a.cercada || b.cercada)
+            continue;
         const pa = povoDe(m, a.povo), pb = povoDe(m, b.povo);
-        if (!pa || !pb || emGuerra(pa, pb.id)) continue;
+        if (!pa || !pb || emGuerra(pa, pb.id))
+            continue;
         const vol = r.volume * (1 + ((a.prod.comercio || 0) + (b.prod.comercio || 0)) * 0.01);
         for (const k of BENS) {
             const xa = a.precos[k] ?? 1, xb = b.precos[k] ?? 1;
             const dif = (xa - xb) / (xa + xb);
-            if (Math.abs(dif) < 0.08) continue;
+            if (Math.abs(dif) < 0.08)
+                continue;
             const de = dif > 0 ? b : a, para = dif > 0 ? a : b;
-            const q = Math.min(vol * 0.5 * Math.abs(dif), de[k as Bem] * 0.05);
-            if (q <= 0) continue;
-            de[k as Bem] -= q;
-            para[k as Bem] += q * (r.mar ? 0.95 : 0.9);
+            const q = Math.min(vol * 0.5 * Math.abs(dif), de[k] * 0.05);
+            if (q <= 0)
+                continue;
+            de[k] -= q;
+            para[k] += q * (r.mar ? 0.95 : 0.9);
             const valor = (q * (xa + xb)) / 2;
             r.valor += valor;
             pa.tesouro += valor * 0.02 * (temTec(pa, "moeda") ? 1.5 : 1);
-            if (pb !== pa) pb.tesouro += valor * 0.02 * (temTec(pb, "moeda") ? 1.5 : 1);
+            if (pb !== pa)
+                pb.tesouro += valor * 0.02 * (temTec(pb, "moeda") ? 1.5 : 1);
         }
     }
 }
-
 /** Refaz as rotas de comércio (uma vez por mês): até 4 por cidade, as mais curtas, sem ligar povos em guerra. */
-export function ehCosteira(m: Mundo, c: { x: number; y: number }) {
+export function ehCosteira(m, c) {
     let mar = false;
     porRaio(m, c.x, c.y, 2.5, (j) => {
-        if (m.bioma[j] === B.OCEANO || m.bioma[j] === B.LAGO) mar = true;
+        if (m.bioma[j] === B.OCEANO || m.bioma[j] === B.LAGO)
+            mar = true;
     });
     return mar;
 }
-
-export function calcularRotas(m: Mundo) {
-    const costeira = new Set<number>();
-    for (const c of m.cidades) if (ehCosteira(m, c)) costeira.add(c.id);
-    const alcance = (p: Povo) => 10 + (temTec(p, "roda") ? 8 : 0) + (temTec(p, "moeda") ? 4 : 0);
-    const cand: { a: Cidade; b: Cidade; d: number; mar: boolean }[] = [];
+export function calcularRotas(m) {
+    const costeira = new Set();
+    for (const c of m.cidades)
+        if (ehCosteira(m, c))
+            costeira.add(c.id);
+    const alcance = (p) => 10 + (temTec(p, "roda") ? 8 : 0) + (temTec(p, "moeda") ? 4 : 0);
+    const cand = [];
     const cs = m.cidades;
     for (let i = 0; i < cs.length; i++) {
         const a = cs[i], pa = povoDe(m, a.povo);
-        if (!pa) continue;
+        if (!pa)
+            continue;
         for (let j = i + 1; j < cs.length; j++) {
             const b = cs[j], pb = povoDe(m, b.povo);
-            if (!pb || (pa !== pb && emGuerra(pa, pb.id))) continue;
+            if (!pb || (pa !== pb && emGuerra(pa, pb.id)))
+                continue;
             const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (d <= Math.min(alcance(pa), alcance(pb)) && caminhoLivre(m, a.x, a.y, b.x, b.y, false)) cand.push({ a, b, d, mar: false });
-            else if (d <= 45 && temTec(pa, "navegacao") && temTec(pb, "navegacao") && costeira.has(a.id) && costeira.has(b.id)) cand.push({ a, b, d, mar: true });
+            if (d <= Math.min(alcance(pa), alcance(pb)) && caminhoLivre(m, a.x, a.y, b.x, b.y, false))
+                cand.push({ a, b, d, mar: false });
+            else if (d <= 45 && temTec(pa, "navegacao") && temTec(pb, "navegacao") && costeira.has(a.id) && costeira.has(b.id))
+                cand.push({ a, b, d, mar: true });
         }
     }
     cand.sort((x, y) => x.d - y.d || x.a.id - y.a.id || x.b.id - y.b.id);
-    const n = new Map<number, number>();
+    const n = new Map();
     const antes = new Map(m.rotas.map((r) => [`${r.a}|${r.b}`, r.valor]));
     m.rotas = [];
     for (const k of cand) {
-        if ((n.get(k.a.id) ?? 0) >= 4 || (n.get(k.b.id) ?? 0) >= 4) continue;
+        if ((n.get(k.a.id) ?? 0) >= 4 || (n.get(k.b.id) ?? 0) >= 4)
+            continue;
         n.set(k.a.id, (n.get(k.a.id) ?? 0) + 1);
         n.set(k.b.id, (n.get(k.b.id) ?? 0) + 1);
-        const pa = povoDe(m, k.a.povo)!;
+        const pa = povoDe(m, k.a.povo);
         const vol = Math.min(k.a.pop, k.b.pop) * 0.01 * (temTec(pa, "moeda") ? 1.5 : 1) * (temTec(pa, "roda") ? 1.2 : 1) + 2;
         m.rotas.push({ a: k.a.id, b: k.b.id, volume: vol, mar: k.mar, valor: 0, mes: antes.get(`${k.a.id}|${k.b.id}`) ?? 0 });
     }
     indexarRotas(m);
 }
-
-export function indexarRotas(m: Mundo) {
+export function indexarRotas(m) {
     const t = m.t;
     t.rotasCid = new Map();
     for (const r of m.rotas) {
         for (const id of [r.a, r.b]) {
             const l = t.rotasCid.get(id);
-            if (l) l.push(r);
-            else t.rotasCid.set(id, [r]);
+            if (l)
+                l.push(r);
+            else
+                t.rotasCid.set(id, [r]);
         }
     }
 }
-
 // #endregion
-
 // #region 6c. Civilizações: pesquisa, religião, língua, política, guerra e pessoas
-
-export const tecnologia = (id: string) => TECNOLOGIAS.find((t) => t.id === id);
-
-export function eraDe(p: Povo) {
+export const tecnologia = (id) => TECNOLOGIAS.find((t) => t.id === id);
+export function eraDe(p) {
     let e = 0;
-    for (const id of p.tec) e = Math.max(e, tecnologia(id)?.era ?? 0);
+    for (const id of p.tec)
+        e = Math.max(e, tecnologia(id)?.era ?? 0);
     return e;
 }
-
-export function capitalDe(m: Mundo, p: Povo) {
+export function capitalDe(m, p) {
     return cidadeDe(m, p.capital) ?? m.cidades.find((c) => c.povo === p.id);
 }
-
-export function tituloLider(p: Povo, x: Pessoa) {
+export function tituloLider(p, x) {
     const f = x.sexo === 1;
     switch (p.governo) {
         case "tribo": return f ? "anciã" : "ancião";
@@ -3970,33 +3534,32 @@ export function tituloLider(p: Povo, x: Pessoa) {
         case "teocracia": return f ? "suma sacerdotisa" : "sumo sacerdote";
     }
 }
-
-export const nomeCompleto = (x: Pessoa) => `${x.nome} ${x.familia}`;
-
+export const nomeCompleto = (x) => `${x.nome} ${x.familia}`;
 /** Força de cada soldado, pelas tecnologias. */
-export function forcaTec(p: Povo) {
+export function forcaTec(p) {
     return (temTec(p, "bronze") ? 1.4 : 1) * (temTec(p, "ferro") ? 1.25 : 1) * (temTec(p, "polvora") ? 1.8 : 1) * (temTec(p, "engenharia") ? 1.1 : 1) * p.forca;
 }
-
-export function poderMilitar(m: Mundo, p: Povo) {
+export function poderMilitar(m, p) {
     let s = 0;
-    for (const c of m.cidades) if (c.povo === p.id) s += c.soldados + c.pop * 0.01;
-    for (const e of m.exercitos) if (e.povo === p.id) s += e.soldados;
+    for (const c of m.cidades)
+        if (c.povo === p.id)
+            s += c.soldados + c.pop * 0.01;
+    for (const e of m.exercitos)
+        if (e.povo === p.id)
+            s += e.soldados;
     return s * forcaTec(p);
 }
-
 // ----- Pesquisa -----
-
 /** Custo de uma tecnologia: 40% mais barata quando um povo conhecido já a domina (as ideias se espalham). */
-export function custoTec(m: Mundo, p: Povo, t: Tecnologia) {
+export function custoTec(m, p, t) {
     for (const k of Object.keys(p.relacoes)) {
         const o = povoDe(m, Number(k));
-        if (o && o.caiu < 0 && temTec(o, t.id)) return t.custo * 0.6;
+        if (o && o.caiu < 0 && temTec(o, t.id))
+            return t.custo * 0.6;
     }
     return t.custo;
 }
-
-function escolherPesquisa(m: Mundo, p: Povo, rng: Aleatorio) {
+function escolherPesquisa(m, p, rng) {
     const disp = TECNOLOGIAS.filter((t) => !temTec(p, t.id) && t.requer.every((r) => temTec(p, r)));
     if (!disp.length) {
         p.pesquisando = "";
@@ -4004,7 +3567,7 @@ function escolherPesquisa(m: Mundo, p: Povo, rng: Aleatorio) {
     }
     const cul = p.cultura;
     const costa = m.cidades.some((c) => c.povo === p.id && ehCosteira(m, c));
-    const peso: Record<string, number> = {
+    const peso = {
         agricultura: 1.6, pastoreio: 1, mineracao: 0.8, ceramica: 1, roda: 0.8 + cul.comercio, bronze: 0.7 + cul.guerra, escrita: 0.8 + cul.saber,
         navegacao: costa ? 0.6 + cul.comercio : 0.15, moeda: 0.6 + cul.comercio, ferro: 0.6 + cul.guerra, arquitetura: 0.6 + cul.tradicao,
         matematica: 0.6 + cul.saber, filosofia: 0.5 + cul.saber, medicina: 0.6, engenharia: 0.7, imprensa: 0.6 + cul.saber, polvora: 0.5 + cul.guerra,
@@ -4019,38 +3582,40 @@ function escolherPesquisa(m: Mundo, p: Povo, rng: Aleatorio) {
     }
     p.pesquisando = melhor.id;
 }
-
-export function aprender(m: Mundo, p: Povo, t: Tecnologia, como = "") {
-    if (temTec(p, t.id)) return;
+export function aprender(m, p, t, como = "") {
+    if (temTec(p, t.id))
+        return;
     const antes = eraDe(p);
     p.tec.push(t.id);
-    if (p.pesquisando === t.id) p.pesquisando = "";
+    if (p.pesquisando === t.id)
+        p.pesquisando = "";
     const cap = capitalDe(m, p);
     registrarCivil(m, "tecnologia", `Os ${p.nome} descobriram: ${t.nome}${como}.`, cap, p.id);
     const era = eraDe(p);
-    if (era > antes) registrarCivil(m, "tecnologia", `Os ${p.nome} entraram na ${ERAS[era]}.`, cap, p.id);
+    if (era > antes)
+        registrarCivil(m, "tecnologia", `Os ${p.nome} entraram na ${ERAS[era]}.`, cap, p.id);
 }
-
-function pesquisaDia(m: Mundo, p: Povo, rng: Aleatorio) {
-    if (!p.pesquisando || temTec(p, p.pesquisando)) escolherPesquisa(m, p, rng);
+function pesquisaDia(m, p, rng) {
+    if (!p.pesquisando || temTec(p, p.pesquisando))
+        escolherPesquisa(m, p, rng);
     const t = tecnologia(p.pesquisando);
-    if (!t) return;
+    if (!t)
+        return;
     const custo = custoTec(m, p, t);
     if (p.pesquisa >= custo) {
         p.pesquisa -= custo;
         aprender(m, p, t);
     }
 }
-
 // ----- Líderes e governo -----
-
-export function escolherLider(m: Mundo, p: Povo, rng: Aleatorio): Pessoa | undefined {
+export function escolherLider(m, p, rng) {
     const cap = capitalDe(m, p);
-    if (!cap) return undefined;
+    if (!cap)
+        return undefined;
     const antigo = pessoaDe(m, p.lider);
     const cand = m.pessoas.filter((x) => x.vivo && x.povo === p.id && x.papel !== "lider" && idadeAnos(m, x) >= 18);
-    const melhor = (f: (x: Pessoa) => number) => cand.reduce<Pessoa | undefined>((b, x) => (!b || f(x) > f(b) ? x : b), undefined);
-    let novo: Pessoa | undefined;
+    const melhor = (f) => cand.reduce((b, x) => (!b || f(x) > f(b) ? x : b), undefined);
+    let novo;
     switch (p.governo) {
         case "monarquia":
         case "imperio":
@@ -4069,78 +3634,92 @@ export function escolherLider(m: Mundo, p: Povo, rng: Aleatorio): Pessoa | undef
         default:
             novo = melhor((x) => x.prestigio + idadeAnos(m, x) * 0.05);
     }
-    if (novo && novo.prestigio < 1 && p.governo !== "monarquia" && p.governo !== "imperio" && rng.chance(0.5)) novo = undefined;
-    if (!novo) novo = novaPessoa(m, rng, p, cap, "lider", 25 + rng.int(25));
+    if (novo && novo.prestigio < 1 && p.governo !== "monarquia" && p.governo !== "imperio" && rng.chance(0.5))
+        novo = undefined;
+    if (!novo)
+        novo = novaPessoa(m, rng, p, cap, "lider", 25 + rng.int(25));
     novo.papel = "lider";
     novo.cidade = cap.id;
     p.lider = novo.id;
-    if ((p.governo === "monarquia" || p.governo === "imperio") && !p.dinastia) p.dinastia = novo.familia;
-    if (p.governo === "republica") p.eleicao = m.passo + 5 * ANO_PASSOS;
+    if ((p.governo === "monarquia" || p.governo === "imperio") && !p.dinastia)
+        p.dinastia = novo.familia;
+    if (p.governo === "republica")
+        p.eleicao = m.passo + 5 * ANO_PASSOS;
     feito(m, novo, `Passou a governar os ${p.nome} como ${tituloLider(p, novo)}.`, 2);
     return novo;
 }
-
 /** Escolhe quem governa depois de uma morte. Devolve o texto para o histórico. */
-function sucessao(m: Mundo, povo: Povo, rng: Aleatorio) {
+function sucessao(m, povo, rng) {
     povo.lider = -1;
-    if (povo.caiu >= 0) return "";
+    if (povo.caiu >= 0)
+        return "";
     let txt = "";
     if ((povo.governo === "monarquia" || povo.governo === "imperio") && rng.chance(0.15 + 0.2 * (1 - povo.estabilidade))) {
         povo.estabilidade = Math.max(0, povo.estabilidade - 0.15);
         txt = " Houve uma disputa pelo trono.";
     }
     const novo = escolherLider(m, povo, rng);
-    if (novo) txt += ` Agora governa ${tituloLider(povo, novo)} ${nomeCompleto(novo)}.`;
+    if (novo)
+        txt += ` Agora governa ${tituloLider(povo, novo)} ${nomeCompleto(novo)}.`;
     return txt;
 }
-
-export function morrerPessoa(m: Mundo, x: Pessoa, causa: string, rng: Aleatorio) {
-    if (!x.vivo) return;
+export function morrerPessoa(m, x, causa, rng) {
+    if (!x.vivo)
+        return;
     x.vivo = false;
     x.morte = m.passo;
     x.causa = causa;
     const p = povoDe(m, x.povo);
-    if (!p) return;
+    if (!p)
+        return;
     const lugar = cidadeDe(m, x.cidade) ?? capitalDe(m, p);
     if (p.lider === x.id) {
         const morreu = `Morreu ${tituloLider(p, x)} ${nomeCompleto(x)}, que governava os ${p.nome} (${causa}, aos ${idadeAnos(m, x)} anos).`;
         registrarCivil(m, "politica", morreu + sucessao(m, p, rng), lugar, p.id);
-    } else if (x.prestigio >= 4) {
+    }
+    else if (x.prestigio >= 4) {
         registrarCivil(m, "pessoa", `Morreu ${nomeCompleto(x)}, ${PAPEIS[x.papel]?.toLowerCase() ?? "habitante"} dos ${p.nome} (${causa}, aos ${idadeAnos(m, x)} anos).`, lugar, p.id);
     }
 }
-
-export function mudarGoverno(m: Mundo, p: Povo, g: Governo, motivo: string) {
-    if (p.governo === g) return;
+export function mudarGoverno(m, p, g, motivo) {
+    if (p.governo === g)
+        return;
     const antes = p.governo;
     p.governo = g;
     const lider = pessoaDe(m, p.lider);
-    if ((g === "monarquia" || g === "imperio") && lider) p.dinastia = lider.familia;
-    if (g === "republica") p.eleicao = m.passo + 5 * ANO_PASSOS;
+    if ((g === "monarquia" || g === "imperio") && lider)
+        p.dinastia = lider.familia;
+    if (g === "republica")
+        p.eleicao = m.passo + 5 * ANO_PASSOS;
     registrarCivil(m, "politica", `${motivo}: os ${p.nome} passaram de ${GOVERNOS[antes].nome.toLowerCase()} a ${GOVERNOS[g].nome.toLowerCase()}.`, capitalDe(m, p), p.id);
 }
-
-function reformar(m: Mundo, p: Povo, lider: Pessoa, rng: Aleatorio) {
+function reformar(m, p, lider, rng) {
     const n = cidadesDe(m, p.id).length;
-    let novo: Governo | null = null;
-    if (p.governo === "tribo" && (n >= 2 || populacaoPovo(m, p.id) > 700)) novo = "chefia";
-    else if (p.governo === "chefia" && temTec(p, "escrita") && n >= 2) novo = "monarquia";
-    else if (p.governo === "monarquia" && n >= 7) novo = "imperio";
-    if ((p.governo === "monarquia" || p.governo === "chefia") && temTec(p, "filosofia") && p.cultura.comercio + p.cultura.saber > 1.15 && rng.chance(0.3)) novo = "republica";
-    if (p.religiao >= 0 && p.cultura.fe > 0.85 && p.governo !== "teocracia" && rng.chance(0.08)) novo = "teocracia";
-    if (!novo) return;
+    let novo = null;
+    if (p.governo === "tribo" && (n >= 2 || populacaoPovo(m, p.id) > 700))
+        novo = "chefia";
+    else if (p.governo === "chefia" && temTec(p, "escrita") && n >= 2)
+        novo = "monarquia";
+    else if (p.governo === "monarquia" && n >= 7)
+        novo = "imperio";
+    if ((p.governo === "monarquia" || p.governo === "chefia") && temTec(p, "filosofia") && p.cultura.comercio + p.cultura.saber > 1.15 && rng.chance(0.3))
+        novo = "republica";
+    if (p.religiao >= 0 && p.cultura.fe > 0.85 && p.governo !== "teocracia" && rng.chance(0.08))
+        novo = "teocracia";
+    if (!novo)
+        return;
     mudarGoverno(m, p, novo, `${maiuscula(tituloLider(p, lider))} ${nomeCompleto(lider)} reformou o governo`);
     feito(m, lider, `Mudou o governo para ${GOVERNOS[novo].nome.toLowerCase()}.`, 2);
 }
-
-function golpe(m: Mundo, p: Povo, gen: Pessoa, rng: Aleatorio) {
+function golpe(m, p, gen, rng) {
     const antigo = pessoaDe(m, p.lider);
     if (antigo && antigo.vivo) {
         if (rng.chance(0.5)) {
             antigo.vivo = false;
             antigo.morte = m.passo;
             antigo.causa = "morto no golpe";
-        } else {
+        }
+        else {
             antigo.papel = "comum";
             feito(m, antigo, "Foi tirado do poder num golpe.", 0);
         }
@@ -4148,25 +3727,28 @@ function golpe(m: Mundo, p: Povo, gen: Pessoa, rng: Aleatorio) {
     gen.papel = "lider";
     p.lider = gen.id;
     const n = cidadesDe(m, p.id).length;
-    const g: Governo = temTec(p, "escrita") ? (n >= 6 ? "imperio" : "monarquia") : "chefia";
+    const g = temTec(p, "escrita") ? (n >= 6 ? "imperio" : "monarquia") : "chefia";
     p.dinastia = gen.familia;
     p.estabilidade = 0.45;
     p.crise = 0;
     feito(m, gen, "Tomou o poder num golpe.", 4);
     registrarCivil(m, "politica", `Golpe! ${nomeCompleto(gen)}, general dos ${p.nome}, tomou o poder${antigo ? ` de ${nomeCompleto(antigo)}` : ""}.`, capitalDe(m, p), p.id);
-    if (p.governo !== g) mudarGoverno(m, p, g, "Depois do golpe");
+    if (p.governo !== g)
+        mudarGoverno(m, p, g, "Depois do golpe");
 }
-
-function revolucao(m: Mundo, p: Povo, rng: Aleatorio) {
+function revolucao(m, p, rng) {
     const cs = cidadesDe(m, p.id);
     if (cs.length >= 3 && rng.chance(0.45)) {
         guerraCivil(m, p, cs, rng);
         return;
     }
-    let g: Governo = temTec(p, "escrita") ? "monarquia" : "chefia";
-    if (temTec(p, "filosofia") && p.cultura.comercio + p.cultura.saber > 0.9) g = "republica";
-    else if (p.religiao >= 0 && p.cultura.fe > 0.65) g = "teocracia";
-    if (g === p.governo) g = p.governo === "chefia" ? "tribo" : p.governo === "republica" ? "monarquia" : "chefia";
+    let g = temTec(p, "escrita") ? "monarquia" : "chefia";
+    if (temTec(p, "filosofia") && p.cultura.comercio + p.cultura.saber > 0.9)
+        g = "republica";
+    else if (p.religiao >= 0 && p.cultura.fe > 0.65)
+        g = "teocracia";
+    if (g === p.governo)
+        g = p.governo === "chefia" ? "tribo" : p.governo === "republica" ? "monarquia" : "chefia";
     const antigo = pessoaDe(m, p.lider);
     if (antigo && antigo.vivo) {
         antigo.vivo = false;
@@ -4181,19 +3763,20 @@ function revolucao(m: Mundo, p: Povo, rng: Aleatorio) {
     p.crise = 0;
     p.cultura.tradicao = clamp(p.cultura.tradicao - 0.1, 0, 1);
     const novo = escolherLider(m, p, rng);
-    if (novo) feito(m, novo, "Liderou a revolução.", 4);
+    if (novo)
+        feito(m, novo, "Liderou a revolução.", 4);
 }
-
 /** Algumas cidades formam um povo novo, com uma língua que nasce da antiga. */
-export function separar(m: Mundo, p: Povo, cidades: Cidade[], rng: Aleatorio, motivo: string): Povo {
-    const base = linguaDe(m, cidades[0].lingua) ?? linguaDe(m, p.lingua)!;
+export function separar(m, p, cidades, rng, motivo) {
+    const base = linguaDe(m, cidades[0].lingua) ?? linguaDe(m, p.lingua);
     const l = novaLingua(m, rng, base);
-    const g: Governo = temTec(p, "escrita") ? "monarquia" : "chefia";
+    const g = temTec(p, "escrita") ? "monarquia" : "chefia";
     const np = novoPovo(m, rng, {
         lingua: l, cultura: culturaAleatoria(rng, p.cultura), origem: p, religiao: cidades[0].religiao >= 0 ? cidades[0].religiao : p.religiao, tec: p.tec, governo: g,
     });
     let popSep = 0;
-    for (const c of cidades) popSep += c.pop;
+    for (const c of cidades)
+        popSep += c.pop;
     const parte = clamp(popSep / Math.max(1, populacaoPovo(m, p.id)), 0, 1);
     np.tesouro = Math.max(0, p.tesouro * parte);
     p.tesouro -= np.tesouro;
@@ -4206,8 +3789,11 @@ export function separar(m: Mundo, p: Povo, cidades: Cidade[], rng: Aleatorio, mo
         c.progresso = 0;
     }
     np.capital = cidades.reduce((a, b) => (b.pop > a.pop ? b : a)).id;
-    if (cidades.some((c) => c.id === p.capital)) p.capital = capitalDe(m, p)?.id ?? -1;
-    for (const x of m.pessoas) if (x.vivo && x.povo === p.id && x.id !== p.lider && cidades.some((c) => c.id === x.cidade)) x.povo = np.id;
+    if (cidades.some((c) => c.id === p.capital))
+        p.capital = capitalDe(m, p)?.id ?? -1;
+    for (const x of m.pessoas)
+        if (x.vivo && x.povo === p.id && x.id !== p.lider && cidades.some((c) => c.id === x.cidade))
+            x.povo = np.id;
     escolherLider(m, np, rng);
     np.relacoes[p.id] = -50;
     p.relacoes[np.id] = -50;
@@ -4215,30 +3801,32 @@ export function separar(m: Mundo, p: Povo, cidades: Cidade[], rng: Aleatorio, mo
     registrarCivil(m, "civilizacao", `${listaNomes(cidades.map((c) => c.nome))} ${cidades.length > 1 ? "se separaram" : "se separou"} dos ${p.nome} e ${cidades.length > 1 ? "formaram" : "formou"} os ${np.nome} (${motivo}). A língua de lá agora é o ${l.nome}.`, cidades[0], np.id, p.id);
     return np;
 }
-
-function listaNomes(l: string[]) {
-    if (l.length <= 1) return l[0] ?? "";
-    if (l.length > 4) return `${l.slice(0, 3).join(", ")} e mais ${l.length - 3} cidades`;
+function listaNomes(l) {
+    if (l.length <= 1)
+        return l[0] ?? "";
+    if (l.length > 4)
+        return `${l.slice(0, 3).join(", ")} e mais ${l.length - 3} cidades`;
     return `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
 }
-
-function guerraCivil(m: Mundo, p: Povo, cs: Cidade[], rng: Aleatorio) {
+function guerraCivil(m, p, cs, rng) {
     const cap = capitalDe(m, p) ?? cs[0];
     const longe = [...cs].filter((c) => c.id !== cap.id).sort((a, b) => Math.hypot(b.x - cap.x, b.y - cap.y) - Math.hypot(a.x - cap.x, a.y - cap.y) || a.id - b.id);
     const rebeldes = longe.slice(0, Math.max(1, Math.floor(cs.length * 0.4)));
     const np = separar(m, p, rebeldes, rng, "guerra civil");
     declararGuerra(m, np, p, "guerra civil", rng);
 }
-
 // ----- Religião -----
-
-function normalizarCrencas(c: Cidade) {
+function normalizarCrencas(c) {
     let s = 0;
     for (const k of Object.keys(c.crencas)) {
-        if (c.crencas[k] < 0.002) delete c.crencas[k];
-        else s += c.crencas[k];
+        if (c.crencas[k] < 0.002)
+            delete c.crencas[k];
+        else
+            s += c.crencas[k];
     }
-    if (s > 1) for (const k of Object.keys(c.crencas)) c.crencas[k] /= s;
+    if (s > 1)
+        for (const k of Object.keys(c.crencas))
+            c.crencas[k] /= s;
     let melhor = -1, mv = 0.25;
     for (const k of Object.keys(c.crencas)) {
         if (c.crencas[k] > mv) {
@@ -4248,19 +3836,21 @@ function normalizarCrencas(c: Cidade) {
     }
     c.religiao = melhor;
 }
-
-function somarCrenca(c: Cidade, r: number, v: number) {
+function somarCrenca(c, r, v) {
     c.crencas[r] = clamp((c.crencas[r] ?? 0) + v, 0, 1);
     // Quem se converte deixa a crença antiga
-    if (v > 0) for (const k of Object.keys(c.crencas)) if (Number(k) !== r) c.crencas[k] = Math.max(0, c.crencas[k] - v * 0.5);
+    if (v > 0)
+        for (const k of Object.keys(c.crencas))
+            if (Number(k) !== r)
+                c.crencas[k] = Math.max(0, c.crencas[k] - v * 0.5);
 }
-
-export function fundarReligiao(m: Mundo, p: Povo, c: Cidade, profeta: Pessoa | null, rng: Aleatorio, base?: Religiao): Religiao {
-    const l = linguaDe(m, c.lingua) ?? linguaDe(m, p.lingua)!;
+export function fundarReligiao(m, p, c, profeta, rng, base) {
+    const l = linguaDe(m, c.lingua) ?? linguaDe(m, p.lingua);
     const culto = base && rng.chance(0.6) ? base.culto : sortear(rng, Object.keys(CULTOS));
     let nome = "";
-    for (let t = 0; t < 8 && (!nome || NOME_RUIM.test(nome) || m.religioes.some((r) => r.nome === nome)); t++) nome = maiuscula(juntar(palavra(l, rng, 1, 2), sortear(rng, FINS_RELIGIAO)));
-    const r: Religiao = {
+    for (let t = 0; t < 8 && (!nome || NOME_RUIM.test(nome) || m.religioes.some((r) => r.nome === nome)); t++)
+        nome = maiuscula(juntar(palavra(l, rng, 1, 2), sortear(rng, FINS_RELIGIAO)));
+    const r = {
         id: m.proximoCivil++, nome, culto,
         pacifismo: base ? clamp(base.pacifismo + rng.normal() * 0.25, 0, 1) : rng.proximo(),
         proselitismo: base ? clamp(base.proselitismo + rng.normal() * 0.2, 0.05, 1) : rng.entre(0.2, 1),
@@ -4271,9 +3861,11 @@ export function fundarReligiao(m: Mundo, p: Povo, c: Cidade, profeta: Pessoa | n
     somarCrenca(c, r.id, base ? 0.3 : 0.4);
     if (!base) {
         p.religiao = r.id;
-        for (const o of cidadesDe(m, p.id)) somarCrenca(o, r.id, 0.12);
+        for (const o of cidadesDe(m, p.id))
+            somarCrenca(o, r.id, 0.12);
     }
-    for (const o of cidadesDe(m, p.id)) normalizarCrencas(o);
+    for (const o of cidadesDe(m, p.id))
+        normalizarCrencas(o);
     if (profeta) {
         profeta.papel = "sacerdote";
         feito(m, profeta, base ? `Rompeu com o ${base.nome} e fundou o ${r.nome}.` : `Fundou o ${r.nome}, que cultua ${CULTOS[culto]}.`, 5);
@@ -4282,55 +3874,68 @@ export function fundarReligiao(m: Mundo, p: Povo, c: Cidade, profeta: Pessoa | n
     registrarCivil(m, "religiao", base ? `Em ${c.nome}, um grupo rompeu com o ${base.nome} e criou o ${r.nome}${quem}.` : `Nasceu o ${r.nome} entre os ${p.nome}${quem}. Ele cultua ${CULTOS[culto]}.`, c, p.id);
     return r;
 }
-
-function religioesMes(m: Mundo, rng: Aleatorio) {
+function religioesMes(m, rng) {
     for (const c of m.cidades) {
         const p = povoDe(m, c.povo);
-        if (!p) continue;
+        if (!p)
+            continue;
         const fe = ((c.prod.fe || 0) / Math.max(1, c.pop)) * 100;
-        if (p.religiao >= 0) somarCrenca(c, p.religiao, 0.008 + 0.01 * (c.edificios.templo || 0) + Math.min(0.03, fe * 0.01));
+        if (p.religiao >= 0)
+            somarCrenca(c, p.religiao, 0.008 + 0.01 * (c.edificios.templo || 0) + Math.min(0.03, fe * 0.01));
     }
     // As crenças viajam pelas rotas de comércio
     for (const r of m.rotas) {
         const a = cidadeDe(m, r.a), b = cidadeDe(m, r.b);
-        if (!a || !b) continue;
+        if (!a || !b)
+            continue;
         const ids = [...new Set([...Object.keys(a.crencas), ...Object.keys(b.crencas)].map(Number))].sort((x, y) => x - y);
         for (const id of ids) {
             const rel = religiaoDe(m, id);
-            if (!rel) continue;
+            if (!rel)
+                continue;
             const d = ((b.crencas[id] ?? 0) - (a.crencas[id] ?? 0)) * 0.03 * rel.proselitismo;
-            if (d > 0) somarCrenca(a, id, d);
-            else if (d < 0) somarCrenca(b, id, -d);
+            if (d > 0)
+                somarCrenca(a, id, d);
+            else if (d < 0)
+                somarCrenca(b, id, -d);
         }
     }
-    for (const c of m.cidades) normalizarCrencas(c);
+    for (const c of m.cidades)
+        normalizarCrencas(c);
     // Religião oficial de cada povo
     for (const p of povosVivos(m)) {
         const cs = cidadesDe(m, p.id);
         let total = 0;
-        const fiel: Record<string, number> = {};
+        const fiel = {};
         for (const c of cs) {
             total += c.pop;
-            for (const k of Object.keys(c.crencas)) fiel[k] = (fiel[k] ?? 0) + c.crencas[k] * c.pop;
+            for (const k of Object.keys(c.crencas))
+                fiel[k] = (fiel[k] ?? 0) + c.crencas[k] * c.pop;
         }
-        if (!total) continue;
+        if (!total)
+            continue;
         let melhor = -1, mv = 0;
-        for (const k of Object.keys(fiel)) if (fiel[k] > mv) { mv = fiel[k]; melhor = Number(k); }
+        for (const k of Object.keys(fiel))
+            if (fiel[k] > mv) {
+                mv = fiel[k];
+                melhor = Number(k);
+            }
         const oficial = p.religiao >= 0 ? (fiel[p.religiao] ?? 0) / total : 0;
         if (melhor >= 0 && melhor !== p.religiao && mv / total > Math.max(0.35, oficial + 0.2) && rng.chance(0.15)) {
-            const r = religiaoDe(m, melhor)!;
+            const r = religiaoDe(m, melhor);
             p.religiao = melhor;
             registrarCivil(m, "religiao", `Os ${p.nome} adotaram o ${r.nome} como religião oficial.`, capitalDe(m, p), p.id);
         }
         // Uma religião própria pode nascer em quem ainda não tem nenhuma
         if (p.religiao < 0 && total > 250 && rng.chance(0.006 * (0.3 + p.cultura.fe))) {
-            const c = capitalDe(m, p)!;
+            const c = capitalDe(m, p);
             const prof = m.pessoas.find((x) => x.vivo && x.povo === p.id && x.papel === "sacerdote") ?? novaPessoa(m, rng, p, c, "sacerdote", 25 + rng.int(20));
             fundarReligiao(m, p, c, prof, rng);
         }
     }
     for (const r of m.religioes) {
-        if (r.extinta >= 0) continue;
+        if (r.extinta >= 0)
+            continue;
         const viva = m.cidades.some((c) => (c.crencas[r.id] ?? 0) * c.pop >= 1) || m.povos.some((p) => p.caiu < 0 && p.religiao === r.id);
         if (!viva && m.passo - r.criada > ANO_PASSOS) {
             r.extinta = m.passo;
@@ -4338,49 +3943,50 @@ function religioesMes(m: Mundo, rng: Aleatorio) {
         }
     }
 }
-
 // ----- Língua e cultura -----
-
-function linguasMes(m: Mundo, rng: Aleatorio) {
+function linguasMes(m, rng) {
     for (const c of m.cidades) {
         const p = povoDe(m, c.povo);
-        if (!p || c.lingua === p.lingua) continue;
-        if (rng.chance(0.006 * (0.5 + c.lealdade) * (1.3 - p.cultura.tradicao * 0.6))) c.lingua = p.lingua;
+        if (!p || c.lingua === p.lingua)
+            continue;
+        if (rng.chance(0.006 * (0.5 + c.lealdade) * (1.3 - p.cultura.tradicao * 0.6)))
+            c.lingua = p.lingua;
     }
     // Cidades muito longe da capital acabam falando uma língua própria
     for (const p of povosVivos(m)) {
         const l = linguaDe(m, p.lingua);
         const cap = capitalDe(m, p);
-        if (!l || !cap || m.passo - l.criada < 150 * ANO_PASSOS || !rng.chance(0.004)) continue;
+        if (!l || !cap || m.passo - l.criada < 150 * ANO_PASSOS || !rng.chance(0.004))
+            continue;
         const longe = cidadesDe(m, p.id).filter((c) => c.lingua === p.lingua && Math.hypot(c.x - cap.x, c.y - cap.y) > 45);
-        if (longe.length < 2) continue;
+        if (longe.length < 2)
+            continue;
         const nova = novaLingua(m, rng, l);
-        for (const c of longe) c.lingua = nova.id;
+        for (const c of longe)
+            c.lingua = nova.id;
         registrarCivil(m, "cultura", `O ${l.nome} falado longe da capital dos ${p.nome} mudou tanto que virou outra língua: o ${nova.nome}.`, longe[0], p.id);
     }
     for (const l of m.linguas) {
-        if (l.extinta >= 0) continue;
+        if (l.extinta >= 0)
+            continue;
         if (!m.cidades.some((c) => c.lingua === l.id) && !m.povos.some((p) => p.caiu < 0 && p.lingua === l.id)) {
             l.extinta = m.passo;
             registrarCivil(m, "cultura", `Ninguém mais fala o ${l.nome}.`);
         }
     }
 }
-
-function culturaMes(m: Mundo, p: Povo, rng: Aleatorio) {
+function culturaMes(m, p, rng) {
     const c = p.cultura;
     const rotas = m.rotas.filter((r) => cidadeDe(m, r.a)?.povo === p.id || cidadeDe(m, r.b)?.povo === p.id).length;
-    const anda = (k: keyof Cultura, alvo: number) => (c[k] = clamp(c[k] + rng.normal() * 0.006 + alvo, 0.02, 0.98));
+    const anda = (k, alvo) => (c[k] = clamp(c[k] + rng.normal() * 0.006 + alvo, 0.02, 0.98));
     anda("guerra", p.guerras.length ? 0.003 : -0.0008);
     anda("comercio", Math.min(0.003, rotas * 0.0004) - 0.0005);
     anda("fe", p.religiao >= 0 ? 0.0002 : -0.0004);
     anda("saber", (temTec(p, "escrita") ? 0.0005 : 0) + (temTec(p, "imprensa") ? 0.001 : 0) - 0.0004);
     anda("tradicao", (temTec(p, "imprensa") ? -0.001 : 0.0004));
 }
-
 // ----- Estabilidade e povos -----
-
-function estabilidadeMes(m: Mundo, p: Povo, rng: Aleatorio) {
+function estabilidadeMes(m, p, rng) {
     const cs = cidadesDe(m, p.id);
     let pop = 0, fome = 0, leal = 0, fel = 0, fieis = 0;
     for (const c of cs) {
@@ -4388,7 +3994,8 @@ function estabilidadeMes(m: Mundo, p: Povo, rng: Aleatorio) {
         fome += c.fome * c.pop;
         leal += c.lealdade * c.pop;
         fel += c.felicidade * c.pop;
-        if (p.religiao >= 0) fieis += (c.crencas[p.religiao] ?? 0) * c.pop;
+        if (p.religiao >= 0)
+            fieis += (c.crencas[p.religiao] ?? 0) * c.pop;
     }
     pop = Math.max(1, pop);
     const gov = GOVERNOS[p.governo];
@@ -4408,12 +4015,15 @@ function estabilidadeMes(m: Mundo, p: Povo, rng: Aleatorio) {
     p.estabilidade = clamp(p.estabilidade + (clamp(s, 0, 1) - p.estabilidade) * 0.15, 0, 1);
     p.cansaco = p.guerras.length ? Math.min(1, p.cansaco + 0.025) : Math.max(0, p.cansaco - 0.04);
     p.crise = p.estabilidade < 0.25 ? p.crise + 1 : 0;
-    if (p.tesouro < 0) for (const c of cs) c.soldados *= 0.97;
-    if (p.crise >= 4 && rng.chance(0.25 * m.regras.revoltas)) revolucao(m, p, rng);
+    if (p.tesouro < 0)
+        for (const c of cs)
+            c.soldados *= 0.97;
+    if (p.crise >= 4 && rng.chance(0.25 * m.regras.revoltas))
+        revolucao(m, p, rng);
 }
-
-export function queda(m: Mundo, p: Povo, causa: string) {
-    if (p.caiu >= 0) return;
+export function queda(m, p, causa) {
+    if (p.caiu >= 0)
+        return;
     p.caiu = m.passo;
     p.causaQueda = causa;
     for (const o of m.povos) {
@@ -4424,12 +4034,15 @@ export function queda(m: Mundo, p: Povo, causa: string) {
     p.aliados = [];
     m.exercitos = m.exercitos.filter((e) => e.povo !== p.id);
     for (const x of m.pessoas) {
-        if (!x.vivo || x.povo !== p.id) continue;
+        if (!x.vivo || x.povo !== p.id)
+            continue;
         const c = cidadeDe(m, x.cidade);
         if (c) {
             x.povo = c.povo;
-            if (x.papel === "lider") x.papel = "comum";
-        } else {
+            if (x.papel === "lider")
+                x.papel = "comum";
+        }
+        else {
             x.vivo = false;
             x.morte = m.passo;
             x.causa = "desapareceu com seu povo";
@@ -4439,36 +4052,41 @@ export function queda(m: Mundo, p: Povo, causa: string) {
     const anos = Math.floor((m.passo - p.fundado) / ANO_PASSOS);
     registrarCivil(m, "civilizacao", `Os ${p.nome} deixaram de existir (${causa}), depois de ${anos} ${anos === 1 ? "ano" : "anos"}.`, null, p.id);
 }
-
 /** Tira uma cidade do mundo (abandonada, destruída ou engolida pela água). */
-export function removerCidade(m: Mundo, c: Cidade, motivo: string, rng: Aleatorio) {
+export function removerCidade(m, c, motivo, rng) {
     const p = povoDe(m, c.povo);
     m.cidades = m.cidades.filter((o) => o !== c);
     m.t.cidPorId.delete(c.id);
     m.rotas = m.rotas.filter((r) => r.a !== c.id && r.b !== c.id);
     indexarRotas(m);
     for (const e of m.exercitos) {
-        if (e.alvo === c.id && e.estado !== 2) e.estado = 2;
-        if (e.origem === c.id) e.origem = -1;
+        if (e.alvo === c.id && e.estado !== 2)
+            e.estado = 2;
+        if (e.origem === c.id)
+            e.origem = -1;
     }
     registrarCivil(m, "cidade", `${c.nome} ${motivo}.`, c, c.povo);
     if (p) {
         const resto = cidadesDe(m, p.id);
-        for (const x of m.pessoas) if (x.vivo && x.cidade === c.id) {
-            if (resto.length) x.cidade = resto[0].id;
-            else morrerPessoa(m, x, "a cidade acabou", rng);
-        }
-        if (p.capital === c.id) p.capital = resto.length ? resto.reduce((a, b) => (b.pop > a.pop ? b : a)).id : -1;
-        if (!resto.length) queda(m, p, "a última cidade acabou");
+        for (const x of m.pessoas)
+            if (x.vivo && x.cidade === c.id) {
+                if (resto.length)
+                    x.cidade = resto[0].id;
+                else
+                    morrerPessoa(m, x, "a cidade acabou", rng);
+            }
+        if (p.capital === c.id)
+            p.capital = resto.length ? resto.reduce((a, b) => (b.pop > a.pop ? b : a)).id : -1;
+        if (!resto.length)
+            queda(m, p, "a última cidade acabou");
     }
     recalcularTerritorio(m);
 }
-
 // ----- Cidades: lealdade, migração, colonização e pestes -----
-
 /** Colonos saem de uma cidade e fundam outra num bom lugar por perto (atravessam a água com Navegação). */
-export function colonizar(m: Mundo, p: Povo, origem: Cidade, rng: Aleatorio, explorador = false): Cidade | null {
-    if (m.cidades.length >= MAX_CIDADES || origem.pop < 220) return null;
+export function colonizar(m, p, origem, rng, explorador = false) {
+    if (m.cidades.length >= MAX_CIDADES || origem.pop < 220)
+        return null;
     const ideal = climaDoPovo(especieDoPovo(m, p));
     const mar = temTec(p, "navegacao");
     const alcance = 10 + (temTec(p, "roda") ? 6 : 0) + (explorador ? 8 : 0) + (mar ? 18 : 0);
@@ -4476,17 +4094,22 @@ export function colonizar(m: Mundo, p: Povo, origem: Cidade, rng: Aleatorio, exp
     for (let t = 0; t < 120; t++) {
         const ang = rng.entre(0, Math.PI * 2), d = rng.entre(6, alcance);
         const x = Math.round(origem.x + Math.cos(ang) * d), y = Math.round(origem.y + Math.sin(ang) * d);
-        if (x < 1 || y < 1 || x >= m.W - 1 || y >= m.H - 1) continue;
+        if (x < 1 || y < 1 || x >= m.W - 1 || y >= m.H - 1)
+            continue;
         const i = y * m.W + x;
         const dono = m.terr[i];
-        if (dono && dono !== origem.id && cidadeDe(m, dono)?.povo !== p.id) continue;
-        if (distCidade(m, x, y) < 6) continue;
+        if (dono && dono !== origem.id && cidadeDe(m, dono)?.povo !== p.id)
+            continue;
+        if (distCidade(m, x, y) < 6)
+            continue;
         const s = notaLocal(m, i, ideal) - d * 0.02;
-        if (s <= nota || !caminhoLivre(m, origem.x, origem.y, x, y, mar)) continue;
+        if (s <= nota || !caminhoLivre(m, origem.x, origem.y, x, y, mar))
+            continue;
         melhor = i;
         nota = s;
     }
-    if (melhor < 0) return null;
+    if (melhor < 0)
+        return null;
     const n = Math.min(origem.pop * 0.25, 60 + rng.int(60));
     origem.pop -= n;
     const c = fundarCidade(m, rng, p, melhor, n, origem);
@@ -4498,27 +4121,29 @@ export function colonizar(m: Mundo, p: Povo, origem: Cidade, rng: Aleatorio, exp
     registrarCivil(m, "cidade", `Colonos de ${origem.nome} fundaram ${c.nome}.`, c, p.id);
     return c;
 }
-
-export function iniciarPeste(m: Mundo, c: Cidade, doUsuario = false) {
-    if (c.doenca > 0) return false;
+export function iniciarPeste(m, c, doUsuario = false) {
+    if (c.doenca > 0)
+        return false;
     c.doenca = 0.005;
-    if (doUsuario) registrarCivil(m, "intervencao", `Você começou uma peste em ${c.nome}.`, c, c.povo);
-    else avisarPeste(m, c, `Uma peste começou em ${c.nome}.`);
+    if (doUsuario)
+        registrarCivil(m, "intervencao", `Você começou uma peste em ${c.nome}.`, c, c.povo);
+    else
+        avisarPeste(m, c, `Uma peste começou em ${c.nome}.`);
     return true;
 }
-
 /** No máximo um registro de peste por povo a cada 6 meses (uma onda passa por muitas cidades). */
-function avisarPeste(m: Mundo, c: Cidade, txt: string) {
+function avisarPeste(m, c, txt) {
     const dia = dataDe(m.passo).dia, k = "peste" + c.povo;
-    if (m.avisos[k] !== undefined && dia - m.avisos[k] < 180) return;
+    if (m.avisos[k] !== undefined && dia - m.avisos[k] < 180)
+        return;
     m.avisos[k] = dia;
     registrarCivil(m, "doenca", txt, c, c.povo);
 }
-
-function cidadesMes(m: Mundo, rng: Aleatorio) {
+function cidadesMes(m, rng) {
     for (const c of [...m.cidades]) {
         const p = povoDe(m, c.povo);
-        if (!p) continue;
+        if (!p)
+            continue;
         if (bloqueia(m.bioma[c.y * m.W + c.x])) {
             removerCidade(m, c, "foi engolida pelas águas", rng);
             continue;
@@ -4528,18 +4153,17 @@ function cidadesMes(m: Mundo, rng: Aleatorio) {
             continue;
         }
         // Lealdade das cidades conquistadas
-        c.lealdade = clamp(
-            c.lealdade + 0.015 + (c.lingua === p.lingua ? 0.01 : 0) + (p.religiao >= 0 && c.religiao === p.religiao ? 0.01 : -0.005) - (c.fome > 0.2 ? 0.03 : 0),
-            0, 1,
-        );
-        if (c.origem !== c.povo && c.lealdade > 0.95 && c.lingua === p.lingua) c.origem = c.povo;
+        c.lealdade = clamp(c.lealdade + 0.015 + (c.lingua === p.lingua ? 0.01 : 0) + (p.religiao >= 0 && c.religiao === p.religiao ? 0.01 : -0.005) - (c.fome > 0.2 ? 0.03 : 0), 0, 1);
+        if (c.origem !== c.povo && c.lealdade > 0.95 && c.lingua === p.lingua)
+            c.origem = c.povo;
         if (c.origem !== c.povo && c.lealdade < 0.3 && rng.chance(0.03 * m.regras.revoltas * (1 - p.estabilidade) * (1 - c.lealdade))) {
             revoltaCidade(m, c, p, rng);
             continue;
         }
         // Gente que sai: para outra cidade do mesmo povo, ou para fundar uma nova
         const apertada = c.pop > moradia(c) * 0.95 || c.fome > 0.15;
-        if (c.pop > 300 && rng.chance((apertada ? 0.06 : 0.008) * (0.6 + p.cultura.comercio * 0.4 + 0.3))) colonizar(m, p, c, rng);
+        if (c.pop > 300 && rng.chance((apertada ? 0.06 : 0.008) * (0.6 + p.cultura.comercio * 0.4 + 0.3)))
+            colonizar(m, p, c, rng);
         if (c.fome > 0.25) {
             const destino = m.cidades.find((o) => o !== c && o.povo === p.id && o.fome < 0.05 && o.pop < moradia(o) * 0.9 && Math.hypot(o.x - c.x, o.y - c.y) < 25);
             if (destino) {
@@ -4549,25 +4173,27 @@ function cidadesMes(m: Mundo, rng: Aleatorio) {
             }
         }
         // Pestes começam nas cidades grandes
-        if (m.regras.doencas && c.doenca === 0 && c.pop > 400 && c.imune < 0.3 && rng.chance(0.0012 * Math.pow(c.pop / 2000, 1.2) * (1 - 0.15 * (c.edificios.aqueduto || 0)))) iniciarPeste(m, c);
+        if (m.regras.doencas && c.doenca === 0 && c.pop > 400 && c.imune < 0.3 && rng.chance(0.0012 * Math.pow(c.pop / 2000, 1.2) * (1 - 0.15 * (c.edificios.aqueduto || 0))))
+            iniciarPeste(m, c);
     }
     // ... e viajam pelas rotas de comércio
     if (m.regras.doencas) {
         for (const r of m.rotas) {
             const a = cidadeDe(m, r.a), b = cidadeDe(m, r.b);
-            if (!a || !b) continue;
+            if (!a || !b)
+                continue;
             if (a.doenca > 0.01 && b.doenca === 0 && b.imune < 0.4 && rng.chance(0.15)) {
                 b.doenca = 0.004;
                 avisarPeste(m, b, `A peste chegou a ${b.nome}, vinda de ${a.nome} pelas rotas de comércio.`);
-            } else if (b.doenca > 0.01 && a.doenca === 0 && a.imune < 0.4 && rng.chance(0.15)) {
+            }
+            else if (b.doenca > 0.01 && a.doenca === 0 && a.imune < 0.4 && rng.chance(0.15)) {
                 a.doenca = 0.004;
                 avisarPeste(m, a, `A peste chegou a ${a.nome}, vinda de ${b.nome} pelas rotas de comércio.`);
             }
         }
     }
 }
-
-function revoltaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
+function revoltaCidade(m, c, p, rng) {
     const orig = povoDe(m, c.origem);
     if (orig && orig.caiu >= 0) {
         // Um povo que tinha caído volta a existir
@@ -4584,31 +4210,36 @@ function revoltaCidade(m: Mundo, c: Cidade, p: Povo, rng: Aleatorio) {
         indexarTerritorio(m);
         registrarCivil(m, "civilizacao", `${c.nome} se revoltou contra os ${p.nome}, e os ${orig.nome} voltaram a existir.`, c, orig.id, p.id);
         declararGuerra(m, orig, p, "revolta", rng);
-    } else if (orig && orig.caiu < 0) {
+    }
+    else if (orig && orig.caiu < 0) {
         c.povo = orig.id;
         c.lealdade = 0.9;
         indexarTerritorio(m);
         registrarCivil(m, "civilizacao", `${c.nome} se revoltou contra os ${p.nome} e voltou para os ${orig.nome}.`, c, orig.id, p.id);
-    } else {
+    }
+    else {
         separar(m, p, [c], rng, "revolta");
     }
-    if (p.capital === c.id) p.capital = capitalDe(m, p)?.id ?? -1;
-    if (!cidadesDe(m, p.id).length) queda(m, p, "a última cidade se revoltou");
+    if (p.capital === c.id)
+        p.capital = capitalDe(m, p)?.id ?? -1;
+    if (!cidadesDe(m, p.id).length)
+        queda(m, p, "a última cidade se revoltou");
 }
-
 // ----- Pessoas notáveis -----
-
-function pessoasMes(m: Mundo, rng: Aleatorio) {
+function pessoasMes(m, rng) {
     for (const x of m.pessoas) {
-        if (!x.vivo) continue;
+        if (!x.vivo)
+            continue;
         let p = povoDe(m, x.povo);
         let c = cidadeDe(m, x.cidade);
         if (c && p && c.povo !== p.id) {
             // A cidade mudou de dono: quem governa ou comanda foge; os outros passam a ser do novo povo
             const destino = p.caiu < 0 ? capitalDe(m, p) : undefined;
-            if (destino && (x.papel === "lider" || x.papel === "general")) c = destino;
+            if (destino && (x.papel === "lider" || x.papel === "general"))
+                c = destino;
             else {
-                if (x.papel === "lider") x.papel = "comum";
+                if (x.papel === "lider")
+                    x.papel = "comum";
                 x.povo = c.povo;
                 p = povoDe(m, c.povo);
             }
@@ -4632,8 +4263,10 @@ function pessoasMes(m: Mundo, rng: Aleatorio) {
     }
     for (const p of povosVivos(m)) {
         const l = pessoaDe(m, p.lider);
-        if (!l || !l.vivo) escolherLider(m, p, rng);
-        else if (p.governo === "republica" && m.passo >= p.eleicao) eleicao(m, p, l, rng);
+        if (!l || !l.vivo)
+            escolherLider(m, p, rng);
+        else if (p.governo === "republica" && m.passo >= p.eleicao)
+            eleicao(m, p, l, rng);
         novosNotaveis(m, p, rng);
     }
     // Guarda só os mortos importantes (e no máximo MAX_PESSOAS_GUARDADAS pessoas)
@@ -4645,54 +4278,60 @@ function pessoasMes(m: Mundo, rng: Aleatorio) {
     }
     m.t.pesPorId = new Map(m.pessoas.map((x) => [x.id, x]));
 }
-
-function eleicao(m: Mundo, p: Povo, atual: Pessoa, rng: Aleatorio) {
+function eleicao(m, p, atual, rng) {
     p.eleicao = m.passo + 5 * ANO_PASSOS;
     const cand = m.pessoas.filter((x) => x.vivo && x.povo === p.id && x.papel !== "lider" && idadeAnos(m, x) >= 25);
-    const nota = (x: Pessoa) => x.prestigio + x.tracos.ambicao * 3 + rng.proximo() * 3;
-    const rival = cand.reduce<Pessoa | undefined>((b, x) => (!b || nota(x) > nota(b) ? x : b), undefined);
+    const nota = (x) => x.prestigio + x.tracos.ambicao * 3 + rng.proximo() * 3;
+    const rival = cand.reduce((b, x) => (!b || nota(x) > nota(b) ? x : b), undefined);
     const fica = !rival || atual.prestigio + p.estabilidade * 4 + rng.proximo() * 3 > nota(rival);
     if (fica) {
         feito(m, atual, "Ganhou de novo as eleições.", 1);
         return;
     }
     atual.papel = "comum";
-    rival!.papel = "lider";
-    p.lider = rival!.id;
-    feito(m, rival!, "Ganhou as eleições.", 2);
-    registrarCivil(m, "politica", `Eleições entre os ${p.nome}: ${nomeCompleto(rival!)} venceu ${nomeCompleto(atual)}.`, capitalDe(m, p), p.id);
+    rival.papel = "lider";
+    p.lider = rival.id;
+    feito(m, rival, "Ganhou as eleições.", 2);
+    registrarCivil(m, "politica", `Eleições entre os ${p.nome}: ${nomeCompleto(rival)} venceu ${nomeCompleto(atual)}.`, capitalDe(m, p), p.id);
 }
-
-function novosNotaveis(m: Mundo, p: Povo, rng: Aleatorio) {
+function novosNotaveis(m, p, rng) {
     const cs = cidadesDe(m, p.id);
-    if (!cs.length) return;
+    if (!cs.length)
+        return;
     const nots = m.pessoas.filter((x) => x.vivo && x.povo === p.id && x.papel !== "lider" && x.papel !== "comum");
     const max = Math.min(8, 2 + Math.floor(cs.length / 2));
-    if (nots.length >= max || !rng.chance(0.2)) return;
+    if (nots.length >= max || !rng.chance(0.2))
+        return;
     const cul = p.cultura;
-    const pesos: [string, number][] = [
+    const pesos = [
         ["explorador", m.cidades.length < MAX_CIDADES ? 0.25 + cul.comercio * 0.2 : 0], ["general", 0.12 + cul.guerra * 0.4 + (p.guerras.length ? 1 : 0)],
         ["sacerdote", 0.1 + cul.fe * 0.5], ["sabio", 0.1 + cul.saber * 0.6], ["mercador", 0.1 + cul.comercio * 0.5], ["artista", 0.15],
     ];
     let soma = 0;
     for (const w of pesos) {
-        if (nots.some((x) => x.papel === w[0])) w[1] *= 0.3;
+        if (nots.some((x) => x.papel === w[0]))
+            w[1] *= 0.3;
         soma += w[1];
     }
     let r = rng.proximo() * soma, papel = "artista";
     for (const [k, w] of pesos) {
         r -= w;
-        if (r <= 0) { papel = k; break; }
+        if (r <= 0) {
+            papel = k;
+            break;
+        }
     }
     let alvo = rng.proximo() * cs.reduce((s, c) => s + c.pop, 0), cid = cs[0];
     for (const c of cs) {
         alvo -= c.pop;
-        if (alvo <= 0) { cid = c; break; }
+        if (alvo <= 0) {
+            cid = c;
+            break;
+        }
     }
     novaPessoa(m, rng, p, cid, papel, 18 + rng.int(18));
 }
-
-function agirPessoa(m: Mundo, x: Pessoa, p: Povo, c: Cidade, rng: Aleatorio) {
+function agirPessoa(m, x, p, c, rng) {
     const t = x.tracos;
     const vontade = (1 - x.nec.proposito) * 0.5 + (1 - x.nec.prestigio) * t.ambicao * 0.5;
     switch (x.papel) {
@@ -4708,9 +4347,12 @@ function agirPessoa(m: Mundo, x: Pessoa, p: Povo, c: Cidade, rng: Aleatorio) {
         }
         case "sabio": {
             const tec = tecnologia(p.pesquisando);
-            if (!tec) break;
+            if (!tec)
+                break;
             let mes = 0;
-            for (const o of m.cidades) if (o.povo === p.id) mes += (o.prod.saber || 0) * 30;
+            for (const o of m.cidades)
+                if (o.povo === p.id)
+                    mes += (o.prod.saber || 0) * 30;
             p.pesquisa += mes * (0.2 + 0.6 * t.curiosidade) * m.regras.ritmoHistoria;
             if (rng.chance(0.006 * t.curiosidade)) {
                 p.pesquisa += tec.custo * 0.1;
@@ -4722,7 +4364,7 @@ function agirPessoa(m: Mundo, x: Pessoa, p: Povo, c: Cidade, rng: Aleatorio) {
             c.bens += 5 + 10 * t.ganancia;
             p.tesouro += 2 + 4 * t.ganancia;
             if (rng.chance(0.03 * vontade)) {
-                const outros = Object.keys(p.relacoes).map((k) => povoDe(m, Number(k))).filter((o): o is Povo => !!o && o.caiu < 0 && !emGuerra(p, o.id) && (p.relacoes[o.id] ?? 0) > -30);
+                const outros = Object.keys(p.relacoes).map((k) => povoDe(m, Number(k))).filter((o) => !!o && o.caiu < 0 && !emGuerra(p, o.id) && (p.relacoes[o.id] ?? 0) > -30);
                 if (outros.length) {
                     const o = sortear(rng, outros);
                     p.relacoes[o.id] = clamp((p.relacoes[o.id] ?? 0) + 8, -100, 100);
@@ -4733,13 +4375,16 @@ function agirPessoa(m: Mundo, x: Pessoa, p: Povo, c: Cidade, rng: Aleatorio) {
             break;
         }
         case "sacerdote": {
-            if (c.religiao >= 0) somarCrenca(c, c.religiao, 0.015 * t.fe);
-            if (p.religiao < 0 && rng.chance(0.05 * t.fe * (0.5 + p.cultura.fe))) fundarReligiao(m, p, c, x, rng);
+            if (c.religiao >= 0)
+                somarCrenca(c, c.religiao, 0.015 * t.fe);
+            if (p.religiao < 0 && rng.chance(0.05 * t.fe * (0.5 + p.cultura.fe)))
+                fundarReligiao(m, p, c, x, rng);
             else if (p.religiao >= 0 && c.religiao === p.religiao && rng.chance(0.0015 * t.ambicao * (temTec(p, "filosofia") ? 2 : 1))) {
                 const base = religiaoDe(m, p.religiao);
                 const seguidores = m.cidades.filter((o) => o.religiao === p.religiao);
                 const recente = m.religioes.some((r) => (r.origem === p.religiao || r.id === p.religiao) && m.passo - r.criada < 30 * ANO_PASSOS);
-                if (base && !recente && seguidores.length >= 4 && seguidores.reduce((s, o) => s + o.pop, 0) > 3000) fundarReligiao(m, p, c, x, rng, base);
+                if (base && !recente && seguidores.length >= 4 && seguidores.reduce((s, o) => s + o.pop, 0) > 3000)
+                    fundarReligiao(m, p, c, x, rng, base);
             }
             break;
         }
@@ -4748,49 +4393,55 @@ function agirPessoa(m: Mundo, x: Pessoa, p: Povo, c: Cidade, rng: Aleatorio) {
             if (rng.chance(0.02 * (0.5 + vontade))) {
                 feito(m, x, `Criou uma obra que ficou famosa em ${c.nome}.`, 2);
                 c.cultura += 100;
-                if (x.prestigio >= 10) registrarCivil(m, "cultura", `${nomeCompleto(x)} criou uma obra que ficou famosa entre os ${p.nome}.`, c, p.id);
+                if (x.prestigio >= 10)
+                    registrarCivil(m, "cultura", `${nomeCompleto(x)} criou uma obra que ficou famosa entre os ${p.nome}.`, c, p.id);
             }
             break;
         }
         case "general": {
-            if (!p.guerras.length && t.ambicao > 0.7 && p.estabilidade < 0.35 && rng.chance(0.03 * m.regras.revoltas)) golpe(m, p, x, rng);
+            if (!p.guerras.length && t.ambicao > 0.7 && p.estabilidade < 0.35 && rng.chance(0.03 * m.regras.revoltas))
+                golpe(m, p, x, rng);
             break;
         }
         case "lider": {
-            if (rng.chance(0.02 * (0.3 + t.curiosidade))) reformar(m, p, x, rng);
+            if (rng.chance(0.02 * (0.3 + t.curiosidade)))
+                reformar(m, p, x, rng);
             break;
         }
     }
 }
-
 // ----- Diplomacia -----
-
-function rotasEntre(m: Mundo) {
-    const n = new Map<string, number>();
+function rotasEntre(m) {
+    const n = new Map();
     for (const r of m.rotas) {
         const a = cidadeDe(m, r.a)?.povo ?? 0, b = cidadeDe(m, r.b)?.povo ?? 0;
-        if (!a || !b || a === b) continue;
+        if (!a || !b || a === b)
+            continue;
         const k = a < b ? `${a}|${b}` : `${b}|${a}`;
         n.set(k, (n.get(k) ?? 0) + 1);
     }
     return n;
 }
-
-function alvoRelacao(m: Mundo, a: Povo, b: Povo, rotas: Map<string, number>) {
+function alvoRelacao(m, a, b, rotas) {
     let v = 10 - 40 * distanciaCultural(a.cultura, b.cultura);
     const ra = religiaoDe(m, a.religiao);
-    if (a.religiao >= 0 && a.religiao === b.religiao) v += 20;
-    else if (ra && b.religiao >= 0) v -= 25 * ((a.cultura.fe + b.cultura.fe) / 2) * (1 - ra.pacifismo * 0.5);
+    if (a.religiao >= 0 && a.religiao === b.religiao)
+        v += 20;
+    else if (ra && b.religiao >= 0)
+        v -= 25 * ((a.cultura.fe + b.cultura.fe) / 2) * (1 - ra.pacifismo * 0.5);
     v += 6 * Math.min(4, rotas.get(a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`) ?? 0);
     v -= Math.min(30, fronteira(m, a.id, b.id) / 6);
-    if (emGuerra(a, b.id)) v -= 60;
-    if (a.aliados.includes(b.id)) v += 20;
-    if (a.guerras.some((g) => b.guerras.includes(g))) v += 20;
+    if (emGuerra(a, b.id))
+        v -= 60;
+    if (a.aliados.includes(b.id))
+        v += 20;
+    if (a.guerras.some((g) => b.guerras.includes(g)))
+        v += 20;
     return v;
 }
-
-export function declararGuerra(m: Mundo, a: Povo, b: Povo, motivo: string, rng: Aleatorio) {
-    if (a === b || emGuerra(a, b.id)) return;
+export function declararGuerra(m, a, b, motivo, rng) {
+    if (a === b || emGuerra(a, b.id))
+        return;
     a.guerras.push(b.id);
     b.guerras.push(a.id);
     a.aliados = a.aliados.filter((x) => x !== b.id);
@@ -4799,11 +4450,13 @@ export function declararGuerra(m: Mundo, a: Povo, b: Povo, motivo: string, rng: 
     b.relacoes[a.id] = Math.min(b.relacoes[a.id] ?? 0, -60);
     registrarCivil(m, "guerra", `Os ${a.nome} declararam guerra aos ${b.nome} (${motivo}).`, capitalDe(m, a), a.id, b.id);
     const lider = pessoaDe(m, a.lider);
-    if (lider && lider.vivo) feito(m, lider, `Declarou guerra aos ${b.nome}.`, 1);
-    for (const [lado, contra, chance] of [[b, a, 0.7], [a, b, 0.4]] as [Povo, Povo, number][]) {
+    if (lider && lider.vivo)
+        feito(m, lider, `Declarou guerra aos ${b.nome}.`, 1);
+    for (const [lado, contra, chance] of [[b, a, 0.7], [a, b, 0.4]]) {
         for (const id of [...lado.aliados]) {
             const al = povoDe(m, id);
-            if (!al || al.caiu >= 0 || emGuerra(al, contra.id) || al.aliados.includes(contra.id) || !rng.chance(chance)) continue;
+            if (!al || al.caiu >= 0 || emGuerra(al, contra.id) || al.aliados.includes(contra.id) || !rng.chance(chance))
+                continue;
             al.guerras.push(contra.id);
             contra.guerras.push(al.id);
             al.relacoes[contra.id] = -60;
@@ -4812,9 +4465,9 @@ export function declararGuerra(m: Mundo, a: Povo, b: Povo, motivo: string, rng: 
         }
     }
 }
-
-export function fazerPaz(m: Mundo, a: Povo, b: Povo, motivo = "") {
-    if (!emGuerra(a, b.id)) return;
+export function fazerPaz(m, a, b, motivo = "") {
+    if (!emGuerra(a, b.id))
+        return;
     a.guerras = a.guerras.filter((x) => x !== b.id);
     b.guerras = b.guerras.filter((x) => x !== a.id);
     const fim = m.passo + 10 * ANO_PASSOS;
@@ -4824,40 +4477,42 @@ export function fazerPaz(m: Mundo, a: Povo, b: Povo, motivo = "") {
     b.relacoes[a.id] = clamp((b.relacoes[a.id] ?? 0) + 25, -100, 100);
     for (const e of m.exercitos) {
         const alvo = cidadeDe(m, e.alvo);
-        if (alvo && ((e.povo === a.id && alvo.povo === b.id) || (e.povo === b.id && alvo.povo === a.id))) e.estado = 2;
+        if (alvo && ((e.povo === a.id && alvo.povo === b.id) || (e.povo === b.id && alvo.povo === a.id)))
+            e.estado = 2;
     }
     registrarCivil(m, "diplomacia", `Os ${a.nome} e os ${b.nome} fizeram as pazes${motivo}.`, capitalDe(m, a), a.id, b.id);
 }
-
-export function aliar(m: Mundo, a: Povo, b: Povo) {
-    if (a === b || a.aliados.includes(b.id) || emGuerra(a, b.id)) return;
+export function aliar(m, a, b) {
+    if (a === b || a.aliados.includes(b.id) || emGuerra(a, b.id))
+        return;
     a.aliados.push(b.id);
     b.aliados.push(a.id);
     registrarCivil(m, "diplomacia", `Os ${a.nome} e os ${b.nome} fizeram uma aliança.`, capitalDe(m, a), a.id, b.id);
 }
-
-export function romperAlianca(m: Mundo, a: Povo, b: Povo) {
-    if (!a.aliados.includes(b.id)) return;
+export function romperAlianca(m, a, b) {
+    if (!a.aliados.includes(b.id))
+        return;
     a.aliados = a.aliados.filter((x) => x !== b.id);
     b.aliados = b.aliados.filter((x) => x !== a.id);
     registrarCivil(m, "diplomacia", `Acabou a aliança entre os ${a.nome} e os ${b.nome}.`, capitalDe(m, a), a.id, b.id);
 }
-
-function diplomaciaMes(m: Mundo, rng: Aleatorio) {
+function diplomaciaMes(m, rng) {
     const vivos = povosVivos(m);
     const rotas = rotasEntre(m);
     // Quem conhece quem: fronteira, rota de comércio ou cidades a menos de 40 tiles
     for (let i = 0; i < vivos.length; i++) {
         for (let j = i + 1; j < vivos.length; j++) {
             const a = vivos[i], b = vivos[j];
-            if (a.relacoes[b.id] !== undefined) continue;
+            if (a.relacoes[b.id] !== undefined)
+                continue;
             const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
             let perto = fronteira(m, a.id, b.id) > 0 || (rotas.get(k) ?? 0) > 0;
             if (!perto) {
                 const ca = cidadesDe(m, a.id), cb = cidadesDe(m, b.id);
                 perto = ca.some((x) => cb.some((y) => Math.hypot(x.x - y.x, x.y - y.y) < 40));
             }
-            if (!perto) continue;
+            if (!perto)
+                continue;
             a.relacoes[b.id] = Math.round(alvoRelacao(m, a, b, rotas));
             b.relacoes[a.id] = Math.round(alvoRelacao(m, b, a, rotas));
             registrarCivil(m, "diplomacia", `Os ${a.nome} e os ${b.nome} se encontraram pela primeira vez.`, capitalDe(m, a), a.id, b.id);
@@ -4875,25 +4530,30 @@ function diplomaciaMes(m: Mundo, rng: Aleatorio) {
     }
     // Guerras
     for (const a of vivos) {
-        if (a.caiu >= 0 || a.guerras.length >= 2) continue;
-        let b: Povo | undefined, pior = 5;
+        if (a.caiu >= 0 || a.guerras.length >= 2)
+            continue;
+        let b, pior = 5;
         for (const k of Object.keys(a.relacoes)) {
             const o = povoDe(m, Number(k));
-            if (!o || o.caiu >= 0 || emGuerra(a, o.id) || a.aliados.includes(o.id) || (a.tregua[k] ?? 0) > m.passo) continue;
+            if (!o || o.caiu >= 0 || emGuerra(a, o.id) || a.aliados.includes(o.id) || (a.tregua[k] ?? 0) > m.passo)
+                continue;
             if (a.relacoes[k] < pior) {
                 pior = a.relacoes[k];
                 b = o;
             }
         }
-        if (!b) continue;
+        if (!b)
+            continue;
         const fa = poderMilitar(m, a);
         let fb = poderMilitar(m, b);
         for (const id of b.aliados) {
             const al = povoDe(m, id);
-            if (al && al.caiu < 0) fb += poderMilitar(m, al) * 0.5;
+            if (al && al.caiu < 0)
+                fb += poderMilitar(m, al) * 0.5;
         }
         const razao = fa / Math.max(1, fb);
-        if (razao < 0.8) continue;
+        if (razao < 0.8)
+            continue;
         const lider = pessoaDe(m, a.lider);
         const rel = religiaoDe(m, a.religiao);
         // Falta de terra: cidades com fome ou sem lugar para colonos
@@ -4902,7 +4562,8 @@ function diplomaciaMes(m: Mundo, rng: Aleatorio) {
         const chance = 0.012 * (1 + 2 * pressao) * m.regras.agressividade * GOVERNOS[a.governo].guerra * (0.3 + a.cultura.guerra) *
             (lider && lider.vivo ? 0.5 + lider.tracos.coragem * 0.5 + lider.tracos.ambicao * 0.5 : 0.7) * Math.min(2.5, razao) * ((15 - pior) / 40) *
             (1 - (rel ? rel.pacifismo * 0.7 : 0)) * (1 - a.cansaco) * (a.estabilidade < 0.3 ? 0.6 : 1);
-        if (!rng.chance(chance)) continue;
+        if (!rng.chance(chance))
+            continue;
         const motivo = pressao > 0.4 ? "falta de terras" : fronteira(m, a.id, b.id) > 20 ? "disputa de fronteira"
             : a.religiao >= 0 && b.religiao >= 0 && a.religiao !== b.religiao && a.cultura.fe > 0.6 ? "religião"
                 : lider && lider.tracos.ganancia > 0.6 ? "riquezas" : "expansão";
@@ -4911,14 +4572,16 @@ function diplomaciaMes(m: Mundo, rng: Aleatorio) {
     // Paz
     for (const a of vivos) {
         for (const id of [...a.guerras]) {
-            if (a.id > id) continue;
+            if (a.id > id)
+                continue;
             const b = povoDe(m, id);
             if (!b || b.caiu >= 0) {
                 a.guerras = a.guerras.filter((x) => x !== id);
                 continue;
             }
             const marchas = m.exercitos.some((e) => e.povo === a.id || e.povo === b.id);
-            if (rng.chance(0.03 + 0.3 * Math.max(a.cansaco, b.cansaco) + (marchas ? 0 : 0.05))) fazerPaz(m, a, b);
+            if (rng.chance(0.03 + 0.3 * Math.max(a.cansaco, b.cansaco) + (marchas ? 0 : 0.05)))
+                fazerPaz(m, a, b);
         }
     }
     // Alianças
@@ -4926,36 +4589,43 @@ function diplomaciaMes(m: Mundo, rng: Aleatorio) {
         for (let j = i + 1; j < vivos.length; j++) {
             const a = vivos[i], b = vivos[j];
             const ra = a.relacoes[b.id], rb = b.relacoes[a.id];
-            if (ra === undefined || rb === undefined) continue;
+            if (ra === undefined || rb === undefined)
+                continue;
             if (a.aliados.includes(b.id)) {
-                if (ra < 5 || rb < 5) romperAlianca(m, a, b);
-            } else if (!emGuerra(a, b.id) && ra > 45 && rb > 45) {
+                if (ra < 5 || rb < 5)
+                    romperAlianca(m, a, b);
+            }
+            else if (!emGuerra(a, b.id) && ra > 45 && rb > 45) {
                 const inimigo = a.guerras.some((g) => b.guerras.includes(g));
-                if (rng.chance(0.03 + (inimigo ? 0.1 : 0))) aliar(m, a, b);
+                if (rng.chance(0.03 + (inimigo ? 0.1 : 0)))
+                    aliar(m, a, b);
             }
         }
     }
 }
-
 // ----- Guerra -----
-
-function planejarGuerra(m: Mundo, p: Povo, rng: Aleatorio) {
+function planejarGuerra(m, p, rng) {
     const minhas = cidadesDe(m, p.id);
     for (const ini of p.guerras) {
-        if (m.exercitos.some((e) => e.povo === p.id && e.estado !== 2 && cidadeDe(m, e.alvo)?.povo === ini)) continue;
+        if (m.exercitos.some((e) => e.povo === p.id && e.estado !== 2 && cidadeDe(m, e.alvo)?.povo === ini))
+            continue;
         const alvos = cidadesDe(m, ini);
-        let melhor: [Cidade, Cidade] | null = null, bd = Infinity;
+        let melhor = null, bd = Infinity;
         for (const s of minhas) {
-            if (s.soldados < 25 || s.cercada) continue;
+            if (s.soldados < 25 || s.cercada)
+                continue;
             for (const t of alvos) {
                 const d = Math.hypot(s.x - t.x, s.y - t.y);
-                if (d > 60 || d >= bd) continue;
-                if (!temTec(p, "navegacao") && !caminhoLivre(m, s.x, s.y, t.x, t.y, false)) continue;
+                if (d > 60 || d >= bd)
+                    continue;
+                if (!temTec(p, "navegacao") && !caminhoLivre(m, s.x, s.y, t.x, t.y, false))
+                    continue;
                 bd = d;
                 melhor = [s, t];
             }
         }
-        if (!melhor || !rng.chance(0.6)) continue;
+        if (!melhor || !rng.chance(0.6))
+            continue;
         const [s, t] = melhor;
         const daGuarnicao = s.soldados * 0.7, recrutas = s.pop * 0.03 * p.cultura.guerra;
         const n = daGuarnicao + recrutas;
@@ -4968,19 +4638,21 @@ function planejarGuerra(m: Mundo, p: Povo, rng: Aleatorio) {
         avisar(m, `exercito${p.id}-${ini}`, 180, "guerra", `Um exército dos ${p.nome} (${Math.round(n)} soldados${gen ? `, com ${nomeCompleto(gen)}` : ""}) partiu de ${s.nome} contra ${t.nome}${pd ? `, dos ${pd.nome}` : ""}.`, chunkDe(m, s.x, s.y));
     }
 }
-
-function cidadeMaisPerto(m: Mundo, p: Povo, x: number, y: number) {
-    let melhor: Cidade | undefined, bd = Infinity;
+function cidadeMaisPerto(m, p, x, y) {
+    let melhor, bd = Infinity;
     for (const c of m.cidades) {
-        if (c.povo !== p.id) continue;
+        if (c.povo !== p.id)
+            continue;
         const d = Math.hypot(c.x - x, c.y - y);
-        if (d < bd) { bd = d; melhor = c; }
+        if (d < bd) {
+            bd = d;
+            melhor = c;
+        }
     }
     return melhor;
 }
-
 /** Exércitos andam a cada passo (por terra; com Navegação, também pela água, mais devagar). */
-function moverExercitos(m: Mundo) {
+function moverExercitos(m) {
     for (const e of m.exercitos) {
         const p = povoDe(m, e.povo);
         if (!p || p.caiu >= 0) {
@@ -4991,12 +4663,15 @@ function moverExercitos(m: Mundo) {
             const t = cidadeDe(m, e.alvo);
             if (!t || !emGuerra(p, t.povo)) {
                 e.estado = 2;
-                if (t && t.cercada === e.id) t.cercada = 0;
+                if (t && t.cercada === e.id)
+                    t.cercada = 0;
             }
         }
-        if (e.estado === 1) continue;
+        if (e.estado === 1)
+            continue;
         let destino = e.estado === 2 ? cidadeDe(m, e.origem) : cidadeDe(m, e.alvo);
-        if (e.estado === 2 && (!destino || destino.povo !== p.id)) destino = cidadeMaisPerto(m, p, e.x, e.y);
+        if (e.estado === 2 && (!destino || destino.povo !== p.id))
+            destino = cidadeMaisPerto(m, p, e.x, e.y);
         if (!destino) {
             e.soldados = 0;
             continue;
@@ -5007,7 +4682,8 @@ function moverExercitos(m: Mundo) {
                 destino.pop += e.soldados;
                 destino.soldados += e.soldados;
                 e.soldados = 0;
-            } else {
+            }
+            else {
                 e.estado = 1;
                 e.dias = 0;
                 destino.cercada = e.id;
@@ -5021,9 +4697,11 @@ function moverExercitos(m: Mundo) {
         for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
             const a = ang + off;
             let nx = e.x + Math.cos(a) * vel, ny = e.y + Math.sin(a) * vel;
-            if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
+            if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                continue;
             if (bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)])) {
-                if (!barco) continue;
+                if (!barco)
+                    continue;
                 nx = e.x + Math.cos(a) * vel * 0.6;
                 ny = e.y + Math.sin(a) * vel * 0.6;
             }
@@ -5032,37 +4710,42 @@ function moverExercitos(m: Mundo) {
             andou = true;
             break;
         }
-        if (!andou && ++e.dias > 240) e.estado = 2;
+        if (!andou && ++e.dias > 240)
+            e.estado = 2;
     }
     m.exercitos = m.exercitos.filter((e) => e.soldados >= 1);
 }
-
-function batalhasDia(m: Mundo, rng: Aleatorio) {
+function batalhasDia(m, rng) {
     const ex = m.exercitos;
     for (let i = 0; i < ex.length; i++) {
         for (let j = i + 1; j < ex.length; j++) {
             const a = ex[i], b = ex[j];
-            if (a.soldados < 1 || b.soldados < 1 || Math.hypot(a.x - b.x, a.y - b.y) > 1.5) continue;
+            if (a.soldados < 1 || b.soldados < 1 || Math.hypot(a.x - b.x, a.y - b.y) > 1.5)
+                continue;
             const pa = povoDe(m, a.povo), pb = povoDe(m, b.povo);
-            if (pa && pb && emGuerra(pa, pb.id)) combate(m, a, b, pa, pb, rng);
+            if (pa && pb && emGuerra(pa, pb.id))
+                combate(m, a, b, pa, pb, rng);
         }
     }
     for (const e of ex) {
-        if (e.estado !== 1 || e.soldados < 1) continue;
+        if (e.estado !== 1 || e.soldados < 1)
+            continue;
         const t = cidadeDe(m, e.alvo);
-        if (t) cerco(m, e, t, rng);
-        else e.estado = 2;
+        if (t)
+            cerco(m, e, t, rng);
+        else
+            e.estado = 2;
     }
-    for (const c of m.cidades) if (c.cercada && !ex.some((e) => e.id === c.cercada && e.estado === 1 && e.soldados >= 1)) c.cercada = 0;
+    for (const c of m.cidades)
+        if (c.cercada && !ex.some((e) => e.id === c.cercada && e.estado === 1 && e.soldados >= 1))
+            c.cercada = 0;
     m.exercitos = ex.filter((e) => e.soldados >= 1);
 }
-
-function bonusGeneral(m: Mundo, e: Exercito) {
+function bonusGeneral(m, e) {
     const g = pessoaDe(m, e.general);
     return g && g.vivo ? 1.1 + 0.2 * g.tracos.coragem : 1;
 }
-
-function combate(m: Mundo, a: Exercito, b: Exercito, pa: Povo, pb: Povo, rng: Aleatorio) {
+function combate(m, a, b, pa, pb, rng) {
     const fa = a.soldados * forcaTec(pa) * a.moral * bonusGeneral(m, a);
     const fb = b.soldados * forcaTec(pb) * b.moral * bonusGeneral(m, b);
     const r = fa / Math.max(1, fb);
@@ -5072,19 +4755,20 @@ function combate(m: Mundo, a: Exercito, b: Exercito, pa: Povo, pb: Povo, rng: Al
     m.humHoje[1] += pA + pB;
     a.moral = clamp(a.moral + (r > 1 ? 0.01 : -0.03), 0, 1.2);
     b.moral = clamp(b.moral + (r < 1 ? 0.01 : -0.03), 0, 1.2);
-    for (const [e, p, outro] of [[a, pa, pb], [b, pb, pa]] as [Exercito, Povo, Povo][]) {
+    for (const [e, p, outro] of [[a, pa, pb], [b, pb, pa]]) {
         if (e.moral < 0.3 && e.estado !== 2) {
             e.estado = 2;
             const g = pessoaDe(m, e.general);
-            if (g && g.vivo && rng.chance(0.1)) morrerPessoa(m, g, "batalha", rng);
+            if (g && g.vivo && rng.chance(0.1))
+                morrerPessoa(m, g, "batalha", rng);
             avisar(m, `batalha${p.id}-${outro.id}`, 60, "guerra", `Os ${outro.nome} venceram uma batalha contra os ${p.nome}.`, chunkDe(m, e.x | 0, e.y | 0));
         }
     }
 }
-
-function cerco(m: Mundo, e: Exercito, t: Cidade, rng: Aleatorio) {
+function cerco(m, e, t, rng) {
     const pa = povoDe(m, e.povo), pd = povoDe(m, t.povo);
-    if (!pa || !pd) return;
+    if (!pa || !pd)
+        return;
     t.cercada = e.id;
     const atq = e.soldados * forcaTec(pa) * e.moral * bonusGeneral(m, e);
     const mur = (t.edificios.muralha || 0) * (temTec(pa, "polvora") ? 0.2 : temTec(pa, "engenharia") ? 0.35 : 0.5);
@@ -5099,16 +4783,17 @@ function cerco(m: Mundo, e: Exercito, t: Cidade, rng: Aleatorio) {
     e.moral = clamp(e.moral + (r > 1 ? 0.004 : -0.012), 0, 1.2);
     e.dias++;
     const g = pessoaDe(m, e.general);
-    if (g && g.vivo && rng.chance(0.002)) morrerPessoa(m, g, "batalha", rng);
-    if (t.soldados < Math.max(2, e.soldados * 0.04)) conquistar(m, e, t, pa, pd, rng);
+    if (g && g.vivo && rng.chance(0.002))
+        morrerPessoa(m, g, "batalha", rng);
+    if (t.soldados < Math.max(2, e.soldados * 0.04))
+        conquistar(m, e, t, pa, pd, rng);
     else if (e.moral < 0.3 || e.soldados < 8 || e.dias > 240) {
         e.estado = 2;
         t.cercada = 0;
         registrarCivil(m, "guerra", `O cerco dos ${pa.nome} a ${t.nome} fracassou.`, t, pa.id, pd.id);
     }
 }
-
-function conquistar(m: Mundo, e: Exercito, t: Cidade, pa: Povo, pd: Povo, rng: Aleatorio) {
+function conquistar(m, e, t, pa, pd, rng) {
     const saque = t.bens * 0.5;
     t.bens -= saque;
     pa.tesouro += saque * 0.5;
@@ -5132,75 +4817,89 @@ function conquistar(m: Mundo, e: Exercito, t: Cidade, pa: Povo, pd: Povo, rng: A
         pd.estabilidade = Math.max(0, pd.estabilidade - 0.15);
     }
     for (const x of m.pessoas) {
-        if (!x.vivo || x.cidade !== t.id || x.povo !== pd.id) continue;
-        if ((x.papel === "lider" || x.papel === "general") && rng.chance(0.4)) morrerPessoa(m, x, `morto na queda de ${t.nome}`, rng);
+        if (!x.vivo || x.cidade !== t.id || x.povo !== pd.id)
+            continue;
+        if ((x.papel === "lider" || x.papel === "general") && rng.chance(0.4))
+            morrerPessoa(m, x, `morto na queda de ${t.nome}`, rng);
     }
     const g = pessoaDe(m, e.general);
-    if (g && g.vivo) feito(m, g, `Conquistou ${t.nome}.`, 3);
+    if (g && g.vivo)
+        feito(m, g, `Conquistou ${t.nome}.`, 3);
     indexarTerritorio(m);
     registrarCivil(m, "guerra", `Os ${pa.nome} conquistaram ${t.nome}, que era dos ${pd.nome}.`, t, pa.id, pd.id);
-    if (!cidadesDe(m, pd.id).length) queda(m, pd, `conquistados pelos ${pa.nome}`);
+    if (!cidadesDe(m, pd.id).length)
+        queda(m, pd, `conquistados pelos ${pa.nome}`);
 }
-
 /** Estragos de um desastre nas cidades perto de (x, y): mata uma parte das pessoas e derruba edifícios. */
-export function danoCidades(m: Mundo, x: number, y: number, r: number, fracao: number, causa: string) {
+export function danoCidades(m, x, y, r, fracao, causa) {
     for (const c of m.cidades) {
         const d = Math.hypot(c.x - x, c.y - y);
-        if (d > r + 1) continue;
+        if (d > r + 1)
+            continue;
         const f = fracao * (1 - suave(r * 0.5, r + 1, d));
         const mortos = c.pop * f;
         c.pop -= mortos;
         c.soldados = Math.min(c.soldados, c.pop * 0.3);
         m.humHoje[1] += mortos;
-        for (const k of Object.keys(c.edificios)) c.edificios[k] = Math.floor((c.edificios[k] || 0) * (1 - f));
-        if (mortos >= 1) registrarCivil(m, "desastre", `${causa} atingiu ${c.nome}: ${Math.round(mortos)} pessoas morreram.`, c, c.povo);
+        for (const k of Object.keys(c.edificios))
+            c.edificios[k] = Math.floor((c.edificios[k] || 0) * (1 - f));
+        if (mortos >= 1)
+            registrarCivil(m, "desastre", `${causa} atingiu ${c.nome}: ${Math.round(mortos)} pessoas morreram.`, c, c.povo);
     }
 }
-
 // ----- Passo e mês -----
-
 /** As civilizações num passo: exércitos andam; 1/4 das cidades vive o seu dia; no fim do dia, comércio, batalhas e pesquisa; no fim do mês, o resto. */
-export function passoCivil(m: Mundo, rng: Aleatorio) {
-    if (!m.cidades.length && !m.exercitos.length) return;
+export function passoCivil(m, rng) {
+    if (!m.cidades.length && !m.exercitos.length)
+        return;
     const fase = m.passo % PASSOS_DIA;
     const d = dataDe(m.passo);
-    if (m.exercitos.length) moverExercitos(m);
+    if (m.exercitos.length)
+        moverExercitos(m);
     const cs = m.cidades;
     for (let k = fase; k < cs.length; k += PASSOS_DIA) {
         const c = cs[k];
         const p = povoDe(m, c.povo);
-        if (p) diaCidade(m, c, p, rng, d.diaAno);
+        if (p)
+            diaCidade(m, c, p, rng, d.diaAno);
     }
-    if (fase !== PASSOS_DIA - 1) return;
+    if (fase !== PASSOS_DIA - 1)
+        return;
     comercioDia(m);
     batalhasDia(m, rng);
-    for (const p of m.povos) if (p.caiu < 0) pesquisaDia(m, p, rng);
-    if (d.diaMes === DIAS_MES) mesCivil(m, rng);
+    for (const p of m.povos)
+        if (p.caiu < 0)
+            pesquisaDia(m, p, rng);
+    if (d.diaMes === DIAS_MES)
+        mesCivil(m, rng);
 }
-
-function mesCivil(m: Mundo, rng: Aleatorio) {
+function mesCivil(m, rng) {
     cidadesMes(m, rng);
     recalcularTerritorio(m);
-    for (const c of m.cidades) usoDaTerra(m, c);
+    for (const c of m.cidades)
+        usoDaTerra(m, c);
     calcularRotas(m);
     religioesMes(m, rng);
     linguasMes(m, rng);
     for (const p of povosVivos(m)) {
         estabilidadeMes(m, p, rng);
-        if (p.caiu >= 0) continue;
+        if (p.caiu >= 0)
+            continue;
         culturaMes(m, p, rng);
         planejarGuerra(m, p, rng);
         const pop = populacaoPovo(m, p.id), n = cidadesDe(m, p.id).length;
-        if (pop > p.picoPop) p.picoPop = pop;
-        if (n > p.picoCidades) p.picoCidades = n;
-        if (!n && !m.exercitos.some((e) => e.povo === p.id)) queda(m, p, "não sobrou ninguém");
+        if (pop > p.picoPop)
+            p.picoPop = pop;
+        if (n > p.picoCidades)
+            p.picoCidades = n;
+        if (!n && !m.exercitos.some((e) => e.povo === p.id))
+            queda(m, p, "não sobrou ninguém");
     }
     pessoasMes(m, rng);
     diplomaciaMes(m, rng);
 }
-
 /** Refaz os índices das civilizações depois de abrir um mundo salvo. */
-export function indexarCivil(m: Mundo) {
+export function indexarCivil(m) {
     const t = m.t;
     t.povoPorId = new Map(m.povos.map((p) => [p.id, p]));
     t.cidPorId = new Map(m.cidades.map((c) => [c.id, c]));
@@ -5208,40 +4907,42 @@ export function indexarCivil(m: Mundo) {
     indexarTerritorio(m);
     indexarRotas(m);
 }
-
-// #endregion
-
-// #region 6d. Civilizações: comandos do usuário, resumo para a tela e detalhes
-
-type ComandoCivil = Extract<Comando, { t: "novo-povo" | "nova-cidade" | "abandonar-cidade" | "cidade" | "pessoa" | "editar-pessoa" | "diplomacia" | "povo" }>;
-
-function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
-    const ok = (msg?: string): Resultado => ({ ok: true, msg });
-    const falha = (msg: string): Resultado => ({ ok: false, msg });
-    const tile = (x: number, y: number) => clamp(Math.round(y), 0, m.H - 1) * m.W + clamp(Math.round(x), 0, m.W - 1);
+function cmdCivil(m, c, rng) {
+    const ok = (msg) => ({ ok: true, msg });
+    const falha = (msg) => ({ ok: false, msg });
+    const tile = (x, y) => clamp(Math.round(y), 0, m.H - 1) * m.W + clamp(Math.round(x), 0, m.W - 1);
     switch (c.t) {
         case "novo-povo": {
             const i = tile(c.x, c.y);
-            if (notaLocal(m, i) < 0) return falha("Escolha um lugar em terra firme (nem água, nem gelo, nem montanha).");
-            if (distCidade(m, i % m.W, (i / m.W) | 0) < 4) return falha("Já existe uma cidade muito perto daqui.");
-            if (m.cidades.length >= MAX_CIDADES) return falha(`O mundo já tem o máximo de ${MAX_CIDADES} cidades.`);
+            if (notaLocal(m, i) < 0)
+                return falha("Escolha um lugar em terra firme (nem água, nem gelo, nem montanha).");
+            if (distCidade(m, i % m.W, (i / m.W) | 0) < 4)
+                return falha("Já existe uma cidade muito perto daqui.");
+            if (m.cidades.length >= MAX_CIDADES)
+                return falha(`O mundo já tem o máximo de ${MAX_CIDADES} cidades.`);
             const nome = String(c.nome || "").trim().slice(0, 40);
             const p = criarTribo(m, rng, i, nome || undefined, num(c.pop, 20, 5000, 150));
             recalcularTerritorio(m);
-            for (const cid of cidadesDe(m, p.id)) usoDaTerra(m, cid);
+            for (const cid of cidadesDe(m, p.id))
+                usoDaTerra(m, cid);
             calcularRotas(m);
             registrarCivil(m, "intervencao", `Você criou os ${p.nome}.`, capitalDe(m, p), p.id);
             return ok(`Os ${p.nome} começaram a viver aqui.`);
         }
         case "nova-cidade": {
             const p = povoDe(m, c.povo);
-            if (!p || p.caiu >= 0) return falha("Escolha um povo que ainda existe.");
+            if (!p || p.caiu >= 0)
+                return falha("Escolha um povo que ainda existe.");
             const i = tile(c.x, c.y);
-            if (notaLocal(m, i) < 0) return falha("Escolha um lugar em terra firme (nem água, nem gelo, nem montanha).");
-            if (distCidade(m, i % m.W, (i / m.W) | 0) < 4) return falha("Já existe uma cidade muito perto daqui.");
+            if (notaLocal(m, i) < 0)
+                return falha("Escolha um lugar em terra firme (nem água, nem gelo, nem montanha).");
+            if (distCidade(m, i % m.W, (i / m.W) | 0) < 4)
+                return falha("Já existe uma cidade muito perto daqui.");
             const dono = m.terr[i] ? cidadeDe(m, m.terr[i]) : undefined;
-            if (dono && dono.povo !== p.id) return falha(`Essa terra é dos ${povoDe(m, dono.povo)?.nome ?? "outro povo"}.`);
-            if (m.cidades.length >= MAX_CIDADES) return falha(`O mundo já tem o máximo de ${MAX_CIDADES} cidades.`);
+            if (dono && dono.povo !== p.id)
+                return falha(`Essa terra é dos ${povoDe(m, dono.povo)?.nome ?? "outro povo"}.`);
+            if (m.cidades.length >= MAX_CIDADES)
+                return falha(`O mundo já tem o máximo de ${MAX_CIDADES} cidades.`);
             const cid = fundarCidade(m, rng, p, i, num(c.pop, 20, 20000, 100), capitalDe(m, p));
             recalcularTerritorio(m);
             usoDaTerra(m, cid);
@@ -5251,11 +4952,14 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
         }
         case "abandonar-cidade": {
             const cid = cidadeDe(m, c.id);
-            if (!cid) return falha("Cidade não encontrada.");
+            if (!cid)
+                return falha("Cidade não encontrada.");
             const p = povoDe(m, cid.povo);
             const destino = m.cidades.find((o) => o !== cid && o.povo === cid.povo);
-            if (destino) destino.pop += cid.pop;
-            else m.humHoje[1] += cid.pop;
+            if (destino)
+                destino.pop += cid.pop;
+            else
+                m.humHoje[1] += cid.pop;
             void p;
             removerCidade(m, cid, `foi abandonada por ordem sua${destino ? `; o povo foi para ${destino.nome}` : ""}`, rng);
             calcularRotas(m);
@@ -5263,42 +4967,51 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
         }
         case "cidade": {
             const cid = cidadeDe(m, c.id);
-            if (!cid) return falha("Cidade não encontrada.");
-            const mud: string[] = [];
+            if (!cid)
+                return falha("Cidade não encontrada.");
+            const mud = [];
             if (c.pop !== undefined) {
                 const n = num(c.pop, 0, 200000, cid.pop);
-                if (n < cid.pop) m.humHoje[1] += cid.pop - n;
-                else m.humHoje[0] += n - cid.pop;
+                if (n < cid.pop)
+                    m.humHoje[1] += cid.pop - n;
+                else
+                    m.humHoje[0] += n - cid.pop;
                 cid.pop = n;
                 cid.soldados = Math.min(cid.soldados, n * 0.3);
                 mud.push(`população para ${Math.round(n)}`);
             }
-            for (const k of ["comida", "madeira", "pedra", "metal", "bens"] as const) {
-                if (c[k] === undefined) continue;
+            for (const k of ["comida", "madeira", "pedra", "metal", "bens"]) {
+                if (c[k] === undefined)
+                    continue;
                 cid[k] = num(c[k], 0, 1e7, cid[k]);
                 mud.push(`${k} para ${Math.round(cid[k])}`);
             }
             if (c.nome !== undefined) {
                 const nome = String(c.nome).trim().slice(0, 30);
-                if (!nome) return falha("O nome não pode ficar vazio.");
+                if (!nome)
+                    return falha("O nome não pode ficar vazio.");
                 mud.push(`nome para ${nome}`);
                 cid.nome = nome;
             }
             if (c.povo !== undefined && c.povo !== cid.povo) {
                 const novo = povoDe(m, c.povo), velho = povoDe(m, cid.povo);
-                if (!novo || novo.caiu >= 0) return falha("Escolha um povo que ainda existe.");
+                if (!novo || novo.caiu >= 0)
+                    return falha("Escolha um povo que ainda existe.");
                 cid.povo = novo.id;
                 cid.lealdade = 0.5;
                 cid.obra = "";
                 cid.progresso = 0;
-                if (velho && velho.capital === cid.id) velho.capital = capitalDe(m, velho)?.id ?? -1;
+                if (velho && velho.capital === cid.id)
+                    velho.capital = capitalDe(m, velho)?.id ?? -1;
                 indexarTerritorio(m);
                 calcularRotas(m);
                 mud.push(`dono para os ${novo.nome}`);
-                if (velho && !cidadesDe(m, velho.id).length) queda(m, velho, `perderam a última cidade para os ${novo.nome}`);
+                if (velho && !cidadesDe(m, velho.id).length)
+                    queda(m, velho, `perderam a última cidade para os ${novo.nome}`);
             }
             if (c.peste) {
-                if (!iniciarPeste(m, cid, true)) return falha("Já há uma peste nessa cidade.");
+                if (!iniciarPeste(m, cid, true))
+                    return falha("Já há uma peste nessa cidade.");
                 return ok();
             }
             if (c.curar) {
@@ -5306,21 +5019,25 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
                 cid.fome = 0;
                 mud.push("acabou com a peste e a fome");
             }
-            if (!mud.length) return falha("Nada para mudar.");
+            if (!mud.length)
+                return falha("Nada para mudar.");
             registrarCivil(m, "intervencao", `Você mudou ${cid.nome}: ${mud.join(", ")}.`, cid, cid.povo);
             return ok();
         }
         case "pessoa": {
             const cid = cidadeDe(m, c.cidade);
-            if (!cid) return falha("Cidade não encontrada.");
-            const p = povoDe(m, cid.povo)!;
-            if (!PAPEIS[c.papel] || c.papel === "lider") return falha("Papel desconhecido.");
+            if (!cid)
+                return falha("Cidade não encontrada.");
+            const p = povoDe(m, cid.povo);
+            if (!PAPEIS[c.papel] || c.papel === "lider")
+                return falha("Papel desconhecido.");
             const x = novaPessoa(m, rng, p, cid, c.papel, 20 + rng.int(15));
             const nome = String(c.nome || "").trim().slice(0, 30);
             if (nome) {
                 const partes = nome.split(/\s+/);
                 x.nome = partes[0];
-                if (partes.length > 1) x.familia = partes.slice(1).join(" ");
+                if (partes.length > 1)
+                    x.familia = partes.slice(1).join(" ");
             }
             x.doUsuario = true;
             feito(m, x, `Chegou a ${cid.nome} pelas suas mãos.`, 0);
@@ -5329,7 +5046,8 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
         }
         case "editar-pessoa": {
             const x = pessoaDe(m, c.id);
-            if (!x || !x.vivo) return falha("Essa pessoa não está viva.");
+            if (!x || !x.vivo)
+                return falha("Essa pessoa não está viva.");
             const p = povoDe(m, x.povo);
             if (c.morrer) {
                 morrerPessoa(m, x, "pela sua mão", rng);
@@ -5337,14 +5055,17 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
                 return ok();
             }
             if (c.papel !== undefined && c.papel !== x.papel) {
-                if (!PAPEIS[c.papel]) return falha("Papel desconhecido.");
+                if (!PAPEIS[c.papel])
+                    return falha("Papel desconhecido.");
                 if (c.papel === "lider" && p) {
                     const antigo = pessoaDe(m, p.lider);
-                    if (antigo && antigo.vivo) antigo.papel = "comum";
+                    if (antigo && antigo.vivo)
+                        antigo.papel = "comum";
                     p.lider = x.id;
                     feito(m, x, `Passou a governar os ${p.nome} por escolha sua.`, 2);
                     registrarCivil(m, "intervencao", `Você pôs ${nomeCompleto(x)} no governo dos ${p.nome}.`, cidadeDe(m, x.cidade), p.id);
-                } else if (x.papel === "lider" && p) {
+                }
+                else if (x.papel === "lider" && p) {
                     p.lider = -1;
                 }
                 x.papel = c.papel;
@@ -5353,61 +5074,86 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
                 const partes = String(c.nome).trim().slice(0, 40).split(/\s+/).filter(Boolean);
                 if (partes.length) {
                     x.nome = partes[0];
-                    if (partes.length > 1) x.familia = partes.slice(1).join(" ");
+                    if (partes.length > 1)
+                        x.familia = partes.slice(1).join(" ");
                 }
             }
-            if (c.tracos) for (const k of Object.keys(x.tracos) as (keyof Tracos)[]) if (c.tracos[k] !== undefined) x.tracos[k] = num(c.tracos[k], 0, 1, x.tracos[k]);
+            if (c.tracos)
+                for (const k of Object.keys(x.tracos))
+                    if (c.tracos[k] !== undefined)
+                        x.tracos[k] = num(c.tracos[k], 0, 1, x.tracos[k]);
             x.doUsuario = true;
-            if (p && p.lider === -1) escolherLider(m, p, rng);
+            if (p && p.lider === -1)
+                escolherLider(m, p, rng);
             return ok();
         }
         case "diplomacia": {
             const a = povoDe(m, c.a), b = povoDe(m, c.b);
-            if (!a || !b || a === b || a.caiu >= 0 || b.caiu >= 0) return falha("Escolha dois povos que ainda existem.");
+            if (!a || !b || a === b || a.caiu >= 0 || b.caiu >= 0)
+                return falha("Escolha dois povos que ainda existem.");
             if (c.acao === "guerra") {
-                if (emGuerra(a, b.id)) return falha("Eles já estão em guerra.");
+                if (emGuerra(a, b.id))
+                    return falha("Eles já estão em guerra.");
                 declararGuerra(m, a, b, "por vontade sua", rng);
-            } else if (c.acao === "paz") {
-                if (!emGuerra(a, b.id)) return falha("Eles não estão em guerra.");
+            }
+            else if (c.acao === "paz") {
+                if (!emGuerra(a, b.id))
+                    return falha("Eles não estão em guerra.");
                 fazerPaz(m, a, b, " (por vontade sua)");
-            } else if (c.acao === "alianca") {
-                if (emGuerra(a, b.id)) return falha("Primeiro eles precisam fazer as pazes.");
-                if (a.aliados.includes(b.id)) return falha("Eles já são aliados.");
+            }
+            else if (c.acao === "alianca") {
+                if (emGuerra(a, b.id))
+                    return falha("Primeiro eles precisam fazer as pazes.");
+                if (a.aliados.includes(b.id))
+                    return falha("Eles já são aliados.");
                 aliar(m, a, b);
                 a.relacoes[b.id] = Math.max(a.relacoes[b.id] ?? 0, 50);
                 b.relacoes[a.id] = Math.max(b.relacoes[a.id] ?? 0, 50);
-            } else if (c.acao === "romper") {
-                if (!a.aliados.includes(b.id)) return falha("Eles não são aliados.");
+            }
+            else if (c.acao === "romper") {
+                if (!a.aliados.includes(b.id))
+                    return falha("Eles não são aliados.");
                 romperAlianca(m, a, b);
-            } else return falha("Ação desconhecida.");
+            }
+            else
+                return falha("Ação desconhecida.");
             return ok();
         }
         case "povo": {
             const p = povoDe(m, c.id);
-            if (!p || p.caiu >= 0) return falha("Esse povo não existe mais.");
-            const mud: string[] = [];
+            if (!p || p.caiu >= 0)
+                return falha("Esse povo não existe mais.");
+            const mud = [];
             if (c.nome !== undefined) {
                 const nome = String(c.nome).trim().slice(0, 40);
-                if (!nome) return falha("O nome não pode ficar vazio.");
+                if (!nome)
+                    return falha("O nome não pode ficar vazio.");
                 mud.push(`nome de ${p.nome} para ${nome}`);
                 p.nome = nome;
             }
             if (c.governo !== undefined && c.governo !== p.governo) {
                 const g = GOVERNOS[c.governo];
-                if (!g) return falha("Governo desconhecido.");
-                if (g.requer && !temTec(p, g.requer)) return falha(`Esse governo precisa de ${tecnologia(g.requer)?.nome ?? g.requer}.`);
+                if (!g)
+                    return falha("Governo desconhecido.");
+                if (g.requer && !temTec(p, g.requer))
+                    return falha(`Esse governo precisa de ${tecnologia(g.requer)?.nome ?? g.requer}.`);
                 mudarGoverno(m, p, c.governo, "Por vontade sua");
             }
             if (c.tec !== undefined) {
                 const t = tecnologia(c.tec);
-                if (!t) return falha("Tecnologia desconhecida.");
-                if (temTec(p, t.id)) return falha("Eles já conhecem essa tecnologia.");
+                if (!t)
+                    return falha("Tecnologia desconhecida.");
+                if (temTec(p, t.id))
+                    return falha("Eles já conhecem essa tecnologia.");
                 const falta = t.requer.filter((r) => !temTec(p, r));
-                if (falta.length) return falha(`Antes, eles precisam de: ${falta.map((r) => tecnologia(r)?.nome ?? r).join(", ")}.`);
+                if (falta.length)
+                    return falha(`Antes, eles precisam de: ${falta.map((r) => tecnologia(r)?.nome ?? r).join(", ")}.`);
                 aprender(m, p, t, " (um presente seu)");
             }
             if (c.cultura) {
-                for (const k of Object.keys(p.cultura) as (keyof Cultura)[]) if (c.cultura[k] !== undefined) p.cultura[k] = num(c.cultura[k], 0, 1, p.cultura[k]);
+                for (const k of Object.keys(p.cultura))
+                    if (c.cultura[k] !== undefined)
+                        p.cultura[k] = num(c.cultura[k], 0, 1, p.cultura[k]);
                 mud.push("a cultura");
             }
             if (c.tesouro !== undefined) {
@@ -5416,56 +5162,19 @@ function cmdCivil(m: Mundo, c: ComandoCivil, rng: Aleatorio): Resultado {
             }
             if (c.religiao !== undefined) {
                 const r = religiaoDe(m, c.religiao);
-                if (c.religiao >= 0 && (!r || r.extinta >= 0)) return falha("Religião desconhecida.");
+                if (c.religiao >= 0 && (!r || r.extinta >= 0))
+                    return falha("Religião desconhecida.");
                 p.religiao = c.religiao;
                 mud.push(r ? `a religião oficial para ${r.nome}` : "o povo para sem religião oficial");
             }
-            if (mud.length) registrarCivil(m, "intervencao", `Você mudou ${mud.join(", ")} (${p.nome}).`, capitalDe(m, p), p.id);
+            if (mud.length)
+                registrarCivil(m, "intervencao", `Você mudou ${mud.join(", ")} (${p.nome}).`, capitalDe(m, p), p.id);
             return ok();
         }
     }
 }
-
-// ----- Resumo para a tela -----
-
-export interface ResumoPovo {
-    id: number;
-    nome: string;
-    cor: number[];
-    vivo: boolean;
-    pop: number;
-    cidades: number;
-    governo: string;
-    era: string;
-    lider: string;
-    religiao: string;
-    lingua: string;
-    guerras: number[];
-    aliados: number[];
-    fundado: number;
-    caiu: number;
-    causa: string;
-    origem: number;
-    tec: number;
-    picoPop: number;
-}
-
-export interface ResumoCivil {
-    povos: ResumoPovo[];
-    /** [id, x, y, pessoas, povo, religião, língua, flags (1 = capital, 2 = cercada, 4 = peste forte, 8 = fome)] */
-    cidades: number[][];
-    nomes: Record<number, string>;
-    /** [id, x, y, soldados, povo, estado] */
-    exercitos: number[][];
-    /** [x0, y0, x1, y1, mar] */
-    rotas: number[][];
-    religioes: { id: number; nome: string; cor: number[]; extinta: number; fundador: number; criada: number; origem: number; culto: string }[];
-    linguas: { id: number; nome: string; cor: number[]; extinta: number; origem: number; criada: number }[];
-    humanos: number;
-}
-
-export function resumoCivil(m: Mundo): ResumoCivil {
-    const povos = m.povos.map((p): ResumoPovo => {
+export function resumoCivil(m) {
+    const povos = m.povos.map((p) => {
         const l = pessoaDe(m, p.lider);
         return {
             id: p.id, nome: p.nome, cor: p.cor, vivo: p.caiu < 0, pop: Math.round(populacaoPovo(m, p.id)), cidades: cidadesDe(m, p.id).length,
@@ -5474,7 +5183,7 @@ export function resumoCivil(m: Mundo): ResumoCivil {
             fundado: p.fundado, caiu: p.caiu, causa: p.causaQueda, origem: p.origem, tec: p.tec.length, picoPop: Math.round(p.picoPop),
         };
     });
-    const nomes: Record<number, string> = {};
+    const nomes = {};
     const cidades = m.cidades.map((c) => {
         nomes[c.id] = c.nome;
         const p = povoDe(m, c.povo);
@@ -5493,26 +5202,25 @@ export function resumoCivil(m: Mundo): ResumoCivil {
         humanos: Math.round(populacaoHumana(m)),
     };
 }
-
 // ----- Detalhes (aba Detalhes) -----
-
-const arred = (v: number) => Math.round(v);
-const arred1 = (v: number) => Math.round(v * 10) / 10;
-
-export function detalheCidade(m: Mundo, c: Cidade) {
+const arred = (v) => Math.round(v);
+const arred1 = (v) => Math.round(v * 10) / 10;
+export function detalheCidade(m, c) {
     const p = povoDe(m, c.povo);
     const tiles = m.t.tilesCid.get(c.id) ?? [];
     const uso = [0, 0, 0, 0];
     let agua = 0;
     for (const i of tiles) {
-        if (ehAgua(m.bioma[i])) agua++;
-        else uso[m.uso[i]]++;
+        if (ehAgua(m.bioma[i]))
+            agua++;
+        else
+            uso[m.uso[i]]++;
     }
     const crencas = Object.keys(c.crencas).map((k) => ({ id: Number(k), nome: religiaoDe(m, Number(k))?.nome ?? "?", frac: c.crencas[k] })).sort((a, b) => b.frac - a.frac);
     const obra = c.obra ? edificio(c.obra) : undefined;
     const pessoas = m.pessoas.filter((x) => x.vivo && x.cidade === c.id).map((x) => ({ id: x.id, nome: nomeCompleto(x), papel: x.papel === "lider" && p ? tituloLider(p, x) : PAPEIS[x.papel] ?? x.papel }));
     return {
-        tipo: "cidade" as const, id: c.id, nome: c.nome, especie: p?.especieNome ?? "Humanos", x: c.x, y: c.y, povo: c.povo, povoNome: p?.nome ?? "?", capital: p?.capital === c.id,
+        tipo: "cidade", id: c.id, nome: c.nome, especie: p?.especieNome ?? "Humanos", x: c.x, y: c.y, povo: c.povo, povoNome: p?.nome ?? "?", capital: p?.capital === c.id,
         fundada: c.fundada, pop: arred(c.pop), moradia: arred(moradia(c)), soldados: arred(c.soldados), comida: arred(c.comida), madeira: arred(c.madeira),
         pedra: arred(c.pedra), metal: arred(c.metal), bens: arred(c.bens), fome: arred1(c.fome * 100), felicidade: arred(c.felicidade * 100),
         doenca: arred1(c.doenca * 100), imune: arred(c.imune * 100), lealdade: arred(c.lealdade * 100), cultura: arred(c.cultura), raio: arred1(c.raio),
@@ -5531,13 +5239,12 @@ export function detalheCidade(m: Mundo, c: Cidade) {
         pessoas, cercada: !!c.cercada,
     };
 }
-
-export function detalhePovo(m: Mundo, p: Povo) {
+export function detalhePovo(m, p) {
     const t = tecnologia(p.pesquisando);
     const cs = cidadesDe(m, p.id);
     const l = pessoaDe(m, p.lider);
     return {
-        tipo: "povo" as const, id: p.id, nome: p.nome, especie: p.especieNome, especieId: p.especie, adj: p.adj, cor: p.cor, vivo: p.caiu < 0, caiu: p.caiu, causa: p.causaQueda, fundado: p.fundado,
+        tipo: "povo", id: p.id, nome: p.nome, especie: p.especieNome, especieId: p.especie, adj: p.adj, cor: p.cor, vivo: p.caiu < 0, caiu: p.caiu, causa: p.causaQueda, fundado: p.fundado,
         origem: povoDe(m, p.origem)?.nome ?? "", governo: p.governo, governoNome: GOVERNOS[p.governo].nome, era: ERAS[eraDe(p)],
         lider: l && l.vivo ? { id: l.id, nome: nomeCompleto(l), titulo: tituloLider(p, l), idade: idadeAnos(m, l) } : null, dinastia: p.dinastia,
         pop: arred(populacaoPovo(m, p.id)), picoPop: arred(p.picoPop), cidades: cs.map((c) => ({ id: c.id, nome: c.nome, pop: arred(c.pop) })).sort((a, b) => b.pop - a.pop),
@@ -5556,12 +5263,11 @@ export function detalhePovo(m: Mundo, p: Povo) {
         exercitos: m.exercitos.filter((e) => e.povo === p.id).map((e) => ({ id: e.id, soldados: arred(e.soldados), alvo: cidadeDe(m, e.alvo)?.nome ?? "" })),
     };
 }
-
-export function detalhePessoa(m: Mundo, x: Pessoa) {
+export function detalhePessoa(m, x) {
     const p = povoDe(m, x.povo);
     const c = cidadeDe(m, x.cidade);
     return {
-        tipo: "pessoa" as const, id: x.id, nome: x.nome, familia: x.familia, povo: x.povo, povoNome: p?.nome ?? "?", cidade: x.cidade, cidadeNome: c?.nome ?? "",
+        tipo: "pessoa", id: x.id, nome: x.nome, familia: x.familia, povo: x.povo, povoNome: p?.nome ?? "?", cidade: x.cidade, cidadeNome: c?.nome ?? "",
         papel: x.papel, papelNome: x.papel === "lider" && p ? tituloLider(p, x) : PAPEIS[x.papel] ?? x.papel, idade: idadeAnos(m, x), sexo: x.sexo, vivo: x.vivo,
         morte: x.morte, causa: x.causa, prestigio: arred1(x.prestigio),
         tracos: Object.fromEntries(Object.entries(x.tracos).map(([k, v]) => [k, Math.round(v * 100)])),
@@ -5569,68 +5275,18 @@ export function detalhePessoa(m: Mundo, x: Pessoa) {
         feitos: x.feitos, x: c?.x, y: c?.y, doUsuario: x.doUsuario,
     };
 }
-
-export function detalheExercito(m: Mundo, e: Exercito) {
+export function detalheExercito(m, e) {
     const p = povoDe(m, e.povo);
     const alvo = cidadeDe(m, e.alvo), origem = cidadeDe(m, e.origem), g = pessoaDe(m, e.general);
     return {
-        tipo: "exercito" as const, id: e.id, povo: e.povo, povoNome: p?.nome ?? "?", soldados: arred(e.soldados), moral: arred(e.moral * 100),
+        tipo: "exercito", id: e.id, povo: e.povo, povoNome: p?.nome ?? "?", soldados: arred(e.soldados), moral: arred(e.moral * 100),
         estado: ["Marchando", "Cercando a cidade", "Voltando para casa"][e.estado], alvo: alvo?.nome ?? "", origem: origem?.nome ?? "",
         general: g && g.vivo ? { id: g.id, nome: nomeCompleto(g) } : null, forca: arred1(p ? forcaTec(p) : 1), x: e.x, y: e.y, dias: e.dias,
     };
 }
-
-// #endregion
-
-// #region 6e. Evolução (partes do corpo, espécies novas, inteligência e árvore da vida)
-
-/*
- * Uma vez por mês, cada espécie viva pode mudar (Regras > Ritmo da evolução):
- *   - os genes que já se afastaram muito da média viram o novo normal da espécie (fixarGenes), então ela pode
- *     continuar mudando sem limite;
- *   - a inteligência sobe ou desce conforme o modo de vida (tendenciaCerebro);
- *   - a espécie inteira pode evoluir (evoluirEspecie), ou um grupo dela pode virar uma espécie nova (especiar).
- * Nos dois últimos casos são sorteadas algumas variantes, e ganha a que combina melhor com o lugar: clima,
- * comida, concorrentes e predadores. Quem fica inteligente e tem mãos funda tribos (despertar).
- */
-
-type NumEsp = "massa" | "vel" | "visao" | "metabolismo" | "ganhoVeg" | "vidaMedia" | "maturidade" | "intervaloRepro" | "ninhada" | "tolerancia" | "sede" | "densidadeMax" | "ataque" | "defesa" | "cerebro";
-
-/** Como é o lugar onde um grupo vive. Decide que mudanças ajudam. */
-interface Lugar {
-    /** Temperatura média do ano. */
-    T: number;
-    /** Fração da terra em cada bioma. */
-    hist: number[];
-    terra: number;
-    veg: number;
-    agua: number;
-    /** Indivíduos por tile de cada espécie. */
-    dens: number[];
-    /** 0 a 1: quanto os predadores ameaçam. */
-    perigo: number;
-    /** Há bichos que dariam uma boa presa? */
-    caca: boolean;
-}
-
-export interface Parte {
-    id: string;
-    nome: string;
-    descricao: string;
-    /** Completa o nome da espécie: "Coelho de garras". */
-    epiteto: string;
-    /** Multiplicadores aplicados quando a espécie ganha a parte (e desfeitos quando perde). */
-    ef?: Partial<Record<NumEsp, number>>;
-    /** °C somados à temperatura ideal. */
-    temp?: number;
-    /** Chance relativa de aparecer (0 = não pode). */
-    peso: (e: Especie, l: Lugar) => number;
-}
-
-const umSe = (c: boolean, sim: number, nao = 0) => (c ? sim : nao);
-
+const umSe = (c, sim, nao = 0) => (c ? sim : nao);
 /** Partes do corpo. Para criar uma nova, basta acrescentar aqui (e desenhá-la em desenharCriatura, se quiser). */
-export const PARTES: Parte[] = [
+export const PARTES = [
     { id: "dentes", nome: "Dentes cortantes", descricao: "Passa a comer carne além de plantas.", epiteto: "de dentes afiados", peso: (e, l) => umSe(e.dieta === "herbivoro" && l.caca, l.perigo < 0.1 ? 3 : 1.2) },
     { id: "mandibula", nome: "Mandíbula forte", descricao: "Vira carnívoro e caça melhor.", epiteto: "caçador", ef: { ataque: 1.5, vel: 1.1 }, peso: (e, l) => umSe(e.dieta === "onivoro" && l.caca, 2) },
     { id: "moer", nome: "Dentes de moer", descricao: "Volta a comer plantas.", epiteto: "pastador", peso: (e, l) => umSe(e.dieta !== "herbivoro", l.caca ? 0.3 : 2) },
@@ -5652,25 +5308,23 @@ export const PARTES: Parte[] = [
     { id: "maos", nome: "Mãos", descricao: "Segura coisas. Sem elas não há ferramentas nem cidades.", epiteto: "de mãos hábeis", ef: { ganhoVeg: 1.1, vel: 0.96 }, peso: (e) => umSe(e.massa > 0.4, 0.4 + clamp(e.cerebro / 35, 0, 2.5)) },
     { id: "encefalo", nome: "Cérebro grande", descricao: "Mais inteligência, mas gasta mais energia.", epiteto: "de cabeça grande", ef: { cerebro: 1.35, metabolismo: 1.06 }, peso: (e) => umSe(e.cerebro > 18, 0.5 + e.cerebro / 80) },
 ];
-
-export const parte = (id: string) => PARTES.find((p) => p.id === id);
+export const parte = (id) => PARTES.find((p) => p.id === id);
 const MAX_PARTES = 8;
 /** Inteligência a partir da qual uma espécie com mãos começa a fundar povos. */
 export const CEREBRO_SAPIENTE = 100;
-
 /** Nome da fase da inteligência, de 0 a 150. */
-export function faseCerebro(e: Especie) {
+export function faseCerebro(e) {
     const c = e.cerebro;
-    if (e.sapiente >= 0) return "inteligente";
-    if (c >= CEREBRO_SAPIENTE) return e.partes.includes("maos") ? "prestes a despertar" : "muito esperto, mas sem mãos";
+    if (e.sapiente >= 0)
+        return "inteligente";
+    if (c >= CEREBRO_SAPIENTE)
+        return e.partes.includes("maos") ? "prestes a despertar" : "muito esperto, mas sem mãos";
     return c >= 75 ? "quase consciente" : c >= 40 ? "usa ferramentas simples" : c >= 20 ? "animal esperto" : c >= 8 ? "animal" : "só instinto";
 }
-
 /** De 0 a 1: quanto a inteligência já ajuda a caçar, achar comida e escapar (só acima de 40). */
-export const esperteza = (e: Especie) => clamp((e.cerebro - 40) / 60, 0, 1);
-
+export const esperteza = (e) => clamp((e.cerebro - 40) / 60, 0, 1);
 /** Muda o peso e tudo que acompanha o peso: bichos grandes vivem mais, têm menos filhotes e ocupam mais espaço. */
-export function escalarMassa(e: Especie, k: number) {
+export function escalarMassa(e, k) {
     const antes = e.massa;
     e.massa = clamp(e.massa * k, LIMITES_ESPECIE.massa[0], LIMITES_ESPECIE.massa[1]);
     k = e.massa / antes;
@@ -5686,187 +5340,215 @@ export function escalarMassa(e: Especie, k: number) {
     e.vel *= Math.pow(k, 0.06);
     e.visao *= Math.pow(k, 0.08);
 }
-
-function mudarDieta(e: Especie, d: Dieta) {
+function mudarDieta(e, d) {
     const grau = { herbivoro: 0, onivoro: 1, carnivoro: 2 };
     const esc = [1, 0.4, 0.1];
     e.densidadeMax *= esc[grau[d]] / esc[grau[e.dieta]];
     e.ganhoVeg = d === "carnivoro" ? 0 : e.dieta === "carnivoro" ? 6 * Math.pow(e.massa / 2, -0.42) * 0.6 : e.ganhoVeg * (d === "onivoro" ? 0.6 : 1 / 0.6);
     e.dieta = d;
 }
-
-function efeitosParte(e: Especie, p: Parte, tirar: boolean) {
-    for (const [k, v] of Object.entries(p.ef ?? {}) as [NumEsp, number][]) e[k] *= tirar ? 1 / v : v;
+function efeitosParte(e, p, tirar) {
+    for (const [k, v] of Object.entries(p.ef ?? {}))
+        e[k] *= tirar ? 1 / v : v;
     e.tempIdeal += (tirar ? -1 : 1) * (p.temp ?? 0);
 }
-
-export function ganharParte(e: Especie, id: string) {
+export function ganharParte(e, id) {
     const p = parte(id);
-    if (!p || e.partes.includes(id)) return false;
+    if (!p || e.partes.includes(id))
+        return false;
     efeitosParte(e, p, false);
-    if (id === "dentes" && e.dieta === "herbivoro") mudarDieta(e, "onivoro");
-    else if (id === "mandibula" && e.dieta !== "carnivoro") mudarDieta(e, "carnivoro");
+    if (id === "dentes" && e.dieta === "herbivoro")
+        mudarDieta(e, "onivoro");
+    else if (id === "mandibula" && e.dieta !== "carnivoro")
+        mudarDieta(e, "carnivoro");
     else if (id === "moer") {
         const eraCarn = e.dieta === "carnivoro";
-        for (const q of eraCarn ? ["mandibula"] : ["mandibula", "dentes"]) perderParte(e, q);
-        if (e.dieta !== "herbivoro") mudarDieta(e, eraCarn ? "onivoro" : "herbivoro");
+        for (const q of eraCarn ? ["mandibula"] : ["mandibula", "dentes"])
+            perderParte(e, q);
+        if (e.dieta !== "herbivoro")
+            mudarDieta(e, eraCarn ? "onivoro" : "herbivoro");
         return true; // é uma volta atrás, não ocupa lugar no corpo
-    } else if (id === "noturno") e.noturno = true;
+    }
+    else if (id === "noturno")
+        e.noturno = true;
     e.partes.push(id);
     return true;
 }
-
-export function perderParte(e: Especie, id: string) {
+export function perderParte(e, id) {
     const p = parte(id);
-    if (!p || !e.partes.includes(id)) return false;
+    if (!p || !e.partes.includes(id))
+        return false;
     efeitosParte(e, p, true);
-    if (id === "noturno") e.noturno = false;
+    if (id === "noturno")
+        e.noturno = false;
     e.partes = e.partes.filter((q) => q !== id);
     return true;
 }
-
 /** De 0 a 0.6: quanto duas espécies disputam o mesmo espaço (mesma comida, mesmo tamanho, mesmos biomas). */
-export function semelhanca(a: Especie, b: Especie): number {
+export function semelhanca(a, b) {
     // As espécies do começo já vêm equilibradas entre si
-    if (!a.geracao && !b.geracao) return 0;
+    if (!a.geracao && !b.geracao)
+        return 0;
     const dieta = a.dieta === b.dieta ? 1 : a.dieta === "onivoro" || b.dieta === "onivoro" ? 0.4 : 0;
-    if (!dieta) return 0;
+    if (!dieta)
+        return 0;
     const r = Math.log(a.massa / b.massa);
     let comum = 0;
-    for (const h of a.habitat) if (b.habitat.includes(h)) comum++;
+    for (const h of a.habitat)
+        if (b.habitat.includes(h))
+            comum++;
     const uniao = a.habitat.length + b.habitat.length - comum;
     return 0.6 * dieta * Math.exp(-(r * r) / 0.72) * (uniao ? comum / uniao : 1);
 }
-
 /** O predador consegue viver desta presa? Nem pequena demais, nem grande ou protegida demais. */
-function serve(pred: Especie, presa: Especie) {
+function serve(pred, presa) {
     const r = presa.massa / pred.massa;
     return r >= 0.01 && r <= (pred.partes.includes("grupo") ? 12 : 4) && chanceCaca(pred, GENES_BASE, presa, GENES_BASE) >= 0.12;
 }
-
-const existe = (m: Mundo, e: number) => m.agentes.some((a) => a.e === e && a.saude > 0) || m.pools[e].some((p) => p && p.n >= 0.5);
-
+const existe = (m, e) => m.agentes.some((a) => a.e === e && a.saude > 0) || m.pools[e].some((p) => p && p.n >= 0.5);
 /** Refaz o que a espécie caça e quem caça a espécie, entre as que estão vivas. */
-function ligarCadeia(m: Mundo, e: number, vivas: number[], refazerPredadores = true) {
+function ligarCadeia(m, e, vivas, refazerPredadores = true) {
     const esp = m.especies[e];
     esp.presas = [];
     for (const q of vivas) {
         const o = m.especies[q];
-        if (q === e) continue;
-        if (esp.dieta !== "herbivoro" && serve(esp, o)) esp.presas.push(o.id);
-        if (!refazerPredadores || o.dieta === "herbivoro") continue;
+        if (q === e)
+            continue;
+        if (esp.dieta !== "herbivoro" && serve(esp, o))
+            esp.presas.push(o.id);
+        if (!refazerPredadores || o.dieta === "herbivoro")
+            continue;
         const tem = o.presas.includes(esp.id), pode = serve(o, esp);
-        if (pode && !tem) o.presas.push(esp.id);
-        else if (!pode && tem && esp.geracao > 0) o.presas = o.presas.filter((id) => id !== esp.id);
+        if (pode && !tem)
+            o.presas.push(esp.id);
+        else if (!pode && tem && esp.geracao > 0)
+            o.presas = o.presas.filter((id) => id !== esp.id);
     }
     m.t.sujoEsp = true;
 }
-
-/** Contagem do mês: quantos de cada espécie há em cada chunk, e a soma dos genes. */
-interface Censo { n: Float64Array; total: number[]; g: Genes[][] }
-
-function censo(m: Mundo): Censo {
+function censo(m) {
     const NC = m.CW * m.CH, NE = m.especies.length;
-    const n = new Float64Array(NE * NC), total = new Array<number>(NE).fill(0);
-    const g: Genes[][] = Array.from({ length: NE }, () => []);
-    const soma = (e: number, c: number, q: number, x: Genes) => {
+    const n = new Float64Array(NE * NC), total = new Array(NE).fill(0);
+    const g = Array.from({ length: NE }, () => []);
+    const soma = (e, c, q, x) => {
         n[e * NC + c] += q;
         total[e] += q;
         const s = (g[e][c] ??= { vel: 0, tam: 0, visao: 0, fert: 0, temp: 0 });
-        for (const k of Object.keys(s) as (keyof Genes)[]) s[k] += x[k] * q;
+        for (const k of Object.keys(s))
+            s[k] += x[k] * q;
     };
-    for (let e = 0; e < NE; e++) for (let c = 0; c < NC; c++) {
-        const p = m.pools[e][c];
-        if (p && p.n > 0) soma(e, c, p.n, p.g);
-    }
-    for (const a of m.agentes) if (a.saude > 0) soma(a.e, chunkDe(m, a.x | 0, a.y | 0), 1, a.g);
+    for (let e = 0; e < NE; e++)
+        for (let c = 0; c < NC; c++) {
+            const p = m.pools[e][c];
+            if (p && p.n > 0)
+                soma(e, c, p.n, p.g);
+        }
+    for (const a of m.agentes)
+        if (a.saude > 0)
+            soma(a.e, chunkDe(m, a.x | 0, a.y | 0), 1, a.g);
     return { n, total, g };
 }
-
-function genesMedios(cen: Censo, e: number, chunks: number[], NC: number): Genes {
+function genesMedios(cen, e, chunks, NC) {
     const s = { vel: 0, tam: 0, visao: 0, fert: 0, temp: 0 };
     let n = 0;
     for (const c of chunks) {
         const g = cen.g[e][c];
-        if (!g) continue;
+        if (!g)
+            continue;
         n += cen.n[e * NC + c];
-        for (const k of Object.keys(s) as (keyof Genes)[]) s[k] += g[k];
+        for (const k of Object.keys(s))
+            s[k] += g[k];
     }
-    if (n <= 0) return { ...GENES_BASE };
-    for (const k of Object.keys(s) as (keyof Genes)[]) s[k] /= n;
+    if (n <= 0)
+        return { ...GENES_BASE };
+    for (const k of Object.keys(s))
+        s[k] /= n;
     return s;
 }
-
 /** Os genes médios viram o corpo normal da espécie. */
-function absorverGenes(e: Especie, g: Genes) {
-    if (g.tam > 1) escalarMassa(e, g.tam); // ficar menor por fome é magreza passageira, não um corpo novo
+function absorverGenes(e, g) {
+    if (g.tam > 1)
+        escalarMassa(e, g.tam); // ficar menor por fome é magreza passageira, não um corpo novo
     e.vel *= g.vel;
     e.visao *= g.visao;
     e.ninhada *= g.fert;
     e.tempIdeal += g.temp;
 }
-
-function descontarGenes(g: Genes, media: Genes) {
-    for (const k of GENES_MULT) g[k] /= media[k];
+function descontarGenes(g, media) {
+    for (const k of GENES_MULT)
+        g[k] /= media[k];
     g.temp -= media.temp;
     limitarGenes(g);
 }
-
-function fixarGenes(m: Mundo, e: number, media: Genes) {
+function fixarGenes(m, e, media) {
     absorverGenes(m.especies[e], media);
     m.especies[e] = normalizarEspecie(m.especies[e], m.especies, m.especies[e]);
-    for (const p of m.pools[e]) if (p) descontarGenes(p.g, media);
-    for (const a of m.agentes) if (a.e === e) descontarGenes(a.g, media);
+    for (const p of m.pools[e])
+        if (p)
+            descontarGenes(p.g, media);
+    for (const a of m.agentes)
+        if (a.e === e)
+            descontarGenes(a.g, media);
     m.t.sujoEsp = true;
 }
-
-function lugarDe(m: Mundo, e: number, chunks: number[], cen: Censo, vivas: number[]): Lugar {
+function lugarDe(m, e, chunks, cen, vivas) {
     const NC = m.CW * m.CH;
-    const hist = new Array<number>(BIOMAS.length).fill(0);
-    const dens = new Array<number>(m.especies.length).fill(0);
+    const hist = new Array(BIOMAS.length).fill(0);
+    const dens = new Array(m.especies.length).fill(0);
     let T = 0, terra = 0, veg = 0, agua = 0, nt = 0;
     for (const c of chunks) {
         const t = m.terraChunk[c];
-        if (!t) continue;
+        if (!t)
+            continue;
         const x0 = (c % m.CW) * CHUNK, y0 = ((c / m.CW) | 0) * CHUNK;
-        for (let y = y0 + 1; y < Math.min(m.H, y0 + CHUNK); y += 3) for (let x = x0 + 1; x < Math.min(m.W, x0 + CHUNK); x += 3) {
-            const i = y * m.W + x;
-            if (ehAgua(m.bioma[i])) continue;
-            hist[m.bioma[i]]++;
-            T += m.tempClima[i];
-            nt++;
-        }
+        for (let y = y0 + 1; y < Math.min(m.H, y0 + CHUNK); y += 3)
+            for (let x = x0 + 1; x < Math.min(m.W, x0 + CHUNK); x += 3) {
+                const i = y * m.W + x;
+                if (ehAgua(m.bioma[i]))
+                    continue;
+                hist[m.bioma[i]]++;
+                T += m.tempClima[i];
+                nt++;
+            }
         terra += t;
         veg += m.vegChunk[c];
         agua += Math.max(m.aguaChunk[c], suave(0.12, 0.45, m.umidChunk[c])) * t;
-        for (const q of vivas) dens[q] += cen.n[q * NC + c];
+        for (const q of vivas)
+            dens[q] += cen.n[q * NC + c];
     }
     terra = Math.max(1, terra);
-    for (const q of vivas) dens[q] /= terra;
-    for (let b = 0; b < hist.length; b++) hist[b] /= Math.max(1, nt);
+    for (const q of vivas)
+        dens[q] /= terra;
+    for (let b = 0; b < hist.length; b++)
+        hist[b] /= Math.max(1, nt);
     const esp = m.especies[e];
     let perigo = 0, caca = false;
     for (const q of vivas) {
         const o = m.especies[q];
-        if (q === e) continue;
-        if (o.presas.includes(esp.id)) perigo += dens[q] / o.densidadeMax;
+        if (q === e)
+            continue;
+        if (o.presas.includes(esp.id))
+            perigo += dens[q] / o.densidadeMax;
         const r = o.massa / esp.massa;
-        if (dens[q] > 0 && r > 0.03 && r < 4) caca = true;
+        if (dens[q] > 0 && r > 0.03 && r < 4)
+            caca = true;
     }
     return { T: nt ? T / nt : esp.tempIdeal, hist, terra, veg: veg / terra, agua: agua / terra, dens, perigo: clamp(perigo * 1.5, 0, 1), caca };
 }
-
 /** Nota de uma variante no lugar onde ela vai viver: clima, habitat, comida, concorrentes e predadores. */
-function aptidaoNoLugar(m: Mundo, f: Especie, pai: number, l: Lugar, vivas: number[]) {
+function aptidaoNoLugar(m, f, pai, l, vivas) {
     const clima = Math.exp(-((l.T - f.tempIdeal) ** 2) / (2 * f.tolerancia * f.tolerancia));
     const hab = 0.4 + 0.6 * f.habitat.reduce((s, b) => s + l.hist[b], 0);
     let carne = 0, disputa = 0, perigo = 0;
     for (const q of vivas) {
         const o = m.especies[q], d = l.dens[q];
-        if (d <= 0) continue;
-        if (f.dieta !== "herbivoro" && q !== pai && serve(f, o)) carne += (d * ganhoPresa(f, o.massa) * chanceCaca(f, GENES_BASE, o, GENES_BASE) * 3) / o.vidaMedia;
+        if (d <= 0)
+            continue;
+        if (f.dieta !== "herbivoro" && q !== pai && serve(f, o))
+            carne += (d * ganhoPresa(f, o.massa) * chanceCaca(f, GENES_BASE, o, GENES_BASE) * 3) / o.vidaMedia;
         disputa += semelhanca({ ...f, geracao: 1 }, o) * Math.min(2, d / o.densidadeMax);
-        if (o.dieta !== "herbivoro" && serve(o, f)) perigo += Math.min(1, d / o.densidadeMax) * chanceCaca(o, GENES_BASE, f, GENES_BASE);
+        if (o.dieta !== "herbivoro" && serve(o, f))
+            perigo += Math.min(1, d / o.densidadeMax) * chanceCaca(o, GENES_BASE, f, GENES_BASE);
     }
     carne = Math.min(1.2, carne / (0.5 * f.densidadeMax * f.metabolismo));
     const planta = Math.min(1, l.veg / 0.3);
@@ -5874,20 +5556,18 @@ function aptidaoNoLugar(m: Mundo, f: Especie, pai: number, l: Lugar, vivas: numb
     const sede = 1 - 0.5 * clamp(f.sede * 3, 0, 1) * (1 - Math.min(1, l.agua));
     return ((clima * hab * (0.05 + comida) * sede) / (1 + disputa)) * (1 - 0.6 * Math.min(1, perigo)) * (1 - 0.015 * f.partes.length);
 }
-
-function sortearPeso<T>(rng: Aleatorio, l: T[], peso: (x: T) => number): T | undefined {
+function sortearPeso(rng, l, peso) {
     const ps = l.map((x) => Math.max(0, peso(x)));
     let r = rng.proximo() * ps.reduce((s, v) => s + v, 0);
-    for (let k = 0; k < l.length; k++) if (ps[k] > 0 && (r -= ps[k]) <= 0) return l[k];
+    for (let k = 0; k < l.length; k++)
+        if (ps[k] > 0 && (r -= ps[k]) <= 0)
+            return l[k];
     return undefined;
 }
-
-interface Variante { esp: Especie; nova: string; perdeu: string; tam: number }
-
 /** Uma versão um pouco diferente da espécie: outro tamanho, outro clima ideal, uma parte a mais ou a menos. */
-function variante(m: Mundo, base: Especie, l: Lugar, forca: number, rng: Aleatorio): Variante {
-    const f: Especie = { ...base, partes: [...base.partes], presas: [...base.presas], habitat: [...base.habitat] };
-    const v = (s: number) => Math.exp(rng.normal() * s * forca);
+function variante(m, base, l, forca, rng) {
+    const f = { ...base, partes: [...base.partes], presas: [...base.presas], habitat: [...base.habitat] };
+    const v = (s) => Math.exp(rng.normal() * s * forca);
     escalarMassa(f, clamp(1.12 * v(0.6), 0.35, 4));
     f.tempIdeal += (l.T - f.tempIdeal) * rng.entre(0.2, 0.9) * Math.min(1, forca);
     f.tolerancia *= v(0.08);
@@ -5900,132 +5580,155 @@ function variante(m: Mundo, base: Especie, l: Lugar, forca: number, rng: Aleator
     let nova = "", perdeu = "";
     if (f.partes.length && rng.chance(f.partes.length >= MAX_PARTES ? 0.8 : 0.18)) {
         const solta = f.partes.filter((p) => p !== "dentes" && p !== "mandibula" && (p !== "maos" || f.cerebro < 40));
-        if (solta.length) perderParte(f, (perdeu = solta[rng.int(solta.length)]));
+        if (solta.length)
+            perderParte(f, (perdeu = solta[rng.int(solta.length)]));
     }
     if (f.partes.length < MAX_PARTES && rng.chance(0.85)) {
         const p = sortearPeso(rng, PARTES, (q) => (q.id === perdeu || f.partes.includes(q.id) ? 0 : q.peso(f, l)));
-        if (p && ganharParte(f, p.id)) nova = p.id;
+        if (p && ganharParte(f, p.id))
+            nova = p.id;
     }
     // Vive nos biomas mais comuns do lugar
     const hs = l.hist.map((h, b) => ({ h, b })).filter((x) => x.h > 0.12).sort((a, b) => b.h - a.h).slice(0, 3).map((x) => x.b);
-    for (const b of base.habitat) if (hs.length < 4 && !hs.includes(b) && rng.chance(0.4)) hs.push(b);
-    if (hs.length) f.habitat = hs;
+    for (const b of base.habitat)
+        if (hs.length < 4 && !hs.includes(b) && rng.chance(0.4))
+            hs.push(b);
+    if (hs.length)
+        f.habitat = hs;
     return { esp: normalizarEspecie(f, m.especies, base), nova, perdeu, tam: f.massa / base.massa };
 }
-
-function melhorVariante(m: Mundo, e: number, base: Especie, l: Lugar, vivas: number[], forca: number, quantas: number, rng: Aleatorio) {
-    let melhor: Variante | null = null, nota = -1;
+function melhorVariante(m, e, base, l, vivas, forca, quantas, rng) {
+    let melhor = null, nota = -1;
     for (let k = 0; k < quantas; k++) {
         const v = variante(m, base, l, forca, rng);
         const s = aptidaoNoLugar(m, v.esp, e, l, vivas) * Math.exp(rng.normal() * 0.25);
-        if (s > nota) { nota = s; melhor = v; }
+        if (s > nota) {
+            nota = s;
+            melhor = v;
+        }
     }
-    return melhor!;
+    return melhor;
 }
-
 /** Menor população que consegue virar uma espécie: poucos bichos grandes, muitos pequenos. */
-const minimoGrupo = (e: Especie) => clamp(30 / Math.pow(e.massa, 0.4), 5, 30);
-
+const minimoGrupo = (e) => clamp(30 / Math.pow(e.massa, 0.4), 5, 30);
 /**
  * Escolhe o grupo que vai se separar. Um grupo isolado (ilha, vale) sai inteiro; sem isolamento, sai parte dos
  * que vivem na região mais diferente do que a espécie gosta.
  */
-function grupoQueSepara(m: Mundo, e: number, cen: Censo, rng: Aleatorio): { chunks: number[]; frac: number; isolado: boolean } | null {
+function grupoQueSepara(m, e, cen, rng) {
     const NC = m.CW * m.CH, esp = m.especies[e], min = minimoGrupo(esp);
-    const n = (c: number) => cen.n[e * NC + c];
-    const viz = (c: number) => {
-        const x = c % m.CW, v: number[] = [];
-        if (x > 0) v.push(c - 1);
-        if (x < m.CW - 1) v.push(c + 1);
-        if (c >= m.CW) v.push(c - m.CW);
-        if (c + m.CW < NC) v.push(c + m.CW);
+    const n = (c) => cen.n[e * NC + c];
+    const viz = (c) => {
+        const x = c % m.CW, v = [];
+        if (x > 0)
+            v.push(c - 1);
+        if (x < m.CW - 1)
+            v.push(c + 1);
+        if (c >= m.CW)
+            v.push(c - m.CW);
+        if (c + m.CW < NC)
+            v.push(c + m.CW);
         return v;
     };
-    const visto = new Uint8Array(NC), ilhas: { cs: number[]; n: number }[] = [];
+    const visto = new Uint8Array(NC), ilhas = [];
     for (let c = 0; c < NC; c++) {
-        if (visto[c] || n(c) < 0.5) continue;
+        if (visto[c] || n(c) < 0.5)
+            continue;
         const cs = [c];
         let soma = 0;
         visto[c] = 1;
         for (let k = 0; k < cs.length; k++) {
             soma += n(cs[k]);
-            for (const v of viz(cs[k])) if (!visto[v] && n(v) >= 0.5) { visto[v] = 1; cs.push(v); }
+            for (const v of viz(cs[k]))
+                if (!visto[v] && n(v) >= 0.5) {
+                    visto[v] = 1;
+                    cs.push(v);
+                }
         }
         ilhas.push({ cs, n: soma });
     }
-    if (!ilhas.length) return null;
+    if (!ilhas.length)
+        return null;
     ilhas.sort((a, b) => b.n - a.n);
     const isoladas = ilhas.slice(1).filter((i) => i.n >= min);
-    if (isoladas.length) return { chunks: isoladas[rng.int(isoladas.length)].cs, frac: 1, isolado: true };
+    if (isoladas.length)
+        return { chunks: isoladas[rng.int(isoladas.length)].cs, frac: 1, isolado: true };
     const { cs, n: total } = ilhas[0];
-    if (total < min * 2) return null;
+    if (total < min * 2)
+        return null;
     let semente = cs[0], nota = -1;
     for (const c of cs) {
         const s = Math.abs(m.tempChunk[c] - esp.tempIdeal) / esp.tolerancia + umSe(!esp.habitat.includes(m.domChunk[c]), 0.6) + rng.proximo();
-        if (s > nota) { nota = s; semente = c; }
+        if (s > nota) {
+            nota = s;
+            semente = c;
+        }
     }
     const regiao = [semente];
     let soma = n(semente);
     for (let k = 0; k < regiao.length && soma < total * 0.35; k++) {
-        for (const v of viz(regiao[k])) if (cs.includes(v) && !regiao.includes(v) && soma < total * 0.35) { regiao.push(v); soma += n(v); }
+        for (const v of viz(regiao[k]))
+            if (cs.includes(v) && !regiao.includes(v) && soma < total * 0.35) {
+                regiao.push(v);
+                soma += n(v);
+            }
     }
     const frac = Math.min(0.85, (total * 0.5) / soma);
     return soma * frac >= min ? { chunks: regiao, frac, isolado: false } : null;
 }
-
-const EPITETO_BIOMA: Record<number, string> = {
+const EPITETO_BIOMA = {
     [B.PRAIA]: "da praia", [B.DESERTO]: "do deserto", [B.SAVANA]: "da savana", [B.TROPICAL]: "da selva", [B.CAMPO]: "do campo", [B.TEMPERADA]: "do bosque",
     [B.TAIGA]: "da taiga", [B.TUNDRA]: "da tundra", [B.GELO]: "do gelo", [B.MONTANHA]: "da montanha", [B.PANTANO]: "do pântano",
 };
 const FINS_ESPECIE = ["uro", "ino", "ante", "odo", "elo", "ico", "ardo", "ondo", "eco", "ax", "uste", "ilo", "ergo", "umbo"];
-
 /** A raiz do nome passa de mãe para filha e vai mudando, como as línguas. */
-function raizFilha(raiz: string, rng: Aleatorio) {
+function raizFilha(raiz, rng) {
     let r = raiz.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "").slice(0, 5).replace(/[aeiou]+$/, "") || "bic";
     if (rng.chance(0.45)) {
         const c = sortear(rng, ["b", "d", "f", "g", "l", "m", "n", "r", "t", "v", "z", "br", "gr", "dr", "tr"]);
         const v = sortear(rng, ["a", "e", "i", "o", "u"]);
         const i = r.search(/[aeiou]/);
-        if (rng.chance(0.5) && i >= 0) r = c + r.slice(i);
-        else r = r.slice(0, Math.max(1, i)) + v + sortear(rng, ["l", "m", "n", "r", "rn", "lm", "z", "v", "rd", "g"]);
+        if (rng.chance(0.5) && i >= 0)
+            r = c + r.slice(i);
+        else
+            r = r.slice(0, Math.max(1, i)) + v + sortear(rng, ["l", "m", "n", "r", "rn", "lm", "z", "v", "rd", "g"]);
     }
     return r.slice(0, 6);
 }
-
 /** "de garras" não muda; "peludo" vira "peludos". */
-function pluralEpiteto(t: string) {
+function pluralEpiteto(t) {
     return /^(de|da|do) /.test(t) ? t : /r$/.test(t) ? t + "es" : t + "s";
 }
-
-function batizar(m: Mundo, pai: Especie, v: Variante, l: Lugar, rng: Aleatorio): { nome: string; plural: string; raiz: string } {
-    const usado = (n: string) => m.especies.some((s) => s.nome.toLowerCase() === n.toLowerCase()) || m.fosseis.some((s) => s.nome.toLowerCase() === n.toLowerCase());
+function batizar(m, pai, v, l, rng) {
+    const usado = (n) => m.especies.some((s) => s.nome.toLowerCase() === n.toLowerCase()) || m.fosseis.some((s) => s.nome.toLowerCase() === n.toLowerCase());
     const raiz = raizFilha(pai.raiz || pai.nome, rng);
     // Filhas diretas das espécies conhecidas ganham um nome descritivo: "Lobo de asas"
     if (!pai.geracao && pai.id !== "primordio" && pai.nome.length < 22) {
         const dom = l.hist.indexOf(Math.max(...l.hist));
-        const ops = [v.nova ? parte(v.nova)!.epiteto : "", v.tam > 1.6 ? "gigante" : v.tam < 0.62 ? "pequeno" : "", EPITETO_BIOMA[dom] ?? ""];
-        for (const o of ops) if (o && !usado(`${pai.nome} ${o}`)) return { nome: `${pai.nome} ${o}`, plural: `${pai.plural} ${pluralEpiteto(o)}`, raiz };
+        const ops = [v.nova ? parte(v.nova).epiteto : "", v.tam > 1.6 ? "gigante" : v.tam < 0.62 ? "pequeno" : "", EPITETO_BIOMA[dom] ?? ""];
+        for (const o of ops)
+            if (o && !usado(`${pai.nome} ${o}`))
+                return { nome: `${pai.nome} ${o}`, plural: `${pai.plural} ${pluralEpiteto(o)}`, raiz };
     }
     for (let k = 0; k < 60; k++) {
         const fim = v.esp.partes.includes("asas") && rng.chance(0.4) ? "óptero" : sortear(rng, FINS_ESPECIE);
         const nome = maiuscula((k > 20 ? raizFilha(raiz, rng) + sortear(rng, ["al", "or", "en", "im"]) : raiz) + fim);
-        if (usado(nome) || NOME_RUIM.test(nome)) continue;
+        if (usado(nome) || NOME_RUIM.test(nome))
+            continue;
         return { nome, plural: nome + (/x$/.test(nome) ? "es" : "s"), raiz };
     }
     return { nome: `Criatura ${m.proximoId}`, plural: `Criaturas ${m.proximoId}`, raiz };
 }
-
 /** Cor da filha: a da mãe com o tom um pouco girado. */
-function corFilha(cor: string, rng: Aleatorio) {
+function corFilha(cor, rng) {
     const [r, g, b] = [1, 3, 5].map((k) => parseInt(cor.slice(k, k + 2), 16) / 255);
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
     const tom = d < 0.02 ? rng.proximo() * 360 : (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
     const c = corHsl((tom + rng.entre(25, 75) * (rng.chance(0.5) ? 1 : -1) + 360) % 360, rng.entre(0.45, 0.8), rng.entre(0.5, 0.72));
     return "#" + c.map((x) => clamp(x, 0, 255).toString(16).padStart(2, "0")).join("");
 }
-
 /** Põe uma espécie no catálogo e abre espaço para ela em todas as contagens. Devolve o índice. */
-function acrescentarEspecie(m: Mundo, esp: Especie): number {
+function acrescentarEspecie(m, esp) {
     m.especies.push(esp);
     m.pools.push(new Array(m.CW * m.CH).fill(null));
     for (const ct of [m.hoje, m.mes, m.total]) {
@@ -6038,19 +5741,18 @@ function acrescentarEspecie(m: Mundo, esp: Especie): number {
     m.t.mudouCatalogo = true;
     return m.especies.length - 1;
 }
-
-const centroChunk = (m: Mundo, c: number): [number, number] => [(c % m.CW) * CHUNK + CHUNK / 2, ((c / m.CW) | 0) * CHUNK + CHUNK / 2];
-export const pesoTexto = (kg: number) => (kg >= 10 ? `${Math.round(kg)} kg` : kg >= 1 ? `${kg.toFixed(1).replace(".", ",")} kg` : `${Math.round(kg * 1000)} g`);
-const NOME_DIETA: Record<Dieta, string> = { herbivoro: "herbívoro", onivoro: "onívoro", carnivoro: "carnívoro" };
-
+const centroChunk = (m, c) => [(c % m.CW) * CHUNK + CHUNK / 2, ((c / m.CW) | 0) * CHUNK + CHUNK / 2];
+export const pesoTexto = (kg) => (kg >= 10 ? `${Math.round(kg)} kg` : kg >= 1 ? `${kg.toFixed(1).replace(".", ",")} kg` : `${Math.round(kg * 1000)} g`);
+const NOME_DIETA = { herbivoro: "herbívoro", onivoro: "onívoro", carnivoro: "carnívoro" };
 /** Um grupo da espécie e vira uma espécie nova. Devolve o índice dela, ou -1 se não há um grupo que baste. */
-export function especiar(m: Mundo, e: number, cen: Censo, vivas: number[], rng: Aleatorio): number {
+export function especiar(m, e, cen, vivas, rng) {
     const grupo = grupoQueSepara(m, e, cen, rng);
-    if (!grupo) return -1;
+    if (!grupo)
+        return -1;
     const NC = m.CW * m.CH, pai = m.especies[e];
     const lugar = lugarDe(m, e, grupo.chunks, cen, vivas);
     const media = genesMedios(cen, e, grupo.chunks, NC);
-    const base: Especie = { ...pai, partes: [...pai.partes], presas: [...pai.presas], habitat: [...pai.habitat] };
+    const base = { ...pai, partes: [...pai.partes], presas: [...pai.presas], habitat: [...pai.habitat] };
     absorverGenes(base, media);
     const v = melhorVariante(m, e, base, lugar, vivas, Math.min(1.5, 0.6 + 0.4 * m.regras.mutacao), 5, rng);
     const nomes = batizar(m, pai, v, lugar, rng);
@@ -6063,25 +5765,29 @@ export function especiar(m: Mundo, e: number, cen: Censo, vivas: number[], rng: 
     let n = 0;
     for (const c of grupo.chunks) {
         const p = m.pools[e][c];
-        if (!p || p.n <= 0) continue;
+        if (!p || p.n <= 0)
+            continue;
         const q = p.n * grupo.frac;
         const g = { ...p.g };
         descontarGenes(g, media);
         m.pools[ne][c] = { n: q, g, inf: p.inf };
         n += q;
         p.n -= q;
-        if (p.n < 0.5) m.pools[e][c] = null;
+        if (p.n < 0.5)
+            m.pools[e][c] = null;
     }
     const dentro = new Set(grupo.chunks);
     for (const a of m.agentes) {
-        if (a.e !== e || a.saude <= 0) continue;
+        if (a.e !== e || a.saude <= 0)
+            continue;
         const c = chunkDe(m, a.x | 0, a.y | 0);
-        if (!dentro.has(c) || !rng.chance(grupo.frac)) continue;
+        if (!dentro.has(c) || !rng.chance(grupo.frac))
+            continue;
         a.e = ne;
         descontarGenes(a.g, media);
         n++;
         if (f.modo === "agregado") {
-            juntarNoPool(poolDe(m, ne, c)!, 1, a.g, a.doenca > 0 ? 1 : 0);
+            juntarNoPool(poolDe(m, ne, c), 1, a.g, a.doenca > 0 ? 1 : 0);
             sumir(m, a);
         }
     }
@@ -6090,7 +5796,8 @@ export function especiar(m: Mundo, e: number, cen: Censo, vivas: number[], rng: 
         let vagas = Math.floor(m.regras.limiteIndividuos / 2);
         for (const c of grupo.chunks) {
             const p = m.pools[ne][c];
-            if (p) vagas -= individualizar(m, ne, c, Math.min(vagas, p.n), rng);
+            if (p)
+                vagas -= individualizar(m, ne, c, Math.min(vagas, p.n), rng);
         }
     }
     m.picos[ne] = n;
@@ -6099,52 +5806,63 @@ export function especiar(m: Mundo, e: number, cen: Censo, vivas: number[], rng: 
     const dom = lugar.hist.indexOf(Math.max(...lugar.hist));
     const motivo = grupo.isolado ? "que ficaram isolados" : `que se adaptaram a outra região (${BIOMAS[dom].nome.toLowerCase()})`;
     const [x, y] = centroChunk(m, grupo.chunks[0]);
-    registrar(m, "evolucao", `Uma nova espécie surgiu: ${f.nome} (${NOME_DIETA[f.dieta]}, ${pesoTexto(f.massa)}). Descende de ${pai.plural.toLowerCase()} ${motivo}.${v.nova ? ` Novidade no corpo: ${parte(v.nova)!.nome.toLowerCase()}.` : ""}`, x, y);
+    registrar(m, "evolucao", `Uma nova espécie surgiu: ${f.nome} (${NOME_DIETA[f.dieta]}, ${pesoTexto(f.massa)}). Descende de ${pai.plural.toLowerCase()} ${motivo}.${v.nova ? ` Novidade no corpo: ${parte(v.nova).nome.toLowerCase()}.` : ""}`, x, y);
     return ne;
 }
-
 /** A espécie inteira muda um pouco, se a mudança ajudar. Devolve se mudou. */
-export function evoluirEspecie(m: Mundo, e: number, cen: Censo, vivas: number[], rng: Aleatorio): boolean {
+export function evoluirEspecie(m, e, cen, vivas, rng) {
     const NC = m.CW * m.CH, esp = m.especies[e];
-    const chunks: number[] = [];
-    for (let c = 0; c < NC; c++) if (cen.n[e * NC + c] >= 0.5) chunks.push(c);
-    if (!chunks.length) return false;
+    const chunks = [];
+    for (let c = 0; c < NC; c++)
+        if (cen.n[e * NC + c] >= 0.5)
+            chunks.push(c);
+    if (!chunks.length)
+        return false;
     const lugar = lugarDe(m, e, chunks, cen, vivas);
     const v = melhorVariante(m, e, esp, lugar, vivas, 0.4, 4, rng);
-    if (aptidaoNoLugar(m, v.esp, e, lugar, vivas) < aptidaoNoLugar(m, esp, e, lugar, vivas) * 0.95) return false;
+    if (aptidaoNoLugar(m, v.esp, e, lugar, vivas) < aptidaoNoLugar(m, esp, e, lugar, vivas) * 0.95)
+        return false;
     const dieta = esp.dieta;
     v.esp.modo = esp.modo;
     m.especies[e] = v.esp;
     m.t.mudouCatalogo = true;
-    if (v.esp.dieta !== dieta) ligarCadeia(m, e, vivas);
+    if (v.esp.dieta !== dieta)
+        ligarCadeia(m, e, vivas);
     m.t.sujoEsp = true;
-    const partes = [v.nova && v.nova !== "moer" ? `ganharam ${parte(v.nova)!.nome.toLowerCase()}` : "", v.perdeu ? `perderam ${parte(v.perdeu)!.nome.toLowerCase()}` : "", v.esp.dieta !== dieta ? `agora são ${NOME_DIETA[v.esp.dieta]}s` : ""].filter(Boolean);
-    if (partes.length) registrar(m, "evolucao", `${esp.plural} evoluíram: ${partes.join(" e ")}.`, ...centroChunk(m, chunks[0]));
+    const partes = [v.nova && v.nova !== "moer" ? `ganharam ${parte(v.nova).nome.toLowerCase()}` : "", v.perdeu ? `perderam ${parte(v.perdeu).nome.toLowerCase()}` : "", v.esp.dieta !== dieta ? `agora são ${NOME_DIETA[v.esp.dieta]}s` : ""].filter(Boolean);
+    if (partes.length)
+        registrar(m, "evolucao", `${esp.plural} evoluíram: ${partes.join(" e ")}.`, ...centroChunk(m, chunks[0]));
     return true;
 }
-
 /** Positivo = o modo de vida favorece cérebros maiores; negativo = o cérebro custa mais do que ajuda. */
-export function tendenciaCerebro(e: Especie) {
-    const tem = (p: string) => umSe(e.partes.includes(p), 1);
+export function tendenciaCerebro(e) {
+    const tem = (p) => umSe(e.partes.includes(p), 1);
     return -0.55 + (e.dieta === "onivoro" ? 0.45 : e.dieta === "carnivoro" ? 0.3 : -0.2) + 0.45 * tem("grupo") + 0.6 * tem("maos") + 0.15 * tem("encefalo") + 0.1 * tem("olhos")
         - 0.4 * tem("carapaca") - 0.25 * tem("asas") - 0.15 * tem("espinhos") + umSe(e.cerebro > 40, 0.25) + (e.massa < 0.5 ? -0.4 : e.massa > 5 && e.massa < 400 ? 0.15 : 0);
 }
-
 /** Uma espécie inteligente funda uma tribo no melhor lugar perto de onde vive. */
-export function despertar(m: Mundo, e: number, cen: Censo, rng: Aleatorio): Povo | null {
+export function despertar(m, e, cen, rng) {
     const NC = m.CW * m.CH, esp = m.especies[e];
-    if (m.cidades.length >= MAX_CIDADES) return null;
+    if (m.cidades.length >= MAX_CIDADES)
+        return null;
     const onde = Array.from({ length: NC }, (_, c) => c).filter((c) => cen.n[e * NC + c] >= 1).sort((a, b) => cen.n[e * NC + b] - cen.n[e * NC + a]).slice(0, 8);
     let melhor = -1, nota = 0;
-    for (const c of onde) for (let k = 0; k < 40; k++) {
-        const x = (c % m.CW) * CHUNK + rng.int(CHUNK), y = ((c / m.CW) | 0) * CHUNK + rng.int(CHUNK);
-        if (x >= m.W || y >= m.H) continue;
-        const i = y * m.W + x;
-        if (m.terr[i]) continue;
-        const s = notaLocal(m, i, climaDoPovo(esp));
-        if (s > nota && distCidade(m, x, y) >= 6) { nota = s; melhor = i; }
-    }
-    if (melhor < 0) return null;
+    for (const c of onde)
+        for (let k = 0; k < 40; k++) {
+            const x = (c % m.CW) * CHUNK + rng.int(CHUNK), y = ((c / m.CW) | 0) * CHUNK + rng.int(CHUNK);
+            if (x >= m.W || y >= m.H)
+                continue;
+            const i = y * m.W + x;
+            if (m.terr[i])
+                continue;
+            const s = notaLocal(m, i, climaDoPovo(esp));
+            if (s > nota && distCidade(m, x, y) >= 6) {
+                nota = s;
+                melhor = i;
+            }
+        }
+    if (melhor < 0)
+        return null;
     // Parte dos que viviam soltos na região vai morar na aldeia
     const c = chunkDe(m, melhor % m.W, (melhor / m.W) | 0);
     let vieram = 0;
@@ -6152,9 +5870,14 @@ export function despertar(m: Mundo, e: number, cen: Censo, rng: Aleatorio): Povo
     if (p) {
         vieram = Math.min(120, p.n * 0.5);
         p.n -= vieram;
-        if (p.n < 0.5) m.pools[e][c] = null;
+        if (p.n < 0.5)
+            m.pools[e][c] = null;
     }
-    for (const a of m.agentes) if (a.e === e && a.saude > 0 && vieram < 120 && chunkDe(m, a.x | 0, a.y | 0) === c && rng.chance(0.5)) { sumir(m, a); vieram++; }
+    for (const a of m.agentes)
+        if (a.e === e && a.saude > 0 && vieram < 120 && chunkDe(m, a.x | 0, a.y | 0) === c && rng.chance(0.5)) {
+            sumir(m, a);
+            vieram++;
+        }
     m.agentes = m.agentes.filter((a) => a.saude > 0);
     const primeira = esp.sapiente < 0;
     if (primeira) {
@@ -6164,21 +5887,19 @@ export function despertar(m: Mundo, e: number, cen: Censo, rng: Aleatorio): Povo
     }
     const povo = criarTribo(m, rng, melhor, undefined, Math.round(80 + vieram), esp);
     recalcularTerritorio(m);
-    for (const cid of cidadesDe(m, povo.id)) usoDaTerra(m, cid);
+    for (const cid of cidadesDe(m, povo.id))
+        usoDaTerra(m, cid);
     calcularRotas(m);
     return povo;
 }
-
 /** Temperatura em que uma espécie inteligente gosta de morar (17 °C para os humanos). */
-export const climaDoPovo = (esp: Especie | undefined) => (esp ? clamp(esp.tempIdeal, 2, 30) : 17);
-export const especieDoPovo = (m: Mundo, p: Povo) => (p.especie ? m.especies.find((s) => s.id === p.especie) : undefined);
-
-function vivasDe(m: Mundo, cen: Censo) {
+export const climaDoPovo = (esp) => (esp ? clamp(esp.tempIdeal, 2, 30) : 17);
+export const especieDoPovo = (m, p) => (p.especie ? m.especies.find((s) => s.id === p.especie) : undefined);
+function vivasDe(m, cen) {
     return m.especies.map((_, e) => e).filter((e) => cen.total[e] >= 0.5);
 }
-
 /** Um mês de evolução. */
-export function evolucaoMes(m: Mundo, rng: Aleatorio) {
+export function evolucaoMes(m, rng) {
     const R = m.regras;
     if (R.evolucao > 0) {
         let cen = censo(m), vivas = vivasDe(m, cen);
@@ -6189,10 +5910,13 @@ export function evolucaoMes(m: Mundo, rng: Aleatorio) {
             if (cen.total[e] < 3) {
                 // Dois ou três perdidos no mapa não formam família: a linhagem acaba em poucos meses
                 if (m.especies[e].geracao > 0 && rng.chance(0.25)) {
-                    for (const a of m.agentes) if (a.e === e) morrer(m, a, CAUSA.VELHICE);
+                    for (const a of m.agentes)
+                        if (a.e === e)
+                            morrer(m, a, CAUSA.VELHICE);
                     m.agentes = m.agentes.filter((a) => a.saude > 0);
                     m.pools[e].forEach((p, c) => {
-                        if (p) contarMorte(m, e, CAUSA.VELHICE, p.n);
+                        if (p)
+                            contarMorte(m, e, CAUSA.VELHICE, p.n);
                         m.pools[e][c] = null;
                     });
                 }
@@ -6207,7 +5931,8 @@ export function evolucaoMes(m: Mundo, rng: Aleatorio) {
             const t = tendenciaCerebro(esp) + rng.normal() * 0.8;
             esp.cerebro = clamp(esp.cerebro * Math.exp((t > 0 ? 0.07 : 0.03) * t * ritmo * Math.min(2, R.mutacao)), Math.min(3, esp.cerebro), 150);
             // Predador que ficou sem nenhuma presa conhecida aprende a caçar o que houver
-            if (janeiro && esp.dieta !== "herbivoro" && !esp.presas.some((id) => vivas.some((q) => m.especies[q].id === id))) ligarCadeia(m, e, vivas, false);
+            if (janeiro && esp.dieta !== "herbivoro" && !esp.presas.some((id) => vivas.some((q) => m.especies[q].id === id)))
+                ligarCadeia(m, e, vivas, false);
             const mut = Math.min(2, R.mutacao) * ritmo;
             const lotacao = vivas.length / R.limiteEspecies;
             // Com poucas espécies há muitos lugares vazios na natureza, e a vida se divide mais depressa
@@ -6222,27 +5947,29 @@ export function evolucaoMes(m: Mundo, rng: Aleatorio) {
                 const vivos = povosVivos(m), povos = vivos.filter((p) => p.especie === s.id).length;
                 // Num mundo já cheio de povos sobra pouco espaço para outro começar do zero
                 const espaco = 1 / (1 + (vivos.length / 6) ** 2);
-                if (rng.chance(espaco * (povos === 0 ? 0.35 : povos < 3 && cen.total[e] > 40 ? 0.02 : 0)) && despertar(m, e, cen, rng)) cen = censo(m);
+                if (rng.chance(espaco * (povos === 0 ? 0.35 : povos < 3 && cen.total[e] > 40 ? 0.02 : 0)) && despertar(m, e, cen, rng))
+                    cen = censo(m);
             }
         }
     }
     limparCatalogo(m);
-    if (m.t.sujoEsp) montarGrade(m);
+    if (m.t.sujoEsp)
+        montarGrade(m);
 }
-
 const MAX_FOSSEIS = 1500;
-
 /**
  * As espécies extintas saem do catálogo quando ele fica grande demais, senão cada conta do motor ficaria mais
  * lenta com o tempo. Elas continuam na árvore da vida como fósseis.
  */
-export function limparCatalogo(m: Mundo) {
+export function limparCatalogo(m) {
     const max = m.regras.limiteEspecies + 20;
-    if (m.especies.length <= max) return;
+    if (m.especies.length <= max)
+        return;
     const fora = m.especies.map((s, e) => ({ s, e }))
         .filter(({ s, e }) => s.geracao > 0 && m.extintas[s.id] !== undefined && !existe(m, e) && !m.povos.some((p) => p.caiu < 0 && p.especie === s.id))
         .sort((a, b) => m.extintas[a.s.id] - m.extintas[b.s.id]).slice(0, m.especies.length - max + 10);
-    if (!fora.length) return;
+    if (!fora.length)
+        return;
     for (const { s, e } of fora) {
         m.fosseis.push({
             id: s.id, nome: s.nome, plural: s.plural, cor: s.cor, dieta: s.dieta, massa: s.massa, cerebro: s.cerebro, partes: s.partes, origem: s.origem,
@@ -6251,13 +5978,16 @@ export function limparCatalogo(m: Mundo) {
         delete m.extintas[s.id];
         delete m.introduzidas[s.id];
     }
-    if (m.fosseis.length > MAX_FOSSEIS) m.fosseis.splice(0, m.fosseis.length - MAX_FOSSEIS);
+    if (m.fosseis.length > MAX_FOSSEIS)
+        m.fosseis.splice(0, m.fosseis.length - MAX_FOSSEIS);
     const sai = new Set(fora.map((f) => f.e)), ids = new Set(fora.map((f) => f.s.id));
-    const novo = new Map<number, number>();
-    m.especies.forEach((_, e) => { if (!sai.has(e)) novo.set(e, novo.size); });
-    const f = <T>(l: T[]) => l.filter((_, k) => !sai.has(k));
+    const novo = new Map();
+    m.especies.forEach((_, e) => { if (!sai.has(e))
+        novo.set(e, novo.size); });
+    const f = (l) => l.filter((_, k) => !sai.has(k));
     m.especies = f(m.especies);
-    for (const s of m.especies) s.presas = s.presas.filter((id) => !ids.has(id));
+    for (const s of m.especies)
+        s.presas = s.presas.filter((id) => !ids.has(id));
     m.pools = f(m.pools);
     m.picos = f(m.picos);
     for (const ct of [m.hoje, m.mes, m.total]) {
@@ -6271,27 +6001,33 @@ export function limparCatalogo(m: Mundo) {
         a.nasc = f(a.nasc);
         a.mort = f(a.mort);
     }
-    for (const a of m.agentes) a.e = novo.get(a.e)!;
+    for (const a of m.agentes)
+        a.e = novo.get(a.e);
     m.t.sujoEsp = true;
     m.t.mudouCatalogo = true;
     m.t.refazHistorico = true;
 }
-
 /** Comandos do usuário: fazer uma espécie se dividir, mudar ou ficar inteligente agora. */
-function cmdEvoluir(m: Mundo, e: number, modo: string, rng: Aleatorio): Resultado {
+function cmdEvoluir(m, e, modo, rng) {
     const esp = m.especies[e], cen = censo(m), vivas = vivasDe(m, cen);
-    if (cen.total[e] < 1) return { ok: false, msg: `Não há ${esp.plural.toLowerCase()} vivos na natureza.` };
+    if (cen.total[e] < 1)
+        return { ok: false, msg: `Não há ${esp.plural.toLowerCase()} vivos na natureza.` };
     let msg = "";
     if (modo === "ramo") {
         const ne = especiar(m, e, cen, vivas, rng);
-        if (ne < 0) return { ok: false, msg: `Há poucos ${esp.plural.toLowerCase()} para formar uma espécie nova.` };
+        if (ne < 0)
+            return { ok: false, msg: `Há poucos ${esp.plural.toLowerCase()} para formar uma espécie nova.` };
         msg = `Surgiu uma nova espécie: ${m.especies[ne].nome}.`;
-    } else if (modo === "mudar") {
+    }
+    else if (modo === "mudar") {
         let mudou = false;
-        for (let k = 0; k < 6 && !mudou; k++) mudou = evoluirEspecie(m, e, cen, vivas, rng);
-        if (!mudou) return { ok: false, msg: `${esp.plural} já estão bem adaptados: nenhuma mudança ajudaria agora.` };
+        for (let k = 0; k < 6 && !mudou; k++)
+            mudou = evoluirEspecie(m, e, cen, vivas, rng);
+        if (!mudou)
+            return { ok: false, msg: `${esp.plural} já estão bem adaptados: nenhuma mudança ajudaria agora.` };
         msg = `${esp.plural} evoluíram.`;
-    } else {
+    }
+    else {
         esp.cerebro = Math.max(esp.cerebro, CEREBRO_SAPIENTE);
         ganharParte(esp, "maos");
         Object.assign(esp, normalizarEspecie(esp, m.especies, esp));
@@ -6302,78 +6038,82 @@ function cmdEvoluir(m: Mundo, e: number, modo: string, rng: Aleatorio): Resultad
     montarGrade(m);
     return { ok: true, msg };
 }
-
 // #endregion
-
 // #region 7. Simulação (passo de tempo, ordem dos sistemas, estatísticas e histórico)
-
 /** Erro dentro de um sistema. A simulação para e avisa qual sistema falhou, sem salvar por cima. */
 export class ErroSistema extends Error {
-    sistema: string;
-    constructor(sistema: string, causa: unknown) {
+    sistema;
+    constructor(sistema, causa) {
         super(`${sistema}: ${causa instanceof Error ? causa.message : String(causa)}`);
         this.sistema = sistema;
     }
 }
-
-function sistema(nome: string, f: () => void) {
+function sistema(nome, f) {
     try {
         f();
-    } catch (e) {
-        if (e instanceof ErroSistema) throw e;
+    }
+    catch (e) {
+        if (e instanceof ErroSistema)
+            throw e;
         throw new ErroSistema(nome, e);
     }
 }
-
-export function registrar(m: Mundo, tipo: string, txt: string, x?: number, y?: number) {
+export function registrar(m, tipo, txt, x, y) {
     m.seq++;
     m.historico.push({ n: m.seq, p: m.passo, tipo, txt, x, y });
-    if (m.historico.length > MAX_HISTORICO) m.historico.splice(0, m.historico.length - MAX_HISTORICO);
+    if (m.historico.length > MAX_HISTORICO)
+        m.historico.splice(0, m.historico.length - MAX_HISTORICO);
 }
-
 /** Registra no histórico, mas no máximo uma vez a cada `dias` dias para a mesma chave. */
-function avisar(m: Mundo, chave: string, dias: number, tipo: string, txt: string, c?: number) {
+function avisar(m, chave, dias, tipo, txt, c) {
     const dia = dataDe(m.passo).dia;
-    if (m.avisos[chave] !== undefined && dia - m.avisos[chave] < dias) return;
+    if (m.avisos[chave] !== undefined && dia - m.avisos[chave] < dias)
+        return;
     m.avisos[chave] = dia;
-    if (c === undefined) registrar(m, tipo, txt);
-    else registrar(m, tipo, txt, (c % m.CW) * CHUNK + CHUNK / 2, ((c / m.CW) | 0) * CHUNK + CHUNK / 2);
+    if (c === undefined)
+        registrar(m, tipo, txt);
+    else
+        registrar(m, tipo, txt, (c % m.CW) * CHUNK + CHUNK / 2, ((c / m.CW) | 0) * CHUNK + CHUNK / 2);
 }
-
 /**
  * Avança o mundo um passo (6 horas). A ordem é sempre a mesma:
  *   clima do dia (só no primeiro passo do dia) → grade dos indivíduos → ambiente e plantas de 1/4 dos chunks
  *   → populações agregadas desses chunks → indivíduos → água doce → estatísticas (no último passo do dia).
  * Cada sistema roda protegido: se um falhar, sai um ErroSistema com o nome dele.
  */
-export function passo(m: Mundo): void {
+export function passo(m) {
     const rng = new Aleatorio(m.rng);
     const fase = m.passo % PASSOS_DIA;
     const NC = m.CW * m.CH;
-    if (fase === 0) sistema("Clima", () => climaDoDia(m, rng));
+    if (fase === 0)
+        sistema("Clima", () => climaDoDia(m, rng));
     sistema("Grade dos indivíduos", () => montarGrade(m));
-    const fogos = new Map<number, number>();
+    const fogos = new Map();
     sistema("Ambiente e plantas", () => {
-        for (let c = fase; c < NC; c += PASSOS_DIA) fogos.set(c, atualizarChunk(m, c, rng));
+        for (let c = fase; c < NC; c += PASSOS_DIA)
+            fogos.set(c, atualizarChunk(m, c, rng));
     });
     sistema("Populações agregadas", () => {
-        for (let c = fase; c < NC; c += PASSOS_DIA) atualizarPools(m, c, fogos.get(c) ?? 0, rng);
+        for (let c = fase; c < NC; c += PASSOS_DIA)
+            atualizarPools(m, c, fogos.get(c) ?? 0, rng);
     });
     sistema("Indivíduos", () => passoAgentes(m, rng));
     sistema("Civilizações", () => passoCivil(m, rng));
     if (fase === PASSOS_DIA - 1) {
-        if (m.t.sujoAgua) sistema("Água doce", () => recalcularAgua(m));
+        if (m.t.sujoAgua)
+            sistema("Água doce", () => recalcularAgua(m));
         sistema("Estatísticas", () => fimDoDia(m));
-        if (dataDe(m.passo).diaMes === DIAS_MES) sistema("Evolução", () => evolucaoMes(m, rng));
+        if (dataDe(m.passo).diaMes === DIAS_MES)
+            sistema("Evolução", () => evolucaoMes(m, rng));
     }
     m.passo++;
 }
-
-function mediasDaTerra(m: Mundo) {
+function mediasDaTerra(m) {
     let terra = 0, veg = 0, temp = 0, umid = 0, chuva = 0;
     for (let c = 0; c < m.CW * m.CH; c++) {
         const t = m.terraChunk[c];
-        if (!t) continue;
+        if (!t)
+            continue;
         terra += t;
         veg += m.vegChunk[c];
         temp += m.tempChunk[c] * t;
@@ -6383,8 +6123,7 @@ function mediasDaTerra(m: Mundo) {
     const d = terra || 1;
     return { veg: veg / d, temp: temp / d, umid: umid / d, chuva: chuva / d };
 }
-
-function fimDoDia(m: Mundo) {
+function fimDoDia(m) {
     const NE = m.especies.length;
     const d = dataDe(m.passo);
     if (m.incendio.ativo && m.incendio.queimando <= 0) {
@@ -6393,49 +6132,59 @@ function fimDoDia(m: Mundo) {
         registrar(m, "desastre", `O incêndio apagou depois de queimar ${m.incendio.area} tiles.`, m.incendio.x, m.incendio.y);
     }
     const ind = new Array(NE).fill(0);
-    for (const a of m.agentes) if (a.saude > 0) ind[a.e]++;
+    for (const a of m.agentes)
+        if (a.saude > 0)
+            ind[a.e]++;
     const pop = ind.slice();
-    for (let e = 0; e < NE; e++) for (const p of m.pools[e]) if (p) pop[e] += p.n;
+    for (let e = 0; e < NE; e++)
+        for (const p of m.pools[e])
+            if (p)
+                pop[e] += p.n;
     const med = mediasDaTerra(m);
     m.diario.push({
         p: m.passo, pop, ind, nasc: m.hoje.nasc.slice(), mort: m.hoje.mort.slice(),
         veg: med.veg, temp: med.temp, umid: med.umid, chuva: med.chuva, fogo: m.incendio.queimando,
         ...(m.povos.length ? {
             hum: Math.round(populacaoHumana(m)), hnasc: m.humHoje[0], hmort: m.humHoje[1],
-            povos: m.povos.filter((p) => p.caiu < 0).map((p): [number, number] => [p.id, Math.round(populacaoPovo(m, p.id))]),
+            povos: m.povos.filter((p) => p.caiu < 0).map((p) => [p.id, Math.round(populacaoPovo(m, p.id))]),
         } : {}),
     });
     m.humMes[0] += m.humHoje[0];
     m.humMes[1] += m.humHoje[1];
     m.humHoje[0] = 0;
     m.humHoje[1] = 0;
-    if (m.diario.length > MAX_DIARIO) m.diario.splice(0, m.diario.length - MAX_DIARIO);
+    if (m.diario.length > MAX_DIARIO)
+        m.diario.splice(0, m.diario.length - MAX_DIARIO);
     m.hoje.nasc.fill(0);
     m.hoje.mort.fill(0);
     for (let e = 0; e < NE; e++) {
         const esp = m.especies[e];
-        if (pop[e] > m.picos[e]) m.picos[e] = pop[e];
+        if (pop[e] > m.picos[e])
+            m.picos[e] = pop[e];
         if (pop[e] < 0.5 && m.picos[e] > 0 && m.extintas[esp.id] === undefined) {
             // Não sobrou nenhum solto na natureza, mas a espécie continua viva nas cidades
-            if (esp.sapiente >= 0 && m.povos.some((p) => p.caiu < 0 && p.especie === esp.id)) continue;
+            if (esp.sapiente >= 0 && m.povos.some((p) => p.caiu < 0 && p.especie === esp.id))
+                continue;
             m.extintas[esp.id] = m.passo;
             const causas = m.mes.causas[e].map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
             const principal = causas[0][0] > 0 ? ` A principal causa de morte no último mês foi ${CAUSAS[causas[0][1]]}.` : "";
             registrar(m, "extincao", `${esp.plural} foram extintos.${principal}`);
         }
     }
-    if (d.diaAno % DIAS_MES === DIAS_MES - 1) fimDoMes(m);
-    if (d.diaAno === DIAS_ANO - 1) fimDoAno(m);
-    if (d.dia % 10 === 0) conferir(m);
+    if (d.diaAno % DIAS_MES === DIAS_MES - 1)
+        fimDoMes(m);
+    if (d.diaAno === DIAS_ANO - 1)
+        fimDoAno(m);
+    if (d.dia % 10 === 0)
+        conferir(m);
 }
-
-function fimDoMes(m: Mundo) {
+function fimDoMes(m) {
     const NE = m.especies.length;
     const dias = m.diario.slice(-DIAS_MES);
-    const media = (f: (a: Amostra) => number) => dias.reduce((s, a) => s + f(a), 0) / (dias.length || 1);
+    const media = (f) => dias.reduce((s, a) => s + f(a), 0) / (dias.length || 1);
     const ult = dias[dias.length - 1];
-    const r1 = (v: number) => Math.round(v * 10) / 10; // as amostras ficam para sempre: menos casas, menos espaço
-    const amostra: Amostra = {
+    const r1 = (v) => Math.round(v * 10) / 10; // as amostras ficam para sempre: menos casas, menos espaço
+    const amostra = {
         p: m.passo,
         pop: Array.from({ length: NE }, (_, e) => r1(media((a) => a.pop[e] ?? 0))),
         ind: Array.from({ length: NE }, (_, e) => r1(media((a) => a.ind[e] ?? 0))),
@@ -6454,25 +6203,28 @@ function fimDoMes(m: Mundo) {
             const esp = m.especies[e], agora = amostra.pop[e], era = antes.pop[e] ?? 0;
             if (era > 30 && agora < era * 0.4 && agora > 0.5) {
                 avisar(m, "queda" + esp.id, 90, "populacao", `A população de ${esp.plural.toLowerCase()} caiu ${Math.round((1 - agora / era) * 100)}% em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
-            } else if (era > 5 && agora > 60 && agora > era * 2.5) {
+            }
+            else if (era > 5 && agora > 60 && agora > era * 2.5) {
                 avisar(m, "explosao" + esp.id, 90, "populacao", `A população de ${esp.plural.toLowerCase()} explodiu em 3 meses (de ${fmt(era)} para ${fmt(agora)}).`);
             }
         }
     }
     m.mes = contagemVazia(NE);
 }
-
-export function fmt(n: number) {
-    if (!isFinite(n)) return "-";
+export function fmt(n) {
+    if (!isFinite(n))
+        return "-";
     const a = Math.abs(n);
-    if (a >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " mi";
-    if (a >= 10000) return Math.round(n / 1000) + " mil";
-    if (a >= 10 || Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+    if (a >= 1e6)
+        return (n / 1e6).toFixed(1).replace(".", ",") + " mi";
+    if (a >= 10000)
+        return Math.round(n / 1000) + " mil";
+    if (a >= 10 || Math.abs(n - Math.round(n)) < 0.05)
+        return String(Math.round(n));
     return n.toFixed(1).replace(".", ",");
 }
-
 /** Confere a consistência: valores inválidos param a simulação em vez de se espalharem pelo mundo. */
-function conferir(m: Mundo) {
+function conferir(m) {
     for (let c = 0; c < m.CW * m.CH; c++) {
         if (!isFinite(m.vegChunk[c]) || !isFinite(m.tempChunk[c]) || !isFinite(m.umidChunk[c])) {
             throw new Error(`valores inválidos no chunk ${c} (vegetação, temperatura ou umidade)`);
@@ -6500,98 +6252,67 @@ function conferir(m: Mundo) {
         }
     }
 }
-
-// #endregion
-
-// #region 8. Edição (comandos do usuário)
-
-export type Comando =
-    | { t: "terreno"; modo: "elevar" | "rebaixar" | "aplainar" | "agua" | "terra" | "rio"; x: number; y: number; raio: number; forca: number }
-    | { t: "vegetacao"; modo: "plantar" | "remover"; x: number; y: number; raio: number; forca: number }
-    | { t: "soltar"; esp: string; x: number; y: number; raio: number; qtd: number; modo: Modo }
-    | { t: "remover"; x: number; y: number; raio: number; esp: string | null; vegetacao: boolean }
-    | { t: "ambiente"; modo: "esquentar" | "esfriar" | "chover" | "secar" | "normalizar"; x: number; y: number; raio: number; forca: number }
-    | { t: "regras"; regras: Partial<Regras> }
-    | { t: "evento"; tipo: string; x: number; y: number; raio?: number; esp?: string }
-    | { t: "pool"; esp: string; c: number; n: number }
-    | { t: "individualizar"; esp: string; c: number; k: number }
-    | { t: "agregar"; ids?: number[]; esp?: string; c?: number }
-    | { t: "agente"; id: number; energia?: number; saude?: number; sede?: number; g?: Partial<Genes>; curar?: boolean }
-    | { t: "remover-agente"; id: number }
-    | { t: "especie"; esp: string; mudar: Partial<Especie> }
-    | { t: "evoluir"; esp: string; modo: "ramo" | "mudar" | "despertar" }
-    | { t: "nova-especie"; base: string; nome: string; cor: string }
-    | { t: "renomear"; nome: string; descricao: string }
-    | { t: "novo-povo"; x: number; y: number; nome?: string; pop?: number }
-    | { t: "nova-cidade"; x: number; y: number; povo: number; pop?: number }
-    | { t: "abandonar-cidade"; id: number }
-    | {
-        t: "cidade"; id: number; pop?: number; comida?: number; madeira?: number; pedra?: number; metal?: number; bens?: number; nome?: string;
-        povo?: number; peste?: boolean; curar?: boolean;
-    }
-    | { t: "pessoa"; cidade: number; papel: string; nome?: string }
-    | { t: "editar-pessoa"; id: number; papel?: string; nome?: string; tracos?: Partial<Tracos>; morrer?: boolean }
-    | { t: "diplomacia"; a: number; b: number; acao: "guerra" | "paz" | "alianca" | "romper" }
-    | { t: "povo"; id: number; nome?: string; governo?: Governo; tec?: string; cultura?: Partial<Cultura>; tesouro?: number; religiao?: number };
-
-export interface Resultado {
-    ok: boolean;
-    msg?: string;
-}
-
 /**
  * Aplica um comando do usuário. Quem chama precisa fazer isso entre dois passos (o Servidor cuida disso).
  * Comandos que deram certo ficam em m.comandos com o número do passo, para a simulação ser reproduzível.
  */
-export function aplicarComando(m: Mundo, c: Comando): Resultado {
+export function aplicarComando(m, c) {
     const rng = new Aleatorio(m.rng);
-    let r: Resultado;
+    let r;
     try {
-        if (!m.t.presasIdx.length) montarGrade(m);
+        if (!m.t.presasIdx.length)
+            montarGrade(m);
         r = executar(m, c, rng);
-    } catch (e) {
+    }
+    catch (e) {
         return { ok: false, msg: "Não foi possível aplicar: " + (e instanceof Error ? e.message : String(e)) };
     }
     if (r.ok) {
         m.comandos.push({ p: m.passo, c });
-        if (m.comandos.length > MAX_COMANDOS) m.comandos.splice(0, m.comandos.length - MAX_COMANDOS);
+        if (m.comandos.length > MAX_COMANDOS)
+            m.comandos.splice(0, m.comandos.length - MAX_COMANDOS);
     }
-    if (m.t.sujoAgua) recalcularAgua(m);
+    if (m.t.sujoAgua)
+        recalcularAgua(m);
     return r;
 }
-
-function espIndice(m: Mundo, id: string | null | undefined) {
+function espIndice(m, id) {
     return id ? m.especies.findIndex((s) => s.id === id) : -1;
 }
-
-function num(v: unknown, a: number, b: number, d: number) {
+function num(v, a, b, d) {
     return typeof v === "number" && isFinite(v) ? clamp(v, a, b) : d;
 }
-
-function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
-    const ok = (msg?: string): Resultado => ({ ok: true, msg });
-    const falha = (msg: string): Resultado => ({ ok: false, msg });
+function executar(m, c, rng) {
+    const ok = (msg) => ({ ok: true, msg });
+    const falha = (msg) => ({ ok: false, msg });
     switch (c.t) {
         case "terreno": return cmdTerreno(m, c);
         case "vegetacao": {
             const r = num(c.raio, 0.5, 80, 3), f = num(c.forca, 0, 1, 0.5);
             porRaio(m, c.x, c.y, r, (i, d) => {
-                if (ehAgua(m.bioma[i])) return;
+                if (ehAgua(m.bioma[i]))
+                    return;
                 const w = 1 - (d / (r + 0.5)) ** 2;
-                if (c.modo === "plantar") m.veg[i] = Math.min(1, m.veg[i] + 0.35 * f * w);
-                else m.veg[i] *= 1 - f * w;
+                if (c.modo === "plantar")
+                    m.veg[i] = Math.min(1, m.veg[i] + 0.35 * f * w);
+                else
+                    m.veg[i] *= 1 - f * w;
             });
-            for (const k of chunksNoRaio(m, c.x, c.y, r)) agregarChunk(m, k);
+            for (const k of chunksNoRaio(m, c.x, c.y, r))
+                agregarChunk(m, k);
             avisar(m, "int-veg", 1, "intervencao", c.modo === "plantar" ? "Você plantou vegetação." : "Você removeu vegetação.", chunkDe(m, clamp(c.x | 0, 0, m.W - 1), clamp(c.y | 0, 0, m.H - 1)));
             return ok();
         }
         case "soltar": {
             const e = espIndice(m, c.esp);
-            if (e < 0) return falha("Espécie desconhecida.");
+            if (e < 0)
+                return falha("Espécie desconhecida.");
             const esp = m.especies[e];
             const r = soltar(m, e, c.x, c.y, num(c.raio, 0, 80, 3), num(c.qtd, 0, 100000, 0), c.modo === "individual" ? "individual" : "agregado", rng);
-            if (typeof r === "string") return falha(r);
-            if (m.introduzidas[esp.id] === undefined) m.introduzidas[esp.id] = m.passo;
+            if (typeof r === "string")
+                return falha(r);
+            if (m.introduzidas[esp.id] === undefined)
+                m.introduzidas[esp.id] = m.passo;
             if (m.extintas[esp.id] !== undefined) {
                 delete m.extintas[esp.id];
                 registrar(m, "especie", `${esp.plural} foram reintroduzidos.`, Math.round(c.x), Math.round(c.y));
@@ -6601,53 +6322,66 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "remover": {
             const e = espIndice(m, c.esp);
-            if (c.esp && e < 0) return falha("Espécie desconhecida.");
+            if (c.esp && e < 0)
+                return falha("Espécie desconhecida.");
             const r = num(c.raio, 0.5, 80, 3);
             const mortos = matarNoRaio(m, c.x, c.y, r, e, CAUSA.REMOCAO);
-            if (c.vegetacao) porRaio(m, c.x, c.y, r, (i) => (m.veg[i] = 0));
-            if (c.vegetacao) for (const k of chunksNoRaio(m, c.x, c.y, r)) agregarChunk(m, k);
-            if (mortos >= 0.5) avisar(m, "int-rem", 1, "intervencao", `Você removeu organismos (${fmt(Math.round(mortos))} no último uso).`, chunkDe(m, clamp(c.x | 0, 0, m.W - 1), clamp(c.y | 0, 0, m.H - 1)));
+            if (c.vegetacao)
+                porRaio(m, c.x, c.y, r, (i) => (m.veg[i] = 0));
+            if (c.vegetacao)
+                for (const k of chunksNoRaio(m, c.x, c.y, r))
+                    agregarChunk(m, k);
+            if (mortos >= 0.5)
+                avisar(m, "int-rem", 1, "intervencao", `Você removeu organismos (${fmt(Math.round(mortos))} no último uso).`, chunkDe(m, clamp(c.x | 0, 0, m.W - 1), clamp(c.y | 0, 0, m.H - 1)));
             return ok(mortos >= 0.5 ? `${fmt(Math.round(mortos))} removidos.` : c.vegetacao ? "Vegetação removida." : "Não havia organismos aqui.");
         }
         case "ambiente": {
             const r = num(c.raio, 0.5, 120, 10), f = num(c.forca, 0, 1, 0.5);
             porRaio(m, c.x, c.y, r, (i, d) => {
                 const w = (1 - (d / (r + 0.5)) ** 2) * f;
-                if (c.modo === "esquentar") m.tempMod[i] = clamp(m.tempMod[i] + 2 * w, -25, 25);
-                else if (c.modo === "esfriar") m.tempMod[i] = clamp(m.tempMod[i] - 2 * w, -25, 25);
-                else if (c.modo === "chover") m.chuvaMod[i] = clamp(m.chuvaMod[i] * (1 + 0.3 * w), 0, 4);
-                else if (c.modo === "secar") m.chuvaMod[i] = clamp(m.chuvaMod[i] * (1 - 0.3 * w), 0, 4);
+                if (c.modo === "esquentar")
+                    m.tempMod[i] = clamp(m.tempMod[i] + 2 * w, -25, 25);
+                else if (c.modo === "esfriar")
+                    m.tempMod[i] = clamp(m.tempMod[i] - 2 * w, -25, 25);
+                else if (c.modo === "chover")
+                    m.chuvaMod[i] = clamp(m.chuvaMod[i] * (1 + 0.3 * w), 0, 4);
+                else if (c.modo === "secar")
+                    m.chuvaMod[i] = clamp(m.chuvaMod[i] * (1 - 0.3 * w), 0, 4);
                 else {
                     m.tempMod[i] *= 1 - w;
                     m.chuvaMod[i] = lerp(m.chuvaMod[i], 1, w);
                 }
             });
-            for (const k of chunksNoRaio(m, c.x, c.y, r)) agregarChunk(m, k);
+            for (const k of chunksNoRaio(m, c.x, c.y, r))
+                agregarChunk(m, k);
             const txt = { esquentar: "esquentou", esfriar: "esfriou", chover: "aumentou a chuva de", secar: "diminuiu a chuva de", normalizar: "devolveu o clima normal a" }[c.modo];
             avisar(m, "int-amb" + c.modo, 1, "intervencao", `Você ${txt} uma região.`, chunkDe(m, clamp(c.x | 0, 0, m.W - 1), clamp(c.y | 0, 0, m.H - 1)));
             return ok();
         }
         case "regras": {
-            const mudou: string[] = [];
+            const mudou = [];
             const novo = { ...m.regras };
             for (const [k, v] of Object.entries(c.regras ?? {})) {
-                if (!(k in REGRAS_PADRAO)) continue;
-                const chave = k as keyof Regras;
+                if (!(k in REGRAS_PADRAO))
+                    continue;
+                const chave = k;
                 if (typeof REGRAS_PADRAO[chave] === "boolean") {
                     if (typeof v === "boolean" && novo[chave] !== v) {
-                        (novo as Record<string, unknown>)[k] = v;
+                        novo[k] = v;
                         mudou.push(`${NOMES_REGRAS[k] ?? k}: ${v ? "sim" : "não"}`);
                     }
-                } else if (typeof v === "number" && isFinite(v)) {
+                }
+                else if (typeof v === "number" && isFinite(v)) {
                     const [a, b] = LIMITES_REGRAS[k];
                     const val = clamp(k === "limiteIndividuos" ? Math.round(v) : v, a, b);
                     if (novo[chave] !== val) {
-                        (novo as Record<string, unknown>)[k] = val;
+                        novo[k] = val;
                         mudou.push(`${NOMES_REGRAS[k] ?? k}: ${k === "tempGlobal" ? (val > 0 ? "+" : "") + val.toFixed(1).replace(".", ",") + " °C" : String(val).replace(".", ",")}`);
                     }
                 }
             }
-            if (!mudou.length) return ok();
+            if (!mudou.length)
+                return ok();
             m.regras = novo;
             registrar(m, "intervencao", `Regras alteradas. ${mudou.join("; ")}.`);
             return ok();
@@ -6658,19 +6392,24 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "pool": {
             const e = espIndice(m, c.esp);
-            if (e < 0 || !(c.c >= 0 && c.c < m.CW * m.CH)) return falha("População não encontrada.");
-            if (!m.terraChunk[c.c]) return falha("Essa região é só água.");
+            if (e < 0 || !(c.c >= 0 && c.c < m.CW * m.CH))
+                return falha("População não encontrada.");
+            if (!m.terraChunk[c.c])
+                return falha("Essa região é só água.");
             const alvo = num(c.n, 0, 1e7, 0);
-            const p = poolDe(m, e, c.c)!;
-            if (alvo > p.n) juntarNoPool(p, alvo - p.n, p.n > 0 ? p.g : GENES_BASE);
+            const p = poolDe(m, e, c.c);
+            if (alvo > p.n)
+                juntarNoPool(p, alvo - p.n, p.n > 0 ? p.g : GENES_BASE);
             else {
                 contarMorte(m, e, CAUSA.REMOCAO, p.n - alvo);
                 p.n = alvo;
             }
-            if (p.n < 0.5) m.pools[e][c.c] = null;
+            if (p.n < 0.5)
+                m.pools[e][c.c] = null;
             if (alvo > 0) {
                 const id = m.especies[e].id;
-                if (m.introduzidas[id] === undefined) m.introduzidas[id] = m.passo;
+                if (m.introduzidas[id] === undefined)
+                    m.introduzidas[id] = m.passo;
                 delete m.extintas[id];
             }
             avisar(m, "int-pool", 1, "intervencao", `Você mudou a população de ${m.especies[e].plural.toLowerCase()} de uma região para ${fmt(alvo)}.`, c.c);
@@ -6678,17 +6417,21 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "individualizar": {
             const e = espIndice(m, c.esp);
-            if (e < 0) return falha("Espécie desconhecida.");
+            if (e < 0)
+                return falha("Espécie desconhecida.");
             const livres = Math.max(0, m.regras.limiteIndividuos - populacao(m, e).ind);
             const k = Math.min(num(c.k, 0, 5000, 0), livres);
-            if (k <= 0) return falha(`O limite de ${m.regras.limiteIndividuos} indivíduos dessa espécie já foi atingido (veja as Regras).`);
+            if (k <= 0)
+                return falha(`O limite de ${m.regras.limiteIndividuos} indivíduos dessa espécie já foi atingido (veja as Regras).`);
             const n = individualizar(m, e, c.c, k, rng);
-            if (!n) return falha("Não há população agregada suficiente aqui.");
+            if (!n)
+                return falha("Não há população agregada suficiente aqui.");
             return ok(`${n} ${(n === 1 ? m.especies[e].nome : m.especies[e].plural).toLowerCase()} passaram a ser simulados um por um.`);
         }
         case "agregar": {
-            let lista: Agente[];
-            if (c.ids) lista = c.ids.map((id) => m.t.porId.get(id)).filter((a): a is Agente => !!a);
+            let lista;
+            if (c.ids)
+                lista = c.ids.map((id) => m.t.porId.get(id)).filter((a) => !!a);
             else {
                 const e = espIndice(m, c.esp);
                 lista = m.agentes.filter((a) => (e < 0 || a.e === e) && (c.c === undefined || chunkDe(m, a.x | 0, a.y | 0) === c.c));
@@ -6698,15 +6441,24 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "agente": {
             const a = m.t.porId.get(c.id);
-            if (!a || a.saude <= 0) return falha("Esse indivíduo não existe mais.");
-            if (c.energia !== undefined) a.energia = num(c.energia, 0, 1, a.energia);
-            if (c.saude !== undefined) a.saude = num(c.saude, 0.01, 1, a.saude);
-            if (c.sede !== undefined) a.sede = num(c.sede, 0, 1, a.sede);
-            if (c.curar) { a.doenca = 0; a.saude = 1; a.imune = 120; }
+            if (!a || a.saude <= 0)
+                return falha("Esse indivíduo não existe mais.");
+            if (c.energia !== undefined)
+                a.energia = num(c.energia, 0, 1, a.energia);
+            if (c.saude !== undefined)
+                a.saude = num(c.saude, 0.01, 1, a.saude);
+            if (c.sede !== undefined)
+                a.sede = num(c.sede, 0, 1, a.sede);
+            if (c.curar) {
+                a.doenca = 0;
+                a.saude = 1;
+                a.imune = 120;
+            }
             if (c.g) {
-                for (const k of Object.keys(GENES_BASE) as (keyof Genes)[]) {
+                for (const k of Object.keys(GENES_BASE)) {
                     const v = c.g[k];
-                    if (typeof v === "number" && isFinite(v)) a.g[k] = v;
+                    if (typeof v === "number" && isFinite(v))
+                        a.g[k] = v;
                 }
                 limitarGenes(a.g);
             }
@@ -6715,7 +6467,8 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "remover-agente": {
             const a = m.t.porId.get(c.id);
-            if (!a || a.saude <= 0) return falha("Esse indivíduo não existe mais.");
+            if (!a || a.saude <= 0)
+                return falha("Esse indivíduo não existe mais.");
             sumir(m, a);
             contarMorte(m, a.e, CAUSA.REMOCAO, 1);
             m.agentes = m.agentes.filter((b) => b.saude > 0);
@@ -6723,21 +6476,27 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "especie": {
             const e = espIndice(m, c.esp);
-            if (e < 0) return falha("Espécie desconhecida.");
+            if (e < 0)
+                return falha("Espécie desconhecida.");
             const esp = m.especies[e];
-            const mudou: string[] = [];
+            const mudou = [];
             const { partes, ...numeros } = c.mudar;
             const novo = normalizarEspecie({ ...esp, partes: [...esp.partes], ...numeros, id: esp.id }, m.especies, esp);
             if (Array.isArray(partes)) {
-                for (const p of esp.partes) if (!partes.includes(p)) perderParte(novo, p);
-                for (const p of partes) ganharParte(novo, p);
+                for (const p of esp.partes)
+                    if (!partes.includes(p))
+                        perderParte(novo, p);
+                for (const p of partes)
+                    ganharParte(novo, p);
                 Object.assign(novo, normalizarEspecie(novo, m.especies, esp));
             }
-            for (const k of Object.keys(novo) as (keyof Especie)[]) {
+            for (const k of Object.keys(novo)) {
                 const a = JSON.stringify(esp[k]), b = JSON.stringify(novo[k]);
-                if (a !== b) mudou.push(NOMES_ESPECIE[k] ?? k);
+                if (a !== b)
+                    mudou.push(NOMES_ESPECIE[k] ?? k);
             }
-            if (!mudou.length) return ok();
+            if (!mudou.length)
+                return ok();
             m.especies[e] = novo;
             m.t.sujoEsp = m.t.mudouCatalogo = true;
             montarGrade(m);
@@ -6750,12 +6509,15 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
         }
         case "nova-especie": {
             const base = m.especies.find((s) => s.id === c.base);
-            if (!base) return falha("Escolha uma espécie de base.");
+            if (!base)
+                return falha("Escolha uma espécie de base.");
             const nome = String(c.nome || "").trim().slice(0, 40);
-            if (!nome) return falha("Dê um nome para a espécie.");
+            if (!nome)
+                return falha("Dê um nome para a espécie.");
             let id = nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "especie";
             const raiz = id;
-            for (let k = 2; m.especies.some((s) => s.id === id); k++) id = `${raiz}-${k}`;
+            for (let k = 2; m.especies.some((s) => s.id === id); k++)
+                id = `${raiz}-${k}`;
             const nova = normalizarEspecie({ ...base, id, nome, plural: nome.endsWith("s") ? nome : nome + "s", cor: c.cor }, m.especies, base);
             Object.assign(nova, { origem: "", surgiu: m.passo, geracao: 0, raiz: nome.slice(0, 4), sapiente: -1 });
             acrescentarEspecie(m, nova);
@@ -6774,7 +6536,8 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
             return cmdCivil(m, c, rng);
         case "renomear": {
             const nome = String(c.nome || "").trim().slice(0, 80);
-            if (!nome) return falha("O nome não pode ficar vazio.");
+            if (!nome)
+                return falha("O nome não pode ficar vazio.");
             m.nome = nome;
             m.descricao = String(c.descricao || "").slice(0, 500);
             return ok();
@@ -6782,8 +6545,7 @@ function executar(m: Mundo, c: Comando, rng: Aleatorio): Resultado {
     }
     return falha("Comando desconhecido.");
 }
-
-export const NOMES_REGRAS: Record<string, string> = {
+export const NOMES_REGRAS = {
     tempGlobal: "Temperatura global", chuvaGlobal: "Chuva global", crescimentoPlantas: "Crescimento das plantas",
     reproducao: "Reprodução", mortalidade: "Mortalidade natural", mutacao: "Mutação", migracao: "Migração",
     eventosAleatorios: "Acontecimentos naturais", frequenciaEventos: "Frequência dos acontecimentos",
@@ -6791,26 +6553,24 @@ export const NOMES_REGRAS: Record<string, string> = {
     ritmoHistoria: "Ritmo da história", agressividade: "Agressividade dos povos", revoltas: "Revoltas",
     evolucao: "Ritmo da evolução", limiteEspecies: "Limite de espécies vivas",
 };
-
-export const NOMES_ESPECIE: Record<string, string> = {
+export const NOMES_ESPECIE = {
     nome: "nome", plural: "plural", cor: "cor", dieta: "dieta", presas: "presas", massa: "peso", vel: "velocidade",
     visao: "visão", metabolismo: "metabolismo", ganhoVeg: "aproveitamento das plantas", vidaMedia: "vida média",
     maturidade: "maturidade", intervaloRepro: "intervalo entre ninhadas", ninhada: "filhotes por ninhada",
     tempIdeal: "temperatura ideal", tolerancia: "tolerância ao clima", sede: "sede", densidadeMax: "lotação máxima",
     habitat: "habitat", noturno: "hábito noturno", modo: "modo de simulação", ataque: "ataque", defesa: "defesa", cerebro: "inteligência", partes: "partes do corpo",
 };
-
 /** Corrige uma espécie vinda do editor ou de um arquivo: números dentro dos limites e listas válidas. */
-export function normalizarEspecie(s: Partial<Especie>, todas: Especie[], base?: Especie): Especie {
+export function normalizarEspecie(s, todas, base) {
     const ref = base ?? ESPECIES_PADRAO.find((e) => e.id === s.id) ?? ESPECIES_PADRAO[0];
-    const out = { ...ref, ...s } as Especie;
+    const out = { ...ref, ...s };
     out.id = String(s.id ?? ref.id);
     out.nome = String(out.nome || ref.nome).slice(0, 40);
     out.plural = String(out.plural || out.nome + "s").slice(0, 40);
     out.cor = /^#[0-9a-f]{6}$/i.test(String(out.cor)) ? String(out.cor) : ref.cor;
     out.dieta = out.dieta === "carnivoro" || out.dieta === "onivoro" ? out.dieta : "herbivoro";
     for (const [k, [a, b]] of Object.entries(LIMITES_ESPECIE)) {
-        (out as unknown as Record<string, number>)[k] = num((out as unknown as Record<string, unknown>)[k], a, b, (ref as unknown as Record<string, number>)[k]);
+        out[k] = num(out[k], a, b, ref[k]);
     }
     out.presas = out.dieta === "herbivoro" ? [] : (Array.isArray(out.presas) ? out.presas : []).filter((id) => typeof id === "string" && id !== out.id && todas.some((e) => e.id === id));
     out.habitat = (Array.isArray(out.habitat) ? out.habitat : []).filter((b) => Number.isInteger(b) && b >= 0 && b < BIOMAS.length && !ehAgua(b));
@@ -6822,13 +6582,13 @@ export function normalizarEspecie(s: Partial<Especie>, todas: Especie[], base?: 
     out.sapiente = num(out.sapiente, -1, 1e12, -1);
     out.noturno = !!out.noturno;
     out.modo = out.modo === "individual" ? "individual" : "agregado";
-    if (out.dieta !== "carnivoro" && out.ganhoVeg <= 0) out.ganhoVeg = 1;
+    if (out.dieta !== "carnivoro" && out.ganhoVeg <= 0)
+        out.ganhoVeg = 1;
     return out;
 }
-
-function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado {
+function cmdTerreno(m, c) {
     const r = num(c.raio, 0.5, 60, 3), f = num(c.forca, 0, 1, 0.5);
-    const mudou: number[] = [];
+    const mudou = [];
     const antes = c.modo === "aplainar" ? Float32Array.from(m.elev) : null;
     porRaio(m, c.x, c.y, c.modo === "rio" ? Math.min(r, 1.5) : r, (i, d) => {
         const w = 1 - (d / (r + 0.5)) ** 2;
@@ -6843,12 +6603,14 @@ function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado 
             case "aplainar": {
                 const x = i % m.W, y = (i / m.W) | 0;
                 let s = 0, n = 0;
-                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                    const nx = x + dx, ny = y + dy;
-                    if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
-                    s += antes![ny * m.W + nx];
-                    n++;
-                }
+                for (let dy = -1; dy <= 1; dy++)
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx, ny = y + dy;
+                        if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                            continue;
+                        s += antes[ny * m.W + nx];
+                        n++;
+                    }
                 m.elev[i] += (s / n - m.elev[i]) * f * w * 0.6;
                 break;
             }
@@ -6880,7 +6642,8 @@ function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado 
         }
         mudou.push(i);
     });
-    if (!mudou.length) return { ok: false, msg: "Fora do mapa." };
+    if (!mudou.length)
+        return { ok: false, msg: "Fora do mapa." };
     for (const i of mudou) {
         const b = m.bioma[i];
         if (c.modo === "elevar" || c.modo === "rebaixar" || c.modo === "aplainar") {
@@ -6888,7 +6651,8 @@ function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado 
                 m.bioma[i] = vizinhoOceano(m, i) ? B.OCEANO : B.LAGO;
                 m.fluxo[i] = 1;
                 m.veg[i] = 0;
-            } else if (ehAgua(b) && (b !== B.OCEANO || m.elev[i] >= m.nivelMar) && c.modo === "elevar") {
+            }
+            else if (ehAgua(b) && (b !== B.OCEANO || m.elev[i] >= m.nivelMar) && c.modo === "elevar") {
                 m.bioma[i] = B.CAMPO;
                 m.elev[i] = Math.max(m.elev[i], m.nivelMar + 0.002);
                 m.fluxo[i] = 0;
@@ -6899,7 +6663,9 @@ function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado 
     }
     m.t.sujoAgua = true;
     recalcularAgua(m);
-    for (const i of mudou) if (!ehAgua(m.bioma[i])) m.bioma[i] = classificarTile(m, i);
+    for (const i of mudou)
+        if (!ehAgua(m.bioma[i]))
+            m.bioma[i] = classificarTile(m, i);
     const chunks = chunksNoRaio(m, c.x, c.y, r + 1);
     for (const k of chunks) {
         m.t.sujoTerreno.add(k);
@@ -6907,62 +6673,58 @@ function cmdTerreno(m: Mundo, c: Extract<Comando, { t: "terreno" }>): Resultado 
     }
     // Quem ficou dentro d'água vai para a terra mais próxima ou se afoga.
     for (const a of m.agentes) {
-        if (a.saude <= 0 || !bloqueia(m.bioma[(a.y | 0) * m.W + (a.x | 0)])) continue;
+        if (a.saude <= 0 || !bloqueia(m.bioma[(a.y | 0) * m.W + (a.x | 0)]))
+            continue;
         let salvo = false;
         for (let raio = 1; raio <= 4 && !salvo; raio++) {
             for (let k = 0; k < 12 && !salvo; k++) {
                 const ang = (k / 12) * Math.PI * 2;
                 const nx = a.x + Math.cos(ang) * raio, ny = a.y + Math.sin(ang) * raio;
-                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) continue;
-                if (!bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)])) { a.x = nx; a.y = ny; salvo = true; }
+                if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H)
+                    continue;
+                if (!bloqueia(m.bioma[(ny | 0) * m.W + (nx | 0)])) {
+                    a.x = nx;
+                    a.y = ny;
+                    salvo = true;
+                }
             }
         }
-        if (!salvo) morrer(m, a, CAUSA.AFOGAMENTO);
+        if (!salvo)
+            morrer(m, a, CAUSA.AFOGAMENTO);
     }
     m.agentes = m.agentes.filter((a) => a.saude > 0);
     const txt = { elevar: "elevou o terreno", rebaixar: "rebaixou o terreno", aplainar: "aplainou o terreno", agua: "criou um lago", terra: "criou terra firme", rio: "abriu um rio" }[c.modo];
     avisar(m, "int-ter" + c.modo, 1, "intervencao", `Você ${txt}.`, chunkDe(m, clamp(c.x | 0, 0, m.W - 1), clamp(c.y | 0, 0, m.H - 1)));
     return { ok: true };
 }
-
-function vizinhoOceano(m: Mundo, i: number) {
+function vizinhoOceano(m, i) {
     const x = i % m.W;
     return (x > 0 && m.bioma[i - 1] === B.OCEANO) || (x < m.W - 1 && m.bioma[i + 1] === B.OCEANO) ||
         (i >= m.W && m.bioma[i - m.W] === B.OCEANO) || (i + m.W < m.W * m.H && m.bioma[i + m.W] === B.OCEANO);
 }
-
-// #endregion
-
-// #region 9. Salvamento (formato versionado, JSON, validação e migração)
-
-/** O mundo como é salvo: tudo menos o Runtime. */
-export type EstadoSalvo = Omit<Mundo, "t">;
-
-const CAMPOS_TILE: [keyof Mundo, string][] = [
+const CAMPOS_TILE = [
     ["elev", "Float32Array"], ["bioma", "Uint8Array"], ["tempBase", "Float32Array"], ["chuvaBase", "Float32Array"],
     ["tempClima", "Float32Array"], ["chuvaClima", "Float32Array"], ["tempAcum", "Float32Array"], ["chuvaAcum", "Float32Array"],
     ["tempMod", "Float32Array"], ["chuvaMod", "Float32Array"], ["umid", "Float32Array"], ["veg", "Float32Array"],
     ["neve", "Float32Array"], ["chuvaRec", "Float32Array"], ["fogo", "Uint8Array"], ["cinza", "Uint8Array"],
     ["seco", "Uint8Array"], ["fluxo", "Float32Array"], ["distAgua", "Uint16Array"], ["terr", "Int32Array"], ["uso", "Uint8Array"],
 ];
-const CAMPOS_CHUNK: [keyof Mundo, string][] = [
+const CAMPOS_CHUNK = [
     ["vegChunk", "Float32Array"], ["tempChunk", "Float32Array"], ["aguaChunk", "Float32Array"], ["chuva30", "Float32Array"],
     ["terraChunk", "Uint16Array"], ["umidChunk", "Float32Array"], ["domChunk", "Uint8Array"],
 ];
-const TIPOS: Record<string, { new(b: ArrayBuffer): ArrayBufferView; BYTES_PER_ELEMENT: number }> = {
+const TIPOS = {
     Float32Array, Uint8Array, Uint16Array, Int32Array,
 };
-
-export function serializar(m: Mundo): EstadoSalvo {
+export function serializar(m) {
     const { t, ...resto } = m;
     void t;
     return resto;
 }
-
-export class ErroArquivo extends Error { }
-
+export class ErroArquivo extends Error {
+}
 /** Exporta em JSON. Os vetores grandes viram base64 para o arquivo não ficar enorme. */
-export function paraJSON(e: EstadoSalvo): string {
+export function paraJSON(e) {
     return JSON.stringify({ formato: FORMATO, versao: VERSAO_FORMATO, exportado: Date.now(), mundo: e }, (_k, v) => {
         if (ArrayBuffer.isView(v)) {
             const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
@@ -6971,58 +6733,66 @@ export function paraJSON(e: EstadoSalvo): string {
         return v;
     });
 }
-
 /** Lê um JSON exportado. Confere o formato, converte versões antigas e valida tudo antes de aceitar. */
-export function deJSON(txt: string, avisos: string[] = []): EstadoSalvo {
-    let obj: { formato?: string; versao?: number; mundo?: unknown };
+export function deJSON(txt, avisos = []) {
+    let obj;
     try {
         obj = JSON.parse(txt, (_k, v) => {
             if (v && typeof v === "object" && typeof v.$vetor === "string" && typeof v.b64 === "string") {
                 const T = TIPOS[v.$vetor];
-                if (!T) throw new ErroArquivo(`Tipo de vetor desconhecido: ${v.$vetor}.`);
+                if (!T)
+                    throw new ErroArquivo(`Tipo de vetor desconhecido: ${v.$vetor}.`);
                 const bytes = base64ParaBytes(v.b64);
-                if (bytes.length % T.BYTES_PER_ELEMENT) throw new ErroArquivo("Um vetor do arquivo está cortado.");
-                return new T(bytes.buffer as ArrayBuffer);
+                if (bytes.length % T.BYTES_PER_ELEMENT)
+                    throw new ErroArquivo("Um vetor do arquivo está cortado.");
+                return new T(bytes.buffer);
             }
             return v;
         });
-    } catch (e) {
-        if (e instanceof ErroArquivo) throw e;
+    }
+    catch (e) {
+        if (e instanceof ErroArquivo)
+            throw e;
         throw new ErroArquivo("O arquivo não é um JSON válido.");
     }
-    if (!obj || obj.formato !== FORMATO) throw new ErroArquivo("Este arquivo não é um mundo do Simulador de Mundos.");
-    if (typeof obj.versao !== "number" || obj.versao < 1) throw new ErroArquivo("O arquivo não diz a versão do formato.");
-    if (obj.versao > VERSAO_FORMATO) throw new ErroArquivo(`Este mundo foi salvo por uma versão mais nova do simulador (formato ${obj.versao}).`);
-    const migrado = migrar(obj as { versao: number; mundo: Record<string, unknown> });
+    if (!obj || obj.formato !== FORMATO)
+        throw new ErroArquivo("Este arquivo não é um mundo do Simulador de Mundos.");
+    if (typeof obj.versao !== "number" || obj.versao < 1)
+        throw new ErroArquivo("O arquivo não diz a versão do formato.");
+    if (obj.versao > VERSAO_FORMATO)
+        throw new ErroArquivo(`Este mundo foi salvo por uma versão mais nova do simulador (formato ${obj.versao}).`);
+    const migrado = migrar(obj);
     return validar(migrado.mundo, avisos);
 }
-
 /**
  * Converte arquivos de versões antigas para a atual, um passo por vez. Quando o formato mudar:
  * aumente VERSAO_FORMATO e acrescente aqui, por exemplo:
  *   if (obj.versao === 1) { obj.mundo.campoNovo = valorPadrao; obj.versao = 2; }
  */
-export function migrar(obj: { versao: number; mundo: Record<string, unknown> }) {
-    if (!obj.mundo || typeof obj.mundo !== "object") throw new ErroArquivo("O arquivo não tem os dados do mundo.");
+export function migrar(obj) {
+    if (!obj.mundo || typeof obj.mundo !== "object")
+        throw new ErroArquivo("O arquivo não tem os dados do mundo.");
     obj.mundo.versao = obj.versao;
     // Versão 1 → 2: chegaram as civilizações. O mundo antigo começa sem nenhum povo (validar() cria os campos).
-    if (obj.versao === 1) obj.versao = 2;
+    if (obj.versao === 1)
+        obj.versao = 2;
     // Versão 2 → 3: chegou a evolução. normalizarEspecie() e validar() completam os campos que faltam.
-    if (obj.versao === 2) obj.versao = 3;
+    if (obj.versao === 2)
+        obj.versao = 3;
     obj.mundo.versao = VERSAO_FORMATO;
     return obj;
 }
-
 /** Confere um estado salvo (do arquivo ou do navegador) e corrige o que dá para corrigir. */
-export function validar(bruto: unknown, avisos: string[] = []): EstadoSalvo {
-    const e = bruto as Record<string, unknown>;
-    if (!e || typeof e !== "object") throw new ErroArquivo("Dados do mundo ausentes.");
+export function validar(bruto, avisos = []) {
+    const e = bruto;
+    if (!e || typeof e !== "object")
+        throw new ErroArquivo("Dados do mundo ausentes.");
     const W = e.W, H = e.H;
-    if (!Number.isInteger(W) || !Number.isInteger(H) || (W as number) < 8 || (H as number) < 8 || (W as number) > 2048 || (H as number) > 2048) {
+    if (!Number.isInteger(W) || !Number.isInteger(H) || W < 8 || H < 8 || W > 2048 || H > 2048) {
         throw new ErroArquivo("Tamanho do mundo inválido.");
     }
-    const N = (W as number) * (H as number);
-    const CW = Math.ceil((W as number) / CHUNK), CH = Math.ceil((H as number) / CHUNK), NC = CW * CH;
+    const N = W * H;
+    const CW = Math.ceil(W / CHUNK), CH = Math.ceil(H / CHUNK), NC = CW * CH;
     e.CW = CW;
     e.CH = CH;
     // Mundos da versão 1 não tinham civilizações (os estados guardados no navegador também passam por aqui)
@@ -7031,71 +6801,94 @@ export function validar(bruto: unknown, avisos: string[] = []): EstadoSalvo {
         e.uso = new Uint8Array(N);
     }
     for (const [k, tipo] of CAMPOS_TILE) {
-        const v = e[k] as ArrayBufferView & { length: number };
-        if (!v || v.constructor.name !== tipo || v.length !== N) throw new ErroArquivo(`O campo "${k}" está faltando ou tem tamanho errado.`);
+        const v = e[k];
+        if (!v || v.constructor.name !== tipo || v.length !== N)
+            throw new ErroArquivo(`O campo "${k}" está faltando ou tem tamanho errado.`);
     }
     for (const [k, tipo] of CAMPOS_CHUNK) {
-        const v = e[k] as ArrayBufferView & { length: number };
-        if (!v || v.constructor.name !== tipo || v.length !== NC) throw new ErroArquivo(`O campo "${k}" está faltando ou tem tamanho errado.`);
+        const v = e[k];
+        if (!v || v.constructor.name !== tipo || v.length !== NC)
+            throw new ErroArquivo(`O campo "${k}" está faltando ou tem tamanho errado.`);
     }
-    for (const k of ["elev", "veg", "umid", "tempBase"] as const) {
-        const v = e[k] as Float32Array;
-        for (let i = 0; i < N; i += 97) if (!isFinite(v[i])) throw new ErroArquivo(`O campo "${k}" tem valores inválidos.`);
+    for (const k of ["elev", "veg", "umid", "tempBase"]) {
+        const v = e[k];
+        for (let i = 0; i < N; i += 97)
+            if (!isFinite(v[i]))
+                throw new ErroArquivo(`O campo "${k}" tem valores inválidos.`);
     }
-    const b = e.bioma as Uint8Array;
-    for (let i = 0; i < N; i++) if (b[i] >= BIOMAS.length) throw new ErroArquivo("Há biomas desconhecidos no mapa.");
-    if (!Number.isInteger(e.passo) || (e.passo as number) < 0) throw new ErroArquivo("A data do mundo é inválida.");
-    if (!Array.isArray(e.rng) || e.rng.length !== 4 || !e.rng.every((v) => Number.isFinite(v))) throw new ErroArquivo("O estado do gerador aleatório é inválido.");
-    if (!Array.isArray(e.especies) || !e.especies.length) throw new ErroArquivo("A lista de espécies está vazia.");
-    const especies: Especie[] = [];
-    for (const s of e.especies as Partial<Especie>[]) {
-        if (!s || typeof s.id !== "string") throw new ErroArquivo("Há uma espécie sem identificação.");
-        especies.push(s as Especie);
+    const b = e.bioma;
+    for (let i = 0; i < N; i++)
+        if (b[i] >= BIOMAS.length)
+            throw new ErroArquivo("Há biomas desconhecidos no mapa.");
+    if (!Number.isInteger(e.passo) || e.passo < 0)
+        throw new ErroArquivo("A data do mundo é inválida.");
+    if (!Array.isArray(e.rng) || e.rng.length !== 4 || !e.rng.every((v) => Number.isFinite(v)))
+        throw new ErroArquivo("O estado do gerador aleatório é inválido.");
+    if (!Array.isArray(e.especies) || !e.especies.length)
+        throw new ErroArquivo("A lista de espécies está vazia.");
+    const especies = [];
+    for (const s of e.especies) {
+        if (!s || typeof s.id !== "string")
+            throw new ErroArquivo("Há uma espécie sem identificação.");
+        especies.push(s);
     }
     e.especies = especies.map((s) => normalizarEspecie(s, especies));
-    e.fosseis = (Array.isArray(e.fosseis) ? (e.fosseis as Fossil[]) : []).filter((f) => f && typeof f.id === "string" && Number.isFinite(f.extinta)).slice(-MAX_FOSSEIS).map((f) => {
-        const s = normalizarEspecie({ ...f, presas: [], habitat: [] } as Partial<Especie>, especies);
+    e.fosseis = (Array.isArray(e.fosseis) ? e.fosseis : []).filter((f) => f && typeof f.id === "string" && Number.isFinite(f.extinta)).slice(-MAX_FOSSEIS).map((f) => {
+        const s = normalizarEspecie({ ...f, presas: [], habitat: [] }, especies);
         return {
             id: s.id, nome: s.nome, plural: s.plural, cor: s.cor, dieta: s.dieta, massa: s.massa, cerebro: s.cerebro, partes: s.partes, origem: s.origem,
             surgiu: s.surgiu, geracao: s.geracao, sapiente: s.sapiente, extinta: f.extinta, pico: num(f.pico, 0, 1e12, 0),
         };
     });
     const NE = especies.length;
-    if (!Array.isArray(e.pools) || e.pools.length !== NE) throw new ErroArquivo("As populações agregadas não batem com as espécies.");
-    e.pools = (e.pools as unknown[]).map((lista) => {
-        if (!Array.isArray(lista) || lista.length !== NC) throw new ErroArquivo("As populações agregadas têm tamanho errado.");
+    if (!Array.isArray(e.pools) || e.pools.length !== NE)
+        throw new ErroArquivo("As populações agregadas não batem com as espécies.");
+    e.pools = e.pools.map((lista) => {
+        if (!Array.isArray(lista) || lista.length !== NC)
+            throw new ErroArquivo("As populações agregadas têm tamanho errado.");
         return lista.map((p) => {
-            if (!p) return null;
-            const q = p as Pool;
-            if (!isFinite(q.n) || q.n <= 0 || !q.g) return null; // grupos com menos de 0,5 ainda podem crescer com quem chega
+            if (!p)
+                return null;
+            const q = p;
+            if (!isFinite(q.n) || q.n <= 0 || !q.g)
+                return null; // grupos com menos de 0,5 ainda podem crescer com quem chega
             return { n: q.n, g: limitarGenes({ ...GENES_BASE, ...q.g }), inf: num(q.inf, 0, 1, 0) };
         });
     });
-    const agentes: Agente[] = [];
+    const agentes = [];
     let ruins = 0;
-    for (const a of (Array.isArray(e.agentes) ? e.agentes : []) as Agente[]) {
+    for (const a of (Array.isArray(e.agentes) ? e.agentes : [])) {
         const ok = a && Number.isInteger(a.id) && Number.isInteger(a.e) && a.e >= 0 && a.e < NE &&
-            [a.x, a.y, a.idade, a.energia, a.saude].every(Number.isFinite) && a.x >= 0 && a.y >= 0 && a.x < (W as number) && a.y < (H as number) && a.saude > 0;
-        if (!ok) { ruins++; continue; }
-        a.g = limitarGenes({ ...GENES_BASE, ...(a.g || {}) });
-        for (const k of ["persegue", "cansa", "reserva", "doenca", "imune", "cria", "sede", "geracao", "filhos", "estado", "causa", "dir", "nasc"] as const) {
-            if (!Number.isFinite(a[k])) a[k] = 0;
+            [a.x, a.y, a.idade, a.energia, a.saude].every(Number.isFinite) && a.x >= 0 && a.y >= 0 && a.x < W && a.y < H && a.saude > 0;
+        if (!ok) {
+            ruins++;
+            continue;
         }
-        if (!Number.isFinite(a.alvo)) a.alvo = -1;
+        a.g = limitarGenes({ ...GENES_BASE, ...(a.g || {}) });
+        for (const k of ["persegue", "cansa", "reserva", "doenca", "imune", "cria", "sede", "geracao", "filhos", "estado", "causa", "dir", "nasc"]) {
+            if (!Number.isFinite(a[k]))
+                a[k] = 0;
+        }
+        if (!Number.isFinite(a.alvo))
+            a.alvo = -1;
         agentes.push(a);
     }
-    if (ruins) avisos.push(`${ruins} indivíduos com dados inválidos foram ignorados.`);
+    if (ruins)
+        avisos.push(`${ruins} indivíduos com dados inválidos foram ignorados.`);
     e.agentes = agentes;
-    const r = { ...REGRAS_PADRAO } as Record<string, unknown>;
-    for (const [k, v] of Object.entries((e.regras as object) || {})) {
-        if (!(k in REGRAS_PADRAO)) continue;
-        if (typeof REGRAS_PADRAO[k as keyof Regras] === "boolean") r[k] = !!v;
-        else r[k] = num(v, LIMITES_REGRAS[k][0], LIMITES_REGRAS[k][1], REGRAS_PADRAO[k as keyof Regras] as number);
+    const r = { ...REGRAS_PADRAO };
+    for (const [k, v] of Object.entries(e.regras || {})) {
+        if (!(k in REGRAS_PADRAO))
+            continue;
+        if (typeof REGRAS_PADRAO[k] === "boolean")
+            r[k] = !!v;
+        else
+            r[k] = num(v, LIMITES_REGRAS[k][0], LIMITES_REGRAS[k][1], REGRAS_PADRAO[k]);
     }
     e.regras = r;
-    const cont = (c: unknown): Contagem => {
-        const v = (c || {}) as Partial<Contagem>;
-        const arr = (a: unknown) => Array.from({ length: NE }, (_, k) => num((a as number[])?.[k], 0, 1e12, 0));
+    const cont = (c) => {
+        const v = (c || {});
+        const arr = (a) => Array.from({ length: NE }, (_, k) => num(a?.[k], 0, 1e12, 0));
         return {
             nasc: arr(v.nasc), mort: arr(v.mort),
             causas: Array.from({ length: NE }, (_, k) => Array.from({ length: CAUSAS.length }, (_, j) => num(v.causas?.[k]?.[j], 0, 1e12, 0))),
@@ -7104,39 +6897,49 @@ export function validar(bruto: unknown, avisos: string[] = []): EstadoSalvo {
     e.hoje = cont(e.hoje);
     e.mes = cont(e.mes);
     e.total = cont(e.total);
-    e.picos = Array.from({ length: NE }, (_, k) => num((e.picos as number[])?.[k], 0, 1e12, 0));
-    for (const k of ["historico", "diario", "mensal", "eventos", "comandos"]) if (!Array.isArray(e[k])) e[k] = [];
-    for (const k of ["extintas", "introduzidas", "avisos"]) if (!e[k] || typeof e[k] !== "object") e[k] = {};
-    if (!e.clima || typeof e.clima !== "object") e.clima = { anomalia: 0, inverno: 0 };
-    if (!e.incendio || typeof e.incendio !== "object") e.incendio = { ativo: false, area: 0, x: 0, y: 0, queimando: 0 };
-    e.config = normalizarConfig((e.config as Partial<ConfigMundo>) || {});
-    e.nome = String(e.nome || (e.config as ConfigMundo).nome).slice(0, 80);
+    e.picos = Array.from({ length: NE }, (_, k) => num(e.picos?.[k], 0, 1e12, 0));
+    for (const k of ["historico", "diario", "mensal", "eventos", "comandos"])
+        if (!Array.isArray(e[k]))
+            e[k] = [];
+    for (const k of ["extintas", "introduzidas", "avisos"])
+        if (!e[k] || typeof e[k] !== "object")
+            e[k] = {};
+    if (!e.clima || typeof e.clima !== "object")
+        e.clima = { anomalia: 0, inverno: 0 };
+    if (!e.incendio || typeof e.incendio !== "object")
+        e.incendio = { ativo: false, area: 0, x: 0, y: 0, queimando: 0 };
+    e.config = normalizarConfig(e.config || {});
+    e.nome = String(e.nome || e.config.nome).slice(0, 80);
     e.descricao = String(e.descricao || "").slice(0, 500);
     e.id = String(e.id || "mundo");
-    for (const k of ["criado", "modificado", "proximoId", "proximoEvento", "seq"]) e[k] = num(e[k], 0, 1e15, 0);
-    e.proximoId = Math.max(e.proximoId as number, ...agentes.map((a) => a.id + 1), 1);
-    if (!isFinite(e.nivelMar as number)) throw new ErroArquivo("O nível do mar é inválido.");
-    validarCivil(e, W as number, H as number, avisos);
+    for (const k of ["criado", "modificado", "proximoId", "proximoEvento", "seq"])
+        e[k] = num(e[k], 0, 1e15, 0);
+    e.proximoId = Math.max(e.proximoId, ...agentes.map((a) => a.id + 1), 1);
+    if (!isFinite(e.nivelMar))
+        throw new ErroArquivo("O nível do mar é inválido.");
+    validarCivil(e, W, H, avisos);
     e.formato = FORMATO;
     e.versao = VERSAO_FORMATO;
     e.erro = null;
-    return e as unknown as EstadoSalvo;
+    return e;
 }
-
 /** Confere povos, cidades, pessoas, exércitos, línguas, religiões e rotas; descarta o que estiver quebrado. */
-function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: string[]) {
-    const lista = <T>(k: string) => (Array.isArray(e[k]) ? (e[k] as T[]) : []);
-    const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, number>) : {});
-    const nums = (v: unknown, a: number, b: number) => (Array.isArray(v) ? v.filter((x) => Number.isInteger(x)).map((x) => clamp(x, a, b)) : []);
-    const cor = (v: unknown) => (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x)) ? v.map((x) => clamp(Math.round(x), 0, 255)) : [160, 160, 160]);
-    const texto = (v: unknown, d: string, max = 60) => (typeof v === "string" && v ? v.slice(0, max) : d);
-    const ids = new Set<number>();
-    const idOk = (v: unknown) => Number.isInteger(v) && (v as number) > 0 && !ids.has(v as number) && (ids.add(v as number), true);
+function validarCivil(e, W, H, avisos) {
+    const lista = (k) => (Array.isArray(e[k]) ? e[k] : []);
+    const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+    const nums = (v, a, b) => (Array.isArray(v) ? v.filter((x) => Number.isInteger(x)).map((x) => clamp(x, a, b)) : []);
+    const cor = (v) => (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x)) ? v.map((x) => clamp(Math.round(x), 0, 255)) : [160, 160, 160]);
+    const texto = (v, d, max = 60) => (typeof v === "string" && v ? v.slice(0, max) : d);
+    const ids = new Set();
+    const idOk = (v) => Number.isInteger(v) && v > 0 && !ids.has(v) && (ids.add(v), true);
     let ruins = 0;
-    const linguas: Lingua[] = [];
-    for (const l of lista<Lingua>("linguas")) {
-        if (!l || !idOk(l.id) || !Array.isArray(l.cons) || !l.cons.length || !Array.isArray(l.vog) || !l.vog.length || !Array.isArray(l.padroes) || !l.padroes.length) { ruins++; continue; }
-        const strs = (v: unknown, d: string[]) => (Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? (v as string[]) : d);
+    const linguas = [];
+    for (const l of lista("linguas")) {
+        if (!l || !idOk(l.id) || !Array.isArray(l.cons) || !l.cons.length || !Array.isArray(l.vog) || !l.vog.length || !Array.isArray(l.padroes) || !l.padroes.length) {
+            ruins++;
+            continue;
+        }
+        const strs = (v, d) => (Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v : d);
         linguas.push({
             id: l.id, nome: texto(l.nome, "Língua"), raiz: texto(l.raiz, "ka"), cons: strs(l.cons, ["k"]), vog: strs(l.vog, ["a"]), padroes: strs(l.padroes, ["CV"]),
             fimCidade: strs(l.fimCidade, ["ra"]), fimPessoa: strs(l.fimPessoa, ["a"]),
@@ -7144,9 +6947,12 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
             origem: Number.isInteger(l.origem) ? l.origem : -1, criada: num(l.criada, 0, 1e12, 0), cor: cor(l.cor), extinta: Number.isFinite(l.extinta) ? l.extinta : -1,
         });
     }
-    const religioes: Religiao[] = [];
-    for (const r of lista<Religiao>("religioes")) {
-        if (!r || !idOk(r.id)) { ruins++; continue; }
+    const religioes = [];
+    for (const r of lista("religioes")) {
+        if (!r || !idOk(r.id)) {
+            ruins++;
+            continue;
+        }
         religioes.push({
             id: r.id, nome: texto(r.nome, "Religião"), culto: CULTOS[r.culto] ? r.culto : "natureza", pacifismo: num(r.pacifismo, 0, 1, 0.5),
             proselitismo: num(r.proselitismo, 0, 1, 0.5), fundador: Number.isInteger(r.fundador) ? r.fundador : -1, profeta: texto(r.profeta, "", 80),
@@ -7154,9 +6960,12 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
         });
     }
     const lng = new Set(linguas.map((l) => l.id)), rel = new Set(religioes.map((r) => r.id));
-    const povos: Povo[] = [];
-    for (const p of lista<Povo>("povos")) {
-        if (!p || !idOk(p.id) || !lng.has(p.lingua)) { ruins++; continue; }
+    const povos = [];
+    for (const p of lista("povos")) {
+        if (!p || !idOk(p.id) || !lng.has(p.lingua)) {
+            ruins++;
+            continue;
+        }
         const c = obj(p.cultura);
         povos.push({
             id: p.id, nome: texto(p.nome, "Povo"), adj: texto(p.adj, "povo"), cor: cor(p.cor), lingua: p.lingua, religiao: rel.has(p.religiao) ? p.religiao : -1,
@@ -7172,32 +6981,44 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
             especie: typeof p.especie === "string" ? p.especie : "", especieNome: texto(p.especieNome, "Humanos"), forca: num(p.forca, 0.5, 2, 1),
         });
     }
-    if (!povos.some((p) => p.tec.includes("coleta"))) for (const p of povos) if (!p.tec.length) p.tec.push("coleta");
+    if (!povos.some((p) => p.tec.includes("coleta")))
+        for (const p of povos)
+            if (!p.tec.length)
+                p.tec.push("coleta");
     const pv = new Set(povos.map((p) => p.id));
-    const cidades: Cidade[] = [];
-    for (const c of lista<Cidade>("cidades")) {
+    const cidades = [];
+    for (const c of lista("cidades")) {
         const ok = c && idOk(c.id) && pv.has(c.povo) && Number.isInteger(c.x) && Number.isInteger(c.y) && c.x >= 0 && c.y >= 0 && c.x < W && c.y < H && Number.isFinite(c.pop) && c.pop >= 0;
-        if (!ok) { ruins++; continue; }
-        const ed: Record<string, number> = {};
+        if (!ok) {
+            ruins++;
+            continue;
+        }
+        const ed = {};
         for (const [k, v] of Object.entries(obj(c.edificios))) {
             const t = EDIFICIOS.find((x) => x.id === k);
-            if (t && Number.isFinite(v)) ed[k] = clamp(Math.floor(v), 0, t.max);
+            if (t && Number.isFinite(v))
+                ed[k] = clamp(Math.floor(v), 0, t.max);
         }
-        const crencas: Record<string, number> = {};
-        for (const [k, v] of Object.entries(obj(c.crencas))) if (rel.has(Number(k)) && Number.isFinite(v)) crencas[k] = clamp(v, 0, 1);
+        const crencas = {};
+        for (const [k, v] of Object.entries(obj(c.crencas)))
+            if (rel.has(Number(k)) && Number.isFinite(v))
+                crencas[k] = clamp(v, 0, 1);
         cidades.push({
             id: c.id, nome: texto(c.nome, "Cidade", 30), povo: c.povo, x: c.x, y: c.y, fundada: num(c.fundada, 0, 1e12, 0), pop: c.pop,
             comida: num(c.comida, 0, 1e9, 0), madeira: num(c.madeira, 0, 1e9, 0), pedra: num(c.pedra, 0, 1e9, 0), metal: num(c.metal, 0, 1e9, 0), bens: num(c.bens, 0, 1e9, 0),
             edificios: ed, obra: EDIFICIOS.some((x) => x.id === c.obra) ? c.obra : "", progresso: num(c.progresso, 0, 1, 0), felicidade: num(c.felicidade, 0, 1, 0.5),
-            doenca: num(c.doenca, 0, 1, 0), imune: num(c.imune, 0, 1, 0), crencas, religiao: rel.has(c.religiao) ? c.religiao : -1, lingua: lng.has(c.lingua) ? c.lingua : povos.find((p) => p.id === c.povo)!.lingua,
+            doenca: num(c.doenca, 0, 1, 0), imune: num(c.imune, 0, 1, 0), crencas, religiao: rel.has(c.religiao) ? c.religiao : -1, lingua: lng.has(c.lingua) ? c.lingua : povos.find((p) => p.id === c.povo).lingua,
             cultura: num(c.cultura, 0, 1e12, 0), raio: num(c.raio, 1, 12, 2), soldados: num(c.soldados, 0, 1e9, 0), fome: num(c.fome, 0, 1, 0),
             origem: pv.has(c.origem) ? c.origem : c.povo, lealdade: num(c.lealdade, 0, 1, 1), prod: obj(c.prod), trab: obj(c.trab), precos: obj(c.precos), cercada: 0,
         });
     }
     const cd = new Set(cidades.map((c) => c.id));
-    const pessoas: Pessoa[] = [];
-    for (const x of lista<Pessoa>("pessoas")) {
-        if (!x || !idOk(x.id) || !pv.has(x.povo)) { ruins++; continue; }
+    const pessoas = [];
+    for (const x of lista("pessoas")) {
+        if (!x || !idOk(x.id) || !pv.has(x.povo)) {
+            ruins++;
+            continue;
+        }
         const t = obj(x.tracos), n = obj(x.nec);
         pessoas.push({
             id: x.id, nome: texto(x.nome, "Alguém", 30), familia: texto(x.familia, "", 30), povo: x.povo, cidade: Number.isInteger(x.cidade) ? x.cidade : -1,
@@ -7209,10 +7030,13 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
             doUsuario: !!x.doUsuario,
         });
     }
-    const exercitos: Exercito[] = [];
-    for (const x of lista<Exercito>("exercitos")) {
+    const exercitos = [];
+    for (const x of lista("exercitos")) {
         const ok = x && idOk(x.id) && pv.has(x.povo) && [x.x, x.y, x.soldados].every(Number.isFinite) && x.x >= 0 && x.y >= 0 && x.x < W && x.y < H && x.soldados >= 1;
-        if (!ok) { ruins++; continue; }
+        if (!ok) {
+            ruins++;
+            continue;
+        }
         exercitos.push({
             id: x.id, povo: x.povo, x: x.x, y: x.y, soldados: x.soldados, moral: num(x.moral, 0, 1.2, 1), alvo: Number.isInteger(x.alvo) ? x.alvo : -1,
             origem: Number.isInteger(x.origem) ? x.origem : -1, general: Number.isInteger(x.general) ? x.general : -1, estado: x.estado === 1 || x.estado === 2 ? x.estado : 0, dias: num(x.dias, 0, 1e6, 0),
@@ -7220,14 +7044,17 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
     }
     for (const c of cidades) {
         const e = exercitos.find((x) => x.estado === 1 && x.alvo === c.id);
-        if (e) c.cercada = e.id;
+        if (e)
+            c.cercada = e.id;
     }
-    const rotas: Rota[] = [];
-    for (const r of lista<Rota>("rotas")) {
-        if (!r || !cd.has(r.a) || !cd.has(r.b) || r.a === r.b) continue;
+    const rotas = [];
+    for (const r of lista("rotas")) {
+        if (!r || !cd.has(r.a) || !cd.has(r.b) || r.a === r.b)
+            continue;
         rotas.push({ a: r.a, b: r.b, volume: num(r.volume, 0, 1e9, 2), mar: !!r.mar, valor: num(r.valor, 0, 1e12, 0), mes: num(r.mes, 0, 1e12, 0) });
     }
-    if (ruins) avisos.push(`${ruins} itens das civilizações com dados inválidos foram ignorados.`);
+    if (ruins)
+        avisos.push(`${ruins} itens das civilizações com dados inválidos foram ignorados.`);
     e.linguas = linguas;
     e.religioes = religioes;
     e.povos = povos;
@@ -7235,9 +7062,10 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
     e.pessoas = pessoas;
     e.exercitos = exercitos;
     e.rotas = rotas;
-    const uso = e.uso as Uint8Array, terr = e.terr as Int32Array;
+    const uso = e.uso, terr = e.terr;
     for (let i = 0; i < uso.length; i++) {
-        if (uso[i] > 3) uso[i] = 0;
+        if (uso[i] > 3)
+            uso[i] = 0;
         if (terr[i] && !cd.has(terr[i])) {
             terr[i] = 0;
             uso[i] = 0;
@@ -7245,28 +7073,27 @@ function validarCivil(e: Record<string, unknown>, W: number, H: number, avisos: 
     }
     e.proximoCivil = Math.max(num(e.proximoCivil, 1, 1e12, 1), ...[...ids].map((i) => i + 1), 1);
     for (const k of ["humHoje", "humMes"]) {
-        const v = e[k] as number[];
+        const v = e[k];
         e[k] = Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? v : [0, 0];
     }
 }
-
 /** Transforma um estado salvo em mundo pronto para simular. */
-export function desserializar(e: EstadoSalvo, avisos: string[] = []): Mundo {
+export function desserializar(e, avisos = []) {
     const v = validar(e, avisos);
-    const m = v as Mundo;
+    const m = v;
     m.t = novoRuntime(m);
-    for (const a of m.agentes) m.t.porId.set(a.id, a);
+    for (const a of m.agentes)
+        m.t.porId.set(a.id, a);
     efeitosEventos(m);
     montarGrade(m);
     indexarCivil(m);
     return m;
 }
-
 /** Hash de todo o estado salvo. Dois mundos com o mesmo hash são iguais (usado nos testes). */
-export function hashMundo(m: Mundo | EstadoSalvo): number {
+export function hashMundo(m) {
     let h = 2166136261 >>> 0;
     for (const [k] of [...CAMPOS_TILE, ...CAMPOS_CHUNK]) {
-        const v = (m as unknown as Record<string, ArrayBufferView>)[k];
+        const v = m[k];
         h = hashBytes(h, new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
     }
     const resto = JSON.stringify([
@@ -7275,34 +7102,11 @@ export function hashMundo(m: Mundo | EstadoSalvo): number {
     ]);
     return hashBytes(h, new TextEncoder().encode(resto));
 }
-
 // #endregion
-
 // #region 10. Servidor (o motor rodando num Web Worker, conversando por mensagens)
-
 /** Na velocidade 1x passa 1 dia por segundo. */
 export const PASSOS_POR_SEG_1X = PASSOS_DIA;
 export const VELOCIDADES = [1, 2, 5, 10, 50, 100];
-
-export type Alvo = { tipo: "tile"; x: number; y: number } | { tipo: "agente" | "cidade" | "povo" | "pessoa" | "exercito"; id: number };
-
-export type MsgMotor =
-    | { t: "previa"; config: Partial<ConfigMundo>; pedido: number }
-    | { t: "gerar"; config: Partial<ConfigMundo>; id: string; agora: number }
-    | { t: "carregar"; estado: EstadoSalvo }
-    | { t: "tocar"; vel: number }
-    | { t: "pausar" }
-    | { t: "passo" }
-    | { t: "avancar"; dias: number }
-    | { t: "cmd"; cmd: Comando; pedido?: number }
-    | { t: "selecionar"; alvo: Alvo | null }
-    | { t: "salvar"; pedido: number }
-    | { t: "novo-id"; id: string; nome: string; criado: number }
-    | { t: "continuar" }
-    | { t: "fechar" };
-
-type Envio = (msg: unknown, transferir?: Transferable[]) => void;
-
 /**
  * Hospeda um mundo e o faz andar no tempo. A simulação usa passos fixos e não depende da taxa de quadros:
  * a velocidade pedida vira "passos por segundo", e o laço roda em fatias de no máximo 12 ms para o Worker
@@ -7310,16 +7114,16 @@ type Envio = (msg: unknown, transferir?: Transferable[]) => void;
  * mas o resultado da simulação é exatamente o mesmo.
  */
 export class Servidor {
-    m: Mundo | null = null;
+    m = null;
     rodando = false;
     vel = 1;
-    alvoPasso: number | null = null;
-    fila: { cmd: Comando; pedido?: number }[] = [];
-    sel: Alvo | null = null;
-    selAgente: Agente | null = null;
+    alvoPasso = null;
+    fila = [];
+    sel = null;
+    selAgente = null;
     divida = 0;
     ultimoT = 0;
-    timer: ReturnType<typeof setTimeout> | 0 = 0;
+    timer = 0;
     ultimoQuadro = 0;
     ultimoCampos = 0;
     ultimoResumo = 0;
@@ -7327,28 +7131,27 @@ export class Servidor {
     enviadoSeq = 0;
     enviadoDia = -1;
     enviadoMes = 0;
-    marcas: [number, number][] = [];
-    enviar: Envio;
-
-    constructor(enviar: Envio) {
+    marcas = [];
+    enviar;
+    constructor(enviar) {
         this.enviar = enviar;
     }
-
-    receber(msg: MsgMotor) {
+    receber(msg) {
         try {
             this.tratar(msg);
-        } catch (e) {
-            this.enviar({ t: "falha", msg: e instanceof Error ? e.message : String(e), pedido: (msg as { pedido?: number }).pedido });
+        }
+        catch (e) {
+            this.enviar({ t: "falha", msg: e instanceof Error ? e.message : String(e), pedido: msg.pedido });
         }
     }
-
-    private tratar(msg: MsgMotor) {
+    tratar(msg) {
         const m = this.m;
         switch (msg.t) {
             case "previa": {
                 const p = criarMundo(msg.config, "previa", 0, true);
                 const cont = new Array(BIOMAS.length).fill(0);
-                for (let i = 0; i < p.W * p.H; i++) cont[p.bioma[i]]++;
+                for (let i = 0; i < p.W * p.H; i++)
+                    cont[p.bioma[i]]++;
                 this.enviar({ t: "previa", pedido: msg.pedido, W: p.W, H: p.H, nivelMar: p.nivelMar, elev: p.elev, bioma: p.bioma, veg: p.veg, cont }, [p.elev.buffer, p.bioma.buffer, p.veg.buffer]);
                 return;
             }
@@ -7359,7 +7162,7 @@ export class Servidor {
                 return;
             case "carregar": {
                 this.pausar();
-                const avisos: string[] = [];
+                const avisos = [];
                 this.m = desserializar(msg.estado, avisos);
                 this.iniciar(avisos);
                 return;
@@ -7369,10 +7172,12 @@ export class Servidor {
                 this.m = null;
                 return;
         }
-        if (!m) return;
+        if (!m)
+            return;
         switch (msg.t) {
             case "tocar":
-                if (m.erro) return this.quadro(true);
+                if (m.erro)
+                    return this.quadro(true);
                 this.vel = clamp(msg.vel, 1, 1000);
                 this.alvoPasso = null;
                 this.comecar();
@@ -7383,13 +7188,15 @@ export class Servidor {
                 return;
             case "passo":
                 this.pausar();
-                if (m.erro) return this.quadro(true);
+                if (m.erro)
+                    return this.quadro(true);
                 this.aplicarFila();
                 this.executar();
                 this.quadro(true);
                 return;
             case "avancar":
-                if (m.erro) return this.quadro(true);
+                if (m.erro)
+                    return this.quadro(true);
                 this.alvoPasso = m.passo + Math.max(1, Math.round(msg.dias * PASSOS_DIA));
                 this.comecar();
                 return;
@@ -7420,9 +7227,8 @@ export class Servidor {
                 return;
         }
     }
-
-    private iniciar(avisos: string[]) {
-        const m = this.m!;
+    iniciar(avisos) {
+        const m = this.m;
         this.sel = null;
         this.selAgente = null;
         this.fila = [];
@@ -7440,32 +7246,31 @@ export class Servidor {
         });
         this.quadro(true);
     }
-
-    private comecar() {
+    comecar() {
         this.rodando = true;
         this.ultimoT = performance.now();
         this.divida = 0;
         this.agendar(0);
     }
-
-    private pausar() {
+    pausar() {
         this.rodando = false;
         this.alvoPasso = null;
-        if (this.timer) clearTimeout(this.timer);
+        if (this.timer)
+            clearTimeout(this.timer);
         this.timer = 0;
     }
-
-    private agendar(ms: number) {
-        if (this.timer) return;
+    agendar(ms) {
+        if (this.timer)
+            return;
         this.timer = setTimeout(() => {
             this.timer = 0;
             this.laco();
         }, ms);
     }
-
-    private laco() {
+    laco() {
         const m = this.m;
-        if (!m || !this.rodando) return;
+        if (!m || !this.rodando)
+            return;
         const t0 = performance.now();
         const rapido = this.alvoPasso !== null;
         const taxa = this.vel * PASSOS_POR_SEG_1X;
@@ -7476,41 +7281,46 @@ export class Servidor {
         this.ultimoT = t0;
         while ((rapido || this.divida >= 1) && performance.now() - t0 < 12) {
             this.aplicarFila();
-            if (!this.executar()) break;
-            if (!rapido) this.divida -= 1;
-            if (rapido && m.passo >= this.alvoPasso!) {
+            if (!this.executar())
+                break;
+            if (!rapido)
+                this.divida -= 1;
+            if (rapido && m.passo >= this.alvoPasso) {
                 this.rodando = false;
                 this.alvoPasso = null;
                 break;
             }
         }
         const agora = performance.now();
-        if (agora - this.ultimoQuadro > 40 || !this.rodando) this.quadro(!this.rodando);
+        if (agora - this.ultimoQuadro > 40 || !this.rodando)
+            this.quadro(!this.rodando);
         if (this.rodando) {
             const espera = rapido || this.divida >= 1 ? 0 : Math.max(1, ((1 - this.divida) / taxa) * 1000);
             this.agendar(espera);
         }
     }
-
-    private aplicarFila() {
-        const m = this.m!;
+    aplicarFila() {
+        const m = this.m;
         while (this.fila.length) {
-            const { cmd, pedido } = this.fila.shift()!;
+            const { cmd, pedido } = this.fila.shift();
             const r = aplicarComando(m, cmd);
-            if (pedido !== undefined || !r.ok || r.msg) this.enviar({ t: "resposta", pedido, ok: r.ok, msg: r.msg });
-            if (this.sel?.tipo === "agente" && !this.selAgente) this.selAgente = m.t.porId.get(this.sel.id) ?? null;
+            if (pedido !== undefined || !r.ok || r.msg)
+                this.enviar({ t: "resposta", pedido, ok: r.ok, msg: r.msg });
+            if (this.sel?.tipo === "agente" && !this.selAgente)
+                this.selAgente = m.t.porId.get(this.sel.id) ?? null;
         }
     }
-
     /** Executa um passo. Devolve false se algum sistema falhou (a simulação pausa). */
-    private executar(): boolean {
-        const m = this.m!;
+    executar() {
+        const m = this.m;
         try {
             passo(m);
             this.marcas.push([performance.now(), m.passo]);
-            if (this.marcas.length > 600) this.marcas.splice(0, this.marcas.length - 600);
+            if (this.marcas.length > 600)
+                this.marcas.splice(0, this.marcas.length - 600);
             return true;
-        } catch (e) {
+        }
+        catch (e) {
             const sis = e instanceof ErroSistema ? e.sistema : "Simulação";
             const msg = e instanceof Error ? e.message : String(e);
             this.pausar();
@@ -7520,32 +7330,39 @@ export class Servidor {
             return false;
         }
     }
-
-    private velocidadeReal() {
+    velocidadeReal() {
         const agora = performance.now();
         const ms = this.marcas.filter((k) => agora - k[0] < 1500);
-        if (ms.length < 2 || !this.rodando) return 0;
+        if (ms.length < 2 || !this.rodando)
+            return 0;
         const dt = (ms[ms.length - 1][0] - ms[0][0]) / 1000;
         return dt > 0.2 ? (ms[ms.length - 1][1] - ms[0][1]) / dt / PASSOS_POR_SEG_1X : 0;
     }
-
     /** Monta e envia o quadro: indivíduos, populações, campos do mapa (às vezes), seleção, novidades. */
-    quadro(forcarCampos: boolean) {
+    quadro(forcarCampos) {
         const m = this.m;
-        if (!m) return;
+        if (!m)
+            return;
         const agora = performance.now();
         this.ultimoQuadro = agora;
         const N = m.agentes.length, NC = m.CW * m.CH, NE = m.especies.length;
         const ag = new Float32Array(N * 7);
         for (let k = 0; k < N; k++) {
             const a = m.agentes[k], o = k * 7;
-            ag[o] = a.id; ag[o + 1] = a.x; ag[o + 2] = a.y; ag[o + 3] = a.e; ag[o + 4] = a.estado;
-            ag[o + 5] = (a.doenca > 0 ? 1 : 0) | (a.sexo === 0 ? 2 : 0); ag[o + 6] = a.dir;
+            ag[o] = a.id;
+            ag[o + 1] = a.x;
+            ag[o + 2] = a.y;
+            ag[o + 3] = a.e;
+            ag[o + 4] = a.estado;
+            ag[o + 5] = (a.doenca > 0 ? 1 : 0) | (a.sexo === 0 ? 2 : 0);
+            ag[o + 6] = a.dir;
         }
         const pools = new Float32Array(NE * NC);
-        for (let e = 0; e < NE; e++) for (let c = 0; c < NC; c++) pools[e * NC + c] = m.pools[e][c]?.n ?? 0;
-        const transf: Transferable[] = [ag.buffer, pools.buffer];
-        const q: Record<string, unknown> = {
+        for (let e = 0; e < NE; e++)
+            for (let c = 0; c < NC; c++)
+                pools[e * NC + c] = m.pools[e][c]?.n ?? 0;
+        const transf = [ag.buffer, pools.buffer];
+        const q = {
             t: "quadro", passo: m.passo, rodando: this.rodando, vel: this.vel, avancando: this.alvoPasso !== null,
             alvoPasso: this.alvoPasso, velReal: this.velocidadeReal(), erro: m.erro, ag, pools, eventos: m.eventos,
             incendio: m.incendio, clima: m.clima, regras: m.regras, nome: m.nome, descricao: m.descricao,
@@ -7560,7 +7377,8 @@ export class Servidor {
             transf.push(elev.buffer, bioma.buffer);
             m.t.sujoTerreno.clear();
         }
-        if (this.sel) q.insp = this.inspecionar();
+        if (this.sel)
+            q.insp = this.inspecionar();
         if (forcarCampos || m.t.mudouCatalogo || agora - this.ultimoResumo > 500) {
             // Os índices das espécies do quadro têm que bater com a lista da tela: se ela mudou, vai junto
             this.ultimoResumo = agora;
@@ -7599,9 +7417,8 @@ export class Servidor {
         }
         this.enviar(q, transf);
     }
-
-    private campos(transf: Transferable[]) {
-        const m = this.m!;
+    campos(transf) {
+        const m = this.m;
         const N = m.W * m.H;
         const veg = new Uint8Array(N), umid = new Uint8Array(N), temp = new Int8Array(N), chuva = new Uint8Array(N);
         const neve = new Uint8Array(N), est = new Uint8Array(N);
@@ -7623,25 +7440,30 @@ export class Servidor {
         transf.push(veg.buffer, umid.buffer, temp.buffer, chuva.buffer, neve.buffer, est.buffer);
         return { veg, umid, temp, chuva, neve, est };
     }
-
-    private resumoEspecies() {
-        const m = this.m!;
+    resumoEspecies() {
+        const m = this.m;
         return m.especies.map((esp, e) => {
             let ind = 0, agr = 0;
             const g = { vel: 0, tam: 0, visao: 0, fert: 0, temp: 0 };
             for (const a of m.agentes) {
-                if (a.e !== e || a.saude <= 0) continue;
+                if (a.e !== e || a.saude <= 0)
+                    continue;
                 ind++;
-                for (const k of Object.keys(g) as (keyof Genes)[]) g[k] += a.g[k];
+                for (const k of Object.keys(g))
+                    g[k] += a.g[k];
             }
             for (const p of m.pools[e]) {
-                if (!p) continue;
+                if (!p)
+                    continue;
                 agr += p.n;
-                for (const k of Object.keys(g) as (keyof Genes)[]) g[k] += p.g[k] * p.n;
+                for (const k of Object.keys(g))
+                    g[k] += p.g[k] * p.n;
             }
             const povos = m.povos.filter((p) => p.caiu < 0 && p.especie === esp.id);
             const tot = ind + agr;
-            if (tot > 0) for (const k of Object.keys(g) as (keyof Genes)[]) g[k] /= tot;
+            if (tot > 0)
+                for (const k of Object.keys(g))
+                    g[k] /= tot;
             return {
                 povos: povos.length, pessoas: Math.round(povos.reduce((s, p) => s + populacaoPovo(m, p.id), 0)),
                 ind, agr, g: tot > 0 ? g : null, extinta: m.extintas[esp.id] ?? null, introduzida: m.introduzidas[esp.id] ?? null,
@@ -7650,13 +7472,14 @@ export class Servidor {
             };
         });
     }
-
-    private inspecionar() {
-        const m = this.m!, s = this.sel!;
+    inspecionar() {
+        const m = this.m, s = this.sel;
         if (s.tipo === "agente") {
             const a = this.selAgente;
-            if (!a) return { tipo: "agente", id: s.id, vivo: false };
-            if (a.saude <= 0) return { tipo: "agente", id: a.id, vivo: false, causa: a.causa, sumiu: a.saude <= -2, e: a.e };
+            if (!a)
+                return { tipo: "agente", id: s.id, vivo: false };
+            if (a.saude <= 0)
+                return { tipo: "agente", id: a.id, vivo: false, causa: a.causa, sumiu: a.saude <= -2, e: a.e };
             return { tipo: "agente", vivo: true, ...a, g: { ...a.g } };
         }
         if (s.tipo !== "tile") {
@@ -7696,99 +7519,90 @@ export class Servidor {
         };
     }
 }
-
 function iniciarWorker() {
-    const escopo = globalThis as unknown as {
-        postMessage(m: unknown, t?: Transferable[]): void;
-        onmessage: ((e: MessageEvent) => void) | null;
-    };
+    const escopo = globalThis;
     const srv = new Servidor((msg, tr) => escopo.postMessage(msg, tr ?? []));
-    escopo.onmessage = (e) => srv.receber(e.data as MsgMotor);
+    escopo.onmessage = (e) => srv.receber(e.data);
     escopo.postMessage({ t: "pronto" });
 }
-
-// #endregion
-
-// #region 11. Interface (tudo daqui para baixo só roda na página)
-
-type Filho = Node | string | number | null | undefined | false;
-
 /** Cria um elemento. Textos entram sempre como texto (nunca como HTML), então nomes importados não viram código. */
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Record<string, unknown> | null, ...filhos: Filho[]): HTMLElementTagNameMap[K] {
+function h(tag, attrs, ...filhos) {
     const el = document.createElement(tag);
     if (attrs) {
         for (const [k, v] of Object.entries(attrs)) {
-            if (v === undefined || v === null || v === false) continue;
-            if (k === "class") el.className = String(v);
-            else if (k === "text") el.textContent = String(v);
-            else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
-            else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v as EventListener);
-            else if (k === "dataset" && typeof v === "object") Object.assign(el.dataset, v);
-            else if (v === true) el.setAttribute(k, "");
-            else if (k in el && k !== "list" && k !== "form") (el as unknown as Record<string, unknown>)[k] = v;
-            else el.setAttribute(k, String(v));
+            if (v === undefined || v === null || v === false)
+                continue;
+            if (k === "class")
+                el.className = String(v);
+            else if (k === "text")
+                el.textContent = String(v);
+            else if (k === "style" && typeof v === "object")
+                Object.assign(el.style, v);
+            else if (k.startsWith("on") && typeof v === "function")
+                el.addEventListener(k.slice(2), v);
+            else if (k === "dataset" && typeof v === "object")
+                Object.assign(el.dataset, v);
+            else if (v === true)
+                el.setAttribute(k, "");
+            else if (k in el && k !== "list" && k !== "form")
+                el[k] = v;
+            else
+                el.setAttribute(k, String(v));
         }
     }
     for (const f of filhos) {
-        if (f === null || f === undefined || f === false) continue;
+        if (f === null || f === undefined || f === false)
+            continue;
         el.append(typeof f === "number" ? String(f) : f);
     }
     return el;
 }
-
-function $<T extends HTMLElement = HTMLElement>(sel: string, raiz: ParentNode = document): T {
+function $(sel, raiz = document) {
     const el = raiz.querySelector(sel);
-    if (!el) throw new Error("Elemento não encontrado: " + sel);
-    return el as T;
+    if (!el)
+        throw new Error("Elemento não encontrado: " + sel);
+    return el;
 }
-
-const nf = (n: number, casas = 0) => n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
-const pct = (n: number) => nf(n * 100) + "%";
-const dataHora = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const corHex = (c: number[]) => "#" + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
-function hexCor(s: string): number[] {
+const nf = (n, casas = 0) => n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const pct = (n) => nf(n * 100) + "%";
+const dataHora = (t) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const corHex = (c) => "#" + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
+function hexCor(s) {
     const v = parseInt(s.slice(1), 16);
     return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 function novoId() {
-    const c = globalThis.crypto as Crypto | undefined;
+    const c = globalThis.crypto;
     return c && "randomUUID" in c ? c.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
-function idade(dias: number) {
+function idade(dias) {
     const anos = Math.floor(dias / DIAS_ANO), meses = Math.floor((dias % DIAS_ANO) / DIAS_MES);
-    if (anos > 0) return `${anos} ${anos === 1 ? "ano" : "anos"}` + (meses ? ` e ${meses} ${meses === 1 ? "mês" : "meses"}` : "");
-    if (meses > 0) return `${meses} ${meses === 1 ? "mês" : "meses"}`;
+    if (anos > 0)
+        return `${anos} ${anos === 1 ? "ano" : "anos"}` + (meses ? ` e ${meses} ${meses === 1 ? "mês" : "meses"}` : "");
+    if (meses > 0)
+        return `${meses} ${meses === 1 ? "mês" : "meses"}`;
     return `${Math.floor(dias)} ${Math.floor(dias) === 1 ? "dia" : "dias"}`;
 }
-
 // ---------- Avisos rápidos e diálogos ----------
-
-function avisoRapido(txt: string, tipo: "ok" | "erro" | "info" = "info", ms = 3500) {
+function avisoRapido(txt, tipo = "info", ms = 3500) {
     const caixa = document.getElementById("sm-toasts");
-    if (!caixa) return;
+    if (!caixa)
+        return;
     const el = h("div", { class: "sm-toast sm-toast-" + tipo, role: tipo === "erro" ? "alert" : "status", text: txt });
     caixa.append(el);
     setTimeout(() => el.classList.add("sm-saindo"), ms);
     setTimeout(() => el.remove(), ms + 400);
 }
-
-interface CampoDialogo {
-    nome: string;
-    rotulo: string;
-    valor?: string;
-    tipo?: "texto" | "area";
-    max?: number;
-}
-
 /** Abre um diálogo. Devolve os valores dos campos, ou null se a pessoa cancelou. */
-function dialogo(titulo: string, texto: string, campos: CampoDialogo[], ok = "Confirmar", perigo = false): Promise<Record<string, string> | null> {
+function dialogo(titulo, texto, campos, ok = "Confirmar", perigo = false) {
     return new Promise((resolver) => {
-        const dlg = $<HTMLDialogElement>("#sm-dialogo");
+        const dlg = $("#sm-dialogo");
         dlg.replaceChildren();
         const form = h("form", { method: "dialog", class: "sm-dlg" });
         form.append(h("h2", { text: titulo }));
-        if (texto) form.append(h("p", { class: "sm-dlg-texto", text: texto }));
-        const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
+        if (texto)
+            form.append(h("p", { class: "sm-dlg-texto", text: texto }));
+        const inputs = {};
         for (const c of campos) {
             const inp = c.tipo === "area"
                 ? h("textarea", { name: c.nome, rows: 3, maxLength: c.max ?? 500 })
@@ -7802,8 +7616,9 @@ function dialogo(titulo: string, texto: string, campos: CampoDialogo[], ok = "Co
         form.append(h("div", { class: "sm-dlg-botoes" }, cancelar, confirmar));
         dlg.append(form);
         let feito = false;
-        const fim = (v: Record<string, string> | null) => {
-            if (feito) return;
+        const fim = (v) => {
+            if (feito)
+                return;
             feito = true;
             dlg.close();
             resolver(v);
@@ -7811,8 +7626,9 @@ function dialogo(titulo: string, texto: string, campos: CampoDialogo[], ok = "Co
         cancelar.onclick = () => fim(null);
         form.onsubmit = (e) => {
             e.preventDefault();
-            const out: Record<string, string> = {};
-            for (const [k, el] of Object.entries(inputs)) out[k] = el.value;
+            const out = {};
+            for (const [k, el] of Object.entries(inputs))
+                out[k] = el.value;
             fim(out);
         };
         dlg.oncancel = () => fim(null);
@@ -7821,82 +7637,83 @@ function dialogo(titulo: string, texto: string, campos: CampoDialogo[], ok = "Co
         const primeiro = Object.values(inputs)[0];
         if (primeiro) {
             primeiro.focus();
-            if (primeiro instanceof HTMLInputElement) primeiro.select();
-        } else confirmar.focus();
+            if (primeiro instanceof HTMLInputElement)
+                primeiro.select();
+        }
+        else
+            confirmar.focus();
     });
 }
-
-// ---------- Conversa com o motor ----------
-
-type MsgTela = Record<string, unknown> & { t: string; pedido?: number };
-
 /**
  * Liga a página ao motor. O motor roda num Web Worker (este mesmo arquivo, carregado de novo como Worker),
  * então a simulação pesada não trava a tela. Se o navegador não conseguir abrir o Worker, o motor roda na
  * própria página: fica mais lento nas velocidades altas, mas funciona igual.
  */
 class Motor {
-    private w: Worker | null = null;
-    private srv: Servidor | null = null;
-    private pronto = false;
-    private antesDePronto: MsgMotor[] = [];
-    private seq = 0;
-    private pedidos = new Map<number, (m: MsgTela) => void>();
+    ao;
+    w = null;
+    srv = null;
+    pronto = false;
+    antesDePronto = [];
+    seq = 0;
+    pedidos = new Map();
     noWorker = true;
-
-    constructor(private ao: (m: MsgTela) => void) {
+    constructor(ao) {
+        this.ao = ao;
         try {
             this.w = new Worker(import.meta.url, { type: "module" });
-            this.w.onmessage = (e) => this.receber(e.data as MsgTela);
+            this.w.onmessage = (e) => this.receber(e.data);
             this.w.onerror = (e) => {
                 e.preventDefault();
-                if (!this.pronto) this.naPagina();
-                else this.ao({ t: "falha", msg: "O motor parou de responder: " + (e.message || "erro desconhecido") });
+                if (!this.pronto)
+                    this.naPagina();
+                else
+                    this.ao({ t: "falha", msg: "O motor parou de responder: " + (e.message || "erro desconhecido") });
             };
-        } catch {
+        }
+        catch {
             this.naPagina();
         }
     }
-
-    private naPagina() {
-        if (this.srv) return;
+    naPagina() {
+        if (this.srv)
+            return;
         this.w?.terminate();
         this.w = null;
         this.noWorker = false;
-        this.srv = new Servidor((msg) => setTimeout(() => this.receber(msg as MsgTela), 0));
+        this.srv = new Servidor((msg) => setTimeout(() => this.receber(msg), 0));
         this.pronto = true;
-        for (const m of this.antesDePronto) this.srv.receber(m);
+        for (const m of this.antesDePronto)
+            this.srv.receber(m);
         this.antesDePronto = [];
     }
-
-    enviar(msg: MsgMotor) {
+    enviar(msg) {
         if (this.srv) {
             const copia = structuredClone(msg);
-            setTimeout(() => this.srv!.receber(copia), 0);
+            setTimeout(() => this.srv.receber(copia), 0);
             return;
         }
-        if (!this.pronto) this.antesDePronto.push(msg);
-        this.w!.postMessage(msg);
+        if (!this.pronto)
+            this.antesDePronto.push(msg);
+        this.w.postMessage(msg);
     }
-
     /** Envia e espera a resposta com o mesmo número de pedido. */
-    pedir(msg: MsgMotor): Promise<MsgTela> {
+    pedir(msg) {
         const pedido = ++this.seq;
-        (msg as { pedido?: number }).pedido = pedido;
+        msg.pedido = pedido;
         return new Promise((res) => {
             this.pedidos.set(pedido, res);
             this.enviar(msg);
         });
     }
-
-    private receber(msg: MsgTela) {
+    receber(msg) {
         if (msg.t === "pronto") {
             this.pronto = true;
             this.antesDePronto = [];
             return;
         }
         if (msg.pedido !== undefined && this.pedidos.has(msg.pedido)) {
-            const f = this.pedidos.get(msg.pedido)!;
+            const f = this.pedidos.get(msg.pedido);
             this.pedidos.delete(msg.pedido);
             f(msg);
             return;
@@ -7904,41 +7721,21 @@ class Motor {
         this.ao(msg);
     }
 }
-
-// ---------- Banco de mundos no navegador (IndexedDB) ----------
-
-interface MetaMundo {
-    id: string;
-    nome: string;
-    descricao: string;
-    criado: number;
-    modificado: number;
-    passo: number;
-    W: number;
-    H: number;
-    semente: string;
-    inicio: string;
-    miniatura: string;
-    populacao: number;
-    especies: number;
-    versao: number;
-    /** Pessoas e povos vivos (não existe nos mundos guardados antes das civilizações). */
-    humanos?: number;
-    povos?: number;
-}
-
 const BD_NOME = "simulador-de-mundos";
-let bdPromessa: Promise<IDBDatabase> | null = null;
-
-function abrirBD(): Promise<IDBDatabase> {
-    if (bdPromessa) return bdPromessa;
+let bdPromessa = null;
+function abrirBD() {
+    if (bdPromessa)
+        return bdPromessa;
     bdPromessa = new Promise((res, rej) => {
-        if (!("indexedDB" in globalThis)) return rej(new Error("Este navegador não tem IndexedDB."));
+        if (!("indexedDB" in globalThis))
+            return rej(new Error("Este navegador não tem IndexedDB."));
         const r = indexedDB.open(BD_NOME, 1);
         r.onupgradeneeded = () => {
             const db = r.result;
-            if (!db.objectStoreNames.contains("mundos")) db.createObjectStore("mundos", { keyPath: "id" });
-            if (!db.objectStoreNames.contains("estados")) db.createObjectStore("estados");
+            if (!db.objectStoreNames.contains("mundos"))
+                db.createObjectStore("mundos", { keyPath: "id" });
+            if (!db.objectStoreNames.contains("estados"))
+                db.createObjectStore("estados");
         };
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error ?? new Error("Não foi possível abrir o banco do navegador."));
@@ -7947,57 +7744,56 @@ function abrirBD(): Promise<IDBDatabase> {
     bdPromessa.catch(() => (bdPromessa = null));
     return bdPromessa;
 }
-
-function req<T>(r: IDBRequest<T>): Promise<T> {
+function req(r) {
     return new Promise((res, rej) => {
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
     });
 }
-
-function fimTransacao(tx: IDBTransaction): Promise<void> {
+function fimTransacao(tx) {
     return new Promise((res, rej) => {
         tx.oncomplete = () => res();
         tx.onerror = () => rej(tx.error);
         tx.onabort = () => rej(tx.error ?? new Error("A gravação foi cancelada (o navegador pode estar sem espaço)."));
     });
 }
-
-async function bdListar(): Promise<MetaMundo[]> {
+async function bdListar() {
     const db = await abrirBD();
-    const lista = await req(db.transaction("mundos").objectStore("mundos").getAll() as IDBRequest<MetaMundo[]>);
+    const lista = await req(db.transaction("mundos").objectStore("mundos").getAll());
     return lista.sort((a, b) => b.modificado - a.modificado);
 }
-
-async function bdEstado(id: string): Promise<EstadoSalvo | undefined> {
+async function bdEstado(id) {
     const db = await abrirBD();
-    return req(db.transaction("estados").objectStore("estados").get(id) as IDBRequest<EstadoSalvo | undefined>);
+    return req(db.transaction("estados").objectStore("estados").get(id));
 }
-
-async function bdGravar(meta: MetaMundo, estado: EstadoSalvo | null) {
+async function bdGravar(meta, estado) {
     const db = await abrirBD();
     const tx = db.transaction(["mundos", "estados"], "readwrite");
     tx.objectStore("mundos").put(meta);
-    if (estado) tx.objectStore("estados").put(estado, meta.id);
+    if (estado)
+        tx.objectStore("estados").put(estado, meta.id);
     await fimTransacao(tx);
 }
-
-async function bdExcluir(id: string) {
+async function bdExcluir(id) {
     const db = await abrirBD();
     const tx = db.transaction(["mundos", "estados"], "readwrite");
     tx.objectStore("mundos").delete(id);
     tx.objectStore("estados").delete(id);
     await fimTransacao(tx);
 }
-
 /** Monta os dados que aparecem no cartão do mundo a partir do estado salvo. */
-function metaDe(e: EstadoSalvo, miniatura: string): MetaMundo {
+function metaDe(e, miniatura) {
     const ult = e.diario.length ? e.diario[e.diario.length - 1] : null;
     let pop = 0;
-    if (ult) for (const v of ult.pop) pop += v;
+    if (ult)
+        for (const v of ult.pop)
+            pop += v;
     else {
         pop = e.agentes.length;
-        for (const lista of e.pools) for (const p of lista) if (p) pop += p.n;
+        for (const lista of e.pools)
+            for (const p of lista)
+                if (p)
+                    pop += p.n;
     }
     return {
         id: e.id, nome: e.nome, descricao: e.descricao, criado: e.criado, modificado: Date.now(), passo: e.passo, W: e.W, H: e.H,
@@ -8005,100 +7801,59 @@ function metaDe(e: EstadoSalvo, miniatura: string): MetaMundo {
         versao: e.versao, humanos: Math.round((e.cidades ?? []).reduce((s, c) => s + c.pop, 0)), povos: (e.povos ?? []).filter((p) => p.caiu < 0).length,
     };
 }
-
 /** Miniatura vista de cima, feita direto do estado salvo (usada em mundos importados e duplicados). */
-function miniaturaDeEstado(e: EstadoSalvo): string {
+function miniaturaDeEstado(e) {
     const lado = 160, esc = Math.max(e.W, e.H) / lado;
     const w = Math.max(1, Math.round(e.W / esc)), hh = Math.max(1, Math.round(e.H / esc));
     const cv = h("canvas", { width: w, height: hh });
     const ctx = cv.getContext("2d");
-    if (!ctx) return "";
+    if (!ctx)
+        return "";
     const img = ctx.createImageData(w, hh);
-    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
-        const i = Math.min(e.H - 1, Math.floor(y * esc)) * e.W + Math.min(e.W - 1, Math.floor(x * esc));
-        const b = BIOMAS[e.bioma[i]] ?? BIOMAS[0];
-        const f = b.K > 0 ? clamp(e.veg[i] / b.K, 0, 1) : 1;
-        const o = (y * w + x) * 4;
-        for (let k = 0; k < 3; k++) img.data[o + k] = b.solo[k] + (b.cor[k] - b.solo[k]) * f;
-        img.data[o + 3] = 255;
-    }
+    for (let y = 0; y < hh; y++)
+        for (let x = 0; x < w; x++) {
+            const i = Math.min(e.H - 1, Math.floor(y * esc)) * e.W + Math.min(e.W - 1, Math.floor(x * esc));
+            const b = BIOMAS[e.bioma[i]] ?? BIOMAS[0];
+            const f = b.K > 0 ? clamp(e.veg[i] / b.K, 0, 1) : 1;
+            const o = (y * w + x) * 4;
+            for (let k = 0; k < 3; k++)
+                img.data[o + k] = b.solo[k] + (b.cor[k] - b.solo[k]) * f;
+            img.data[o + 3] = 255;
+        }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL("image/png");
 }
-
-// ---------- Estado da página ----------
-
-interface InfoMundo {
-    id: string;
-    nome: string;
-    descricao: string;
-    criado: number;
-    config: ConfigMundo;
-    W: number;
-    H: number;
-    CW: number;
-    CH: number;
-    nivelMar: number;
-    elev: Float32Array;
-    bioma: Uint8Array;
-}
-
-interface Campos {
-    veg: Uint8Array;
-    umid: Uint8Array;
-    temp: Int8Array;
-    chuva: Uint8Array;
-    neve: Uint8Array;
-    est: Uint8Array;
-}
-
-interface ResumoEsp {
-    /** Povos fundados pela espécie e quantas pessoas eles têm. */
-    povos: number;
-    pessoas: number;
-    ind: number;
-    agr: number;
-    g: Genes | null;
-    extinta: number | null;
-    introduzida: number | null;
-    pico: number;
-    mes: number[];
-    nascMes: number;
-    mortMes: number;
-    total: { nasc: number; mort: number; causas: number[] };
-}
-
 const ui = {
-    motor: null as unknown as Motor,
-    tela: "lista" as "lista" | "novo" | "sim",
-    mundo: null as InfoMundo | null,
+    motor: null,
+    tela: "lista",
+    mundo: null,
     passo: 0,
     rodando: false,
     vel: 1,
     avancando: false,
     velReal: 0,
-    erro: null as { sistema: string; msg: string; p: number } | null,
-    ag: new Float32Array(0) as Float32Array<ArrayBufferLike>,
-    agAnt: new Map<number, [number, number]>(),
+    erro: null,
+    ag: new Float32Array(0),
+    agAnt: new Map(),
     tQuadro: 0,
     dtQuadro: 40,
-    pools: new Float32Array(0) as Float32Array<ArrayBufferLike>,
-    campos: null as Campos | null,
-    especies: [] as Especie[],
-    fosseis: [] as Fossil[],
-    resumo: [] as ResumoEsp[],
-    historico: [] as Registro[],
-    diario: [] as Amostra[],
-    mensal: [] as Amostra[],
-    eventos: [] as EventoAtivo[],
+    pools: new Float32Array(0),
+    campos: null,
+    especies: [],
+    fosseis: [],
+    resumo: [],
+    historico: [],
+    diario: [],
+    mensal: [],
+    eventos: [],
     incendio: { ativo: false, area: 0, x: 0, y: 0, queimando: 0 },
     clima: { anomalia: 0, inverno: 0 },
-    regras: { ...REGRAS_PADRAO } as Regras,
-    insp: null as Record<string, unknown> | null,
-    civ: null as ResumoCivil | null,
-    terr: null as Int32Array | null,
-    uso: null as Uint8Array | null,
-    sel: null as Alvo | null,
+    regras: { ...REGRAS_PADRAO },
+    insp: null,
+    civ: null,
+    terr: null,
+    uso: null,
+    sel: null,
     seguir: false,
     // salvamento
     sujo: false,
@@ -8108,30 +7863,28 @@ const ui = {
     salvoNoBanco: false,
     bdOk: true,
 };
-
-const mundosComparacao = new Set<string>();
-
+const mundosComparacao = new Set();
 // ---------- Tela 1: lista de mundos ----------
-
-function mostrarTela(t: "lista" | "novo" | "sim") {
+function mostrarTela(t) {
     ui.tela = t;
     $("#sm-lista").hidden = t !== "lista";
     $("#sm-novo-tela").hidden = t !== "novo";
     $("#sm-sim").hidden = t !== "sim";
     document.body.classList.toggle("sm-em-sim", t === "sim");
-    if (t === "sim") requestAnimationFrame(() => mapa.redimensionar());
+    if (t === "sim")
+        requestAnimationFrame(() => mapa.redimensionar());
 }
-
 async function abrirLista() {
     mostrarTela("lista");
     const grade = $("#sm-mundos");
     const aviso = $("#sm-aviso-bd");
-    let lista: MetaMundo[] = [];
+    let lista = [];
     try {
         lista = await bdListar();
         aviso.hidden = true;
         ui.bdOk = true;
-    } catch (e) {
+    }
+    catch (e) {
         ui.bdOk = false;
         aviso.hidden = false;
         aviso.textContent = "O navegador não deixou guardar mundos aqui (" + (e instanceof Error ? e.message : String(e)) +
@@ -8139,62 +7892,43 @@ async function abrirLista() {
     }
     grade.replaceChildren();
     const ids = new Set(lista.map((m) => m.id));
-    for (const id of mundosComparacao) if (!ids.has(id)) mundosComparacao.delete(id);
+    for (const id of mundosComparacao)
+        if (!ids.has(id))
+            mundosComparacao.delete(id);
     atualizarSelecaoComparacao();
     if (!lista.length) {
-        grade.append(h("div", { class: "sm-vazio" },
-            h("p", { class: "sm-vazio-titulo", text: "Nenhum mundo ainda" }),
-            h("p", { text: "Crie o primeiro: escolha o tamanho, a semente e como a vida começa." }),
-            h("button", { class: "sm-btn sm-principal", text: "Criar um mundo", onclick: () => abrirNovo() })));
+        grade.append(h("div", { class: "sm-vazio" }, h("p", { class: "sm-vazio-titulo", text: "Nenhum mundo ainda" }), h("p", { text: "Crie o primeiro: escolha o tamanho, a semente e como a vida começa." }), h("button", { class: "sm-btn sm-principal", text: "Criar um mundo", onclick: () => abrirNovo() })));
         return;
     }
-    for (const m of lista) grade.append(cartaoMundo(m));
+    for (const m of lista)
+        grade.append(cartaoMundo(m));
 }
-
-function cartaoMundo(m: MetaMundo) {
+function cartaoMundo(m) {
     const abrir = () => abrirMundo(m.id);
     const mini = m.miniatura
         ? h("img", { src: m.miniatura, alt: "", class: "sm-mini" })
         : h("div", { class: "sm-mini sm-mini-vazia", text: "sem imagem" });
-    return h("article", { class: "sm-cartao" },
-        h("button", { class: "sm-cartao-img", title: "Abrir", onclick: abrir }, mini),
-        h("div", { class: "sm-cartao-info" },
-            h("h3", { text: m.nome }),
-            h("label", { class: "sm-check sm-cartao-selecao" },
-                h("input", {
-                    type: "checkbox",
-                    checked: mundosComparacao.has(m.id),
-                    "aria-label": `Selecionar ${m.nome} para comparar`,
-                    onchange: (e: Event) => {
-                        const caixa = e.currentTarget as HTMLInputElement;
-                        if (caixa.checked && mundosComparacao.size >= 2) {
-                            caixa.checked = false;
-                            return avisoRapido("Compare dois mundos por vez.");
-                        }
-                        if (caixa.checked) mundosComparacao.add(m.id);
-                        else mundosComparacao.delete(m.id);
-                        atualizarSelecaoComparacao();
-                    },
-                }), "Comparar este mundo"),
-            m.descricao ? h("p", { class: "sm-cartao-desc", text: m.descricao }) : null,
-            h("dl", { class: "sm-dados" },
-                h("dt", { text: "Data no mundo" }), h("dd", { text: textoData(m.passo) }),
-                h("dt", { text: "Tamanho" }), h("dd", { text: `${m.W} x ${m.H}` }),
-                h("dt", { text: "Animais" }), h("dd", { text: nf(m.populacao) }),
-                m.humanos ? h("dt", { text: "Pessoas" }) : null, m.humanos ? h("dd", { text: `${nf(m.humanos)} em ${nf(m.povos ?? 0)} ${m.povos === 1 ? "povo" : "povos"}` }) : null,
-                h("dt", { text: "Criado" }), h("dd", { text: dataHora(m.criado) }),
-                h("dt", { text: "Modificado" }), h("dd", { text: dataHora(m.modificado) })),
-            h("div", { class: "sm-cartao-acoes" },
-                h("button", { class: "sm-btn sm-principal", text: "Abrir", onclick: abrir }),
-                h("button", { class: "sm-btn", text: "Renomear", onclick: () => renomearDaLista(m) }),
-                h("button", { class: "sm-btn", text: "Duplicar", onclick: () => duplicarDaLista(m) }),
-                h("button", { class: "sm-btn", text: "Exportar", onclick: () => exportarDaLista(m) }),
-                h("button", { class: "sm-btn sm-perigo", text: "Excluir", onclick: () => excluirDaLista(m) }))));
+    return h("article", { class: "sm-cartao" }, h("button", { class: "sm-cartao-img", title: "Abrir", onclick: abrir }, mini), h("div", { class: "sm-cartao-info" }, h("h3", { text: m.nome }), h("label", { class: "sm-check sm-cartao-selecao" }, h("input", {
+        type: "checkbox",
+        checked: mundosComparacao.has(m.id),
+        "aria-label": `Selecionar ${m.nome} para comparar`,
+        onchange: (e) => {
+            const caixa = e.currentTarget;
+            if (caixa.checked && mundosComparacao.size >= 2) {
+                caixa.checked = false;
+                return avisoRapido("Compare dois mundos por vez.");
+            }
+            if (caixa.checked)
+                mundosComparacao.add(m.id);
+            else
+                mundosComparacao.delete(m.id);
+            atualizarSelecaoComparacao();
+        },
+    }), "Comparar este mundo"), m.descricao ? h("p", { class: "sm-cartao-desc", text: m.descricao }) : null, h("dl", { class: "sm-dados" }, h("dt", { text: "Data no mundo" }), h("dd", { text: textoData(m.passo) }), h("dt", { text: "Tamanho" }), h("dd", { text: `${m.W} x ${m.H}` }), h("dt", { text: "Animais" }), h("dd", { text: nf(m.populacao) }), m.humanos ? h("dt", { text: "Pessoas" }) : null, m.humanos ? h("dd", { text: `${nf(m.humanos)} em ${nf(m.povos ?? 0)} ${m.povos === 1 ? "povo" : "povos"}` }) : null, h("dt", { text: "Criado" }), h("dd", { text: dataHora(m.criado) }), h("dt", { text: "Modificado" }), h("dd", { text: dataHora(m.modificado) })), h("div", { class: "sm-cartao-acoes" }, h("button", { class: "sm-btn sm-principal", text: "Abrir", onclick: abrir }), h("button", { class: "sm-btn", text: "Renomear", onclick: () => renomearDaLista(m) }), h("button", { class: "sm-btn", text: "Duplicar", onclick: () => duplicarDaLista(m) }), h("button", { class: "sm-btn", text: "Exportar", onclick: () => exportarDaLista(m) }), h("button", { class: "sm-btn sm-perigo", text: "Excluir", onclick: () => excluirDaLista(m) }))));
 }
-
 function atualizarSelecaoComparacao() {
-    const barra = $<HTMLDivElement>("#sm-comparacao-controles");
-    const botao = $<HTMLButtonElement>("#sm-comparar");
+    const barra = $("#sm-comparacao-controles");
+    const botao = $("#sm-comparar");
     const selecionados = mundosComparacao.size;
     barra.hidden = selecionados === 0;
     $("#sm-comparacao-selecao").textContent = selecionados === 2
@@ -8202,30 +7936,31 @@ function atualizarSelecaoComparacao() {
         : `${selecionados} de 2 mundos selecionados.`;
     botao.disabled = selecionados !== 2;
 }
-
 async function compararMundos() {
-    if (mundosComparacao.size !== 2) return;
+    if (mundosComparacao.size !== 2)
+        return;
     try {
         const ids = [...mundosComparacao];
         const estados = await Promise.all(ids.map((id) => bdEstado(id)));
-        if (estados.some((e) => !e)) throw new Error("Um dos estados salvos não foi encontrado.");
-        mostrarComparacao(estados as EstadoSalvo[]);
-    } catch (e) {
+        if (estados.some((e) => !e))
+            throw new Error("Um dos estados salvos não foi encontrado.");
+        mostrarComparacao(estados);
+    }
+    catch (e) {
         avisoRapido("Não foi possível comparar: " + (e instanceof Error ? e.message : String(e)), "erro");
     }
 }
-
-function mostrarComparacao(estados: EstadoSalvo[]) {
-    const dlg = $("#sm-comparacao") as HTMLDialogElement;
+function mostrarComparacao(estados) {
+    const dlg = $("#sm-comparacao");
     const [a, b] = estados;
-    const populacao = (e: EstadoSalvo) => e.mensal.length
+    const populacao = (e) => e.mensal.length
         ? e.mensal[e.mensal.length - 1].pop.reduce((s, n) => s + n, 0)
         : e.agentes.length + e.pools.reduce((s, ps) => s + ps.reduce((t, p) => t + (p?.n ?? 0), 0), 0);
-    const tempMedia = (e: EstadoSalvo) => e.tempBase.reduce((s, n) => s + n, 0) / Math.max(1, e.tempBase.length);
-    const chuvaMedia = (e: EstadoSalvo) => e.chuvaBase.reduce((s, n) => s + n, 0) / Math.max(1, e.chuvaBase.length);
-    const inicio = (e: EstadoSalvo) => CONDICOES[e.config.inicio.tipo]?.nome ?? e.config.inicio.tipo;
-    const fmtPop = (e: EstadoSalvo) => nf(Math.round(populacao(e)));
-    const linhas: [string, string, string][] = [
+    const tempMedia = (e) => e.tempBase.reduce((s, n) => s + n, 0) / Math.max(1, e.tempBase.length);
+    const chuvaMedia = (e) => e.chuvaBase.reduce((s, n) => s + n, 0) / Math.max(1, e.chuvaBase.length);
+    const inicio = (e) => CONDICOES[e.config.inicio.tipo]?.nome ?? e.config.inicio.tipo;
+    const fmtPop = (e) => nf(Math.round(populacao(e)));
+    const linhas = [
         ["Data atual", textoData(a.passo), textoData(b.passo)],
         ["Tempo decorrido", idade(a.passo / PASSOS_DIA), idade(b.passo / PASSOS_DIA)],
         ["Tamanho", `${a.W} x ${a.H}`, `${b.W} x ${b.H}`],
@@ -8241,39 +7976,25 @@ function mostrarComparacao(estados: EstadoSalvo[]) {
         ["Temperatura real média", `${nf(tempMedia(a), 1)} °C`, `${nf(tempMedia(b), 1)} °C`],
         ["Precipitação média", `${nf(chuvaMedia(a) * 3000)} mm/ano`, `${nf(chuvaMedia(b) * 3000)} mm/ano`],
     ];
-    const tabela = h("table", { class: "sm-comparacao-tabela" },
-        h("thead", null, h("tr", null, h("th", { scope: "col", text: "Indicador" }),
-            h("th", { scope: "col", text: a.nome }), h("th", { scope: "col", text: b.nome }))),
-        h("tbody", null, ...linhas.map(([rotulo, va, vb]) => h("tr", null,
-            h("th", { scope: "row", text: rotulo }), h("td", { text: va }), h("td", { text: vb })))));
+    const tabela = h("table", { class: "sm-comparacao-tabela" }, h("thead", null, h("tr", null, h("th", { scope: "col", text: "Indicador" }), h("th", { scope: "col", text: a.nome }), h("th", { scope: "col", text: b.nome }))), h("tbody", null, ...linhas.map(([rotulo, va, vb]) => h("tr", null, h("th", { scope: "row", text: rotulo }), h("td", { text: va }), h("td", { text: vb })))));
     const cv = h("canvas", { class: "sm-comparacao-grafico", "aria-label": "Gráfico comparativo da população animal ao longo do tempo" });
     const fechar = h("button", { class: "sm-btn", type: "button", text: "Fechar", onclick: () => dlg.close() });
-    dlg.replaceChildren(
-        h("div", { class: "sm-comparacao-cabecalho" }, h("h2", { id: "sm-comparacao-titulo", text: "Comparação de mundos" }), fechar),
-        h("p", { class: "sm-opcoes-dica", text: "A série usa o histórico mensal salvo em cada mundo; cada linha começa no primeiro mês registrado." }),
-        tabela,
-        h("h3", { text: "População animal ao longo do tempo" }),
-        h("div", { class: "sm-comparacao-legenda" },
-            h("span", null, h("span", { class: "sm-bolinha", style: { background: "#60a5fa" } }), a.nome),
-            h("span", null, h("span", { class: "sm-bolinha", style: { background: "#f59e0b" } }), b.nome)),
-        cv,
-        h("div", { class: "sm-comparacao-rodape" }, h("span", { class: "sm-opcoes-dica", text: "Compare mundos duplicados e altere uma variável para observar seu efeito." }),
-            h("button", { class: "sm-btn", type: "button", text: "Fechar", onclick: () => dlg.close() })));
+    dlg.replaceChildren(h("div", { class: "sm-comparacao-cabecalho" }, h("h2", { id: "sm-comparacao-titulo", text: "Comparação de mundos" }), fechar), h("p", { class: "sm-opcoes-dica", text: "A série usa o histórico mensal salvo em cada mundo; cada linha começa no primeiro mês registrado." }), tabela, h("h3", { text: "População animal ao longo do tempo" }), h("div", { class: "sm-comparacao-legenda" }, h("span", null, h("span", { class: "sm-bolinha", style: { background: "#60a5fa" } }), a.nome), h("span", null, h("span", { class: "sm-bolinha", style: { background: "#f59e0b" } }), b.nome)), cv, h("div", { class: "sm-comparacao-rodape" }, h("span", { class: "sm-opcoes-dica", text: "Compare mundos duplicados e altere uma variável para observar seu efeito." }), h("button", { class: "sm-btn", type: "button", text: "Fechar", onclick: () => dlg.close() })));
     dlg.showModal();
     requestAnimationFrame(() => desenharComparacao(cv, a, b));
 }
-
-function desenharComparacao(cv: HTMLCanvasElement, a: EstadoSalvo, b: EstadoSalvo) {
+function desenharComparacao(cv, a, b) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(280, cv.clientWidth), hh = Math.max(180, cv.clientHeight);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(hh * dpr);
     const ctx = cv.getContext("2d");
-    if (!ctx) return;
+    if (!ctx)
+        return;
     ctx.scale(dpr, dpr);
     const margens = { esq: 58, dir: 12, topo: 12, base: 28 };
     const pw = w - margens.esq - margens.dir, ph = hh - margens.topo - margens.base;
-    const serie = (e: EstadoSalvo) => e.mensal.map((amostra) => ({ x: amostra.p / (PASSOS_DIA * DIAS_ANO), y: amostra.pop.reduce((s, n) => s + n, 0) }));
+    const serie = (e) => e.mensal.map((amostra) => ({ x: amostra.p / (PASSOS_DIA * DIAS_ANO), y: amostra.pop.reduce((s, n) => s + n, 0) }));
     const series = [serie(a), serie(b)];
     const maxX = Math.max(1, ...series.flatMap((s) => s.map((v) => v.x)));
     const maxY = Math.max(1, ...series.flatMap((s) => s.map((v) => v.y)));
@@ -8284,7 +8005,10 @@ function desenharComparacao(cv: HTMLCanvasElement, a: EstadoSalvo, b: EstadoSalv
     ctx.textBaseline = "middle";
     for (let i = 0; i <= 4; i++) {
         const y = margens.topo + ph * i / 4;
-        ctx.beginPath(); ctx.moveTo(margens.esq, y); ctx.lineTo(w - margens.dir, y); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(margens.esq, y);
+        ctx.lineTo(w - margens.dir, y);
+        ctx.stroke();
         ctx.fillText(nf(maxY * (1 - i / 4)), margens.esq - 7, y);
     }
     for (let i = 0; i <= 4; i++) {
@@ -8299,7 +8023,10 @@ function desenharComparacao(cv: HTMLCanvasElement, a: EstadoSalvo, b: EstadoSalv
         ctx.beginPath();
         series[indice].forEach((p, i) => {
             const x = margens.esq + p.x / maxX * pw, y = margens.topo + ph - p.y / maxY * ph;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            if (i === 0)
+                ctx.moveTo(x, y);
+            else
+                ctx.lineTo(x, y);
         });
         ctx.stroke();
     });
@@ -8310,15 +8037,16 @@ function desenharComparacao(cv: HTMLCanvasElement, a: EstadoSalvo, b: EstadoSalv
         ctx.fillText("O histórico precisa de pelo menos dois meses para desenhar as linhas.", w / 2, hh / 2);
     }
 }
-
-async function renomearDaLista(m: MetaMundo) {
+async function renomearDaLista(m) {
     const r = await dialogo("Renomear mundo", "", [
         { nome: "nome", rotulo: "Nome", valor: m.nome, max: 80 },
         { nome: "descricao", rotulo: "Descrição (opcional)", valor: m.descricao, tipo: "area", max: 500 },
     ], "Salvar");
-    if (!r) return;
+    if (!r)
+        return;
     const nome = r.nome.trim();
-    if (!nome) return avisoRapido("O nome não pode ficar vazio.", "erro");
+    if (!nome)
+        return avisoRapido("O nome não pode ficar vazio.", "erro");
     try {
         const e = await bdEstado(m.id);
         if (e) {
@@ -8327,70 +8055,73 @@ async function renomearDaLista(m: MetaMundo) {
         }
         await bdGravar({ ...m, nome, descricao: r.descricao.trim(), modificado: Date.now() }, e ?? null);
         avisoRapido("Mundo renomeado.", "ok");
-    } catch (err) {
+    }
+    catch (err) {
         avisoRapido("Não foi possível renomear: " + (err instanceof Error ? err.message : String(err)), "erro");
     }
     abrirLista();
 }
-
-async function duplicarDaLista(m: MetaMundo) {
+async function duplicarDaLista(m) {
     try {
         const e = await bdEstado(m.id);
-        if (!e) return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
+        if (!e)
+            return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
         const copia = { ...e, id: novoId(), nome: (e.nome + " (cópia)").slice(0, 80), criado: Date.now() };
         await bdGravar({ ...metaDe(copia, m.miniatura), criado: copia.criado }, copia);
         avisoRapido("Mundo duplicado.", "ok");
-    } catch (err) {
+    }
+    catch (err) {
         avisoRapido("Não foi possível duplicar: " + (err instanceof Error ? err.message : String(err)), "erro");
     }
     abrirLista();
 }
-
-function nomeArquivo(nome: string) {
+function nomeArquivo(nome) {
     const base = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
     return (base || "mundo") + ".mundo.json";
 }
-
-async function baixarJSON(e: EstadoSalvo) {
-    const G = await import("../../global/scripts/global.js");
+async function baixarJSON(e) {
+    const G = await import("../../../../global/scripts/global.js");
     G.saveToJson(nomeArquivo(e.nome), "application/json", () => paraJSON(e));
 }
-
-async function exportarDaLista(m: MetaMundo) {
+async function exportarDaLista(m) {
     try {
         const e = await bdEstado(m.id);
-        if (!e) return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
+        if (!e)
+            return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
         await baixarJSON(e);
-    } catch (err) {
+    }
+    catch (err) {
         avisoRapido("Não foi possível exportar: " + (err instanceof Error ? err.message : String(err)), "erro");
     }
 }
-
-async function excluirDaLista(m: MetaMundo) {
+async function excluirDaLista(m) {
     const r = await dialogo("Excluir mundo", `"${m.nome}" vai ser apagado deste navegador. Isso não pode ser desfeito (a menos que você tenha exportado um arquivo).`, [], "Excluir", true);
-    if (!r) return;
+    if (!r)
+        return;
     try {
         await bdExcluir(m.id);
         avisoRapido("Mundo excluído.", "ok");
-    } catch (err) {
+    }
+    catch (err) {
         avisoRapido("Não foi possível excluir: " + (err instanceof Error ? err.message : String(err)), "erro");
     }
     abrirLista();
 }
-
 async function importar() {
-    const G = await import("../../global/scripts/global.js");
+    const G = await import("../../../../global/scripts/global.js");
     G.loadFromJson(".json,application/json", async (txt) => {
-        const avisos: string[] = [];
-        let e: EstadoSalvo;
+        const avisos = [];
+        let e;
         try {
             e = deJSON(txt, avisos);
-        } catch (err) {
+        }
+        catch (err) {
             return avisoRapido(err instanceof ErroArquivo ? err.message : "Esse arquivo não é um mundo válido: " + (err instanceof Error ? err.message : String(err)), "erro", 6000);
         }
         try {
             const existentes = ui.bdOk ? await bdListar() : [];
-            if (existentes.some((x) => x.id === e.id)) e.id = novoId();
+            if (existentes.some((x) => x.id === e.id))
+                e.id = novoId();
             if (!ui.bdOk) {
                 avisoRapido("Abrindo sem guardar (o navegador não deixou usar o banco).", "info");
                 return abrirEstado(e, avisos);
@@ -8398,97 +8129,90 @@ async function importar() {
             await bdGravar(metaDe(e, miniaturaDeEstado(e)), e);
             avisoRapido(`"${e.nome}" foi importado.` + (avisos.length ? " " + avisos.join(" ") : ""), avisos.length ? "info" : "ok", avisos.length ? 8000 : 3500);
             abrirLista();
-        } catch (err) {
+        }
+        catch (err) {
             avisoRapido("Não foi possível guardar o mundo importado: " + (err instanceof Error ? err.message : String(err)), "erro");
         }
     });
 }
-
 // ---------- Tela 2: criar mundo ----------
-
 let previaPedido = 0;
-let previaTimer: ReturnType<typeof setTimeout> | 0 = 0;
-
+let previaTimer = 0;
 function abrirNovo() {
     mostrarTela("novo");
-    const f = $<HTMLFormElement>("#sm-form");
+    const f = $("#sm-form");
     f.reset();
-    ($<HTMLInputElement>("[name=semente]", f)).value = sementeAleatoria();
+    ($("[name=semente]", f)).value = sementeAleatoria();
     montarEspeciesPersonalizadas();
     atualizarFormulario();
     pedirPrevia();
 }
-
 function sementeAleatoria() {
     const a = ["rio", "pedra", "vento", "musgo", "areia", "cobre", "neblina", "trovao", "lua", "serra", "brasa", "orvalho"];
     const b = ["azul", "antigo", "selvagem", "calmo", "dourado", "fundo", "verde", "frio", "largo", "alto"];
     return a[Math.floor(Math.random() * a.length)] + "-" + b[Math.floor(Math.random() * b.length)] + "-" + Math.floor(Math.random() * 1000);
 }
-
 function montarEspeciesPersonalizadas() {
     const corpo = $("#sm-especies-custom");
     corpo.replaceChildren();
     const padrao = DIVERSIDADE.media.map((s) => s.id);
     for (const esp of ESPECIES_PADRAO) {
         const q = DIVERSIDADE.alta.find((s) => s.id === esp.id)?.quantidade ?? 100;
-        corpo.append(h("tr", { dataset: { esp: esp.id } },
-            h("td", null, h("label", { class: "sm-check" },
-                h("input", { type: "checkbox", name: "esp-" + esp.id, checked: padrao.includes(esp.id) }),
-                h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { text: esp.nome }))),
-            h("td", null, h("input", { type: "number", name: "qtd-" + esp.id, min: 0, max: 100000, step: 1, value: String(q), class: "sm-num" })),
-            h("td", null, h("select", { name: "modo-" + esp.id },
-                h("option", { value: "agregado", text: "População agregada", selected: esp.modo === "agregado" }),
-                h("option", { value: "individual", text: "Um por um", selected: esp.modo === "individual" })))));
+        corpo.append(h("tr", { dataset: { esp: esp.id } }, h("td", null, h("label", { class: "sm-check" }, h("input", { type: "checkbox", name: "esp-" + esp.id, checked: padrao.includes(esp.id) }), h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { text: esp.nome }))), h("td", null, h("input", { type: "number", name: "qtd-" + esp.id, min: 0, max: 100000, step: 1, value: String(q), class: "sm-num" })), h("td", null, h("select", { name: "modo-" + esp.id }, h("option", { value: "agregado", text: "População agregada", selected: esp.modo === "agregado" }), h("option", { value: "individual", text: "Um por um", selected: esp.modo === "individual" })))));
     }
 }
-
-function lerFormulario(): ConfigMundo {
-    const f = $<HTMLFormElement>("#sm-form");
-    const v = (n: string) => ($<HTMLInputElement>(`[name="${n}"]`, f)).value;
+function lerFormulario() {
+    const f = $("#sm-form");
+    const v = (n) => ($(`[name="${n}"]`, f)).value;
     const tam = v("tamanho");
     let W = 192, H = 192;
     if (tam === "custom") {
         W = Math.round(Number(v("largura")) || 192);
         H = Math.round(Number(v("altura")) || 192);
-    } else W = H = Number(tam);
-    const tipo = (f.querySelector("[name=inicio]:checked") as HTMLInputElement | null)?.value as TipoInicio ?? "ecossistema";
+    }
+    else
+        W = H = Number(tam);
+    const tipo = f.querySelector("[name=inicio]:checked")?.value ?? "ecossistema";
     const div = v("diversidade");
     const area = (clamp(W, TAM_MIN, TAM_MAX) * clamp(H, TAM_MIN, TAM_MAX)) / (256 * 256);
-    let especies: ConfigMundo["inicio"]["especies"] = [];
+    let especies = [];
     if (tipo === "ecossistema") {
         especies = (DIVERSIDADE[div] ?? DIVERSIDADE.media).map((s) => ({
-            id: s.id, quantidade: Math.max(2, Math.round(s.quantidade * area)), modo: ESPECIES_PADRAO.find((e) => e.id === s.id)!.modo,
+            id: s.id, quantidade: Math.max(2, Math.round(s.quantidade * area)), modo: ESPECIES_PADRAO.find((e) => e.id === s.id).modo,
         }));
-    } else if (tipo === "primordial") {
+    }
+    else if (tipo === "primordial") {
         especies = [{ id: "primordio", quantidade: Math.max(40, Math.round(6000 * area)), modo: "agregado" }];
-    } else if (tipo === "personalizado") {
+    }
+    else if (tipo === "personalizado") {
         for (const esp of ESPECIES_PADRAO) {
-            const marcado = ($<HTMLInputElement>(`[name="esp-${esp.id}"]`, f)).checked;
-            if (!marcado) continue;
+            const marcado = ($(`[name="esp-${esp.id}"]`, f)).checked;
+            if (!marcado)
+                continue;
             especies.push({ id: esp.id, quantidade: Math.max(0, Math.round(Number(v("qtd-" + esp.id)) || 0)), modo: v("modo-" + esp.id) === "individual" ? "individual" : "agregado" });
         }
     }
     return normalizarConfig({
         nome: v("nome").trim() || "Novo mundo", descricao: v("descricao").trim(), semente: v("semente").trim() || "mundo",
-        largura: W, altura: H, agua: Number(v("agua")) / 100, continentes: v("continentes") as ConfigMundo["continentes"],
+        largura: W, altura: H, agua: Number(v("agua")) / 100, continentes: v("continentes"),
         montanhas: Number(v("montanhas")) / 100, temperatura: Number(v("temperatura")), variacaoClima: Number(v("variacao")) / 100,
         umidade: Number(v("umidade")) / 100, vegetacao: Number(v("vegetacao")) / 100,
         povos: tipo === "sem-vida" ? 0 : Number(v("povos")),
         inicio: { tipo, diversidade: tipo === "ecossistema" ? div : undefined, especies },
     });
 }
-
 function atualizarFormulario() {
-    const f = $<HTMLFormElement>("#sm-form");
-    const v = (n: string) => ($<HTMLInputElement>(`[name="${n}"]`, f)).value;
+    const f = $("#sm-form");
+    const v = (n) => ($(`[name="${n}"]`, f)).value;
     $("#sm-tam-custom").hidden = v("tamanho") !== "custom";
-    const tipo = (f.querySelector("[name=inicio]:checked") as HTMLInputElement | null)?.value ?? "ecossistema";
+    const tipo = f.querySelector("[name=inicio]:checked")?.value ?? "ecossistema";
     $("#sm-div-linha").hidden = tipo !== "ecossistema";
     $("#sm-custom").hidden = tipo !== "personalizado";
     $("#sm-veg-linha").hidden = tipo === "sem-vida";
-    const saida = (n: string, txt: string) => {
+    const saida = (n, txt) => {
         const o = f.querySelector(`output[for="${n}"]`);
-        if (o) o.textContent = txt;
+        if (o)
+            o.textContent = txt;
     };
     saida("agua", v("agua") + "%");
     saida("montanhas", v("montanhas") + "%");
@@ -8500,46 +8224,49 @@ function atualizarFormulario() {
     $("#sm-povos-linha").hidden = tipo === "sem-vida";
     if (tipo === "ecossistema") {
         const cfg = lerFormulario();
-        $("#sm-div-info").textContent = "Começa com: " + cfg.inicio.especies.map((s) => `${nf(s.quantidade)} ${ESPECIES_PADRAO.find((e) => e.id === s.id)!.plural.toLowerCase()}`).join(", ") + ".";
+        $("#sm-div-info").textContent = "Começa com: " + cfg.inicio.especies.map((s) => `${nf(s.quantidade)} ${ESPECIES_PADRAO.find((e) => e.id === s.id).plural.toLowerCase()}`).join(", ") + ".";
     }
 }
-
 function pedirPrevia() {
-    if (previaTimer) clearTimeout(previaTimer);
+    if (previaTimer)
+        clearTimeout(previaTimer);
     previaTimer = setTimeout(async () => {
         previaTimer = 0;
         const cfg = lerFormulario();
         const meu = ++previaPedido;
         $("#sm-previa-status").textContent = "Gerando a prévia…";
         const r = await ui.motor.pedir({ t: "previa", config: cfg, pedido: 0 });
-        if (meu !== previaPedido || ui.tela !== "novo") return;
+        if (meu !== previaPedido || ui.tela !== "novo")
+            return;
         if (r.t === "falha") {
             $("#sm-previa-status").textContent = "Não foi possível gerar a prévia: " + String(r.msg);
             return;
         }
-        desenharPrevia(r as unknown as { W: number; H: number; nivelMar: number; elev: Float32Array; bioma: Uint8Array; veg: Float32Array; cont: number[] });
+        desenharPrevia(r);
     }, 250);
 }
-
-function desenharPrevia(p: { W: number; H: number; nivelMar: number; elev: Float32Array; bioma: Uint8Array; veg: Float32Array; cont: number[] }) {
-    const cv = $<HTMLCanvasElement>("#sm-previa");
+function desenharPrevia(p) {
+    const cv = $("#sm-previa");
     cv.width = p.W;
     cv.height = p.H;
-    const ctx = cv.getContext("2d")!;
+    const ctx = cv.getContext("2d");
     const img = ctx.createImageData(p.W, p.H);
     const cfg = lerFormulario();
     const semVida = cfg.inicio.tipo === "sem-vida";
-    for (let y = 0; y < p.H; y++) for (let x = 0; x < p.W; x++) {
-        const i = y * p.W + x, b = BIOMAS[p.bioma[i]];
-        const f = semVida ? 0 : b.K > 0 ? clamp(p.veg[i] / b.K, 0, 1) : 1;
-        const xl = x > 0 ? p.elev[i - 1] : p.elev[i], yl = y > 0 ? p.elev[i - p.W] : p.elev[i];
-        const sombra = b.agua ? 1 : clamp(1 + ((xl - p.elev[i]) + (yl - p.elev[i])) * 14, 0.75, 1.25);
-        let fundo = 1;
-        if (p.bioma[i] === B.OCEANO) fundo = clamp(0.55 + (p.elev[i] / Math.max(0.01, p.nivelMar)) * 0.5, 0.5, 1.05);
-        const o = i * 4;
-        for (let k = 0; k < 3; k++) img.data[o + k] = clamp((b.solo[k] + (b.cor[k] - b.solo[k]) * f) * sombra * fundo, 0, 255);
-        img.data[o + 3] = 255;
-    }
+    for (let y = 0; y < p.H; y++)
+        for (let x = 0; x < p.W; x++) {
+            const i = y * p.W + x, b = BIOMAS[p.bioma[i]];
+            const f = semVida ? 0 : b.K > 0 ? clamp(p.veg[i] / b.K, 0, 1) : 1;
+            const xl = x > 0 ? p.elev[i - 1] : p.elev[i], yl = y > 0 ? p.elev[i - p.W] : p.elev[i];
+            const sombra = b.agua ? 1 : clamp(1 + ((xl - p.elev[i]) + (yl - p.elev[i])) * 14, 0.75, 1.25);
+            let fundo = 1;
+            if (p.bioma[i] === B.OCEANO)
+                fundo = clamp(0.55 + (p.elev[i] / Math.max(0.01, p.nivelMar)) * 0.5, 0.5, 1.05);
+            const o = i * 4;
+            for (let k = 0; k < 3; k++)
+                img.data[o + k] = clamp((b.solo[k] + (b.cor[k] - b.solo[k]) * f) * sombra * fundo, 0, 255);
+            img.data[o + 3] = 255;
+        }
     ctx.putImageData(img, 0, 0);
     const total = p.W * p.H;
     const terra = total - p.cont[B.OCEANO] - p.cont[B.LAGO];
@@ -8551,12 +8278,12 @@ function desenharPrevia(p: { W: number; H: number; nivelMar: number; elev: Float
     }
     $("#sm-previa-status").textContent = `${p.W} x ${p.H} tiles · ${pct(terra / total)} de terra firme · ${nf(Math.ceil(p.W / CHUNK) * Math.ceil(p.H / CHUNK))} regiões de ${CHUNK}x${CHUNK}`;
 }
-
 async function criarDoFormulario() {
     const cfg = lerFormulario();
     if (cfg.inicio.tipo === "personalizado" && !cfg.inicio.especies.some((s) => s.quantidade > 0)) {
         const r = await dialogo("Nenhuma espécie escolhida", "O mundo vai começar sem animais. Você pode soltá-los depois com a ferramenta Organismos.", [], "Criar assim mesmo");
-        if (!r) return;
+        if (!r)
+            return;
     }
     mostrarTela("sim");
     carregando("Criando o mundo…");
@@ -8564,35 +8291,33 @@ async function criarDoFormulario() {
     ui.salvoNoBanco = false;
     ui.motor.enviar({ t: "gerar", config: cfg, id: novoId(), agora: Date.now() });
 }
-
 // ---------- Abrir um mundo ----------
-
-async function abrirMundo(id: string) {
-    let e: EstadoSalvo | undefined;
+async function abrirMundo(id) {
+    let e;
     try {
         e = await bdEstado(id);
-    } catch (err) {
+    }
+    catch (err) {
         return avisoRapido("Não foi possível ler o mundo: " + (err instanceof Error ? err.message : String(err)), "erro");
     }
-    if (!e) return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
+    if (!e)
+        return avisoRapido("Os dados desse mundo não foram encontrados.", "erro");
     ui.salvoNoBanco = true;
     abrirEstado(e, []);
 }
-
-function abrirEstado(e: EstadoSalvo, avisos: string[]) {
+function abrirEstado(e, avisos) {
     mostrarTela("sim");
     limparSim();
     carregando("Abrindo o mundo…");
     ui.motor.enviar({ t: "carregar", estado: e });
-    if (avisos.length) avisoRapido(avisos.join(" "), "info", 8000);
+    if (avisos.length)
+        avisoRapido(avisos.join(" "), "info", 8000);
 }
-
-function carregando(txt: string | null) {
+function carregando(txt) {
     const el = $("#sm-carregando");
     el.hidden = !txt;
     el.textContent = txt ?? "";
 }
-
 function limparSim() {
     ui.mundo = null;
     ui.campos = null;
@@ -8615,21 +8340,13 @@ function limparSim() {
     ui.passoSalvo = -1;
     $("#sm-erro").hidden = true;
 }
-
-// ---------- Mapa isométrico ----------
-
-type Camada = "natural" | "biomas" | "altitude" | "temperatura" | "chuva" | "umidade" | "vegetacao" | "recursos" | "populacao" | "politico" | "religioes" | "linguas";
-
-const CAMADAS: { id: Camada; nome: string }[] = [
+const CAMADAS = [
     { id: "natural", nome: "Natural" }, { id: "biomas", nome: "Biomas" }, { id: "altitude", nome: "Altitude" },
     { id: "temperatura", nome: "Temperatura" }, { id: "chuva", nome: "Chuva recente" }, { id: "umidade", nome: "Umidade do solo" },
     { id: "vegetacao", nome: "Vegetação" }, { id: "recursos", nome: "Recursos (comida e água)" }, { id: "populacao", nome: "População de animais" },
     { id: "politico", nome: "Político (povos)" }, { id: "religioes", nome: "Religiões" }, { id: "linguas", nome: "Idiomas" },
 ];
-
-type Parada = [number, number[]];
-
-const RAMPAS: Record<string, Parada[]> = {
+const RAMPAS = {
     temperatura: [[-30, [40, 60, 200]], [-10, [90, 160, 240]], [0, [220, 235, 250]], [15, [250, 228, 120]], [30, [240, 110, 40]], [45, [160, 20, 30]]],
     chuva: [[0, [232, 220, 190]], [0.3, [150, 200, 220]], [1, [30, 90, 200]]],
     umidade: [[0, [196, 156, 96]], [0.45, [124, 180, 92]], [1, [40, 110, 200]]],
@@ -8637,9 +8354,9 @@ const RAMPAS: Record<string, Parada[]> = {
     altitude: [[0, [72, 140, 74]], [0.3, [196, 184, 112]], [0.65, [140, 110, 92]], [1, [246, 246, 246]]],
     populacao: [[0, [40, 30, 60]], [0.35, [150, 40, 120]], [0.7, [250, 120, 40]], [1, [255, 236, 120]]],
 };
-
-function rampa(p: Parada[], v: number): number[] {
-    if (v <= p[0][0]) return p[0][1];
+function rampa(p, v) {
+    if (v <= p[0][0])
+        return p[0][1];
     for (let k = 1; k < p.length; k++) {
         if (v <= p[k][0]) {
             const t = (v - p[k - 1][0]) / (p[k][0] - p[k - 1][0]);
@@ -8648,24 +8365,20 @@ function rampa(p: Parada[], v: number): number[] {
     }
     return p[p.length - 1][1];
 }
-
-const cssRampa = (p: Parada[]) => {
+const cssRampa = (p) => {
     const a = p[0][0], b = p[p.length - 1][0];
     return `linear-gradient(90deg, ${p.map(([v, c]) => `${corHex(c)} ${((v - a) / (b - a)) * 100}%`).join(", ")})`;
 };
-
-function pack(r: number, g: number, b: number) {
+function pack(r, g, b) {
     return ((255 << 24) | (clamp(b, 0, 255) << 16) | (clamp(g, 0, 255) << 8) | clamp(r, 0, 255)) >>> 0;
 }
-
-function hashInt(a: number, b: number, c: number) {
+function hashInt(a, b, c) {
     let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
     x ^= x >>> 15;
     x = Math.imul(x, 0x2c1b3c6d);
     x ^= x >>> 12;
     return x >>> 0;
 }
-
 /**
  * Desenha o mundo em perspectiva isométrica. O relevo é desenhado uma vez num bitmap (cada tile é um
  * losango com altura e paredes laterais), guardando também qual tile ocupa cada pixel, para o clique saber
@@ -8673,11 +8386,11 @@ function hashInt(a: number, b: number, c: number) {
  * só os que estão na tela.
  */
 class Mapa {
-    cv!: HTMLCanvasElement;
-    ctx!: CanvasRenderingContext2D;
-    terr!: HTMLCanvasElement;
-    tctx!: CanvasRenderingContext2D;
-    img: ImageData | null = null;
+    cv;
+    ctx;
+    terr;
+    tctx;
+    img = null;
     px = new Uint32Array(0);
     ids = new Int32Array(0);
     alt = new Float32Array(0);
@@ -8694,7 +8407,7 @@ class Mapa {
     tx = 0;
     ty = 0;
     dpr = 1;
-    camada: Camada = "natural";
+    camada = "natural";
     camadaEsp = -1;
     precisa = true;
     sujoRaster = true;
@@ -8705,22 +8418,21 @@ class Mapa {
     verNomes = true;
     verRotas = true;
     /** Para cada cidade: [povo, cor do povo, cor da camada atual (null = nada)]. Refeito a cada desenho do relevo. */
-    donos = new Map<number, { povo: number; cor: number[]; cam: number[] | null }>();
-
-    iniciar(cv: HTMLCanvasElement) {
+    donos = new Map();
+    iniciar(cv) {
         this.cv = cv;
-        this.ctx = cv.getContext("2d")!;
+        this.ctx = cv.getContext("2d");
         this.terr = document.createElement("canvas");
-        this.tctx = this.terr.getContext("2d")!;
+        this.tctx = this.terr.getContext("2d");
         for (let i = 0; i < this.textura.length; i++) {
             const r = hashInt(i, 7, 11) % 100;
             this.textura[i] = r < 22 ? 0 : r < 80 ? 1 : 2;
         }
-        new ResizeObserver(() => this.redimensionar()).observe(cv.parentElement!);
+        new ResizeObserver(() => this.redimensionar()).observe(cv.parentElement);
     }
-
     redimensionar() {
-        if (!this.cv || !this.cv.parentElement) return;
+        if (!this.cv || !this.cv.parentElement)
+            return;
         const r = this.cv.parentElement.getBoundingClientRect();
         this.dpr = Math.min(2, window.devicePixelRatio || 1);
         const w = Math.max(1, Math.round(r.width * this.dpr)), hh = Math.max(1, Math.round(r.height * this.dpr));
@@ -8737,8 +8449,7 @@ class Mapa {
         }
         this.precisa = true;
     }
-
-    configurar(m: InfoMundo) {
+    configurar(m) {
         const soma = m.W + m.H;
         this.tw = soma <= 320 ? 16 : soma <= 640 ? 8 : 4;
         this.th = this.tw / 2;
@@ -8759,41 +8470,40 @@ class Mapa {
         this.redimensionar();
         this.enquadrar();
     }
-
-    calcularRelevo(m: InfoMundo) {
+    calcularRelevo(m) {
         const { W, H, elev, bioma, nivelMar } = m;
         for (let i = 0; i < W * H; i++) {
             const b = bioma[i];
-            if (b === B.OCEANO || b === B.LAGO) this.alt[i] = 0;
+            if (b === B.OCEANO || b === B.LAGO)
+                this.alt[i] = 0;
             else {
                 const rel = clamp((elev[i] - nivelMar) / Math.max(0.05, 1 - nivelMar), 0, 1);
                 this.alt[i] = Math.round(Math.pow(rel, 1.25) * this.hMax) + 1;
             }
         }
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-            const i = y * W + x;
-            const e = Math.max(elev[i], nivelMar);
-            const ex = x > 0 ? Math.max(elev[i - 1], nivelMar) : e, ey = y > 0 ? Math.max(elev[i - W], nivelMar) : e;
-            this.sombra[i] = clamp(1 + (ex - e + (ey - e)) * 22, 0.7, 1.3);
-        }
+        for (let y = 0; y < H; y++)
+            for (let x = 0; x < W; x++) {
+                const i = y * W + x;
+                const e = Math.max(elev[i], nivelMar);
+                const ex = x > 0 ? Math.max(elev[i - 1], nivelMar) : e, ey = y > 0 ? Math.max(elev[i - W], nivelMar) : e;
+                this.sombra[i] = clamp(1 + (ex - e + (ey - e)) * 22, 0.7, 1.3);
+            }
         this.sujoRaster = true;
     }
-
     enquadrar() {
-        if (!this.cv) return;
+        if (!this.cv)
+            return;
         const w = this.cv.width, hh = this.cv.height;
         this.esc = Math.min(w / this.bw, hh / this.bh) * 0.94;
         this.tx = (w - this.bw * this.esc) / 2;
         this.ty = (hh - this.bh * this.esc) / 2;
         this.precisa = true;
     }
-
     limitesZoom() {
         const fit = Math.min(this.cv.width / this.bw, this.cv.height / this.bh);
         return [Math.min(fit * 0.5, 0.5), (72 / this.tw) * this.dpr];
     }
-
-    zoom(f: number, sx: number, sy: number) {
+    zoom(f, sx, sy) {
         const [a, b] = this.limitesZoom();
         const novo = clamp(this.esc * f, a, b);
         const k = novo / this.esc;
@@ -8802,36 +8512,33 @@ class Mapa {
         this.esc = novo;
         this.precisa = true;
     }
-
     /** Centro de um ponto do mundo (coordenadas em tiles, com fração) no bitmap. */
-    iso(x: number, y: number): [number, number] {
-        const m = ui.mundo!;
+    iso(x, y) {
+        const m = ui.mundo;
         const i = clamp(y | 0, 0, m.H - 1) * m.W + clamp(x | 0, 0, m.W - 1);
         return [((x - y) * this.tw) / 2 + this.ox, ((x + y) * this.th) / 2 + this.oy - this.alt[i]];
     }
-
-    centrarEm(x: number, y: number) {
+    centrarEm(x, y) {
         const [bx, by] = this.iso(x, y);
         this.tx = this.cv.width / 2 - bx * this.esc;
         this.ty = this.cv.height / 2 - by * this.esc;
         this.precisa = true;
     }
-
     /** Qual tile está sob o ponto da tela (em pixels do canvas)? -1 se nenhum. */
-    tileEm(sx: number, sy: number) {
+    tileEm(sx, sy) {
         const bx = Math.floor((sx - this.tx) / this.esc), by = Math.floor((sy - this.ty) / this.esc);
-        if (bx < 0 || by < 0 || bx >= this.bw || by >= this.bh) return -1;
+        if (bx < 0 || by < 0 || bx >= this.bw || by >= this.bh)
+            return -1;
         return this.ids[by * this.bw + bx] - 1;
     }
-
     /** Cor de um tile na camada atual. */
-    corTile(i: number): number[] {
-        const m = ui.mundo!, c = ui.campos;
+    corTile(i) {
+        const m = ui.mundo, c = ui.campos;
         const b = m.bioma[i], bi = BIOMAS[b] ?? BIOMAS[0];
         const agua = b === B.OCEANO || b === B.LAGO || (b === B.RIO && !(c && c.est[i] & 4));
         const vegV = c ? c.veg[i] / 255 : bi.K * 0.6;
         const sombra = this.sombra[i];
-        const s = (cor: number[], k = 1) => [cor[0] * k, cor[1] * k, cor[2] * k];
+        const s = (cor, k = 1) => [cor[0] * k, cor[1] * k, cor[2] * k];
         const corAgua = () => {
             if (b === B.OCEANO) {
                 const d = clamp((m.nivelMar - m.elev[i]) / Math.max(0.05, m.nivelMar), 0, 1);
@@ -8843,32 +8550,39 @@ class Mapa {
             case "biomas":
                 return s(bi.cv, agua ? 1 : 0.85 + 0.15 * sombra);
             case "altitude":
-                if (b === B.OCEANO || b === B.LAGO) return corAgua();
+                if (b === B.OCEANO || b === B.LAGO)
+                    return corAgua();
                 return s(rampa(RAMPAS.altitude, clamp((m.elev[i] - m.nivelMar) / Math.max(0.05, 1 - m.nivelMar), 0, 1)), sombra);
             case "temperatura":
                 return s(rampa(RAMPAS.temperatura, c ? c.temp[i] : 10), agua ? 0.92 : 0.9 + 0.1 * sombra);
             case "chuva":
                 return s(rampa(RAMPAS.chuva, c ? c.chuva[i] / 255 : 0.3), agua ? 0.9 : 1);
             case "umidade":
-                if (agua) return corAgua();
+                if (agua)
+                    return corAgua();
                 return s(rampa(RAMPAS.umidade, c ? c.umid[i] / 255 : 0.4), 0.9 + 0.1 * sombra);
             case "vegetacao":
-                if (agua) return s(corAgua(), 0.7);
+                if (agua)
+                    return s(corAgua(), 0.7);
                 return s(rampa(RAMPAS.vegetacao, vegV), 0.9 + 0.1 * sombra);
             case "recursos": {
-                if (agua) return [60, 140, 230];
+                if (agua)
+                    return [60, 140, 230];
                 const comida = clamp((vegV - reservaVeg(b)) / 0.6, 0, 1);
                 const perto = c && c.est[i] & 16 ? 1 : 0;
                 const cor = [lerp(52, 70, comida), lerp(50, 196, comida), lerp(56, 84, comida)];
-                if (perto) cor[2] = Math.min(255, cor[2] + 90);
+                if (perto)
+                    cor[2] = Math.min(255, cor[2] + 90);
                 return s(cor, 0.85 + 0.15 * sombra);
             }
             case "populacao": {
                 const base = this.corNatural(i, agua, vegV, corAgua);
-                if (agua) return s(base, 0.45);
+                if (agua)
+                    return s(base, 0.45);
                 const cc = ((((i / m.W) | 0) / CHUNK) | 0) * m.CW + (((i % m.W) / CHUNK) | 0);
                 const d = this.densChunk[cc];
-                if (d <= 0 || this.densMax <= 0) return s(base, 0.4 * sombra);
+                if (d <= 0 || this.densMax <= 0)
+                    return s(base, 0.4 * sombra);
                 const v = clamp(Math.log1p(d * 400) / Math.log1p(this.densMax * 400), 0, 1);
                 const q = rampa(RAMPAS.populacao, v);
                 return [lerp(base[0] * 0.4, q[0], 0.85), lerp(base[1] * 0.4, q[1], 0.85), lerp(base[2] * 0.4, q[2], 0.85)];
@@ -8878,7 +8592,8 @@ class Mapa {
             case "linguas": {
                 const base = s(this.corNatural(i, agua, vegV, corAgua), agua ? 0.55 : 0.42 * sombra);
                 const d = ui.terr && ui.terr[i] ? this.donos.get(ui.terr[i]) : undefined;
-                if (!d) return base;
+                if (!d)
+                    return base;
                 const cam = d.cam ?? [120, 128, 145];
                 const f = this.fronteira(i, d.povo) ? 1 : agua ? 0.3 : 0.62;
                 const k = f === 1 ? 1.15 : 0.9 + 0.1 * sombra;
@@ -8888,37 +8603,39 @@ class Mapa {
                 return this.pintarCivil(i, agua, s(this.corNatural(i, agua, vegV, corAgua), agua ? 1 : sombra));
         }
     }
-
     /** O tile fica na divisa da terra de um povo? */
-    fronteira(i: number, povo: number) {
-        const m = ui.mundo!, terr = ui.terr!, W = m.W, x = i % W;
-        const outro = (j: number) => {
+    fronteira(i, povo) {
+        const m = ui.mundo, terr = ui.terr, W = m.W, x = i % W;
+        const outro = (j) => {
             const t = terr[j];
             return !t || this.donos.get(t)?.povo !== povo;
         };
         return (x > 0 && outro(i - 1)) || (x < W - 1 && outro(i + 1)) || (i >= W && outro(i - W)) || (i + W < W * m.H && outro(i + W));
     }
-
     /** No mapa natural: plantações, minas, ruas e uma linha colorida na divisa de cada povo. */
-    pintarCivil(i: number, agua: boolean, cor: number[]): number[] {
+    pintarCivil(i, agua, cor) {
         const terr = ui.terr, uso = ui.uso;
-        if (!terr || !uso || !terr[i]) return cor;
-        const mistura = (b: number[], f: number) => [lerp(cor[0], b[0], f), lerp(cor[1], b[1], f), lerp(cor[2], b[2], f)];
+        if (!terr || !uso || !terr[i])
+            return cor;
+        const mistura = (b, f) => [lerp(cor[0], b[0], f), lerp(cor[1], b[1], f), lerp(cor[2], b[2], f)];
         const queima = ui.campos && ui.campos.est[i] & 1;
         if (!agua && !queima) {
-            const x = i % ui.mundo!.W, y = (i / ui.mundo!.W) | 0;
-            if (uso[i] === USO.FAZENDA) cor = mistura((x + y) % 2 ? [206, 178, 84] : [168, 164, 74], 0.62);
-            else if (uso[i] === USO.CIDADE) cor = mistura([150, 138, 126], 0.8);
-            else if (uso[i] === USO.MINA) cor = mistura([88, 78, 76], 0.75);
+            const x = i % ui.mundo.W, y = (i / ui.mundo.W) | 0;
+            if (uso[i] === USO.FAZENDA)
+                cor = mistura((x + y) % 2 ? [206, 178, 84] : [168, 164, 74], 0.62);
+            else if (uso[i] === USO.CIDADE)
+                cor = mistura([150, 138, 126], 0.8);
+            else if (uso[i] === USO.MINA)
+                cor = mistura([88, 78, 76], 0.75);
         }
         const d = this.donos.get(terr[i]);
         return d && this.fronteira(i, d.povo) ? mistura(d.cor, agua ? 0.3 : 0.6) : cor;
     }
-
     calcularDonos() {
         this.donos.clear();
         const civ = ui.civ;
-        if (!civ) return;
+        if (!civ)
+            return;
         const corPovo = new Map(civ.povos.map((p) => [p.id, p.cor]));
         const corRel = new Map(civ.religioes.map((r) => [r.id, r.cor]));
         const corLin = new Map(civ.linguas.map((l) => [l.id, l.cor]));
@@ -8928,17 +8645,19 @@ class Mapa {
             this.donos.set(c[0], { povo: c[4], cor, cam });
         }
     }
-
-    corNatural(i: number, agua: boolean, vegV: number, corAgua: () => number[]): number[] {
-        const m = ui.mundo!, c = ui.campos;
+    corNatural(i, agua, vegV, corAgua) {
+        const m = ui.mundo, c = ui.campos;
         const b = m.bioma[i], bi = BIOMAS[b] ?? BIOMAS[0];
-        if (agua) return corAgua();
+        if (agua)
+            return corAgua();
         const f = bi.K > 0 ? clamp(vegV / bi.K, 0, 1) : 0;
         let cor = [0, 1, 2].map((k) => bi.solo[k] + (bi.cor[k] - bi.solo[k]) * f);
         if (c) {
             const neve = c.neve[i] / 255;
-            if (neve > 0.02) cor = cor.map((v, k) => lerp(v, [236, 242, 250][k], clamp(neve * 1.3, 0, 0.92)));
-            if (c.est[i] & 8) cor = cor.map((v, k) => lerp(v, [62, 58, 56][k], 0.6));
+            if (neve > 0.02)
+                cor = cor.map((v, k) => lerp(v, [236, 242, 250][k], clamp(neve * 1.3, 0, 0.92)));
+            if (c.est[i] & 8)
+                cor = cor.map((v, k) => lerp(v, [62, 58, 56][k], 0.6));
             if (c.est[i] & 1) {
                 const t = (hashInt(i, ui.passo, 3) % 60) / 60;
                 cor = [255, 90 + t * 90, 30];
@@ -8946,12 +8665,13 @@ class Mapa {
         }
         return cor;
     }
-
     /** Recalcula as cores e redesenha o bitmap do relevo. */
     rasterizar() {
         const m = ui.mundo;
-        if (!m || !this.img) return;
-        if (this.camada === "populacao") this.calcularDensidade();
+        if (!m || !this.img)
+            return;
+        if (this.camada === "populacao")
+            this.calcularDensidade();
         this.calcularDonos();
         const { W, H } = m;
         const { tw, th, px, ids, alt, bw, bh, textura } = this;
@@ -8973,7 +8693,8 @@ class Mapa {
                 const topo = cy - meio, id = i + 1;
                 for (let r = 0; r < th; r++) {
                     const yy = topo + r;
-                    if (yy < 0 || yy >= bh) continue;
+                    if (yy < 0 || yy >= bh)
+                        continue;
                     const k = r < meio ? r : th - 1 - r;
                     const hw = (k + 1) * razao;
                     const base = yy * bw, tb = (yy & 63) * 64;
@@ -8992,7 +8713,8 @@ class Mapa {
                         const fundo = topo + th - Math.ceil(-dx / 2);
                         for (let k = 1; k <= hl; k++) {
                             const yy = fundo + k;
-                            if (yy < 0 || yy >= bh) continue;
+                            if (yy < 0 || yy >= bh)
+                                continue;
                             const o = yy * bw + cx + dx;
                             px[o] = k > hh ? terra : corL;
                             ids[o] = id;
@@ -9006,7 +8728,8 @@ class Mapa {
                         const fundo = topo + th - Math.ceil((dx + 1) / 2);
                         for (let k = 1; k <= hr; k++) {
                             const yy = fundo + k;
-                            if (yy < 0 || yy >= bh) continue;
+                            if (yy < 0 || yy >= bh)
+                                continue;
                             const o = yy * bw + cx + dx;
                             px[o] = k > hh ? terra : corR;
                             ids[o] = id;
@@ -9019,18 +8742,20 @@ class Mapa {
         this.sujoRaster = false;
         this.precisa = true;
     }
-
     calcularDensidade() {
-        const m = ui.mundo!;
+        const m = ui.mundo;
         const NC = m.CW * m.CH, NE = ui.especies.length;
         this.densChunk.fill(0);
         for (let e = 0; e < NE; e++) {
-            if (this.camadaEsp >= 0 && e !== this.camadaEsp) continue;
-            for (let c = 0; c < NC; c++) this.densChunk[c] += ui.pools[e * NC + c] || 0;
+            if (this.camadaEsp >= 0 && e !== this.camadaEsp)
+                continue;
+            for (let c = 0; c < NC; c++)
+                this.densChunk[c] += ui.pools[e * NC + c] || 0;
         }
         const ag = ui.ag;
         for (let o = 0; o < ag.length; o += 7) {
-            if (this.camadaEsp >= 0 && ag[o + 3] !== this.camadaEsp) continue;
+            if (this.camadaEsp >= 0 && ag[o + 3] !== this.camadaEsp)
+                continue;
             const x = ag[o + 1] | 0, y = ag[o + 2] | 0;
             this.densChunk[((y / CHUNK) | 0) * m.CW + ((x / CHUNK) | 0)] += 1;
         }
@@ -9039,12 +8764,12 @@ class Mapa {
             const cx = c % m.CW, cy = (c / m.CW) | 0;
             const w = Math.min(CHUNK, m.W - cx * CHUNK) * Math.min(CHUNK, m.H - cy * CHUNK);
             this.densChunk[c] /= w;
-            if (this.densChunk[c] > this.densMax) this.densMax = this.densChunk[c];
+            if (this.densChunk[c] > this.densMax)
+                this.densMax = this.densChunk[c];
         }
     }
-
     /** Posições (no bitmap) dos indivíduos neste quadro, já interpoladas entre o quadro anterior e o atual. */
-    posicoes(): Float32Array {
+    posicoes() {
         const ag = ui.ag, n = ag.length / 7;
         const out = new Float32Array(n * 2);
         const t = ui.rodando ? clamp((performance.now() - ui.tQuadro) / Math.max(16, ui.dtQuadro), 0, 1) : 1;
@@ -9062,11 +8787,12 @@ class Mapa {
         }
         return out;
     }
-
     desenhar() {
         const m = ui.mundo, ctx = this.ctx;
-        if (!m || !this.cv) return;
-        if (this.sujoRaster) this.rasterizar();
+        if (!m || !this.cv)
+            return;
+        if (this.sujoRaster)
+            this.rasterizar();
         if (ui.seguir && ui.sel?.tipo === "agente") {
             const k = this.indiceAgente(ui.sel.id);
             if (k >= 0) {
@@ -9086,7 +8812,8 @@ class Mapa {
         const px1 = 1 / this.esc;
         this.desenharEventos(ctx, px1);
         this.desenharPools(ctx, px1, vx0, vy0, vx1, vy1);
-        if (this.verRotas) this.desenharRotas(ctx, px1);
+        if (this.verRotas)
+            this.desenharRotas(ctx, px1);
         this.desenharAgentes(ctx, px1, vx0, vy0, vx1, vy1);
         this.desenharCidades(ctx, px1, vx0, vy0, vx1, vy1);
         this.desenharExercitos(ctx, px1, vx0, vy0, vx1, vy1);
@@ -9094,29 +8821,33 @@ class Mapa {
         this.desenharPincel(ctx, px1);
         this.precisa = false;
     }
-
-    desenharPools(ctx: CanvasRenderingContext2D, px1: number, vx0: number, vy0: number, vx1: number, vy1: number) {
-        const m = ui.mundo!;
+    desenharPools(ctx, px1, vx0, vy0, vx1, vy1) {
+        const m = ui.mundo;
         const NC = m.CW * m.CH, NE = ui.especies.length;
-        if (!ui.pools.length) return;
+        if (!ui.pools.length)
+            return;
         const lado = Math.max(1.6 * px1 * this.dpr, this.tw * 0.16);
         ctx.globalAlpha = 0.8;
         for (let e = 0; e < NE; e++) {
             ctx.fillStyle = ui.especies[e]?.cor ?? "#fff";
             for (let c = 0; c < NC; c++) {
                 const n = ui.pools[e * NC + c];
-                if (!(n >= 0.5)) continue;
+                if (!(n >= 0.5))
+                    continue;
                 const cx = (c % m.CW) * CHUNK, cy = ((c / m.CW) | 0) * CHUNK;
                 const [qx, qy] = this.iso(cx + CHUNK / 2, cy + CHUNK / 2);
                 const raio = CHUNK * this.tw;
-                if (qx + raio < vx0 || qx - raio > vx1 || qy + raio < vy0 || qy - raio > vy1) continue;
+                if (qx + raio < vx0 || qx - raio > vx1 || qy + raio < vy0 || qy - raio > vy1)
+                    continue;
                 const pontos = Math.min(36, Math.ceil(Math.sqrt(n) * 1.3));
                 for (let j = 0; j < pontos; j++) {
                     const hsh = hashInt(c, e, j);
                     const x = cx + (hsh % CHUNK) + ((hsh >>> 20) % 100) / 100, y = cy + ((hsh >>> 8) % CHUNK) + ((hsh >>> 24) % 100) / 100;
-                    if (x >= m.W || y >= m.H) continue;
+                    if (x >= m.W || y >= m.H)
+                        continue;
                     const b = m.bioma[(y | 0) * m.W + (x | 0)];
-                    if (b === B.OCEANO || b === B.LAGO) continue;
+                    if (b === B.OCEANO || b === B.LAGO)
+                        continue;
                     const [bx, by] = this.iso(x, y);
                     ctx.fillRect(bx - lado / 2, by - lado / 2, lado, lado);
                 }
@@ -9124,28 +8855,29 @@ class Mapa {
         }
         ctx.globalAlpha = 1;
     }
-
-    indiceAgente(id: number) {
+    indiceAgente(id) {
         const ag = ui.ag;
-        for (let o = 0; o < ag.length; o += 7) if (ag[o] === id) return o / 7;
+        for (let o = 0; o < ag.length; o += 7)
+            if (ag[o] === id)
+                return o / 7;
         return -1;
     }
-
-    raioAgente(e: number, px1: number) {
+    raioAgente(e, px1) {
         const esp = ui.especies[e];
         const f = esp ? clamp(0.75 + Math.log10(Math.max(0.5, esp.massa)) / 4, 0.7, 1.6) : 1;
         return Math.max(2.4 * px1 * this.dpr, this.tw * 0.2) * f;
     }
-
-    desenharAgentes(ctx: CanvasRenderingContext2D, px1: number, vx0: number, vy0: number, vx1: number, vy1: number) {
+    desenharAgentes(ctx, px1, vx0, vy0, vx1, vy1) {
         const ag = ui.ag, n = ag.length / 7;
-        if (!n) return;
+        if (!n)
+            return;
         const p = this.posicoes();
         const perto = this.esc * this.tw > 26 * this.dpr;
         ctx.lineWidth = Math.max(px1, this.tw * 0.05);
         for (let k = 0; k < n; k++) {
             const bx = p[k * 2], by = p[k * 2 + 1];
-            if (bx < vx0 || bx > vx1 || by < vy0 || by > vy1) continue;
+            if (bx < vx0 || bx > vx1 || by < vy0 || by > vy1)
+                continue;
             const o = k * 7, e = ag[o + 3];
             const r = this.raioAgente(e, px1);
             ctx.fillStyle = ui.especies[e]?.cor ?? "#fff";
@@ -9172,21 +8904,21 @@ class Mapa {
             }
         }
     }
-
     /** Tamanho (no bitmap) do desenho de uma cidade, conforme a população. */
-    tamCidade(pop: number, px1: number) {
+    tamCidade(pop, px1) {
         return Math.max((3 + Math.log10(Math.max(10, pop)) * 1.3) * px1 * this.dpr, this.tw * (0.35 + Math.log10(Math.max(10, pop)) * 0.16));
     }
-
-    desenharRotas(ctx: CanvasRenderingContext2D, px1: number) {
-        if (!ui.civ) return;
+    desenharRotas(ctx, px1) {
+        if (!ui.civ)
+            return;
         ctx.lineWidth = 1.2 * px1 * this.dpr;
         ctx.setLineDash([3 * px1 * this.dpr, 3 * px1 * this.dpr]);
         for (const mar of [0, 1]) {
             ctx.strokeStyle = mar ? "rgba(186,230,253,0.55)" : "rgba(253,230,138,0.6)";
             ctx.beginPath();
             for (const r of ui.civ.rotas) {
-                if (r[4] !== mar) continue;
+                if (r[4] !== mar)
+                    continue;
                 const [ax, ay] = this.iso(r[0] + 0.5, r[1] + 0.5), [bx, by] = this.iso(r[2] + 0.5, r[3] + 0.5);
                 ctx.moveTo(ax, ay);
                 ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - Math.hypot(bx - ax, by - ay) * 0.12, bx, by);
@@ -9195,36 +8927,45 @@ class Mapa {
         }
         ctx.setLineDash([]);
     }
-
     /** Um bloquinho isométrico com telhado na cor do povo. */
-    casa(ctx: CanvasRenderingContext2D, x: number, y: number, l: number, alt: number, cor: number[]) {
+    casa(ctx, x, y, l, alt, cor) {
         const q = l / 2;
         ctx.fillStyle = "#e7dcc8";
         ctx.beginPath();
-        ctx.moveTo(x - l, y - q); ctx.lineTo(x, y); ctx.lineTo(x, y - alt); ctx.lineTo(x - l, y - q - alt);
+        ctx.moveTo(x - l, y - q);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y - alt);
+        ctx.lineTo(x - l, y - q - alt);
         ctx.fill();
         ctx.fillStyle = "#a99c88";
         ctx.beginPath();
-        ctx.moveTo(x + l, y - q); ctx.lineTo(x, y); ctx.lineTo(x, y - alt); ctx.lineTo(x + l, y - q - alt);
+        ctx.moveTo(x + l, y - q);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y - alt);
+        ctx.lineTo(x + l, y - q - alt);
         ctx.fill();
         ctx.fillStyle = corHex(cor);
         ctx.beginPath();
-        ctx.moveTo(x, y - alt); ctx.lineTo(x + l, y - q - alt); ctx.lineTo(x, y - l - alt); ctx.lineTo(x - l, y - q - alt);
+        ctx.moveTo(x, y - alt);
+        ctx.lineTo(x + l, y - q - alt);
+        ctx.lineTo(x, y - l - alt);
+        ctx.lineTo(x - l, y - q - alt);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
     }
-
-    desenharCidades(ctx: CanvasRenderingContext2D, px1: number, vx0: number, vy0: number, vx1: number, vy1: number) {
+    desenharCidades(ctx, px1, vx0, vy0, vx1, vy1) {
         const civ = ui.civ;
-        if (!civ || !civ.cidades.length) return;
+        if (!civ || !civ.cidades.length)
+            return;
         const cores = new Map(civ.povos.map((p) => [p.id, p.cor]));
         const povoSel = ui.sel?.tipo === "povo" ? ui.sel.id : -1;
-        const visiveis: { c: number[]; bx: number; by: number; t: number }[] = [];
+        const visiveis = [];
         for (const c of civ.cidades) {
             const [bx, by] = this.iso(c[1] + 0.5, c[2] + 0.5);
             const t = this.tamCidade(c[3], px1);
-            if (bx + t * 2 < vx0 || bx - t * 2 > vx1 || by + t * 2 < vy0 || by - t * 2 > vy1) continue;
+            if (bx + t * 2 < vx0 || bx - t * 2 > vx1 || by + t * 2 < vy0 || by - t * 2 > vy1)
+                continue;
             visiveis.push({ c, bx, by, t });
         }
         visiveis.sort((a, b) => a.by - b.by);
@@ -9236,22 +8977,28 @@ class Mapa {
             const n = c[3] < 300 ? 1 : c[3] < 1200 ? 3 : c[3] < 5000 ? 5 : 7;
             const l = n === 1 ? t * 0.7 : t * 0.52;
             const pos = [[0, 0], [-1.1, -0.35], [1.1, -0.35], [0, -0.9], [0, 0.55], [-1.6, 0.35], [1.6, 0.35]].slice(0, n).sort((a, b) => a[1] - b[1]);
-            for (const [dx, dy] of pos) this.casa(ctx, bx + dx * l, by + l * 0.5 + dy * l, l * 0.72, l * (dx === 0 && dy === 0 && n > 1 ? 1.25 : 0.7), cor);
-            const anel = (cr: string, r: number) => {
+            for (const [dx, dy] of pos)
+                this.casa(ctx, bx + dx * l, by + l * 0.5 + dy * l, l * 0.72, l * (dx === 0 && dy === 0 && n > 1 ? 1.25 : 0.7), cor);
+            const anel = (cr, r) => {
                 ctx.strokeStyle = cr;
                 ctx.lineWidth = 2 * px1 * this.dpr;
                 ctx.beginPath();
                 ctx.ellipse(bx, by, r, r * 0.6, 0, 0, Math.PI * 2);
                 ctx.stroke();
             };
-            if (flags & 2) anel("#ef4444", t * 1.5);
-            if (flags & 4) anel("#c084fc", t * 1.75);
-            if (flags & 8) anel("#f59e0b", t * 2);
-            if (c[4] === povoSel) anel("#ffffff", t * 1.35);
+            if (flags & 2)
+                anel("#ef4444", t * 1.5);
+            if (flags & 4)
+                anel("#c084fc", t * 1.75);
+            if (flags & 8)
+                anel("#f59e0b", t * 2);
+            if (c[4] === povoSel)
+                anel("#ffffff", t * 1.35);
         }
-        if (!this.verNomes) return;
+        if (!this.verNomes)
+            return;
         // Os nomes são escritos em pixels da tela; as capitais e as cidades maiores têm preferência.
-        const usados: number[][] = [];
+        const usados = [];
         const d = this.dpr;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -9262,12 +9009,14 @@ class Mapa {
         const tilePx = this.tw * this.esc;
         for (const { c, bx, by, t } of visiveis) {
             const capital = c[7] & 1;
-            if (!capital && tilePx < 5 * d && c[3] < 3000) continue;
+            if (!capital && tilePx < 5 * d && c[3] < 3000)
+                continue;
             const txt = (capital ? "★ " : "") + (civ.nomes[c[0]] ?? "");
             ctx.font = `${capital ? 700 : 600} ${(capital ? 12 : 11) * d}px Inter, system-ui, sans-serif`;
             const w = ctx.measureText(txt).width, x = bx * this.esc + this.tx, y = (by + t * 0.75) * this.esc + this.ty + 2 * d;
             const cx = [x - w / 2 - 3 * d, y, x + w / 2 + 3 * d, y + 14 * d];
-            if (usados.some((u) => cx[0] < u[2] && cx[2] > u[0] && cx[1] < u[3] && cx[3] > u[1])) continue;
+            if (usados.some((u) => cx[0] < u[2] && cx[2] > u[0] && cx[1] < u[3] && cx[3] > u[1]))
+                continue;
             usados.push(cx);
             ctx.lineWidth = 3 * d;
             ctx.strokeStyle = "rgba(6,10,20,0.85)";
@@ -9277,15 +9026,16 @@ class Mapa {
         }
         ctx.restore();
     }
-
-    desenharExercitos(ctx: CanvasRenderingContext2D, px1: number, vx0: number, vy0: number, vx1: number, vy1: number) {
+    desenharExercitos(ctx, px1, vx0, vy0, vx1, vy1) {
         const civ = ui.civ;
-        if (!civ || !civ.exercitos.length) return;
+        if (!civ || !civ.exercitos.length)
+            return;
         const cores = new Map(civ.povos.map((p) => [p.id, p.cor]));
         const u = Math.max(px1 * this.dpr, this.tw / 22);
         for (const e of civ.exercitos) {
             const [bx, by] = this.iso(e[1], e[2]);
-            if (bx < vx0 || bx > vx1 || by < vy0 || by - 16 * u > vy1) continue;
+            if (bx < vx0 || bx > vx1 || by < vy0 || by - 16 * u > vy1)
+                continue;
             ctx.lineWidth = 1.6 * u;
             ctx.strokeStyle = "#0b1222";
             ctx.beginPath();
@@ -9304,33 +9054,36 @@ class Mapa {
             ctx.stroke();
         }
     }
-
     /** Exército (bandeira) mais perto do ponto da tela, ou -1. */
-    exercitoEm(sx: number, sy: number) {
+    exercitoEm(sx, sy) {
         let melhor = -1, md = (13 * this.dpr) ** 2;
         const u = Math.max(this.dpr, (this.tw / 22) * this.esc);
         for (const e of ui.civ?.exercitos ?? []) {
             const [bx, by] = this.iso(e[1], e[2]);
             const d = (bx * this.esc + this.tx + 4 * u - sx) ** 2 + (by * this.esc + this.ty - 10 * u - sy) ** 2;
-            if (d < md) { md = d; melhor = e[0]; }
+            if (d < md) {
+                md = d;
+                melhor = e[0];
+            }
         }
         return melhor;
     }
-
     /** Cidade cujo desenho está sob o ponto da tela, ou -1. */
-    cidadeEm(sx: number, sy: number) {
+    cidadeEm(sx, sy) {
         let melhor = -1, md = Infinity;
         for (const c of ui.civ?.cidades ?? []) {
             const [bx, by] = this.iso(c[1] + 0.5, c[2] + 0.5);
             const r = Math.max(9 * this.dpr, this.tamCidade(c[3], 1 / this.esc) * this.esc * 1.1);
             const d = (bx * this.esc + this.tx - sx) ** 2 + (by * this.esc + this.ty - r * 0.3 - sy) ** 2;
-            if (d < r * r && d < md) { md = d; melhor = c[0]; }
+            if (d < r * r && d < md) {
+                md = d;
+                melhor = c[0];
+            }
         }
         return melhor;
     }
-
-    desenharEventos(ctx: CanvasRenderingContext2D, px1: number) {
-        const cores: Record<string, string> = { seca: "#f59e0b", calor: "#ef4444", frio: "#60a5fa", chuva: "#38bdf8", impacto: "#a3a3a3" };
+    desenharEventos(ctx, px1) {
+        const cores = { seca: "#f59e0b", calor: "#ef4444", frio: "#60a5fa", chuva: "#38bdf8", impacto: "#a3a3a3" };
         ctx.lineWidth = 2 * px1 * this.dpr;
         ctx.setLineDash([6 * px1 * this.dpr, 4 * px1 * this.dpr]);
         for (const ev of ui.eventos) {
@@ -9342,14 +9095,15 @@ class Mapa {
         }
         ctx.setLineDash([]);
     }
-
-    desenharSelecao(ctx: CanvasRenderingContext2D, px1: number) {
-        const s = ui.sel, m = ui.mundo!;
-        if (!s) return;
+    desenharSelecao(ctx, px1) {
+        const s = ui.sel, m = ui.mundo;
+        if (!s)
+            return;
         ctx.lineWidth = 2 * px1 * this.dpr;
         if (s.tipo === "tile") {
             const x = s.x, y = s.y;
-            if (x < 0 || y < 0 || x >= m.W || y >= m.H) return;
+            if (x < 0 || y < 0 || x >= m.W || y >= m.H)
+                return;
             const [cx, cy] = this.iso(x + 0.5, y + 0.5);
             ctx.strokeStyle = "#ffffff";
             ctx.beginPath();
@@ -9365,23 +9119,29 @@ class Mapa {
             const x1 = Math.min(m.W, x0 + CHUNK), y1 = Math.min(m.H, y0 + CHUNK);
             const cantos = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([a, b]) => [((a - b) * this.tw) / 2 + this.ox, ((a + b) * this.th) / 2 + this.oy]);
             ctx.moveTo(cantos[0][0], cantos[0][1]);
-            for (const c of cantos.slice(1)) ctx.lineTo(c[0], c[1]);
+            for (const c of cantos.slice(1))
+                ctx.lineTo(c[0], c[1]);
             ctx.closePath();
             ctx.stroke();
-        } else if (s.tipo === "cidade" || s.tipo === "pessoa" || s.tipo === "exercito") {
+        }
+        else if (s.tipo === "cidade" || s.tipo === "pessoa" || s.tipo === "exercito") {
             const civ = ui.civ;
-            if (!civ) return;
+            if (!civ)
+                return;
             const pulso = 1 + Math.sin(performance.now() / 200) * 0.08;
-            let bx: number, by: number, r: number;
+            let bx, by, r;
             if (s.tipo === "exercito") {
                 const e = civ.exercitos.find((q) => q[0] === s.id);
-                if (!e) return;
+                if (!e)
+                    return;
                 [bx, by] = this.iso(e[1], e[2]);
                 r = 12 * Math.max(px1 * this.dpr, this.tw / 22);
-            } else {
+            }
+            else {
                 const cid = s.tipo === "cidade" ? s.id : ui.insp?.tipo === "pessoa" ? Number(ui.insp.cidade) : -1;
                 const c = civ.cidades.find((q) => q[0] === cid);
-                if (!c) return;
+                if (!c)
+                    return;
                 [bx, by] = this.iso(c[1] + 0.5, c[2] + 0.5);
                 r = this.tamCidade(c[3], px1) * 1.6;
             }
@@ -9389,9 +9149,11 @@ class Mapa {
             ctx.beginPath();
             ctx.ellipse(bx, by, r * pulso, r * 0.62 * pulso, 0, 0, Math.PI * 2);
             ctx.stroke();
-        } else if (s.tipo === "agente") {
+        }
+        else if (s.tipo === "agente") {
             const k = this.indiceAgente(s.id);
-            if (k < 0) return;
+            if (k < 0)
+                return;
             const p = this.posicoes();
             const r = this.raioAgente(ui.ag[k * 7 + 3], px1);
             const pulso = 1.7 + Math.sin(performance.now() / 200) * 0.25;
@@ -9401,11 +9163,11 @@ class Mapa {
             ctx.stroke();
         }
     }
-
-    desenharPincel(ctx: CanvasRenderingContext2D, px1: number) {
-        const m = ui.mundo!;
+    desenharPincel(ctx, px1) {
+        const m = ui.mundo;
         const r = raioFerramenta();
-        if (r <= 0 || !this.mouse.dentro || this.tileMouse < 0) return;
+        if (r <= 0 || !this.mouse.dentro || this.tileMouse < 0)
+            return;
         const x = this.tileMouse % m.W, y = (this.tileMouse / m.W) | 0;
         const [cx, cy] = this.iso(x + 0.5, y + 0.5);
         ctx.lineWidth = 1.5 * px1 * this.dpr;
@@ -9416,11 +9178,11 @@ class Mapa {
         ctx.fill();
         ctx.stroke();
     }
-
     /** Indivíduo mais perto do ponto da tela (até 12 px), ou -1. */
-    agenteEm(sx: number, sy: number): number {
+    agenteEm(sx, sy) {
         const ag = ui.ag, n = ag.length / 7;
-        if (!n) return -1;
+        if (!n)
+            return -1;
         const p = this.posicoes();
         let melhor = -1, md = (12 * this.dpr) ** 2;
         const px1 = 1 / this.esc;
@@ -9428,14 +9190,16 @@ class Mapa {
             const r = this.raioAgente(ag[k * 7 + 3], px1);
             const x = p[k * 2] * this.esc + this.tx, y = (p[k * 2 + 1] - r * 0.6) * this.esc + this.ty;
             const d = (x - sx) ** 2 + (y - sy) ** 2;
-            if (d < md) { md = d; melhor = ag[k * 7]; }
+            if (d < md) {
+                md = d;
+                melhor = ag[k * 7];
+            }
         }
         return melhor;
     }
-
-    legenda(): HTMLElement {
+    legenda() {
         const el = h("div", { class: "sm-legenda" });
-        const barra = (p: Parada[], a: string, b: string, meio?: string) => {
+        const barra = (p, a, b, meio) => {
             el.append(h("div", { class: "sm-legenda-barra", style: { background: cssRampa(p) } }));
             el.append(h("div", { class: "sm-legenda-rotulos" }, h("span", { text: a }), meio ? h("span", { text: meio }) : null, h("span", { text: b })));
         };
@@ -9443,24 +9207,38 @@ class Mapa {
             case "natural":
                 el.append(h("p", { text: "Cores reais: quanto mais verde, mais vegetação. Branco é neve; laranja, fogo; cinza-escuro, cinzas." }));
                 el.append(h("p", { class: "sm-legenda-pequena", text: "Bolinhas com contorno: animais simulados um por um. Pontinhos: populações agregadas." }));
-                if (ui.civ) el.append(h("p", { class: "sm-legenda-pequena", text: "Casas: cidades (★ = capital). Bandeiras: exércitos. Amarelo xadrez: plantações. Linhas: comércio. Anéis nas cidades: vermelho, cerco; roxo, peste; laranja, fome." }));
+                if (ui.civ)
+                    el.append(h("p", { class: "sm-legenda-pequena", text: "Casas: cidades (★ = capital). Bandeiras: exércitos. Amarelo xadrez: plantações. Linhas: comércio. Anéis nas cidades: vermelho, cerco; roxo, peste; laranja, fome." }));
                 break;
             case "biomas": {
                 const ul = h("ul", { class: "sm-legenda-lista" });
                 const m = ui.mundo;
                 const cont = new Array(BIOMAS.length).fill(0);
-                if (m) for (let i = 0; i < m.W * m.H; i++) cont[m.bioma[i]]++;
+                if (m)
+                    for (let i = 0; i < m.W * m.H; i++)
+                        cont[m.bioma[i]]++;
                 BIOMAS.forEach((b, k) => {
-                    if (cont[k]) ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(b.cv) } }), h("span", { text: b.nome })));
+                    if (cont[k])
+                        ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(b.cv) } }), h("span", { text: b.nome })));
                 });
                 el.append(ul);
                 break;
             }
-            case "altitude": barra(RAMPAS.altitude, "nível do mar", "pico mais alto"); break;
-            case "temperatura": barra(RAMPAS.temperatura, "-30 °C", "45 °C", "0 °C / 15 °C"); break;
-            case "chuva": barra(RAMPAS.chuva, "seco", "chuva forte"); break;
-            case "umidade": barra(RAMPAS.umidade, "solo seco", "encharcado"); break;
-            case "vegetacao": barra(RAMPAS.vegetacao, "sem plantas", "vegetação cheia"); break;
+            case "altitude":
+                barra(RAMPAS.altitude, "nível do mar", "pico mais alto");
+                break;
+            case "temperatura":
+                barra(RAMPAS.temperatura, "-30 °C", "45 °C", "0 °C / 15 °C");
+                break;
+            case "chuva":
+                barra(RAMPAS.chuva, "seco", "chuva forte");
+                break;
+            case "umidade":
+                barra(RAMPAS.umidade, "solo seco", "encharcado");
+                break;
+            case "vegetacao":
+                barra(RAMPAS.vegetacao, "sem plantas", "vegetação cheia");
+                break;
             case "recursos":
                 el.append(h("p", { text: "Verde: comida que os herbívoros alcançam. Tom azulado: água doce a até 1 tile. Escuro: nada para comer." }));
                 break;
@@ -9473,17 +9251,17 @@ class Mapa {
             case "linguas": {
                 const civ = ui.civ;
                 const col = this.camada === "politico" ? 4 : this.camada === "religioes" ? 5 : 6;
-                const soma = new Map<number, number>();
-                for (const c of civ?.cidades ?? []) soma.set(c[col], (soma.get(c[col]) ?? 0) + c[3]);
-                const itens: { id: number; nome: string; cor: number[] }[] = !civ ? [] : this.camada === "politico" ? civ.povos : this.camada === "religioes" ? civ.religioes : civ.linguas;
+                const soma = new Map();
+                for (const c of civ?.cidades ?? [])
+                    soma.set(c[col], (soma.get(c[col]) ?? 0) + c[3]);
+                const itens = !civ ? [] : this.camada === "politico" ? civ.povos : this.camada === "religioes" ? civ.religioes : civ.linguas;
                 const ul = h("ul", { class: "sm-legenda-lista sm-legenda-civ" });
                 for (const [id, n] of [...soma].sort((a, b) => b[1] - a[1])) {
                     const it = itens.find((q) => q.id === id);
-                    ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: it ? corHex(it.cor) : "#788091" } }),
-                        this.camada === "politico" && it ? h("button", { class: "sm-link", text: it.nome, onclick: () => selecionar({ tipo: "povo", id }) }) : h("span", { text: it?.nome ?? "Sem religião" }),
-                        h("span", { class: "sm-valor", text: fmt(n) })));
+                    ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: it ? corHex(it.cor) : "#788091" } }), this.camada === "politico" && it ? h("button", { class: "sm-link", text: it.nome, onclick: () => selecionar({ tipo: "povo", id }) }) : h("span", { text: it?.nome ?? "Sem religião" }), h("span", { class: "sm-valor", text: fmt(n) })));
                 }
-                if (!soma.size) el.append(h("p", { text: "Ainda não há povos neste mundo. Use a ferramenta Civilização (C)." }));
+                if (!soma.size)
+                    el.append(h("p", { text: "Ainda não há povos neste mundo. Use a ferramenta Civilização (C)." }));
                 el.append(ul);
                 break;
             }
@@ -9491,14 +9269,8 @@ class Mapa {
         return el;
     }
 }
-
 const mapa = new Mapa();
-
-// ---------- Tela 3: simulação ----------
-
-type IdFerramenta = "selecionar" | "terreno" | "vegetacao" | "organismos" | "remover" | "ambiente" | "eventos" | "civilizacao";
-
-const FERRAMENTAS: { id: IdFerramenta; nome: string; curto?: string; tecla: string; icone: string; dica: string }[] = [
+const FERRAMENTAS = [
     { id: "selecionar", nome: "Selecionar", tecla: "V", icone: "M5 3l14 7-6.2 1.8L11 18z", dica: "Clique num tile, animal, cidade ou exército para ver os dados. Arraste para mover a câmera." },
     { id: "terreno", nome: "Terreno", tecla: "T", icone: "M2 20l7-12 4 6 3-4 6 10z", dica: "Erga montanhas, abra vales, crie lagos, rios ou terra firme." },
     { id: "vegetacao", nome: "Vegetação", tecla: "P", icone: "M12 2c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9zM11 15h2v7h-2z", dica: "Plante ou derrube a vegetação." },
@@ -9508,19 +9280,17 @@ const FERRAMENTAS: { id: IdFerramenta; nome: string; curto?: string; tecla: stri
     { id: "eventos", nome: "Acontecimentos", curto: "Eventos", tecla: "E", icone: "M13 2L4 14h6l-1 8 9-12h-6z", dica: "Provoque secas, ondas de calor ou frio, chuvas, incêndios, epidemias e meteoros." },
     { id: "civilizacao", nome: "Civilização", curto: "Povos", tecla: "C", icone: "M3 21V9l5-4 5 4v3h8v9h-7v-5h-3v5zM15 14v2h2v-2zM6 10v2h2v-2z", dica: "Crie povos, cidades e habitantes, ou esvazie uma cidade." },
 ];
-
 const opc = {
-    ferramenta: "selecionar" as IdFerramenta,
+    ferramenta: "selecionar",
     terreno: { modo: "elevar", raio: 4, forca: 0.5 },
     vegetacao: { modo: "plantar", raio: 4, forca: 0.6 },
-    organismos: { esp: "coelho", qtd: 20, modo: "agregado" as Modo, raio: 3 },
+    organismos: { esp: "coelho", qtd: 20, modo: "agregado", raio: 3 },
     remover: { esp: "", raio: 3, vegetacao: false },
     ambiente: { modo: "esquentar", raio: 12, forca: 0.5 },
     eventos: { tipo: "seca", esp: "coelho" },
     civilizacao: { modo: "povo", nome: "", pop: 150, povo: -1, popCidade: 100, papel: "sabio", nomePessoa: "" },
 };
-
-function raioFerramenta(): number {
+function raioFerramenta() {
     switch (opc.ferramenta) {
         case "terreno": return opc.terreno.modo === "rio" ? 1 : opc.terreno.raio;
         case "vegetacao": return opc.vegetacao.raio;
@@ -9531,19 +9301,23 @@ function raioFerramenta(): number {
         default: return 0;
     }
 }
-
-function cmd(c: Comando) {
-    if (!ui.mundo) return;
+function cmd(c) {
+    if (!ui.mundo)
+        return;
     ui.motor.enviar({ t: "cmd", cmd: c });
     ui.sujo = true;
 }
-
-function aoMotor(msg: MsgTela) {
+function aoMotor(msg) {
     switch (msg.t) {
-        case "mundo": receberMundo(msg); break;
-        case "quadro": receberQuadro(msg); break;
+        case "mundo":
+            receberMundo(msg);
+            break;
+        case "quadro":
+            receberQuadro(msg);
+            break;
         case "resposta":
-            if (msg.msg) avisoRapido(String(msg.msg), msg.ok ? "ok" : "erro");
+            if (msg.msg)
+                avisoRapido(String(msg.msg), msg.ok ? "ok" : "erro");
             break;
         case "erro":
             ui.erro = { sistema: String(msg.sistema), msg: String(msg.msg), p: ui.passo };
@@ -9558,28 +9332,28 @@ function aoMotor(msg: MsgTela) {
             break;
     }
 }
-
-function receberMundo(msg: MsgTela) {
-    const m: InfoMundo = {
+function receberMundo(msg) {
+    const m = {
         id: String(msg.id), nome: String(msg.nome), descricao: String(msg.descricao ?? ""), criado: Number(msg.criado),
-        config: msg.config as ConfigMundo, W: Number(msg.W), H: Number(msg.H), CW: Number(msg.CW), CH: Number(msg.CH),
-        nivelMar: Number(msg.nivelMar), elev: msg.elev as Float32Array, bioma: msg.bioma as Uint8Array,
+        config: msg.config, W: Number(msg.W), H: Number(msg.H), CW: Number(msg.CW), CH: Number(msg.CH),
+        nivelMar: Number(msg.nivelMar), elev: msg.elev, bioma: msg.bioma,
     };
     ui.mundo = m;
-    ui.especies = msg.especies as Especie[];
-    ui.fosseis = (msg.fosseis as Fossil[]) ?? [];
+    ui.especies = msg.especies;
+    ui.fosseis = msg.fosseis ?? [];
     ui.resumo = [];
     opEsp.chaveArvore = "";
-    ui.regras = msg.regras as Regras;
-    ui.historico = (msg.historico as Registro[]).slice();
-    ui.diario = (msg.diario as Amostra[]).slice();
-    ui.mensal = (msg.mensal as Amostra[]).slice();
+    ui.regras = msg.regras;
+    ui.historico = msg.historico.slice();
+    ui.diario = msg.diario.slice();
+    ui.mensal = msg.mensal.slice();
     ui.passo = Number(msg.passo);
-    ui.erro = (msg.erro as typeof ui.erro) ?? null;
+    ui.erro = msg.erro ?? null;
     ui.rodando = false;
     ui.passoSalvo = ui.salvoNoBanco ? ui.passo : -1;
     ui.sujo = !ui.salvoNoBanco;
-    if (!ui.especies.some((e) => e.id === opc.organismos.esp)) opc.organismos.esp = ui.especies[0]?.id ?? "";
+    if (!ui.especies.some((e) => e.id === opc.organismos.esp))
+        opc.organismos.esp = ui.especies[0]?.id ?? "";
     mapa.configurar(m);
     carregando(null);
     montarFerramentas();
@@ -9588,23 +9362,27 @@ function receberMundo(msg: MsgTela) {
     painel.trocar(painel.aba);
     atualizarCabecalho();
     atualizarTempo();
-    if (ui.erro) mostrarErro();
-    const avisos = msg.avisos as string[] | undefined;
-    if (avisos && avisos.length) avisoRapido(avisos.join(" "), "info", 8000);
-    if (!ui.salvoNoBanco && ui.bdOk) salvar(false);
+    if (ui.erro)
+        mostrarErro();
+    const avisos = msg.avisos;
+    if (avisos && avisos.length)
+        avisoRapido(avisos.join(" "), "info", 8000);
+    if (!ui.salvoNoBanco && ui.bdOk)
+        salvar(false);
 }
-
-function receberQuadro(q: MsgTela) {
+function receberQuadro(q) {
     const m = ui.mundo;
-    if (!m) return;
+    if (!m)
+        return;
     const agora = performance.now();
     const antigo = ui.ag;
     ui.agAnt.clear();
-    for (let o = 0; o < antigo.length; o += 7) ui.agAnt.set(antigo[o], [antigo[o + 1], antigo[o + 2]]);
+    for (let o = 0; o < antigo.length; o += 7)
+        ui.agAnt.set(antigo[o], [antigo[o + 1], antigo[o + 2]]);
     ui.dtQuadro = clamp(agora - ui.tQuadro, 16, 250);
     ui.tQuadro = agora;
-    ui.ag = q.ag as Float32Array;
-    ui.pools = q.pools as Float32Array;
+    ui.ag = q.ag;
+    ui.pools = q.pools;
     const passoAntes = ui.passo;
     ui.passo = Number(q.passo);
     ui.rodando = !!q.rodando;
@@ -9612,79 +9390,93 @@ function receberQuadro(q: MsgTela) {
     ui.avancando = !!q.avancando;
     ui.velReal = Number(q.velReal);
     const tinhaErro = !!ui.erro;
-    ui.erro = (q.erro as typeof ui.erro) ?? null;
-    if (tinhaErro && !ui.erro) $("#sm-erro").hidden = true;
-    if (!tinhaErro && ui.erro) mostrarErro();
-    ui.eventos = q.eventos as EventoAtivo[];
-    ui.incendio = q.incendio as typeof ui.incendio;
-    ui.clima = q.clima as typeof ui.clima;
+    ui.erro = q.erro ?? null;
+    if (tinhaErro && !ui.erro)
+        $("#sm-erro").hidden = true;
+    if (!tinhaErro && ui.erro)
+        mostrarErro();
+    ui.eventos = q.eventos;
+    ui.incendio = q.incendio;
+    ui.clima = q.clima;
     const regrasMudaram = JSON.stringify(ui.regras) !== JSON.stringify(q.regras);
-    ui.regras = q.regras as Regras;
+    ui.regras = q.regras;
     m.nome = String(q.nome);
     m.descricao = String(q.descricao ?? "");
     if (q.terr) {
-        const t = q.terr as { terr: Int32Array; uso: Uint8Array };
+        const t = q.terr;
         ui.terr = t.terr;
         ui.uso = t.uso;
         mapa.sujoRaster = true;
     }
-    if (q.civ) receberCivil(q.civ as ResumoCivil);
+    if (q.civ)
+        receberCivil(q.civ);
     if (q.terreno) {
-        const t = q.terreno as { elev: Float32Array; bioma: Uint8Array };
+        const t = q.terreno;
         m.elev = t.elev;
         m.bioma = t.bioma;
         mapa.calcularRelevo(m);
     }
     if (q.campos) {
-        ui.campos = q.campos as Campos;
+        ui.campos = q.campos;
         mapa.sujoRaster = true;
-    } else if (mapa.camada === "populacao" && ui.passo !== passoAntes) mapa.sujoRaster = true;
-    if (q.especies || q.civ) ultimoTempo = ""; // as populações da barra de baixo mudaram
+    }
+    else if (mapa.camada === "populacao" && ui.passo !== passoAntes)
+        mapa.sujoRaster = true;
+    if (q.especies || q.civ)
+        ultimoTempo = ""; // as populações da barra de baixo mudaram
     if (q.especies) {
         const antes = ui.especies;
-        ui.especies = q.especies as Especie[];
-        ui.resumo = q.resumo as ResumoEsp[];
-        if (q.fosseis) ui.fosseis = q.fosseis as Fossil[];
+        ui.especies = q.especies;
+        ui.resumo = q.resumo;
+        if (q.fosseis)
+            ui.fosseis = q.fosseis;
         if (q.refazer) {
             ui.diario = [];
             ui.mensal = [];
         }
-        if (antes.length !== ui.especies.length || antes.some((s, e) => s.id !== ui.especies[e].id || s.nome !== ui.especies[e].nome)) catalogoMudou(antes);
+        if (antes.length !== ui.especies.length || antes.some((s, e) => s.id !== ui.especies[e].id || s.nome !== ui.especies[e].nome))
+            catalogoMudou(antes);
     }
     let novosRegistros = false;
     if (q.registros) {
-        ui.historico.push(...(q.registros as Registro[]));
-        if (ui.historico.length > MAX_HISTORICO) ui.historico.splice(0, ui.historico.length - MAX_HISTORICO);
+        ui.historico.push(...q.registros);
+        if (ui.historico.length > MAX_HISTORICO)
+            ui.historico.splice(0, ui.historico.length - MAX_HISTORICO);
         novosRegistros = true;
     }
     if (q.diario) {
-        ui.diario.push(...(q.diario as Amostra[]));
-        if (ui.diario.length > MAX_DIARIO) ui.diario.splice(0, ui.diario.length - MAX_DIARIO);
+        ui.diario.push(...q.diario);
+        if (ui.diario.length > MAX_DIARIO)
+            ui.diario.splice(0, ui.diario.length - MAX_DIARIO);
     }
-    if (q.mensal) ui.mensal.push(...(q.mensal as Amostra[]));
-    ui.insp = (q.insp as Record<string, unknown>) ?? null;
-    if (ui.passo !== ui.passoSalvo && ui.passoSalvo >= 0) ui.sujo = true;
+    if (q.mensal)
+        ui.mensal.push(...q.mensal);
+    ui.insp = q.insp ?? null;
+    if (ui.passo !== ui.passoSalvo && ui.passoSalvo >= 0)
+        ui.sujo = true;
     mapa.precisa = true;
     atualizarCabecalho();
     atualizarTempo();
     painel.vivo(novosRegistros, regrasMudaram);
 }
-
 /** Espécies surgiram ou saíram do catálogo: os índices escolhidos na tela passam a apontar para as mesmas espécies. */
-function catalogoMudou(antes: Especie[]) {
-    const novo = (e: number) => (e < 0 ? e : ui.especies.findIndex((s) => s.id === antes[e]?.id));
+function catalogoMudou(antes) {
+    const novo = (e) => (e < 0 ? e : ui.especies.findIndex((s) => s.id === antes[e]?.id));
     mapa.camadaEsp = novo(mapa.camadaEsp);
     opGraf.espNasc = opGraf.espNasc < 0 ? opGraf.espNasc : Math.max(0, novo(opGraf.espNasc));
     const alvo = ui.especies.find((_, e) => estaViva(e)) ?? ui.especies[0];
-    for (const o of [opc.organismos, opc.eventos]) if (o.esp !== "humanos" && !ui.especies.some((s) => s.id === o.esp)) o.esp = alvo?.id ?? "";
-    if (opc.remover.esp && !ui.especies.some((s) => s.id === opc.remover.esp)) opc.remover.esp = "";
+    for (const o of [opc.organismos, opc.eventos])
+        if (o.esp !== "humanos" && !ui.especies.some((s) => s.id === o.esp))
+            o.esp = alvo?.id ?? "";
+    if (opc.remover.esp && !ui.especies.some((s) => s.id === opc.remover.esp))
+        opc.remover.esp = "";
     const foco = document.activeElement;
     if (!(foco instanceof HTMLSelectElement || foco instanceof HTMLInputElement)) {
         montarOpcoes();
-        if (mapa.camada === "populacao") atualizarLegenda();
+        if (mapa.camada === "populacao")
+            atualizarLegenda();
     }
 }
-
 function mostrarErro() {
     const el = $("#sm-erro");
     if (!ui.erro) {
@@ -9692,61 +9484,62 @@ function mostrarErro() {
         return;
     }
     el.hidden = false;
-    el.replaceChildren(
-        h("p", null, h("strong", { text: `O sistema "${ui.erro.sistema}" falhou` }), `: ${ui.erro.msg}`),
-        h("p", { text: "A simulação foi pausada e o salvamento automático foi desligado, para não gravar um mundo com problema por cima do último que deu certo." }),
-        h("div", { class: "sm-erro-botoes" },
-            h("button", { class: "sm-btn", text: "Continuar mesmo assim", onclick: () => ui.motor.enviar({ t: "continuar" }) }),
-            h("button", { class: "sm-btn", text: "Salvar como novo mundo", onclick: () => salvar(true, true) }),
-            ui.salvoNoBanco && ui.mundo ? h("button", { class: "sm-btn", text: "Voltar ao último salvo", onclick: () => abrirMundo(ui.mundo!.id) }) : null));
+    el.replaceChildren(h("p", null, h("strong", { text: `O sistema "${ui.erro.sistema}" falhou` }), `: ${ui.erro.msg}`), h("p", { text: "A simulação foi pausada e o salvamento automático foi desligado, para não gravar um mundo com problema por cima do último que deu certo." }), h("div", { class: "sm-erro-botoes" }, h("button", { class: "sm-btn", text: "Continuar mesmo assim", onclick: () => ui.motor.enviar({ t: "continuar" }) }), h("button", { class: "sm-btn", text: "Salvar como novo mundo", onclick: () => salvar(true, true) }), ui.salvoNoBanco && ui.mundo ? h("button", { class: "sm-btn", text: "Voltar ao último salvo", onclick: () => abrirMundo(ui.mundo.id) }) : null));
 }
-
 // ---------- Cabeçalho e salvamento ----------
-
 let textoStatus = "";
-
 function atualizarCabecalho() {
     const m = ui.mundo;
-    if (!m) return;
+    if (!m)
+        return;
     const nome = $("#sm-nome");
-    if (nome.textContent !== m.nome) nome.textContent = m.nome;
-    let st: string;
-    if (ui.salvando) st = "Salvando…";
-    else if (!ui.bdOk) st = "Não é possível salvar neste navegador (use Exportar)";
-    else if (ui.erro && ui.sujo) st = "Salvamento automático pausado (erro)";
-    else if (ui.sujo || ui.passo !== ui.passoSalvo) st = ui.ultimoSalvo ? "Alterações não salvas" : "Ainda não salvo";
-    else st = "Salvo às " + new Date(ui.ultimoSalvo || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    if (nome.textContent !== m.nome)
+        nome.textContent = m.nome;
+    let st;
+    if (ui.salvando)
+        st = "Salvando…";
+    else if (!ui.bdOk)
+        st = "Não é possível salvar neste navegador (use Exportar)";
+    else if (ui.erro && ui.sujo)
+        st = "Salvamento automático pausado (erro)";
+    else if (ui.sujo || ui.passo !== ui.passoSalvo)
+        st = ui.ultimoSalvo ? "Alterações não salvas" : "Ainda não salvo";
+    else
+        st = "Salvo às " + new Date(ui.ultimoSalvo || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     if (st !== textoStatus) {
         textoStatus = st;
         $("#sm-status").textContent = st;
     }
 }
-
-function miniaturaDoMapa(): string {
+function miniaturaDoMapa() {
     const largura = 240, altura = Math.max(1, Math.round((largura * mapa.bh) / mapa.bw));
     const cv = h("canvas", { width: largura, height: altura });
     const ctx = cv.getContext("2d");
-    if (!ctx) return "";
+    if (!ctx)
+        return "";
     ctx.fillStyle = "#0b1222";
     ctx.fillRect(0, 0, largura, altura);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(mapa.terr, 0, 0, largura, altura);
     return cv.toDataURL("image/jpeg", 0.82);
 }
-
-async function salvar(manual: boolean, comoNovo = false): Promise<boolean> {
+async function salvar(manual, comoNovo = false) {
     const m = ui.mundo;
-    if (!m || ui.salvando) return false;
-    if (ui.erro && !manual) return false;
+    if (!m || ui.salvando)
+        return false;
+    if (ui.erro && !manual)
+        return false;
     if (!ui.bdOk) {
-        if (manual) avisoRapido("O navegador não deixou guardar mundos. Use Exportar JSON para não perder este mundo.", "erro", 6000);
+        if (manual)
+            avisoRapido("O navegador não deixou guardar mundos. Use Exportar JSON para não perder este mundo.", "erro", 6000);
         return false;
     }
     if (comoNovo) {
         const r = await dialogo("Salvar como novo mundo", "Uma cópia do mundo como está agora vai ser guardada com outro nome. O mundo original fica como foi salvo da última vez.", [
             { nome: "nome", rotulo: "Nome do novo mundo", valor: (m.nome + " (cópia)").slice(0, 80), max: 80 },
         ], "Salvar cópia");
-        if (!r) return false;
+        if (!r)
+            return false;
         const nome = r.nome.trim();
         if (!nome) {
             avisoRapido("O nome não pode ficar vazio.", "erro");
@@ -9763,8 +9556,9 @@ async function salvar(manual: boolean, comoNovo = false): Promise<boolean> {
     atualizarCabecalho();
     try {
         const r = await ui.motor.pedir({ t: "salvar", pedido: 0 });
-        if (r.t !== "estado") throw new Error(String(r.msg ?? "o motor não devolveu o mundo"));
-        const estado = r.estado as EstadoSalvo;
+        if (r.t !== "estado")
+            throw new Error(String(r.msg ?? "o motor não devolveu o mundo"));
+        const estado = r.estado;
         estado.modificado = Date.now();
         const meta = metaDe(estado, miniaturaDoMapa());
         await bdGravar(meta, estado);
@@ -9772,82 +9566,92 @@ async function salvar(manual: boolean, comoNovo = false): Promise<boolean> {
         ui.sujo = false;
         ui.ultimoSalvo = Date.now();
         ui.salvoNoBanco = true;
-        if (manual) avisoRapido(comoNovo ? `"${m.nome}" foi salvo como um novo mundo.` : "Mundo salvo.", "ok");
+        if (manual)
+            avisoRapido(comoNovo ? `"${m.nome}" foi salvo como um novo mundo.` : "Mundo salvo.", "ok");
         return true;
-    } catch (e) {
+    }
+    catch (e) {
         avisoRapido("Não foi possível salvar: " + (e instanceof Error ? e.message : String(e)), "erro", 7000);
         return false;
-    } finally {
+    }
+    finally {
         ui.salvando = false;
         atualizarCabecalho();
-        if (ui.erro) mostrarErro();
+        if (ui.erro)
+            mostrarErro();
     }
 }
-
 async function exportarAberto() {
-    if (!ui.mundo) return;
+    if (!ui.mundo)
+        return;
     const r = await ui.motor.pedir({ t: "salvar", pedido: 0 });
-    if (r.t !== "estado") return avisoRapido("Não foi possível exportar: " + String(r.msg), "erro");
+    if (r.t !== "estado")
+        return avisoRapido("Não foi possível exportar: " + String(r.msg), "erro");
     try {
-        await baixarJSON(r.estado as EstadoSalvo);
-    } catch (e) {
+        await baixarJSON(r.estado);
+    }
+    catch (e) {
         avisoRapido("Não foi possível exportar: " + (e instanceof Error ? e.message : String(e)), "erro");
     }
 }
-
 async function renomearAberto() {
     const m = ui.mundo;
-    if (!m) return;
+    if (!m)
+        return;
     const r = await dialogo("Renomear mundo", "", [
         { nome: "nome", rotulo: "Nome", valor: m.nome, max: 80 },
         { nome: "descricao", rotulo: "Descrição (opcional)", valor: m.descricao, tipo: "area", max: 500 },
     ], "Salvar");
-    if (!r) return;
-    if (!r.nome.trim()) return avisoRapido("O nome não pode ficar vazio.", "erro");
+    if (!r)
+        return;
+    if (!r.nome.trim())
+        return avisoRapido("O nome não pode ficar vazio.", "erro");
     cmd({ t: "renomear", nome: r.nome.trim(), descricao: r.descricao.trim() });
 }
-
 async function voltarParaLista() {
     if (ui.mundo && ui.bdOk && !ui.erro && (ui.sujo || ui.passo !== ui.passoSalvo)) {
         ui.motor.enviar({ t: "pausar" });
         const ok = await salvar(false);
         if (!ok) {
             const r = await dialogo("Sair sem salvar?", "Não foi possível salvar o mundo. Se sair agora, o que mudou desde o último salvamento se perde.", [], "Sair sem salvar", true);
-            if (!r) return;
+            if (!r)
+                return;
         }
-    } else if (ui.mundo && ui.erro && ui.sujo) {
+    }
+    else if (ui.mundo && ui.erro && ui.sujo) {
         const r = await dialogo("Sair sem salvar?", "A simulação teve um erro, então ela não foi salva automaticamente. Se sair agora, o que mudou desde o último salvamento se perde.", [], "Sair sem salvar", true);
-        if (!r) return;
+        if (!r)
+            return;
     }
     ui.motor.enviar({ t: "fechar" });
     limparSim();
     abrirLista();
 }
-
 // ---------- Barra de tempo ----------
-
-function tocar(vel?: number) {
-    if (!ui.mundo) return;
-    if (ui.erro) return avisoRapido("A simulação está pausada por causa de um erro. Veja o aviso no mapa.", "erro");
+function tocar(vel) {
+    if (!ui.mundo)
+        return;
+    if (ui.erro)
+        return avisoRapido("A simulação está pausada por causa de um erro. Veja o aviso no mapa.", "erro");
     ui.motor.enviar({ t: "tocar", vel: vel ?? ui.vel });
 }
-
 function pausar() {
     ui.motor.enviar({ t: "pausar" });
 }
-
 function alternarPlay() {
-    if (ui.rodando) pausar();
-    else tocar();
+    if (ui.rodando)
+        pausar();
+    else
+        tocar();
 }
-
-function avancar(dias: number) {
-    if (!ui.mundo || dias <= 0) return;
-    if (ui.erro) return avisoRapido("A simulação está pausada por causa de um erro.", "erro");
+function avancar(dias) {
+    if (!ui.mundo || dias <= 0)
+        return;
+    if (ui.erro)
+        return avisoRapido("A simulação está pausada por causa de um erro.", "erro");
     ui.motor.enviar({ t: "avancar", dias });
     ui.sujo = true;
 }
-
 async function avancarAte() {
     const d = dataDe(ui.passo);
     const r = await dialogo("Avançar até uma data", `Hoje é ${textoData(ui.passo)}. A simulação corre o mais rápido possível e para no começo do dia escolhido.`, [
@@ -9855,43 +9659,50 @@ async function avancarAte() {
         { nome: "mes", rotulo: "Mês (1 a 12)", valor: String(d.mes + 1) },
         { nome: "ano", rotulo: "Ano", valor: String(d.ano + 1) },
     ], "Avançar");
-    if (!r) return;
+    if (!r)
+        return;
     const dia = Math.round(Number(r.dia)), mes = Math.round(Number(r.mes)), ano = Math.round(Number(r.ano));
-    if (!(dia >= 1 && dia <= DIAS_MES && mes >= 1 && mes <= MESES_ANO && ano >= 1)) return avisoRapido("Data inválida.", "erro");
+    if (!(dia >= 1 && dia <= DIAS_MES && mes >= 1 && mes <= MESES_ANO && ano >= 1))
+        return avisoRapido("Data inválida.", "erro");
     const alvo = (ano - 1) * DIAS_ANO + (mes - 1) * DIAS_MES + (dia - 1);
     const hoje = Math.floor(ui.passo / PASSOS_DIA);
-    if (alvo <= hoje) return avisoRapido("Escolha uma data depois de hoje.", "erro");
-    if (alvo - hoje > DIAS_ANO * 200) return avisoRapido("No máximo 200 anos de uma vez.", "erro");
+    if (alvo <= hoje)
+        return avisoRapido("Escolha uma data depois de hoje.", "erro");
+    if (alvo - hoje > DIAS_ANO * 200)
+        return avisoRapido("No máximo 200 anos de uma vez.", "erro");
     avancar(alvo - hoje - (ui.passo % PASSOS_DIA) / PASSOS_DIA);
 }
-
 let ultimoTempo = "";
-
 function atualizarTempo() {
     const m = ui.mundo;
-    if (!m) return;
+    if (!m)
+        return;
     const d = dataDe(ui.passo);
     const chave = [ui.passo, ui.rodando, ui.vel, ui.avancando, Math.round(ui.velReal), ui.eventos.length].join("|");
-    if (chave === ultimoTempo) return;
+    if (chave === ultimoTempo)
+        return;
     ultimoTempo = chave;
     $("#sm-data").textContent = textoData(ui.passo, true);
     const meioY = Math.floor(m.H / 2);
     const lat = latitude(m, meioY * 0.5);
     $("#sm-estacao").textContent = `${estacao(d.diaAno, lat)} no norte · ${estacao(d.diaAno, -lat)} no sul · dia ${nf(d.dia + 1)}`;
-    const play = $<HTMLButtonElement>("#sm-play");
+    const play = $("#sm-play");
     const parar = ui.rodando || ui.avancando;
     play.classList.toggle("sm-tocando", parar);
     play.setAttribute("aria-label", parar ? "Pausar (espaço)" : "Continuar (espaço)");
     play.title = parar ? "Pausar (espaço)" : "Continuar (espaço)";
     $("#sm-play-icone").setAttribute("d", parar ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M7 4l13 8-13 8z");
-    for (const b of document.querySelectorAll<HTMLButtonElement>("#sm-vels button")) {
+    for (const b of document.querySelectorAll("#sm-vels button")) {
         b.classList.toggle("sm-ativo", Number(b.dataset.vel) === ui.vel && !ui.avancando);
         b.setAttribute("aria-pressed", String(Number(b.dataset.vel) === ui.vel));
     }
     let real = "";
-    if (ui.avancando) real = `Avançando${ui.velReal > 0 ? " a " + nf(ui.velReal) + "x" : "…"}`;
-    else if (ui.rodando && ui.velReal > 0 && ui.velReal < ui.vel * 0.85) real = `Velocidade real: ${nf(ui.velReal)}x (o computador não aguentou ${ui.vel}x; o resultado é o mesmo, só mais lento)`;
-    else if (!ui.rodando) real = "Pausado";
+    if (ui.avancando)
+        real = `Avançando${ui.velReal > 0 ? " a " + nf(ui.velReal) + "x" : "…"}`;
+    else if (ui.rodando && ui.velReal > 0 && ui.velReal < ui.vel * 0.85)
+        real = `Velocidade real: ${nf(ui.velReal)}x (o computador não aguentou ${ui.vel}x; o resultado é o mesmo, só mais lento)`;
+    else if (!ui.rodando)
+        real = "Pausado";
     $("#sm-velreal").textContent = real;
     const pops = $("#sm-pops");
     pops.replaceChildren();
@@ -9899,29 +9710,28 @@ function atualizarTempo() {
     const naBarra = ordemEsp().filter((e) => popEsp(e) >= 0.5);
     naBarra.slice(0, 8).forEach((e) => {
         const esp = ui.especies[e], n = popEsp(e);
-        pops.append(h("span", { class: "sm-pop" + (n < 0.5 ? " sm-pop-zero" : ""), title: esp.plural },
-            h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { text: `${esp.plural} ${fmt(n)}` })));
+        pops.append(h("span", { class: "sm-pop" + (n < 0.5 ? " sm-pop-zero" : ""), title: esp.plural }, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { text: `${esp.plural} ${fmt(n)}` })));
     });
-    if (naBarra.length > 8) pops.append(h("button", { type: "button", class: "sm-link", text: `mais ${naBarra.length - 8} espécies`, onclick: () => painel.trocar("especies") }));
-    else if (!naBarra.length) pops.append(h("span", { class: "sm-pop sm-pop-zero", text: "Nenhum animal" }));
-    if (ui.civ) pops.append(h("span", { class: "sm-pop" + (ui.civ.humanos < 1 ? " sm-pop-zero" : ""), title: "Pessoas" },
-        h("span", { class: "sm-bolinha", style: { background: COR_PESSOAS } }), h("span", { text: `Pessoas ${fmt(ui.civ.humanos)}` })));
+    if (naBarra.length > 8)
+        pops.append(h("button", { type: "button", class: "sm-link", text: `mais ${naBarra.length - 8} espécies`, onclick: () => painel.trocar("especies") }));
+    else if (!naBarra.length)
+        pops.append(h("span", { class: "sm-pop sm-pop-zero", text: "Nenhum animal" }));
+    if (ui.civ)
+        pops.append(h("span", { class: "sm-pop" + (ui.civ.humanos < 1 ? " sm-pop-zero" : ""), title: "Pessoas" }, h("span", { class: "sm-bolinha", style: { background: COR_PESSOAS } }), h("span", { text: `Pessoas ${fmt(ui.civ.humanos)}` })));
 }
-
 // ---------- Ferramentas ----------
-
-function svg(d: string, classe = "") {
+function svg(d, classe = "") {
     const ns = "http://www.w3.org/2000/svg";
     const s = document.createElementNS(ns, "svg");
     s.setAttribute("viewBox", "0 0 24 24");
     s.setAttribute("aria-hidden", "true");
-    if (classe) s.setAttribute("class", classe);
+    if (classe)
+        s.setAttribute("class", classe);
     const p = document.createElementNS(ns, "path");
     p.setAttribute("d", d);
     s.append(p);
     return s;
 }
-
 function montarFerramentas() {
     const nav = $("#sm-ferramentas");
     nav.replaceChildren();
@@ -9933,10 +9743,9 @@ function montarFerramentas() {
         }, svg(f.icone), h("span", { class: "sm-ferr-nome", text: f.curto ?? f.nome })));
     }
 }
-
-function escolherFerramenta(id: IdFerramenta) {
+function escolherFerramenta(id) {
     opc.ferramenta = id;
-    for (const b of document.querySelectorAll<HTMLButtonElement>("#sm-ferramentas button")) {
+    for (const b of document.querySelectorAll("#sm-ferramentas button")) {
         const ativo = b.dataset.ferr === id;
         b.classList.toggle("sm-ativo", ativo);
         b.setAttribute("aria-pressed", String(ativo));
@@ -9945,9 +9754,8 @@ function escolherFerramenta(id: IdFerramenta) {
     montarOpcoes();
     mapa.precisa = true;
 }
-
 /** Linha com um controle deslizante e o valor ao lado. */
-function deslizante(rotulo: string, min: number, max: number, passo: number, valor: number, texto: (v: number) => string, mudou: (v: number) => void) {
+function deslizante(rotulo, min, max, passo, valor, texto, mudou) {
     const saida = h("output", { text: texto(valor) });
     const inp = h("input", { type: "range", min, max, step: passo, value: String(valor), "aria-label": rotulo });
     inp.addEventListener("input", () => {
@@ -9958,8 +9766,7 @@ function deslizante(rotulo: string, min: number, max: number, passo: number, val
     });
     return h("label", { class: "sm-desliza" }, h("span", { class: "sm-desliza-rotulo" }, h("span", { text: rotulo }), saida), inp);
 }
-
-function botoesModo(modos: [string, string][], atual: string, mudou: (m: string) => void) {
+function botoesModo(modos, atual, mudou) {
     const caixa = h("div", { class: "sm-modos", role: "group" });
     for (const [id, nome] of modos) {
         const b = h("button", { class: "sm-modo" + (id === atual ? " sm-ativo" : ""), text: nome, "aria-pressed": String(id === atual), type: "button" });
@@ -9977,27 +9784,27 @@ function botoesModo(modos: [string, string][], atual: string, mudou: (m: string)
     }
     return caixa;
 }
-
-function selectEspecie(atual: string, comTodas: boolean, mudou: (id: string) => void, comPessoas = false) {
+function selectEspecie(atual, comTodas, mudou, comPessoas = false) {
     const s = h("select", { "aria-label": "Espécie" });
-    if (comTodas) s.append(h("option", { value: "", text: "Todas as espécies" }));
+    if (comTodas)
+        s.append(h("option", { value: "", text: "Todas as espécies" }));
     for (const e of ordemEsp()) {
         const esp = ui.especies[e];
         s.append(h("option", { value: esp.id, text: esp.nome + (ui.resumo[e] && !estaViva(e) ? " (nenhum vivo)" : ""), selected: esp.id === atual }));
     }
-    if (comPessoas) s.append(h("option", { value: "humanos", text: "Pessoas (cidades por perto)", selected: atual === "humanos" }));
+    if (comPessoas)
+        s.append(h("option", { value: "humanos", text: "Pessoas (cidades por perto)", selected: atual === "humanos" }));
     s.onchange = () => mudou(s.value);
     return s;
 }
-
 function montarOpcoes() {
     const caixa = $("#sm-opcoes");
     caixa.replaceChildren();
-    const f = FERRAMENTAS.find((x) => x.id === opc.ferramenta)!;
+    const f = FERRAMENTAS.find((x) => x.id === opc.ferramenta);
     caixa.append(h("div", { class: "sm-opcoes-titulo" }, svg(f.icone), h("strong", { text: f.nome })));
     caixa.append(h("p", { class: "sm-opcoes-dica", text: f.dica }));
-    const raio = (o: { raio: number }, max = 40) => deslizante("Raio", 1, max, 1, o.raio, (v) => `${v} ${v === 1 ? "tile" : "tiles"}`, (v) => (o.raio = v));
-    const forca = (o: { forca: number }) => deslizante("Força", 0.1, 1, 0.05, o.forca, (v) => pct(v), (v) => (o.forca = v));
+    const raio = (o, max = 40) => deslizante("Raio", 1, max, 1, o.raio, (v) => `${v} ${v === 1 ? "tile" : "tiles"}`, (v) => (o.raio = v));
+    const forca = (o) => deslizante("Força", 0.1, 1, 0.05, o.forca, (v) => pct(v), (v) => (o.forca = v));
     switch (opc.ferramenta) {
         case "selecionar":
             caixa.append(h("p", { class: "sm-opcoes-dica", text: "Botão direito ou do meio também move a câmera, em qualquer ferramenta. A roda do mouse dá zoom." }));
@@ -10007,8 +9814,10 @@ function montarOpcoes() {
                 opc.terreno.modo = m;
                 montarOpcoes();
             }));
-            if (opc.terreno.modo !== "rio") caixa.append(raio(opc.terreno, 30));
-            if (["elevar", "rebaixar", "aplainar"].includes(opc.terreno.modo)) caixa.append(forca(opc.terreno));
+            if (opc.terreno.modo !== "rio")
+                caixa.append(raio(opc.terreno, 30));
+            if (["elevar", "rebaixar", "aplainar"].includes(opc.terreno.modo))
+                caixa.append(forca(opc.terreno));
             caixa.append(h("p", { class: "sm-opcoes-dica", text: "Clique e arraste para pintar. Mexer no relevo muda o clima local, os rios e os biomas ao longo dos anos." }));
             break;
         case "vegetacao":
@@ -10020,14 +9829,16 @@ function montarOpcoes() {
             caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Espécie" }), selectEspecie(opc.organismos.esp, false, (id) => {
                 opc.organismos.esp = id;
                 const e = ui.especies.find((x) => x.id === id);
-                if (e) opc.organismos.modo = e.modo;
+                if (e)
+                    opc.organismos.modo = e.modo;
                 montarOpcoes();
             })));
-            if (esp) caixa.append(h("p", { class: "sm-opcoes-dica", text: `${nomeDieta(esp.dieta)}, ${nf(esp.massa, esp.massa < 10 ? 1 : 0)} kg. Vive melhor em: ${esp.habitat.map((b) => BIOMAS[b].nome.toLowerCase()).join(", ") || "qualquer lugar"}.` }));
+            if (esp)
+                caixa.append(h("p", { class: "sm-opcoes-dica", text: `${nomeDieta(esp.dieta)}, ${nf(esp.massa, esp.massa < 10 ? 1 : 0)} kg. Vive melhor em: ${esp.habitat.map((b) => BIOMAS[b].nome.toLowerCase()).join(", ") || "qualquer lugar"}.` }));
             const qtd = h("input", { type: "number", min: 1, max: 100000, step: 1, value: String(opc.organismos.qtd), class: "sm-num" });
             qtd.oninput = () => (opc.organismos.qtd = clamp(Math.round(Number(qtd.value) || 1), 1, 100000));
             caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Quantidade por clique" }), qtd));
-            caixa.append(botoesModo([["agregado", "População agregada"], ["individual", "Um por um"]], opc.organismos.modo, (m) => (opc.organismos.modo = m as Modo)));
+            caixa.append(botoesModo([["agregado", "População agregada"], ["individual", "Um por um"]], opc.organismos.modo, (m) => (opc.organismos.modo = m)));
             caixa.append(raio(opc.organismos, 20));
             caixa.append(h("p", { class: "sm-opcoes-dica", text: "Um por um: cada animal tem posição, genes e decisões próprias (limite nas Regras). Agregada: a população é uma quantidade por região, boa para muitos animais." }));
             break;
@@ -10047,9 +9858,10 @@ function montarOpcoes() {
             caixa.append(h("p", { class: "sm-opcoes-dica", text: "Cada clique soma até 2 °C ou 30% de chuva no centro. A mudança é permanente: os biomas se adaptam ao novo clima ao longo dos anos." }));
             break;
         case "eventos": {
-            const ev = EVENTOS.find((e) => e.id === opc.eventos.tipo)!;
+            const ev = EVENTOS.find((e) => e.id === opc.eventos.tipo);
             const s = h("select", { "aria-label": "Acontecimento" });
-            for (const e of EVENTOS) s.append(h("option", { value: e.id, text: e.nome, selected: e.id === opc.eventos.tipo }));
+            for (const e of EVENTOS)
+                s.append(h("option", { value: e.id, text: e.nome, selected: e.id === opc.eventos.tipo }));
             s.onchange = () => {
                 opc.eventos.tipo = s.value;
                 montarOpcoes();
@@ -10057,74 +9869,80 @@ function montarOpcoes() {
             };
             caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Acontecimento" }), s));
             caixa.append(h("p", { class: "sm-opcoes-dica", text: ev.descricao + (ev.duracao[1] > 0 ? ` Dura de ${ev.duracao[0]} a ${ev.duracao[1]} dias.` : "") }));
-            if (ev.precisaEspecie) caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Espécie atingida" }), selectEspecie(opc.eventos.esp, false, (id) => (opc.eventos.esp = id), !!ui.civ?.cidades.length)));
+            if (ev.precisaEspecie)
+                caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Espécie atingida" }), selectEspecie(opc.eventos.esp, false, (id) => (opc.eventos.esp = id), !!ui.civ?.cidades.length)));
             caixa.append(h("p", { class: "sm-opcoes-dica", text: "Clique no mapa para começar o acontecimento ali." }));
             break;
         }
-        case "civilizacao": opcoesCivil(caixa); break;
+        case "civilizacao":
+            opcoesCivil(caixa);
+            break;
     }
 }
-
-function nomeDieta(d: Dieta) {
+function nomeDieta(d) {
     return d === "carnivoro" ? "Carnívoro" : d === "onivoro" ? "Onívoro" : "Herbívoro";
 }
-
-function aplicarFerramenta(x: number, y: number, arrastando: boolean) {
+function aplicarFerramenta(x, y, arrastando) {
     switch (opc.ferramenta) {
         case "terreno":
-            cmd({ t: "terreno", modo: opc.terreno.modo as "elevar", x, y, raio: opc.terreno.raio, forca: opc.terreno.forca });
+            cmd({ t: "terreno", modo: opc.terreno.modo, x, y, raio: opc.terreno.raio, forca: opc.terreno.forca });
             break;
         case "vegetacao":
-            cmd({ t: "vegetacao", modo: opc.vegetacao.modo as "plantar", x, y, raio: opc.vegetacao.raio, forca: opc.vegetacao.forca });
+            cmd({ t: "vegetacao", modo: opc.vegetacao.modo, x, y, raio: opc.vegetacao.raio, forca: opc.vegetacao.forca });
             break;
         case "organismos":
-            if (arrastando) return;
-            if (!opc.organismos.esp) return avisoRapido("Escolha uma espécie.", "erro");
+            if (arrastando)
+                return;
+            if (!opc.organismos.esp)
+                return avisoRapido("Escolha uma espécie.", "erro");
             cmd({ t: "soltar", esp: opc.organismos.esp, x, y, raio: opc.organismos.raio, qtd: opc.organismos.qtd, modo: opc.organismos.modo });
             break;
         case "remover":
             cmd({ t: "remover", x, y, raio: opc.remover.raio, esp: opc.remover.esp || null, vegetacao: opc.remover.vegetacao });
             break;
         case "ambiente":
-            cmd({ t: "ambiente", modo: opc.ambiente.modo as "esquentar", x, y, raio: opc.ambiente.raio, forca: opc.ambiente.forca });
+            cmd({ t: "ambiente", modo: opc.ambiente.modo, x, y, raio: opc.ambiente.raio, forca: opc.ambiente.forca });
             break;
         case "eventos":
-            if (arrastando) return;
+            if (arrastando)
+                return;
             cmd({ t: "evento", tipo: opc.eventos.tipo, x, y, esp: opc.eventos.esp });
             break;
         case "civilizacao":
-            if (!arrastando) aplicarCivil(x, y);
+            if (!arrastando)
+                aplicarCivil(x, y);
             break;
     }
 }
-
-function selecionar(alvo: Alvo | null) {
+function selecionar(alvo) {
     ui.sel = alvo;
-    if (!alvo || alvo.tipo !== "agente") ui.seguir = false;
+    if (!alvo || alvo.tipo !== "agente")
+        ui.seguir = false;
     ui.insp = null;
     ui.motor.enviar({ t: "selecionar", alvo });
-    if (alvo) painel.trocar("info");
-    else painel.atualizar(true);
+    if (alvo)
+        painel.trocar("info");
+    else
+        painel.atualizar(true);
     mapa.precisa = true;
 }
-
 // ---------- Mouse, toque e teclado no mapa ----------
-
 function ligarMapa() {
-    const cv = $<HTMLCanvasElement>("#sm-mapa");
+    const cv = $("#sm-mapa");
     mapa.iniciar(cv);
-    const ponteiros = new Map<number, { x: number; y: number }>();
-    let arraste: { modo: "camera" | "pintar" | "clique"; x0: number; y0: number; tx: number; ty: number; ultimo: number; tile: number } | null = null;
-    let pinca: { d: number; esc: number; cx: number; cy: number } | null = null;
+    const ponteiros = new Map();
+    let arraste = null;
+    let pinca = null;
     let espaco = false;
-    const pos = (e: PointerEvent | WheelEvent) => {
+    const pos = (e) => {
         const r = cv.getBoundingClientRect();
         return [(e.clientX - r.left) * mapa.dpr, (e.clientY - r.top) * mapa.dpr];
     };
-    const tileXY = (t: number): [number, number] => [t % ui.mundo!.W, Math.floor(t / ui.mundo!.W)];
+    const tileXY = (t) => [t % ui.mundo.W, Math.floor(t / ui.mundo.W)];
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     cv.addEventListener("pointerdown", (e) => {
-        if (!ui.mundo) return;
+        if (!ui.mundo)
+            return;
         cv.setPointerCapture(e.pointerId);
         const [x, y] = pos(e);
         ponteiros.set(e.pointerId, { x, y });
@@ -10148,10 +9966,12 @@ function ligarMapa() {
         }
     });
     cv.addEventListener("pointermove", (e) => {
-        if (!ui.mundo) return;
+        if (!ui.mundo)
+            return;
         const [x, y] = pos(e);
         mapa.mouse = { x, y, dentro: true };
-        if (ponteiros.has(e.pointerId)) ponteiros.set(e.pointerId, { x, y });
+        if (ponteiros.has(e.pointerId))
+            ponteiros.set(e.pointerId, { x, y });
         if (pinca && ponteiros.size === 2) {
             const [a, b] = [...ponteiros.values()];
             const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -10169,14 +9989,18 @@ function ligarMapa() {
             mostrarDica();
             mapa.precisa = true;
         }
-        if (!arraste) return;
-        if (arraste.modo === "clique" && Math.hypot(x - arraste.x0, y - arraste.y0) > 6 * mapa.dpr) arraste.modo = "camera";
+        if (!arraste)
+            return;
+        if (arraste.modo === "clique" && Math.hypot(x - arraste.x0, y - arraste.y0) > 6 * mapa.dpr)
+            arraste.modo = "camera";
         if (arraste.modo === "camera") {
             mapa.tx = arraste.tx + (x - arraste.x0);
             mapa.ty = arraste.ty + (y - arraste.y0);
-            if (ui.seguir) ui.seguir = false;
+            if (ui.seguir)
+                ui.seguir = false;
             mapa.precisa = true;
-        } else if (arraste.modo === "pintar" && t >= 0) {
+        }
+        else if (arraste.modo === "pintar" && t >= 0) {
             const agora = performance.now();
             if (t !== arraste.tile || agora - arraste.ultimo > 160) {
                 const [tx, ty] = tileXY(t);
@@ -10186,9 +10010,10 @@ function ligarMapa() {
             }
         }
     });
-    const soltar = (e: PointerEvent) => {
+    const soltar = (e) => {
         ponteiros.delete(e.pointerId);
-        if (ponteiros.size < 2) pinca = null;
+        if (ponteiros.size < 2)
+            pinca = null;
         if (!arraste || !ui.mundo) {
             arraste = null;
             return;
@@ -10197,15 +10022,20 @@ function ligarMapa() {
             const [x, y] = pos(e);
             const ex = mapa.exercitoEm(x, y), cid = ex >= 0 ? -1 : mapa.cidadeEm(x, y);
             const id = mapa.agenteEm(x, y);
-            if (ex >= 0) selecionar({ tipo: "exercito", id: ex });
-            else if (cid >= 0) selecionar({ tipo: "cidade", id: cid });
-            else if (id >= 0) selecionar({ tipo: "agente", id });
+            if (ex >= 0)
+                selecionar({ tipo: "exercito", id: ex });
+            else if (cid >= 0)
+                selecionar({ tipo: "cidade", id: cid });
+            else if (id >= 0)
+                selecionar({ tipo: "agente", id });
             else {
                 const t = mapa.tileEm(x, y);
                 if (t >= 0) {
                     const [tx, ty] = tileXY(t);
                     selecionar({ tipo: "tile", x: tx, y: ty });
-                } else selecionar(null);
+                }
+                else
+                    selecionar(null);
             }
         }
         arraste = null;
@@ -10219,38 +10049,42 @@ function ligarMapa() {
         mapa.precisa = true;
     });
     cv.addEventListener("wheel", (e) => {
-        if (!ui.mundo) return;
+        if (!ui.mundo)
+            return;
         e.preventDefault();
         const [x, y] = pos(e);
         mapa.zoom(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016)), x, y);
     }, { passive: false });
     document.addEventListener("keydown", (e) => {
-        if (e.key === " " && ui.tela === "sim" && !digitando(e)) espaco = true;
+        if (e.key === " " && ui.tela === "sim" && !digitando(e))
+            espaco = true;
         teclado(e);
     });
     document.addEventListener("keyup", (e) => {
-        if (e.key === " ") espaco = false;
+        if (e.key === " ")
+            espaco = false;
     });
     const quadro = () => {
-        if (ui.tela === "sim" && ui.mundo && (mapa.precisa || mapa.sujoRaster || ui.rodando || ui.seguir || (ui.sel && ui.sel.tipo !== "tile" && ui.sel.tipo !== "povo"))) mapa.desenhar();
+        if (ui.tela === "sim" && ui.mundo && (mapa.precisa || mapa.sujoRaster || ui.rodando || ui.seguir || (ui.sel && ui.sel.tipo !== "tile" && ui.sel.tipo !== "povo")))
+            mapa.desenhar();
         requestAnimationFrame(quadro);
     };
     requestAnimationFrame(quadro);
 }
-
-function digitando(e: Event) {
-    const t = e.target as HTMLElement | null;
+function digitando(e) {
+    const t = e.target;
     return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 }
-
-function teclado(e: KeyboardEvent) {
-    if (ui.tela !== "sim" || !ui.mundo) return;
+function teclado(e) {
+    if (ui.tela !== "sim" || !ui.mundo)
+        return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         salvar(true);
         return;
     }
-    if (digitando(e) || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>("#sm-dialogo").open) return;
+    if (digitando(e) || e.ctrlKey || e.metaKey || e.altKey || $("#sm-dialogo").open)
+        return;
     const k = e.key.toLowerCase();
     const f = FERRAMENTAS.find((x) => x.tecla.toLowerCase() === k);
     if (f) {
@@ -10260,20 +10094,26 @@ function teclado(e: KeyboardEvent) {
     if (k === " ") {
         e.preventDefault();
         alternarPlay();
-    } else if (k === "." || k === ">") pausarEPasso();
-    else if (/^[1-6]$/.test(k)) tocar(VELOCIDADES[Number(k) - 1]);
-    else if (k === "+" || k === "=") mapa.zoom(1.25, mapa.cv.width / 2, mapa.cv.height / 2);
-    else if (k === "-" || k === "_") mapa.zoom(0.8, mapa.cv.width / 2, mapa.cv.height / 2);
-    else if (k === "f") mapa.enquadrar();
-    else if (k === "escape") selecionar(null);
+    }
+    else if (k === "." || k === ">")
+        pausarEPasso();
+    else if (/^[1-6]$/.test(k))
+        tocar(VELOCIDADES[Number(k) - 1]);
+    else if (k === "+" || k === "=")
+        mapa.zoom(1.25, mapa.cv.width / 2, mapa.cv.height / 2);
+    else if (k === "-" || k === "_")
+        mapa.zoom(0.8, mapa.cv.width / 2, mapa.cv.height / 2);
+    else if (k === "f")
+        mapa.enquadrar();
+    else if (k === "escape")
+        selecionar(null);
 }
-
 function pausarEPasso() {
-    if (ui.erro) return avisoRapido("A simulação está pausada por causa de um erro.", "erro");
+    if (ui.erro)
+        return avisoRapido("A simulação está pausada por causa de um erro.", "erro");
     ui.motor.enviar({ t: "passo" });
     ui.sujo = true;
 }
-
 function mostrarDica() {
     const el = $("#sm-dica");
     const m = ui.mundo, t = mapa.tileMouse;
@@ -10287,38 +10127,45 @@ function mostrarDica() {
     const c = ui.campos;
     if (c) {
         partes.push(`${c.temp[t]} °C`);
-        if (b.K > 0) partes.push(`vegetação ${pct(clamp(c.veg[t] / 255 / b.K, 0, 1))}`);
-        if (c.est[t] & 1) partes.push("pegando fogo");
-        if (c.est[t] & 4) partes.push("rio seco");
-        if (c.neve[t] > 25) partes.push("neve");
+        if (b.K > 0)
+            partes.push(`vegetação ${pct(clamp(c.veg[t] / 255 / b.K, 0, 1))}`);
+        if (c.est[t] & 1)
+            partes.push("pegando fogo");
+        if (c.est[t] & 4)
+            partes.push("rio seco");
+        if (c.neve[t] > 25)
+            partes.push("neve");
     }
-    const dono = ui.terr && ui.terr[t] ? ui.civ?.cidades.find((q) => q[0] === ui.terr![t]) : undefined;
-    if (dono) partes.push(`${ui.uso && ui.uso[t] ? NOMES_USO[ui.uso[t]].toLowerCase() + " de" : "terra de"} ${ui.civ!.nomes[dono[0]]} (${nomePovo(dono[4])})`);
+    const dono = ui.terr && ui.terr[t] ? ui.civ?.cidades.find((q) => q[0] === ui.terr[t]) : undefined;
+    if (dono)
+        partes.push(`${ui.uso && ui.uso[t] ? NOMES_USO[ui.uso[t]].toLowerCase() + " de" : "terra de"} ${ui.civ.nomes[dono[0]]} (${nomePovo(dono[4])})`);
     const alt = (m.elev[t] - m.nivelMar) * 6000;
     partes.push(alt >= 0 ? `${nf(alt)} m` : `${nf(-alt)} m de profundidade`);
     el.hidden = false;
     el.textContent = partes.join(" · ");
 }
-
 function montarCamadas() {
-    const s = $<HTMLSelectElement>("#sm-camada");
-    if (!s.options.length) for (const c of CAMADAS) s.append(h("option", { value: c.id, text: c.nome }));
+    const s = $("#sm-camada");
+    if (!s.options.length)
+        for (const c of CAMADAS)
+            s.append(h("option", { value: c.id, text: c.nome }));
     s.value = mapa.camada;
     s.onchange = () => {
-        mapa.camada = s.value as Camada;
+        mapa.camada = s.value;
         mapa.sujoRaster = true;
         atualizarLegenda();
     };
     atualizarLegenda();
 }
-
 function atualizarLegenda() {
     const caixa = $("#sm-legenda");
     caixa.replaceChildren();
     if (mapa.camada === "populacao") {
         const s = h("select", { "aria-label": "Espécie do mapa de população" });
         s.append(h("option", { value: "-1", text: "Todas as espécies" }));
-        for (const e of ordemEsp()) if (estaViva(e) || e === mapa.camadaEsp) s.append(h("option", { value: String(e), text: ui.especies[e].nome, selected: e === mapa.camadaEsp }));
+        for (const e of ordemEsp())
+            if (estaViva(e) || e === mapa.camadaEsp)
+                s.append(h("option", { value: String(e), text: ui.especies[e].nome, selected: e === mapa.camadaEsp }));
         s.onchange = () => {
             mapa.camadaEsp = Number(s.value);
             mapa.sujoRaster = true;
@@ -10326,8 +10173,9 @@ function atualizarLegenda() {
         caixa.append(s);
     }
     caixa.append(mapa.legenda());
-    if (!ui.civ?.povos.length) return;
-    const chave = (txt: string, v: boolean, f: (v: boolean) => void) => {
+    if (!ui.civ?.povos.length)
+        return;
+    const chave = (txt, v, f) => {
         const ck = h("input", { type: "checkbox", checked: v });
         ck.onchange = () => {
             f(ck.checked);
@@ -10337,128 +10185,114 @@ function atualizarLegenda() {
     };
     caixa.append(chave("Nomes das cidades", mapa.verNomes, (v) => (mapa.verNomes = v)), chave("Rotas de comércio", mapa.verRotas, (v) => (mapa.verRotas = v)));
 }
-
-// ---------- Civilizações na tela ----------
-
-type TipoCivil = "cidade" | "povo" | "pessoa" | "exercito";
-type DetCidade = ReturnType<typeof detalheCidade>;
-type DetPovo = ReturnType<typeof detalhePovo>;
-type DetPessoa = ReturnType<typeof detalhePessoa>;
-type DetExercito = ReturnType<typeof detalheExercito>;
-
 const COR_PESSOAS = "#f9a8d4";
-const NOMES_CULTURA: Record<keyof Cultura, string> = { guerra: "Guerra", comercio: "Comércio", fe: "Fé", saber: "Saber", tradicao: "Tradição" };
-const NOMES_TRACOS: Record<keyof Tracos, string> = { ambicao: "Ambição", coragem: "Coragem", bondade: "Bondade", fe: "Fé", curiosidade: "Curiosidade", ganancia: "Ganância" };
-const NOMES_NEC: Record<keyof Necessidades, string> = { seguranca: "Segurança", riqueza: "Riqueza", prestigio: "Prestígio", proposito: "Propósito" };
-const NOMES_BENS: Record<string, string> = {
+const NOMES_CULTURA = { guerra: "Guerra", comercio: "Comércio", fe: "Fé", saber: "Saber", tradicao: "Tradição" };
+const NOMES_TRACOS = { ambicao: "Ambição", coragem: "Coragem", bondade: "Bondade", fe: "Fé", curiosidade: "Curiosidade", ganancia: "Ganância" };
+const NOMES_NEC = { seguranca: "Segurança", riqueza: "Riqueza", prestigio: "Prestígio", proposito: "Propósito" };
+const NOMES_BENS = {
     comida: "Comida", madeira: "Madeira", pedra: "Pedra", metal: "Metal", bens: "Bens", saber: "Estudo", fe: "Templos", comercio: "Comércio",
     fazenda: "Plantações", pesca: "Pesca", pastoreio: "Rebanhos", coleta: "Coleta e caça",
 };
-
-function receberCivil(civ: ResumoCivil) {
+function receberCivil(civ) {
     const antes = ui.civ;
     ui.civ = civ;
     // A legenda e as opções mostram povos e cidades: refaz quando a lista muda (sem atrapalhar quem está usando).
-    const chave = (c: ResumoCivil | null) => (c ? `${c.povos.map((p) => p.nome + p.vivo).join()}|${mapa.camada === "politico" ? c.cidades.length : ""}|${c.religioes.length}|${c.linguas.length}` : "");
+    const chave = (c) => (c ? `${c.povos.map((p) => p.nome + p.vivo).join()}|${mapa.camada === "politico" ? c.cidades.length : ""}|${c.religioes.length}|${c.linguas.length}` : "");
     if (chave(antes) !== chave(civ)) {
-        if (!focoDentro("#sm-legenda")) atualizarLegenda();
-        if (opc.ferramenta === "civilizacao" && !focoDentro("#sm-opcoes")) montarOpcoes();
+        if (!focoDentro("#sm-legenda"))
+            atualizarLegenda();
+        if (opc.ferramenta === "civilizacao" && !focoDentro("#sm-opcoes"))
+            montarOpcoes();
     }
     mapa.sujoRaster = mapa.sujoRaster || mapa.camada === "politico" || mapa.camada === "religioes" || mapa.camada === "linguas";
 }
-
 /** Troca os filhos de um elemento sem perder o foco do teclado (os dados ao vivo são redesenhados o tempo todo). */
-function trocarFilhos(el: HTMLElement, filhos: Node[]) {
-    const ativo = document.activeElement as HTMLElement | null;
-    const k = ativo && el.contains(ativo) ? [...el.querySelectorAll("button")].indexOf(ativo as HTMLButtonElement) : -1;
+function trocarFilhos(el, filhos) {
+    const ativo = document.activeElement;
+    const k = ativo && el.contains(ativo) ? [...el.querySelectorAll("button")].indexOf(ativo) : -1;
     el.replaceChildren(...filhos);
-    if (k >= 0) el.querySelectorAll("button")[k]?.focus({ preventScroll: true });
+    if (k >= 0)
+        el.querySelectorAll("button")[k]?.focus({ preventScroll: true });
 }
-
-function resumoPovo(id: number) {
+function resumoPovo(id) {
     return ui.civ?.povos.find((p) => p.id === id);
 }
-
-function nomePovo(id: number) {
+function nomePovo(id) {
     return resumoPovo(id)?.nome ?? "povo desconhecido";
 }
-
-function linkAlvo(tipo: TipoCivil, id: number, txt: string) {
+function linkAlvo(tipo, id, txt) {
     return h("button", { class: "sm-link", type: "button", text: txt, onclick: () => selecionar({ tipo, id }) });
 }
-
-function linkPovo(id: number) {
+function linkPovo(id) {
     const p = resumoPovo(id);
     return h("span", null, h("span", { class: "sm-bolinha", style: { background: p ? corHex(p.cor) : "#788091" } }), linkAlvo("povo", id, p?.nome ?? "?"));
 }
-
-function irParaCidade(id: number) {
+function irParaCidade(id) {
     const c = ui.civ?.cidades.find((q) => q[0] === id);
-    if (!c) return avisoRapido("Essa cidade não existe mais.", "erro");
+    if (!c)
+        return avisoRapido("Essa cidade não existe mais.", "erro");
     mapa.centrarEm(c[1], c[2]);
 }
-
-function listaPovos(povos: ResumoPovo[]) {
+function listaPovos(povos) {
     const ul = h("ul", { class: "sm-lista-esp" });
     for (const p of [...povos].sort((a, b) => b.pop - a.pop)) {
-        ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)),
-            h("span", { class: "sm-valor", text: fmt(p.pop) }),
-            h("span", { class: "sm-lista-detalhe", text: `${p.governo} · ${p.era} · ${p.cidades} ${p.cidades === 1 ? "cidade" : "cidades"}${p.guerras.length ? " · em guerra" : ""}` })));
+        ul.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)), h("span", { class: "sm-valor", text: fmt(p.pop) }), h("span", { class: "sm-lista-detalhe", text: `${p.governo} · ${p.era} · ${p.cidades} ${p.cidades === 1 ? "cidade" : "cidades"}${p.guerras.length ? " · em guerra" : ""}` })));
     }
     return ul;
 }
-
 // ----- Ferramenta Civilização -----
-
-function opcoesCivil(caixa: HTMLElement) {
+function opcoesCivil(caixa) {
     const o = opc.civilizacao;
     const vivos = (ui.civ?.povos ?? []).filter((p) => p.vivo);
     caixa.append(botoesModo([["povo", "Novo povo"], ["cidade", "Nova cidade"], ["pessoa", "Habitante"], ["abandonar", "Esvaziar cidade"]], o.modo, (m) => {
         o.modo = m;
         montarOpcoes();
     }));
-    const texto = (rotulo: string, valor: string, dica: string, f: (v: string) => void) => {
+    const texto = (rotulo, valor, dica, f) => {
         const i = h("input", { type: "text", maxLength: 40, value: valor, placeholder: dica });
         i.oninput = () => f(i.value);
         return h("label", { class: "sm-campo" }, h("span", { text: rotulo }), i);
     };
-    const numero = (rotulo: string, valor: number, a: number, b: number, f: (v: number) => void) => {
+    const numero = (rotulo, valor, a, b, f) => {
         const i = h("input", { type: "number", min: a, max: b, step: 10, value: String(valor), class: "sm-num" });
         i.oninput = () => f(clamp(Math.round(Number(i.value) || a), a, b));
         return h("label", { class: "sm-campo" }, h("span", { text: rotulo }), i);
     };
     if (o.modo === "povo") {
-        caixa.append(texto("Nome (opcional)", o.nome, "sorteado se ficar vazio", (v) => (o.nome = v)), numero("Pessoas", o.pop, 20, 5000, (v) => (o.pop = v)),
-            h("p", { class: "sm-opcoes-dica", text: "Clique em terra firme. O povo começa como uma tribo na Idade da Pedra, com língua e valores próprios. Perto de água doce e de terra boa é mais fácil crescer." }));
-    } else if (o.modo === "cidade") {
-        if (!vivos.length) return void caixa.append(h("p", { class: "sm-opcoes-dica sm-sempre", text: "Ainda não há povos. Crie um primeiro." }));
-        if (!vivos.some((p) => p.id === o.povo)) o.povo = vivos[0].id;
+        caixa.append(texto("Nome (opcional)", o.nome, "sorteado se ficar vazio", (v) => (o.nome = v)), numero("Pessoas", o.pop, 20, 5000, (v) => (o.pop = v)), h("p", { class: "sm-opcoes-dica", text: "Clique em terra firme. O povo começa como uma tribo na Idade da Pedra, com língua e valores próprios. Perto de água doce e de terra boa é mais fácil crescer." }));
+    }
+    else if (o.modo === "cidade") {
+        if (!vivos.length)
+            return void caixa.append(h("p", { class: "sm-opcoes-dica sm-sempre", text: "Ainda não há povos. Crie um primeiro." }));
+        if (!vivos.some((p) => p.id === o.povo))
+            o.povo = vivos[0].id;
         const s = h("select", { "aria-label": "Povo" }, ...vivos.map((p) => h("option", { value: String(p.id), text: p.nome, selected: p.id === o.povo })));
         s.onchange = () => (o.povo = Number(s.value));
-        caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Povo" }), s), numero("Pessoas", o.popCidade, 20, 20000, (v) => (o.popCidade = v)),
-            h("p", { class: "sm-opcoes-dica", text: "Clique em terra sem dono ou na terra do próprio povo, longe de outras cidades." }));
-    } else if (o.modo === "pessoa") {
+        caixa.append(h("label", { class: "sm-campo" }, h("span", { text: "Povo" }), s), numero("Pessoas", o.popCidade, 20, 20000, (v) => (o.popCidade = v)), h("p", { class: "sm-opcoes-dica", text: "Clique em terra sem dono ou na terra do próprio povo, longe de outras cidades." }));
+    }
+    else if (o.modo === "pessoa") {
         const s = h("select", { "aria-label": "Papel" }, ...Object.entries(PAPEIS).filter(([k]) => k !== "lider").map(([k, v]) => h("option", { value: k, text: v, selected: k === o.papel })));
         s.onchange = () => (o.papel = s.value);
-        caixa.append(texto("Nome (opcional)", o.nomePessoa, "sorteado se ficar vazio", (v) => (o.nomePessoa = v)), h("label", { class: "sm-campo" }, h("span", { text: "Papel" }), s),
-            h("p", { class: "sm-opcoes-dica", text: "Clique numa cidade (ou na terra dela). A pessoa ganha personalidade própria, que você pode mudar depois." }));
-    } else {
+        caixa.append(texto("Nome (opcional)", o.nomePessoa, "sorteado se ficar vazio", (v) => (o.nomePessoa = v)), h("label", { class: "sm-campo" }, h("span", { text: "Papel" }), s), h("p", { class: "sm-opcoes-dica", text: "Clique numa cidade (ou na terra dela). A pessoa ganha personalidade própria, que você pode mudar depois." }));
+    }
+    else {
         caixa.append(h("p", { class: "sm-opcoes-dica sm-sempre", text: "Clique numa cidade para esvaziá-la. Os moradores vão para outra cidade do mesmo povo; se não houver outra, o povo acaba." }));
     }
 }
-
 /** Cidade a até 2 tiles do ponto, ou a dona da terra. */
-function cidadeNoTile(x: number, y: number) {
-    const m = ui.mundo!;
+function cidadeNoTile(x, y) {
+    const m = ui.mundo;
     let melhor = -1, md = 2.5;
     for (const c of ui.civ?.cidades ?? []) {
         const d = Math.hypot(c[1] - x, c[2] - y);
-        if (d < md) { md = d; melhor = c[0]; }
+        if (d < md) {
+            md = d;
+            melhor = c[0];
+        }
     }
     return melhor >= 0 ? melhor : ui.terr && ui.terr[y * m.W + x] ? ui.terr[y * m.W + x] : -1;
 }
-
-async function aplicarCivil(x: number, y: number) {
+async function aplicarCivil(x, y) {
     const o = opc.civilizacao;
     if (o.modo === "povo") {
         cmd({ t: "novo-povo", x, y, nome: o.nome.trim() || undefined, pop: o.pop });
@@ -10466,117 +10300,120 @@ async function aplicarCivil(x: number, y: number) {
         return;
     }
     if (o.modo === "cidade") {
-        if (o.povo < 0) return avisoRapido("Crie um povo primeiro.", "erro");
+        if (o.povo < 0)
+            return avisoRapido("Crie um povo primeiro.", "erro");
         return cmd({ t: "nova-cidade", x, y, povo: o.povo, pop: o.popCidade });
     }
     const id = cidadeNoTile(x, y);
-    if (id < 0) return avisoRapido("Clique numa cidade ou na terra dela.", "erro");
+    if (id < 0)
+        return avisoRapido("Clique numa cidade ou na terra dela.", "erro");
     if (o.modo === "pessoa") {
         cmd({ t: "pessoa", cidade: id, papel: o.papel, nome: o.nomePessoa.trim() || undefined });
         o.nomePessoa = "";
-    } else await esvaziarCidade(id);
+    }
+    else
+        await esvaziarCidade(id);
 }
-
-async function esvaziarCidade(id: number) {
+async function esvaziarCidade(id) {
     const nome = ui.civ?.nomes[id] ?? "a cidade";
     const r = await dialogo(`Esvaziar ${nome}?`, "A cidade deixa de existir e os moradores vão para outra cidade do mesmo povo. Se for a única, o povo acaba.", [], "Esvaziar", true);
-    if (r) cmd({ t: "abandonar-cidade", id });
+    if (r)
+        cmd({ t: "abandonar-cidade", id });
 }
-
 // ----- Aba Detalhes: cidade, povo, pessoa e exército -----
-
-function topoCivil(titulo: string, cor: number[] | null, sub: Filho[], ver?: () => void) {
-    return h("div", { class: "sm-insp-topo" }, h("h2", null, cor ? h("span", { class: "sm-bolinha", style: { background: corHex(cor) } }) : null, titulo),
-        h("p", { class: "sm-insp-sub" }, ...sub),
-        h("div", { class: "sm-acoes-peq" }, ver ? h("button", { class: "sm-btn sm-peq", text: "Ver no mapa", onclick: ver }) : null,
-            h("button", { class: "sm-btn sm-peq", text: "Limpar seleção", title: "Esc", onclick: () => selecionar(null) })));
+function topoCivil(titulo, cor, sub, ver) {
+    return h("div", { class: "sm-insp-topo" }, h("h2", null, cor ? h("span", { class: "sm-bolinha", style: { background: corHex(cor) } }) : null, titulo), h("p", { class: "sm-insp-sub" }, ...sub), h("div", { class: "sm-acoes-peq" }, ver ? h("button", { class: "sm-btn sm-peq", text: "Ver no mapa", onclick: ver }) : null, h("button", { class: "sm-btn sm-peq", text: "Limpar seleção", title: "Esc", onclick: () => selecionar(null) })));
 }
-
-function inspCivil(tipo: TipoCivil, id: number): Node[] {
+function inspCivil(tipo, id) {
     const d = ui.insp;
-    if (!d || d.tipo !== tipo || Number(d.id) !== id) return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
+    if (!d || d.tipo !== tipo || Number(d.id) !== id)
+        return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
     if (d.sumiu) {
         $("#sm-insp-editor").replaceChildren();
         const txt = { cidade: "Esta cidade não existe mais. O histórico conta o que aconteceu com ela.", povo: "Este povo não existe.", pessoa: "Esta pessoa já morreu e saiu dos registros.", exercito: "Este exército não existe mais: voltou para casa, venceu ou foi derrotado. Veja o histórico." }[tipo];
         return [h("p", { text: txt }), h("button", { class: "sm-btn sm-peq", text: "Limpar seleção", onclick: () => selecionar(null) })];
     }
-    if (tipo === "cidade") return inspCidade(d as unknown as DetCidade);
-    if (tipo === "povo") return inspPovo(d as unknown as DetPovo);
-    if (tipo === "pessoa") return inspPessoa(d as unknown as DetPessoa);
-    return inspExercito(d as unknown as DetExercito);
+    if (tipo === "cidade")
+        return inspCidade(d);
+    if (tipo === "povo")
+        return inspPovo(d);
+    if (tipo === "pessoa")
+        return inspPessoa(d);
+    return inspExercito(d);
 }
-
-const cent = (v: number) => v / 100;
-
-function inspCidade(d: DetCidade): Node[] {
+const cent = (v) => v / 100;
+function inspCidade(d) {
     const p = resumoPovo(d.povo);
-    const out: Node[] = [topoCivil(d.nome, p?.cor ?? null, [d.capital ? "Capital dos " : "Cidade dos ", linkAlvo("povo", d.povo, d.povoNome), ` · fundada em ${textoData(d.fundada)}`, d.origem ? ` pelos ${d.origem}` : ""], () => mapa.centrarEm(d.x, d.y))];
+    const out = [topoCivil(d.nome, p?.cor ?? null, [d.capital ? "Capital dos " : "Cidade dos ", linkAlvo("povo", d.povo, d.povoNome), ` · fundada em ${textoData(d.fundada)}`, d.origem ? ` pelos ${d.origem}` : ""], () => mapa.centrarEm(d.x, d.y))];
     const alertas = [d.cercada ? "Está cercada por um exército inimigo." : "", d.doenca > 2 ? `Peste: ${nf(d.doenca, 1)}% da população doente.` : "", d.fome > 15 ? "Falta comida." : ""].filter(Boolean);
-    if (alertas.length) out.push(h("p", { class: "sm-alerta", text: alertas.join(" ") }));
+    if (alertas.length)
+        out.push(h("p", { class: "sm-alerta", text: alertas.join(" ") }));
     const dl = h("dl", { class: "sm-dados" });
-    dl.append(...linhaDado("Pessoas", `${nf(d.pop)} (${d.especie.toLowerCase()})`), ...linhaDado("Moradia para", nf(d.moradia)), ...linhaDado("Soldados na cidade", nf(d.soldados)),
-        ...linhaDado("Felicidade", barra(cent(d.felicidade), "#facc15")), ...linhaDado("Lealdade ao povo", barra(cent(d.lealdade), "#60a5fa")),
-        ...linhaDado("Religião", d.religiao || "nenhuma"), ...linhaDado("Idioma", d.lingua || "-"));
+    dl.append(...linhaDado("Pessoas", `${nf(d.pop)} (${d.especie.toLowerCase()})`), ...linhaDado("Moradia para", nf(d.moradia)), ...linhaDado("Soldados na cidade", nf(d.soldados)), ...linhaDado("Felicidade", barra(cent(d.felicidade), "#facc15")), ...linhaDado("Lealdade ao povo", barra(cent(d.lealdade), "#60a5fa")), ...linhaDado("Religião", d.religiao || "nenhuma"), ...linhaDado("Idioma", d.lingua || "-"));
     out.push(secao("Situação", dl));
     const t = h("table", { class: "sm-tabela" }, h("thead", null, h("tr", null, ...["Recurso", "Estoque", "Produção/dia", "Preço"].map((x) => h("th", { text: x })))));
     const tb = h("tbody");
-    const feito = d.prod as Record<string, number>;
-    const prod: Record<string, number> = { ...feito, comida: ["fazenda", "pesca", "pastoreio", "coleta", "caca"].reduce((s, k) => s + (feito[k] ?? 0), 0) };
-    const precos = d.precos as Record<string, number>;
-    for (const k of ["comida", "madeira", "pedra", "metal", "bens"] as const) tb.append(h("tr", null, h("td", { text: NOMES_BENS[k] }), h("td", { text: nf(d[k]) }), h("td", { text: prod[k] === undefined ? "-" : nf(prod[k], 1) }), h("td", { text: precos[k] === undefined ? "-" : nf(precos[k], 2) })));
+    const feito = d.prod;
+    const prod = { ...feito, comida: ["fazenda", "pesca", "pastoreio", "coleta", "caca"].reduce((s, k) => s + (feito[k] ?? 0), 0) };
+    const precos = d.precos;
+    for (const k of ["comida", "madeira", "pedra", "metal", "bens"])
+        tb.append(h("tr", null, h("td", { text: NOMES_BENS[k] }), h("td", { text: nf(d[k]) }), h("td", { text: prod[k] === undefined ? "-" : nf(prod[k], 1) }), h("td", { text: precos[k] === undefined ? "-" : nf(precos[k], 2) })));
     t.append(tb);
     out.push(secao("Economia", h("div", { class: "sm-tabela-rolagem" }, t)));
-    const trab = Object.entries(d.trab as Record<string, number>).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]);
+    const trab = Object.entries(d.trab).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]);
     if (trab.length) {
         const dt = h("dl", { class: "sm-dados" });
-        for (const [k, v] of trab) dt.append(...linhaDado(NOMES_BENS[k] ?? k, nf(v)));
+        for (const [k, v] of trab)
+            dt.append(...linhaDado(NOMES_BENS[k] ?? k, nf(v)));
         out.push(secao("Trabalho", dt));
     }
     const u = d.uso;
     out.push(secao("Território", h("p", { class: "sm-genes-linha", text: `${nf(u.fazendas)} tiles de plantação, ${nf(u.minas)} de minas, ${nf(u.bairros)} de ruas e casas, ${nf(u.natural)} de natureza e ${nf(u.agua)} de água.` })));
     const ed = h("ul", { class: "sm-fichas" }, ...d.edificios.map((e) => h("li", { title: EDIFICIOS.find((x) => x.nome === e.nome)?.efeito, text: e.max > 1 ? `${e.nome} ${e.nivel}` : e.nome })));
-    out.push(secao("Edifícios", d.edificios.length ? ed : h("p", { class: "sm-vazio-peq", text: "Só cabanas simples." }),
-        d.obra ? h("p", { class: "sm-genes-linha", text: `Construindo: ${d.obra.nome} (${d.obra.progresso}%).` }) : null));
-    if (d.rotas.length) out.push(secao("Comércio", h("ul", { class: "sm-lista-eventos" }, ...d.rotas.map((r) => h("li", null, h("span", null, linkAlvo("cidade", r.id, r.cidade), r.mar ? " (por mar)" : " (por terra)"), h("span", { class: "sm-valor", text: `${nf(r.valor)} por mês` }))))));
-    if (d.crencas.length) out.push(secao("Crenças", h("dl", { class: "sm-dados" }, ...d.crencas.filter((c) => c.frac > 0.005).flatMap((c) => linhaDado(c.nome, barra(c.frac, corDe(ui.civ?.religioes, c.id)))))));
+    out.push(secao("Edifícios", d.edificios.length ? ed : h("p", { class: "sm-vazio-peq", text: "Só cabanas simples." }), d.obra ? h("p", { class: "sm-genes-linha", text: `Construindo: ${d.obra.nome} (${d.obra.progresso}%).` }) : null));
+    if (d.rotas.length)
+        out.push(secao("Comércio", h("ul", { class: "sm-lista-eventos" }, ...d.rotas.map((r) => h("li", null, h("span", null, linkAlvo("cidade", r.id, r.cidade), r.mar ? " (por mar)" : " (por terra)"), h("span", { class: "sm-valor", text: `${nf(r.valor)} por mês` }))))));
+    if (d.crencas.length)
+        out.push(secao("Crenças", h("dl", { class: "sm-dados" }, ...d.crencas.filter((c) => c.frac > 0.005).flatMap((c) => linhaDado(c.nome, barra(c.frac, corDe(ui.civ?.religioes, c.id)))))));
     out.push(secao("Moradores conhecidos", listaPessoas(d.pessoas.map((x) => ({ ...x, vivo: true })))));
     return out;
 }
-
-function corDe(lista: { id: number; cor: number[] }[] | undefined, id: number) {
+function corDe(lista, id) {
     const x = lista?.find((q) => q.id === id);
     return x ? corHex(x.cor) : "#788091";
 }
-
-function listaPessoas(ps: { id: number; nome: string; papel: string; vivo: boolean }[]) {
-    if (!ps.length) return h("p", { class: "sm-vazio-peq", text: "Ninguém de destaque agora." });
+function listaPessoas(ps) {
+    if (!ps.length)
+        return h("p", { class: "sm-vazio-peq", text: "Ninguém de destaque agora." });
     return h("ul", { class: "sm-lista-eventos" }, ...ps.map((x) => h("li", null, linkAlvo("pessoa", x.id, x.nome), h("span", { class: "sm-valor", text: maiuscula(x.papel) + (x.vivo ? "" : " †") }))));
 }
-
-function inspPovo(d: DetPovo): Node[] {
+function inspPovo(d) {
     const sub = d.vivo ? `${d.governoNome} · ${d.era} · desde ${textoData(d.fundado)}` : `Caiu em ${textoData(d.caiu)}: ${d.causa}`;
-    const out: Node[] = [topoCivil(d.nome, d.cor, [`${d.especie} · `, sub, d.origem ? ` · separou-se dos ${d.origem}` : ""], d.vivo ? () => irParaCidade(d.capital) : undefined)];
-    const cultura = h("dl", { class: "sm-dados" }, ...Object.entries(d.cultura).flatMap(([k, v]) => linhaDado(NOMES_CULTURA[k as keyof Cultura] ?? k, barra(cent(Number(v)), "#a78bfa"))));
+    const out = [topoCivil(d.nome, d.cor, [`${d.especie} · `, sub, d.origem ? ` · separou-se dos ${d.origem}` : ""], d.vivo ? () => irParaCidade(d.capital) : undefined)];
+    const cultura = h("dl", { class: "sm-dados" }, ...Object.entries(d.cultura).flatMap(([k, v]) => linhaDado(NOMES_CULTURA[k] ?? k, barra(cent(Number(v)), "#a78bfa"))));
     if (d.vivo) {
         const dl = h("dl", { class: "sm-dados" });
         dl.append(...linhaDado("Pessoas", `${nf(d.pop)} (máximo ${nf(d.picoPop)})`));
         dl.append(...linhaDado("Quem governa", d.lider ? h("span", null, `${d.lider.titulo} `, linkAlvo("pessoa", d.lider.id, d.lider.nome), `, ${d.lider.idade} anos`) : "ninguém"));
-        if (d.dinastia) dl.append(...linhaDado("Dinastia", d.dinastia));
-        dl.append(...linhaDado("Estabilidade", barra(cent(d.estabilidade), d.estabilidade < 35 ? "#f87171" : "#4ade80"), "Baixa por muito tempo leva a revoluções e cidades que se separam."),
-            ...linhaDado("Cansaço da guerra", barra(cent(d.cansaco), "#fb923c")), ...linhaDado("Tesouro", `${nf(d.tesouro)} moedas`), ...linhaDado("Força militar", nf(d.poder)),
-            ...linhaDado("Religião oficial", d.religiaoNome || "nenhuma"), ...linhaDado("Idioma", d.lingua || "-"), ...linhaDado("Cidades conquistadas / perdidas", `${nf(d.conquistas)} / ${nf(d.derrotas)}`));
+        if (d.dinastia)
+            dl.append(...linhaDado("Dinastia", d.dinastia));
+        dl.append(...linhaDado("Estabilidade", barra(cent(d.estabilidade), d.estabilidade < 35 ? "#f87171" : "#4ade80"), "Baixa por muito tempo leva a revoluções e cidades que se separam."), ...linhaDado("Cansaço da guerra", barra(cent(d.cansaco), "#fb923c")), ...linhaDado("Tesouro", `${nf(d.tesouro)} moedas`), ...linhaDado("Força militar", nf(d.poder)), ...linhaDado("Religião oficial", d.religiaoNome || "nenhuma"), ...linhaDado("Idioma", d.lingua || "-"), ...linhaDado("Cidades conquistadas / perdidas", `${nf(d.conquistas)} / ${nf(d.derrotas)}`));
         out.push(secao("Situação", dl));
         out.push(secao("Relações", d.relacoes.length ? h("div", { class: "sm-relacoes" }, ...d.relacoes.filter((r) => resumoPovo(r.id)?.vivo).map((r) => linhaRelacao(d.id, r))) : h("p", { class: "sm-vazio-peq", text: "Ainda não conhecem nenhum outro povo." })));
-        if (d.exercitos.length) out.push(secao("Exércitos em campanha", h("ul", { class: "sm-lista-eventos" }, ...d.exercitos.map((e) => h("li", null, linkAlvo("exercito", e.id, `${nf(e.soldados)} soldados`), h("span", { class: "sm-valor", text: e.alvo ? `rumo a ${e.alvo}` : "" }))))));
+        if (d.exercitos.length)
+            out.push(secao("Exércitos em campanha", h("ul", { class: "sm-lista-eventos" }, ...d.exercitos.map((e) => h("li", null, linkAlvo("exercito", e.id, `${nf(e.soldados)} soldados`), h("span", { class: "sm-valor", text: e.alvo ? `rumo a ${e.alvo}` : "" }))))));
         out.push(secao("Cidades", h("ul", { class: "sm-lista-eventos" }, ...d.cidades.map((c) => h("li", null, linkAlvo("cidade", c.id, (c.id === d.capital ? "★ " : "") + c.nome), h("span", { class: "sm-valor", text: nf(c.pop) }))))));
     }
     const tec = h("ul", { class: "sm-fichas" });
     for (const t of TECNOLOGIAS) {
         const tem = d.tec.includes(t.id), pode = d.vivo && !tem && t.requer.every((r) => d.tec.includes(r));
         const dica = `${ERAS[t.era]}. ${t.efeito}`;
-        if (tem) tec.append(h("li", { class: "sm-tem", title: dica, text: t.nome }));
-        else if (pode) tec.append(h("li", null, h("button", { type: "button", title: `${dica} Clique para ensinar.`, text: `+ ${t.nome}`, onclick: () => cmd({ t: "povo", id: d.id, tec: t.id }) })));
-        else tec.append(h("li", { class: "sm-falta", title: `${dica} Precisa de: ${t.requer.map((r) => TECNOLOGIAS.find((x) => x.id === r)?.nome ?? r).join(", ")}.`, text: t.nome }));
+        if (tem)
+            tec.append(h("li", { class: "sm-tem", title: dica, text: t.nome }));
+        else if (pode)
+            tec.append(h("li", null, h("button", { type: "button", title: `${dica} Clique para ensinar.`, text: `+ ${t.nome}`, onclick: () => cmd({ t: "povo", id: d.id, tec: t.id }) })));
+        else
+            tec.append(h("li", { class: "sm-falta", title: `${dica} Precisa de: ${t.requer.map((r) => TECNOLOGIAS.find((x) => x.id === r)?.nome ?? r).join(", ")}.`, text: t.nome }));
     }
     out.push(secao(`Tecnologias (${d.tec.length} de ${TECNOLOGIAS.length})`, d.vivo && d.pesquisando ? h("p", { class: "sm-genes-linha", text: `Pesquisando ${d.pesquisando.nome}: ${d.pesquisando.progresso}%. As que têm + podem ser ensinadas por você com um clique.` }) : null, tec));
     out.push(secao("Cultura", cultura));
@@ -10584,74 +10421,75 @@ function inspPovo(d: DetPovo): Node[] {
     out.push(secao("Crônica", d.marcos.length ? h("ol", { class: "sm-hist" }, ...[...d.marcos].reverse().map((k) => h("li", { class: "sm-hist-item sm-tipo-" + k.tipo }, h("div", { class: "sm-hist-cab" }, h("span", { class: "sm-hist-tipo", text: NOMES_TIPOS[k.tipo] ?? k.tipo }), h("time", { text: textoData(k.p) })), h("p", { text: k.txt })))) : h("p", { class: "sm-vazio-peq", text: "Nada marcante ainda." })));
     return out;
 }
-
-function linhaRelacao(eu: number, r: DetPovo["relacoes"][number]) {
+function linhaRelacao(eu, r) {
     const estado = r.guerra ? "em guerra" : r.aliado ? "aliados" : r.tregua ? "trégua" : r.valor > 30 ? "amigos" : r.valor < -30 ? "rivais" : "neutros";
-    const acao = (txt: string, a: "guerra" | "paz" | "alianca" | "romper") => h("button", { type: "button", class: "sm-btn sm-peq" + (a === "guerra" ? " sm-perigo" : ""), text: txt, onclick: () => cmd({ t: "diplomacia", a: eu, b: r.id, acao: a }) });
-    return h("div", { class: "sm-pop-regiao" }, h("div", { class: "sm-pop-cab" }, linkPovo(r.id), h("span", { class: "sm-valor " + (r.valor >= 0 ? "sm-sobe" : "sm-desce"), text: `${estado} (${r.valor > 0 ? "+" : ""}${r.valor})` })),
-        h("div", { class: "sm-acoes-peq" }, ...(r.guerra ? [acao("Fazer as pazes", "paz")] : [r.aliado ? acao("Romper aliança", "romper") : acao("Aliança", "alianca"), acao("Guerra", "guerra")])));
+    const acao = (txt, a) => h("button", { type: "button", class: "sm-btn sm-peq" + (a === "guerra" ? " sm-perigo" : ""), text: txt, onclick: () => cmd({ t: "diplomacia", a: eu, b: r.id, acao: a }) });
+    return h("div", { class: "sm-pop-regiao" }, h("div", { class: "sm-pop-cab" }, linkPovo(r.id), h("span", { class: "sm-valor " + (r.valor >= 0 ? "sm-sobe" : "sm-desce"), text: `${estado} (${r.valor > 0 ? "+" : ""}${r.valor})` })), h("div", { class: "sm-acoes-peq" }, ...(r.guerra ? [acao("Fazer as pazes", "paz")] : [r.aliado ? acao("Romper aliança", "romper") : acao("Aliança", "alianca"), acao("Guerra", "guerra")])));
 }
-
-function inspPessoa(d: DetPessoa): Node[] {
+function inspPessoa(d) {
     const p = resumoPovo(d.povo);
-    if (!d.vivo) $("#sm-insp-editor").replaceChildren();
-    const out: Node[] = [topoCivil(`${d.nome} ${d.familia}`.trim(), p?.cor ?? null, [`${d.papelNome} · `, linkAlvo("povo", d.povo, d.povoNome), d.vivo ? ` · ${d.idade} anos` : ` · morreu com ${d.idade} anos, em ${textoData(d.morte)}${d.causa ? ` (${d.causa})` : ""}`],
-        d.x !== undefined && d.y !== undefined ? () => mapa.centrarEm(d.x!, d.y!) : undefined)];
+    if (!d.vivo)
+        $("#sm-insp-editor").replaceChildren();
+    const out = [topoCivil(`${d.nome} ${d.familia}`.trim(), p?.cor ?? null, [`${d.papelNome} · `, linkAlvo("povo", d.povo, d.povoNome), d.vivo ? ` · ${d.idade} anos` : ` · morreu com ${d.idade} anos, em ${textoData(d.morte)}${d.causa ? ` (${d.causa})` : ""}`], d.x !== undefined && d.y !== undefined ? () => mapa.centrarEm(d.x, d.y) : undefined)];
     const dl = h("dl", { class: "sm-dados" });
-    if (d.cidadeNome) dl.append(...linhaDado(d.vivo ? "Vive em" : "Viveu em", linkAlvo("cidade", d.cidade, d.cidadeNome)));
+    if (d.cidadeNome)
+        dl.append(...linhaDado(d.vivo ? "Vive em" : "Viveu em", linkAlvo("cidade", d.cidade, d.cidadeNome)));
     dl.append(...linhaDado("Prestígio", nf(d.prestigio, 1)));
     out.push(secao("Vida", dl));
-    out.push(secao("Personalidade", h("dl", { class: "sm-dados" }, ...Object.entries(d.tracos).flatMap(([k, v]) => linhaDado(NOMES_TRACOS[k as keyof Tracos] ?? k, barra(cent(Number(v)), "#a78bfa"))))));
-    if (d.vivo) out.push(secao("Necessidades", h("dl", { class: "sm-dados" }, ...Object.entries(d.nec).flatMap(([k, v]) => linhaDado(NOMES_NEC[k as keyof Necessidades] ?? k, barra(cent(Number(v)), Number(v) < 30 ? "#f87171" : "#4ade80"))))));
+    out.push(secao("Personalidade", h("dl", { class: "sm-dados" }, ...Object.entries(d.tracos).flatMap(([k, v]) => linhaDado(NOMES_TRACOS[k] ?? k, barra(cent(Number(v)), "#a78bfa"))))));
+    if (d.vivo)
+        out.push(secao("Necessidades", h("dl", { class: "sm-dados" }, ...Object.entries(d.nec).flatMap(([k, v]) => linhaDado(NOMES_NEC[k] ?? k, barra(cent(Number(v)), Number(v) < 30 ? "#f87171" : "#4ade80"))))));
     out.push(secao("O que fez", d.feitos.length ? h("ol", { class: "sm-hist" }, ...[...d.feitos].reverse().map((f) => h("li", { class: "sm-hist-item" }, h("div", { class: "sm-hist-cab" }, h("time", { text: textoData(f.p) })), h("p", { text: f.txt })))) : h("p", { class: "sm-vazio-peq", text: "Nada marcante ainda." })));
     return out;
 }
-
-function inspExercito(d: DetExercito): Node[] {
+function inspExercito(d) {
     const dl = h("dl", { class: "sm-dados" });
-    dl.append(...linhaDado("Soldados", nf(d.soldados)), ...linhaDado("Moral", barra(cent(d.moral), "#facc15")), ...linhaDado("Fazendo agora", d.estado), ...linhaDado("Alvo", d.alvo || "-"),
-        ...linhaDado("Saiu de", d.origem || "-"), ...linhaDado("General", d.general ? linkAlvo("pessoa", d.general.id, d.general.nome) : "nenhum"), ...linhaDado("Força das armas", `x${nf(d.forca, 1)}`), ...linhaDado("Em campanha há", `${nf(d.dias)} dias`));
+    dl.append(...linhaDado("Soldados", nf(d.soldados)), ...linhaDado("Moral", barra(cent(d.moral), "#facc15")), ...linhaDado("Fazendo agora", d.estado), ...linhaDado("Alvo", d.alvo || "-"), ...linhaDado("Saiu de", d.origem || "-"), ...linhaDado("General", d.general ? linkAlvo("pessoa", d.general.id, d.general.nome) : "nenhum"), ...linhaDado("Força das armas", `x${nf(d.forca, 1)}`), ...linhaDado("Em campanha há", `${nf(d.dias)} dias`));
     return [topoCivil(`Exército dos ${d.povoNome}`, resumoPovo(d.povo)?.cor ?? null, [linkAlvo("povo", d.povo, d.povoNome)], () => mapa.centrarEm(d.x, d.y)), secao("Campanha", dl)];
 }
-
 // ----- Editores (ficam embaixo dos dados ao vivo e não são refeitos enquanto você digita) -----
-
-function montarEditorCivil(tipo: TipoCivil, id: number) {
-    if (tipo === "exercito") return;
+function montarEditorCivil(tipo, id) {
+    if (tipo === "exercito")
+        return;
     const chave = `${tipo}${id}`;
     const tentar = () => {
         const d = ui.insp;
-        if (!d || d.tipo !== tipo || Number(d.id) !== id) return false;
-        if (d.sumiu || d.vivo === false) return true;
+        if (!d || d.tipo !== tipo || Number(d.id) !== id)
+            return false;
+        if (d.sumiu || d.vivo === false)
+            return true;
         const caixa = $("#sm-insp-editor");
-        if (tipo === "cidade") editorCidade(caixa, d as unknown as DetCidade);
-        else if (tipo === "povo") editorPovo(caixa, d as unknown as DetPovo);
-        else editorPessoa(caixa, d as unknown as DetPessoa);
+        if (tipo === "cidade")
+            editorCidade(caixa, d);
+        else if (tipo === "povo")
+            editorPovo(caixa, d);
+        else
+            editorPessoa(caixa, d);
         return true;
     };
-    if (tentar()) return;
+    if (tentar())
+        return;
     const t = setInterval(() => {
-        if (painel.chaveInfo !== chave || tentar()) clearInterval(t);
+        if (painel.chaveInfo !== chave || tentar())
+            clearInterval(t);
     }, 100);
 }
-
-function campoEditor(rotulo: string, el: HTMLElement) {
+function campoEditor(rotulo, el) {
     return h("label", { class: "sm-campo sm-campo-linha" }, h("span", { text: rotulo }), el);
 }
-
 /** Refaz os editores com os valores novos depois de um comando. */
 function recarregarEditor() {
     setTimeout(() => {
         const s = ui.sel;
-        if (s && s.tipo !== "tile" && s.tipo !== "agente") montarEditorCivil(s.tipo, s.id);
+        if (s && s.tipo !== "tile" && s.tipo !== "agente")
+            montarEditorCivil(s.tipo, s.id);
     }, 500);
 }
-
-function editorCidade(caixa: HTMLElement, d: DetCidade) {
+function editorCidade(caixa, d) {
     const nome = h("input", { type: "text", maxLength: 30, value: d.nome });
-    const nums: Record<string, HTMLInputElement> = {};
+    const nums = {};
     const form = h("form", { class: "sm-genes-form" }, campoEditor("Nome", nome));
-    for (const [k, rot] of [["pop", "Pessoas"], ["comida", "Comida"], ["madeira", "Madeira"], ["pedra", "Pedra"], ["metal", "Metal"], ["bens", "Bens"]] as const) {
+    for (const [k, rot] of [["pop", "Pessoas"], ["comida", "Comida"], ["madeira", "Madeira"], ["pedra", "Pedra"], ["metal", "Metal"], ["bens", "Bens"]]) {
         nums[k] = h("input", { type: "number", min: 0, step: 1, value: String(d[k]), class: "sm-num" });
         form.append(campoEditor(rot, nums[k]));
     }
@@ -10660,232 +10498,252 @@ function editorCidade(caixa: HTMLElement, d: DetCidade) {
     form.onsubmit = (e) => {
         e.preventDefault();
         // Só vai o que você mudou: o resto continua andando com a simulação.
-        const mudar: Record<string, unknown> = {};
-        if (nome.value.trim() !== d.nome) mudar.nome = nome.value;
-        for (const [k, i] of Object.entries(nums)) if (i.value !== "" && Number(i.value) !== d[k as "pop"]) mudar[k] = Number(i.value);
-        if (Number(povo.value) !== d.povo) mudar.povo = Number(povo.value);
-        if (!Object.keys(mudar).length) return avisoRapido("Nada foi mudado.");
-        cmd({ t: "cidade", id: d.id, ...mudar } as Comando);
+        const mudar = {};
+        if (nome.value.trim() !== d.nome)
+            mudar.nome = nome.value;
+        for (const [k, i] of Object.entries(nums))
+            if (i.value !== "" && Number(i.value) !== d[k])
+                mudar[k] = Number(i.value);
+        if (Number(povo.value) !== d.povo)
+            mudar.povo = Number(povo.value);
+        if (!Object.keys(mudar).length)
+            return avisoRapido("Nada foi mudado.");
+        cmd({ t: "cidade", id: d.id, ...mudar });
         recarregarEditor();
     };
-    caixa.replaceChildren(secao("Ações", h("div", { class: "sm-acoes-peq" },
-        h("button", { type: "button", class: "sm-btn sm-peq", text: "Acabar com peste e fome", onclick: () => cmd({ t: "cidade", id: d.id, curar: true }) }),
-        h("button", { type: "button", class: "sm-btn sm-peq sm-perigo", text: "Começar uma peste", onclick: () => cmd({ t: "cidade", id: d.id, peste: true }) }),
-        h("button", { type: "button", class: "sm-btn sm-peq sm-perigo", text: "Esvaziar a cidade", onclick: () => esvaziarCidade(d.id) }))), secao("Mudar a cidade", form));
+    caixa.replaceChildren(secao("Ações", h("div", { class: "sm-acoes-peq" }, h("button", { type: "button", class: "sm-btn sm-peq", text: "Acabar com peste e fome", onclick: () => cmd({ t: "cidade", id: d.id, curar: true }) }), h("button", { type: "button", class: "sm-btn sm-peq sm-perigo", text: "Começar uma peste", onclick: () => cmd({ t: "cidade", id: d.id, peste: true }) }), h("button", { type: "button", class: "sm-btn sm-peq sm-perigo", text: "Esvaziar a cidade", onclick: () => esvaziarCidade(d.id) }))), secao("Mudar a cidade", form));
 }
-
-function editorPovo(caixa: HTMLElement, d: DetPovo) {
+function editorPovo(caixa, d) {
     const nome = h("input", { type: "text", maxLength: 40, value: d.nome });
     const gov = h("select", null, ...Object.entries(GOVERNOS).map(([k, g]) => h("option", { value: k, text: g.nome, title: g.descricao, selected: k === d.governo })));
     const rel = h("select", null, h("option", { value: "-1", text: "Nenhuma", selected: d.religiao < 0 }), ...(ui.civ?.religioes ?? []).filter((r) => r.extinta < 0).map((r) => h("option", { value: String(r.id), text: r.nome, selected: r.id === d.religiao })));
     const tes = h("input", { type: "number", step: 1, value: String(d.tesouro), class: "sm-num" });
     const form = h("form", { class: "sm-genes-form" }, campoEditor("Nome", nome), campoEditor("Governo", gov), campoEditor("Religião oficial", rel), campoEditor("Tesouro", tes));
-    const cult: Partial<Cultura> = {};
-    for (const k of Object.keys(NOMES_CULTURA) as (keyof Cultura)[]) form.append(deslizante(NOMES_CULTURA[k], 0, 1, 0.01, Number(d.cultura[k]) / 100, pct, (v) => (cult[k] = v)));
+    const cult = {};
+    for (const k of Object.keys(NOMES_CULTURA))
+        form.append(deslizante(NOMES_CULTURA[k], 0, 1, 0.01, Number(d.cultura[k]) / 100, pct, (v) => (cult[k] = v)));
     form.append(h("button", { type: "submit", class: "sm-btn sm-peq sm-principal", text: "Aplicar mudanças" }));
     form.onsubmit = (e) => {
         e.preventDefault();
-        const mudar: Record<string, unknown> = {};
-        if (nome.value.trim() !== d.nome) mudar.nome = nome.value;
-        if (gov.value !== d.governo) mudar.governo = gov.value;
-        if (Number(rel.value) !== d.religiao) mudar.religiao = Number(rel.value);
-        if (tes.value !== "" && Number(tes.value) !== d.tesouro) mudar.tesouro = Number(tes.value);
-        if (Object.keys(cult).length) mudar.cultura = { ...cult };
-        if (!Object.keys(mudar).length) return avisoRapido("Nada foi mudado.");
-        cmd({ t: "povo", id: d.id, ...mudar } as Comando);
+        const mudar = {};
+        if (nome.value.trim() !== d.nome)
+            mudar.nome = nome.value;
+        if (gov.value !== d.governo)
+            mudar.governo = gov.value;
+        if (Number(rel.value) !== d.religiao)
+            mudar.religiao = Number(rel.value);
+        if (tes.value !== "" && Number(tes.value) !== d.tesouro)
+            mudar.tesouro = Number(tes.value);
+        if (Object.keys(cult).length)
+            mudar.cultura = { ...cult };
+        if (!Object.keys(mudar).length)
+            return avisoRapido("Nada foi mudado.");
+        cmd({ t: "povo", id: d.id, ...mudar });
         recarregarEditor();
     };
     caixa.replaceChildren(secao("Mudar o povo", form));
 }
-
-function editorPessoa(caixa: HTMLElement, d: DetPessoa) {
+function editorPessoa(caixa, d) {
     const nome = h("input", { type: "text", maxLength: 40, value: `${d.nome} ${d.familia}`.trim() });
     const papel = h("select", null, ...Object.entries(PAPEIS).map(([k, v]) => h("option", { value: k, text: k === "lider" ? "Governar o povo" : v, selected: k === d.papel })));
     const form = h("form", { class: "sm-genes-form" }, campoEditor("Nome", nome), campoEditor("Papel", papel));
-    const tr: Partial<Tracos> = {};
-    for (const k of Object.keys(NOMES_TRACOS) as (keyof Tracos)[]) form.append(deslizante(NOMES_TRACOS[k], 0, 1, 0.01, Number(d.tracos[k]) / 100, pct, (v) => (tr[k] = v)));
+    const tr = {};
+    for (const k of Object.keys(NOMES_TRACOS))
+        form.append(deslizante(NOMES_TRACOS[k], 0, 1, 0.01, Number(d.tracos[k]) / 100, pct, (v) => (tr[k] = v)));
     form.append(h("button", { type: "submit", class: "sm-btn sm-peq sm-principal", text: "Aplicar mudanças" }));
     form.onsubmit = (e) => {
         e.preventDefault();
-        const mudar: Record<string, unknown> = {};
-        if (nome.value.trim() && nome.value.trim() !== `${d.nome} ${d.familia}`.trim()) mudar.nome = nome.value;
-        if (papel.value !== d.papel) mudar.papel = papel.value;
-        if (Object.keys(tr).length) mudar.tracos = { ...tr };
-        if (!Object.keys(mudar).length) return avisoRapido("Nada foi mudado.");
-        cmd({ t: "editar-pessoa", id: d.id, ...mudar } as Comando);
+        const mudar = {};
+        if (nome.value.trim() && nome.value.trim() !== `${d.nome} ${d.familia}`.trim())
+            mudar.nome = nome.value;
+        if (papel.value !== d.papel)
+            mudar.papel = papel.value;
+        if (Object.keys(tr).length)
+            mudar.tracos = { ...tr };
+        if (!Object.keys(mudar).length)
+            return avisoRapido("Nada foi mudado.");
+        cmd({ t: "editar-pessoa", id: d.id, ...mudar });
         avisoRapido("Mudança feita.", "ok");
         recarregarEditor();
     };
     caixa.replaceChildren(secao("Mudar a pessoa", form, h("div", { class: "sm-acoes-peq" }, h("button", { type: "button", class: "sm-btn sm-peq sm-perigo", text: "Tirar a vida", onclick: () => cmd({ t: "editar-pessoa", id: d.id, morrer: true }) }))));
 }
-
 // ----- Aba Povos -----
-
 function renderPovos() {
     const el = $("#sm-aba-povos");
     const civ = ui.civ;
     if (!civ || !civ.povos.length) {
         trocarFilhos(el, [h("h2", { text: "Nenhum povo ainda" }), h("p", { class: "sm-genes-linha", text: "Crie um com a ferramenta Civilização e clique em terra firme. Ele começa como uma tribo e cresce sozinho: funda cidades, aprende, negocia e briga conforme a terra, o clima e os vizinhos." }),
-        h("button", {
-            class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
-                opc.civilizacao.modo = "povo";
-                escolherFerramenta("civilizacao");
-            }
-        })]);
+            h("button", {
+                class: "sm-btn sm-principal", text: "Criar um povo", onclick: () => {
+                    opc.civilizacao.modo = "povo";
+                    escolherFerramenta("civilizacao");
+                }
+            })]);
         return;
     }
     const vivos = civ.povos.filter((p) => p.vivo), mortos = civ.povos.filter((p) => !p.vivo).sort((a, b) => b.caiu - a.caiu);
-    const out: Node[] = [h("p", { class: "sm-insp-sub", text: `${nf(civ.humanos)} pessoas, ${nf(vivos.length)} ${vivos.length === 1 ? "povo" : "povos"}, ${nf(civ.cidades.length)} cidades, ${nf(civ.rotas.length)} rotas de comércio.` })];
+    const out = [h("p", { class: "sm-insp-sub", text: `${nf(civ.humanos)} pessoas, ${nf(vivos.length)} ${vivos.length === 1 ? "povo" : "povos"}, ${nf(civ.cidades.length)} cidades, ${nf(civ.rotas.length)} rotas de comércio.` })];
     out.push(secao("Povos", vivos.length ? listaPovos(vivos) : h("p", { class: "sm-vazio-peq", text: "Todos os povos caíram." })));
-    const guerras: Node[] = [], aliancas: Node[] = [];
+    const guerras = [], aliancas = [];
     for (const p of vivos) {
-        for (const o of p.guerras) if (o > p.id) guerras.push(h("li", null, h("span", null, linkPovo(p.id), " contra ", linkPovo(o))));
-        for (const o of p.aliados) if (o > p.id) aliancas.push(h("li", null, h("span", null, linkPovo(p.id), " e ", linkPovo(o))));
+        for (const o of p.guerras)
+            if (o > p.id)
+                guerras.push(h("li", null, h("span", null, linkPovo(p.id), " contra ", linkPovo(o))));
+        for (const o of p.aliados)
+            if (o > p.id)
+                aliancas.push(h("li", null, h("span", null, linkPovo(p.id), " e ", linkPovo(o))));
     }
     out.push(secao("Guerras", guerras.length ? h("ul", { class: "sm-lista-eventos" }, ...guerras) : h("p", { class: "sm-vazio-peq", text: "O mundo está em paz." })));
-    if (aliancas.length) out.push(secao("Alianças", h("ul", { class: "sm-lista-eventos" }, ...aliancas)));
-    const seguidores = (col: number, id: number) => civ.cidades.reduce((s, c) => s + (c[col] === id ? c[3] : 0), 0);
-    const bloco = (titulo: string, lista: { id: number; nome: string; cor: number[]; extinta: number }[], col: number, det: (x: number) => string, camada: Camada) => {
+    if (aliancas.length)
+        out.push(secao("Alianças", h("ul", { class: "sm-lista-eventos" }, ...aliancas)));
+    const seguidores = (col, id) => civ.cidades.reduce((s, c) => s + (c[col] === id ? c[3] : 0), 0);
+    const bloco = (titulo, lista, col, det, camada) => {
         const vivas = lista.filter((x) => x.extinta < 0).map((x) => ({ x, n: seguidores(col, x.id) })).sort((a, b) => b.n - a.n);
-        if (!lista.length) return;
+        if (!lista.length)
+            return;
         const ul = h("ul", { class: "sm-lista-esp" }, ...vivas.map(({ x, n }) => h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(x.cor) } }), h("span", { class: "sm-lista-nome", text: x.nome }), h("span", { class: "sm-valor", text: fmt(n) }), h("span", { class: "sm-lista-detalhe", text: det(x.id) }))));
         const acabaram = lista.length - vivas.length;
-        out.push(secao(titulo, ul, acabaram ? h("p", { class: "sm-genes-linha", text: `Já desapareceram: ${lista.filter((x) => x.extinta >= 0).slice(-12).map((x) => x.nome).join(", ")}${acabaram > 12 ? ` e mais ${acabaram - 12}` : ""}.` }) : null,
-            h("button", { class: "sm-link", text: "Ver no mapa", onclick: () => trocarCamada(camada) })));
+        out.push(secao(titulo, ul, acabaram ? h("p", { class: "sm-genes-linha", text: `Já desapareceram: ${lista.filter((x) => x.extinta >= 0).slice(-12).map((x) => x.nome).join(", ")}${acabaram > 12 ? ` e mais ${acabaram - 12}` : ""}.` }) : null, h("button", { class: "sm-link", text: "Ver no mapa", onclick: () => trocarCamada(camada) })));
     };
     bloco("Religiões (pessoas nas cidades onde é a maior)", civ.religioes, 5, (id) => {
-        const r = civ.religioes.find((q) => q.id === id)!;
+        const r = civ.religioes.find((q) => q.id === id);
         const mae = civ.religioes.find((q) => q.id === r.origem);
         return `Dedicada ${("a " + r.culto).replace(/^a a /, "à ").replace(/^a o/, "ao")} · nasceu em ${textoData(r.criada)}${mae ? `, separada de ${mae.nome}` : ` entre os ${nomePovo(r.fundador)}`}`;
     }, "religioes");
     bloco("Idiomas", civ.linguas, 6, (id) => {
-        const l = civ.linguas.find((q) => q.id === id)!;
+        const l = civ.linguas.find((q) => q.id === id);
         const mae = civ.linguas.find((q) => q.id === l.origem);
         return mae ? `Veio do idioma ${mae.nome}` : "Idioma original";
     }, "linguas");
-    if (mortos.length) out.push(secao("Povos que caíram", h("ul", { class: "sm-lista-esp" }, ...mortos.slice(0, 40).map((p) => h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)),
-        h("span", { class: "sm-valor", text: `máx. ${fmt(p.picoPop)}` }), h("span", { class: "sm-lista-detalhe", text: `${textoData(p.fundado)} a ${textoData(p.caiu)}: ${p.causa}` }))))));
-    trocarFilhos(el, [...out, h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Mapa político", onclick: () => trocarCamada("politico") }),
-        h("button", {
+    if (mortos.length)
+        out.push(secao("Povos que caíram", h("ul", { class: "sm-lista-esp" }, ...mortos.slice(0, 40).map((p) => h("li", null, h("span", { class: "sm-bolinha", style: { background: corHex(p.cor) } }), h("span", { class: "sm-lista-nome" }, linkAlvo("povo", p.id, p.nome)), h("span", { class: "sm-valor", text: `máx. ${fmt(p.picoPop)}` }), h("span", { class: "sm-lista-detalhe", text: `${textoData(p.fundado)} a ${textoData(p.caiu)}: ${p.causa}` }))))));
+    trocarFilhos(el, [...out, h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Mapa político", onclick: () => trocarCamada("politico") }), h("button", {
             class: "sm-btn sm-peq", text: "História dos povos", onclick: () => {
                 opHist.tipo = "civ";
                 painel.trocar("historico");
             }
         }))]);
 }
-
-function trocarCamada(c: Camada) {
+function trocarCamada(c) {
     mapa.camada = c;
-    $<HTMLSelectElement>("#sm-camada").value = c;
+    $("#sm-camada").value = c;
     mapa.sujoRaster = true;
     mapa.precisa = true;
     atualizarLegenda();
 }
-
-function graficoPovos(am: Amostra[]) {
-    const pico = new Map<number, number>();
-    for (const a of am) for (const [id, n] of a.povos ?? []) pico.set(id, Math.max(pico.get(id) ?? 0, n));
+function graficoPovos(am) {
+    const pico = new Map();
+    for (const a of am)
+        for (const [id, n] of a.povos ?? [])
+            pico.set(id, Math.max(pico.get(id) ?? 0, n));
     const ids = [...pico].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id]) => id);
-    const series: Serie[] = [{ nome: "Todas as pessoas", cor: "#f8fafc", v: am.map((a) => a.hum ?? 0) }];
+    const series = [{ nome: "Todas as pessoas", cor: "#f8fafc", v: am.map((a) => a.hum ?? 0) }];
     const valores = am.map((a) => new Map(a.povos ?? []));
-    for (const id of ids) series.push({ nome: nomePovo(id), cor: corDe(ui.civ?.povos, id), v: valores.map((v) => v.get(id) ?? 0) });
+    for (const id of ids)
+        series.push({ nome: nomePovo(id), cor: corDe(ui.civ?.povos, id), v: valores.map((v) => v.get(id) ?? 0) });
     $("#sm-g-povos-leg").replaceChildren(...series.map((s) => h("span", null, h("span", { class: "sm-bolinha", style: { background: s.cor } }), s.nome)), pico.size > 8 ? h("span", { text: `(os 8 maiores de ${pico.size})` }) : "");
-    desenharGrafico($<HTMLCanvasElement>("#sm-g-povos"), { xs: am.map((a) => a.p), log: opGraf.log, hover: -1, fmtY: (v) => fmt(v), series });
+    desenharGrafico($("#sm-g-povos"), { xs: am.map((a) => a.p), log: opGraf.log, hover: -1, fmtY: (v) => fmt(v), series });
 }
-
-// ---------- Painel lateral ----------
-
-type Aba = "info" | "graficos" | "historico" | "especies" | "povos" | "regras" | "ajuda";
-
-const NOMES_TIPOS: Record<string, string> = {
+const NOMES_TIPOS = {
     mundo: "Mundo", clima: "Clima", evolucao: "Evolução", desastre: "Desastre", doenca: "Doença", populacao: "População", especie: "Espécie",
     extincao: "Extinção", bioma: "Bioma", migracao: "Migração", intervencao: "Intervenção", erro: "Erro",
     civilizacao: "Civilização", cidade: "Cidade", guerra: "Guerra", diplomacia: "Diplomacia", politica: "Política",
     religiao: "Religião", cultura: "Cultura", tecnologia: "Tecnologia", economia: "Economia", pessoa: "Pessoa",
 };
-
 /** Tipos de acontecimento que contam a história dos povos. */
 const TIPOS_CIVIS = new Set(["civilizacao", "cidade", "guerra", "diplomacia", "politica", "religiao", "cultura", "tecnologia", "economia", "pessoa"]);
-
 const painel = {
-    aba: "info" as Aba,
+    aba: "info",
     ultimo: 0,
     ultimoGrafico: 0,
     chaveInfo: "",
     montadoGraficos: false,
     montadoHistorico: false,
     montadoEspecies: false,
-    editando: null as string | null,
+    editando: null,
     /** Um botão do painel está sendo apertado: não troca o conteúdo, senão o clique se perde. */
     apertado: false,
-
-    trocar(aba: Aba) {
+    trocar(aba) {
         this.aba = aba;
-        for (const b of document.querySelectorAll<HTMLButtonElement>(".sm-aba")) {
+        for (const b of document.querySelectorAll(".sm-aba")) {
             const ativo = b.dataset.aba === aba;
             b.classList.toggle("sm-ativo", ativo);
             b.setAttribute("aria-selected", String(ativo));
         }
-        for (const s of document.querySelectorAll<HTMLElement>(".sm-aba-conteudo")) s.hidden = s.id !== "sm-aba-" + aba;
+        for (const s of document.querySelectorAll(".sm-aba-conteudo"))
+            s.hidden = s.id !== "sm-aba-" + aba;
         this.chaveInfo = "";
         this.montadoGraficos = false;
         this.montadoHistorico = false;
         this.montadoEspecies = false;
         this.atualizar(true);
     },
-
     /** Chamado a cada quadro do motor: atualiza o painel aberto sem atrapalhar quem está digitando. */
-    vivo(novosRegistros: boolean, regrasMudaram: boolean) {
+    vivo(novosRegistros, regrasMudaram) {
         const agora = performance.now();
-        if (this.aba === "historico" && novosRegistros) renderHistorico();
-        if (this.aba === "regras" && regrasMudaram && !focoDentro("#sm-aba-regras")) renderRegras();
-        if (agora - this.ultimo < 300 || this.apertado) return;
+        if (this.aba === "historico" && novosRegistros)
+            renderHistorico();
+        if (this.aba === "regras" && regrasMudaram && !focoDentro("#sm-aba-regras"))
+            renderRegras();
+        if (agora - this.ultimo < 300 || this.apertado)
+            return;
         this.ultimo = agora;
-        if (this.aba === "info") renderInfo();
+        if (this.aba === "info")
+            renderInfo();
         else if (this.aba === "graficos" && agora - this.ultimoGrafico > 700) {
             this.ultimoGrafico = agora;
             renderGraficos();
-        } else if (this.aba === "povos") renderPovos();
+        }
+        else if (this.aba === "povos")
+            renderPovos();
         else if (this.aba === "especies" && !this.editando && !focoDentro("#sm-especies-lista") && agora - this.ultimoGrafico > 900) {
             this.ultimoGrafico = agora;
             renderEspecies();
         }
     },
-
-    atualizar(forcar: boolean) {
-        if (!ui.mundo) return;
-        if (forcar) this.chaveInfo = "";
+    atualizar(forcar) {
+        if (!ui.mundo)
+            return;
+        if (forcar)
+            this.chaveInfo = "";
         switch (this.aba) {
-            case "info": renderInfo(); break;
-            case "graficos": renderGraficos(); break;
-            case "historico": renderHistorico(); break;
-            case "especies": renderEspecies(); break;
-            case "povos": renderPovos(); break;
-            case "regras": renderRegras(); break;
+            case "info":
+                renderInfo();
+                break;
+            case "graficos":
+                renderGraficos();
+                break;
+            case "historico":
+                renderHistorico();
+                break;
+            case "especies":
+                renderEspecies();
+                break;
+            case "povos":
+                renderPovos();
+                break;
+            case "regras":
+                renderRegras();
+                break;
         }
     },
 };
-
-function focoDentro(sel: string) {
+function focoDentro(sel) {
     const el = document.querySelector(sel);
     const a = document.activeElement;
     return !!el && !!a && el.contains(a) && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA");
 }
-
-function linhaDado(rotulo: string, valor: Filho, dica?: string) {
+function linhaDado(rotulo, valor, dica) {
     return [h("dt", { text: rotulo, title: dica }), h("dd", null, valor)];
 }
-
-function barra(v: number, cor: string) {
+function barra(v, cor) {
     return h("span", { class: "sm-barra-valor" }, h("span", { class: "sm-barra-cheia", style: { width: pct(clamp(v, 0, 1)), background: cor } }), h("span", { text: pct(clamp(v, 0, 1)) }));
 }
-
-function secao(titulo: string, ...filhos: Filho[]) {
+function secao(titulo, ...filhos) {
     return h("section", { class: "sm-secao" }, h("h3", { text: titulo }), ...filhos);
 }
-
 // ----- Aba Inspecionar -----
-
 function renderInfo() {
     const el = $("#sm-aba-info");
     const s = ui.sel;
@@ -10893,17 +10751,18 @@ function renderInfo() {
     if (chave !== painel.chaveInfo) {
         painel.chaveInfo = chave;
         el.replaceChildren(h("div", { id: "sm-insp-vivo" }), h("div", { id: "sm-insp-editor" }));
-        if (s?.tipo === "agente") montarEditorAgente(s.id);
-        else if (s && s.tipo !== "tile") montarEditorCivil(s.tipo, s.id);
+        if (s?.tipo === "agente")
+            montarEditorAgente(s.id);
+        else if (s && s.tipo !== "tile")
+            montarEditorCivil(s.tipo, s.id);
     }
     const vivo = $("#sm-insp-vivo", el);
     trocarFilhos(vivo, !s ? resumoMundo() : s.tipo === "tile" ? inspTile() : s.tipo === "agente" ? inspAgente() : inspCivil(s.tipo, s.id));
 }
-
-function resumoMundo(): Node[] {
-    const m = ui.mundo!;
+function resumoMundo() {
+    const m = ui.mundo;
     const d = dataDe(ui.passo);
-    const out: Node[] = [];
+    const out = [];
     out.push(h("div", { class: "sm-insp-topo" }, h("h2", { text: m.nome }), m.descricao ? h("p", { class: "sm-insp-sub", text: m.descricao }) : null));
     out.push(h("p", { class: "sm-dica-uso", text: "Use a ferramenta Selecionar (V) e clique num tile, animal, cidade ou exército para ver os dados aqui." }));
     let total = 0;
@@ -10911,19 +10770,20 @@ function resumoMundo(): Node[] {
     let vivas = 0;
     ordemEsp().forEach((e) => {
         const r = ui.resumo[e], esp = ui.especies[e];
-        if (!r || popEsp(e) < 0.5) return;
+        if (!r || popEsp(e) < 0.5)
+            return;
         const n = r.ind + r.agr;
         total += n;
-        if (vivas++ >= 15) return;
+        if (vivas++ >= 15)
+            return;
         const situacao = `${nomeDieta(esp.dieta)}, ${pesoTexto(esp.massa)}${esp.sapiente >= 0 ? " · inteligente" : ""}`;
-        lista.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }),
-            h("span", { class: "sm-lista-nome", text: esp.plural }), h("span", { class: "sm-valor", text: fmt(n) }), h("span", { class: "sm-lista-detalhe", text: situacao })));
+        lista.append(h("li", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("span", { class: "sm-lista-nome", text: esp.plural }), h("span", { class: "sm-valor", text: fmt(n) }), h("span", { class: "sm-lista-detalhe", text: situacao })));
     });
-    if (!vivas) lista.append(h("li", { class: "sm-vazio-peq", text: "Nenhum animal vivo." }));
-    out.push(secao(`Animais (${fmt(total)}, ${nf(vivas)} ${vivas === 1 ? "espécie" : "espécies"})`, lista,
-        h("button", { class: "sm-link", text: vivas > 15 ? `Ver todas as ${nf(vivas)} espécies e a árvore da vida` : "Ver a árvore da vida", onclick: () => painel.trocar("especies") })));
-    if (ui.civ?.povos.length) out.push(secao(`Povos (${fmt(ui.civ.humanos)} pessoas)`, listaPovos(ui.civ.povos.filter((p) => p.vivo)),
-        h("button", { class: "sm-btn sm-peq", text: "Ver tudo na aba Povos", onclick: () => painel.trocar("povos") })));
+    if (!vivas)
+        lista.append(h("li", { class: "sm-vazio-peq", text: "Nenhum animal vivo." }));
+    out.push(secao(`Animais (${fmt(total)}, ${nf(vivas)} ${vivas === 1 ? "espécie" : "espécies"})`, lista, h("button", { class: "sm-link", text: vivas > 15 ? `Ver todas as ${nf(vivas)} espécies e a árvore da vida` : "Ver a árvore da vida", onclick: () => painel.trocar("especies") })));
+    if (ui.civ?.povos.length)
+        out.push(secao(`Povos (${fmt(ui.civ.humanos)} pessoas)`, listaPovos(ui.civ.povos.filter((p) => p.vivo)), h("button", { class: "sm-btn sm-peq", text: "Ver tudo na aba Povos", onclick: () => painel.trocar("povos") })));
     const ult = ui.diario[ui.diario.length - 1];
     const dl = h("dl", { class: "sm-dados" });
     dl.append(...linhaDado("Data", textoData(ui.passo)));
@@ -10933,18 +10793,20 @@ function resumoMundo(): Node[] {
         dl.append(...linhaDado("Temperatura média", `${nf(ult.temp, 1)} °C`));
         dl.append(...linhaDado("Umidade média do solo", pct(ult.umid)));
     }
-    if (Math.abs(ui.clima.anomalia) > 0.05) dl.append(...linhaDado("Anomalia do clima", `${ui.clima.anomalia > 0 ? "+" : ""}${nf(ui.clima.anomalia, 1)} °C`, "Variação natural do clima de ano para ano."));
-    if (ui.clima.inverno > 0.05) dl.append(...linhaDado("Inverno de impacto", `-${nf(ui.clima.inverno, 1)} °C`, "Poeira de um meteoro esfriando o mundo."));
-    if (ui.regras.tempGlobal) dl.append(...linhaDado("Mudança climática (regra)", `${ui.regras.tempGlobal > 0 ? "+" : ""}${nf(ui.regras.tempGlobal, 1)} °C`));
+    if (Math.abs(ui.clima.anomalia) > 0.05)
+        dl.append(...linhaDado("Anomalia do clima", `${ui.clima.anomalia > 0 ? "+" : ""}${nf(ui.clima.anomalia, 1)} °C`, "Variação natural do clima de ano para ano."));
+    if (ui.clima.inverno > 0.05)
+        dl.append(...linhaDado("Inverno de impacto", `-${nf(ui.clima.inverno, 1)} °C`, "Poeira de um meteoro esfriando o mundo."));
+    if (ui.regras.tempGlobal)
+        dl.append(...linhaDado("Mudança climática (regra)", `${ui.regras.tempGlobal > 0 ? "+" : ""}${nf(ui.regras.tempGlobal, 1)} °C`));
     out.push(secao("Ambiente", dl));
     const evs = h("ul", { class: "sm-lista-eventos" });
     for (const ev of ui.eventos) {
         const t = EVENTOS.find((x) => x.id === ev.tipo);
-        evs.append(h("li", null, h("span", { text: `${t?.nome ?? (ev.tipo === "impacto" ? "Inverno de impacto" : ev.tipo)} · faltam ${nf(Math.max(0, ev.fim - Math.floor(ui.passo / PASSOS_DIA)))} dias` }),
-            h("button", { class: "sm-link", text: "ver", onclick: () => mapa.centrarEm(ev.x, ev.y) })));
+        evs.append(h("li", null, h("span", { text: `${t?.nome ?? (ev.tipo === "impacto" ? "Inverno de impacto" : ev.tipo)} · faltam ${nf(Math.max(0, ev.fim - Math.floor(ui.passo / PASSOS_DIA)))} dias` }), h("button", { class: "sm-link", text: "ver", onclick: () => mapa.centrarEm(ev.x, ev.y) })));
     }
-    if (ui.incendio.ativo) evs.append(h("li", null, h("span", { text: `Incêndio queimando (${nf(ui.incendio.queimando)} tiles em chamas agora, ${nf(ui.incendio.area)} já queimados)` }),
-        h("button", { class: "sm-link", text: "ver", onclick: () => mapa.centrarEm(ui.incendio.x, ui.incendio.y) })));
+    if (ui.incendio.ativo)
+        evs.append(h("li", null, h("span", { text: `Incêndio queimando (${nf(ui.incendio.queimando)} tiles em chamas agora, ${nf(ui.incendio.area)} já queimados)` }), h("button", { class: "sm-link", text: "ver", onclick: () => mapa.centrarEm(ui.incendio.x, ui.incendio.y) })));
     out.push(secao("Acontecimentos em andamento", evs.children.length ? evs : h("p", { class: "sm-vazio-peq", text: "Nenhum agora." })));
     const sobre = h("dl", { class: "sm-dados" });
     sobre.append(...linhaDado("Semente", m.config.semente));
@@ -10955,17 +10817,14 @@ function resumoMundo(): Node[] {
     out.push(secao("Sobre este mundo", sobre));
     return out;
 }
-
-function inspTile(): Node[] {
-    const d = ui.insp as Record<string, unknown> | null;
-    if (!d || d.tipo !== "tile") return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
-    const n = (k: string) => Number(d[k]);
+function inspTile() {
+    const d = ui.insp;
+    if (!d || d.tipo !== "tile")
+        return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
+    const n = (k) => Number(d[k]);
     const b = BIOMAS[n("bioma")];
-    const out: Node[] = [];
-    out.push(h("div", { class: "sm-insp-topo" },
-        h("h2", null, h("span", { class: "sm-bolinha", style: { background: corHex(b.cv) } }), `${b.nome} (${n("x")}, ${n("y")})`),
-        h("p", { class: "sm-insp-sub", text: String(d.estacao) }),
-        h("button", { class: "sm-link", text: "Limpar seleção (Esc)", onclick: () => selecionar(null) })));
+    const out = [];
+    out.push(h("div", { class: "sm-insp-topo" }, h("h2", null, h("span", { class: "sm-bolinha", style: { background: corHex(b.cv) } }), `${b.nome} (${n("x")}, ${n("y")})`), h("p", { class: "sm-insp-sub", text: String(d.estacao) }), h("button", { class: "sm-link", text: "Limpar seleção (Esc)", onclick: () => selecionar(null) })));
     const dl = h("dl", { class: "sm-dados" });
     const alt = n("alt");
     dl.append(...linhaDado("Altitude", alt >= 0 ? `${nf(alt)} m` : `${nf(-alt)} m abaixo do mar`));
@@ -10976,17 +10835,20 @@ function inspTile(): Node[] {
     if (!b.agua) {
         dl.append(...linhaDado("Umidade do solo", barra(n("umid"), "#60a5fa")));
         dl.append(...linhaDado("Vegetação", b.K > 0 ? barra(n("veg") / n("K"), "#4ade80") : "este bioma não tem plantas", "Comparada com o máximo que o bioma sustenta."));
-        if (n("veg") > 0) dl.append(...linhaDado("Comida alcançável", nf(Math.max(0, n("veg") - reservaVeg(n("bioma"))), 2), "Vegetação acima da reserva das raízes (15% do máximo), que os animais não alcançam."));
+        if (n("veg") > 0)
+            dl.append(...linhaDado("Comida alcançável", nf(Math.max(0, n("veg") - reservaVeg(n("bioma"))), 2), "Vegetação acima da reserva das raízes (15% do máximo), que os animais não alcançam."));
     }
-    if (n("neve") > 0.02) dl.append(...linhaDado("Neve", pct(n("neve"))));
+    if (n("neve") > 0.02)
+        dl.append(...linhaDado("Neve", pct(n("neve"))));
     dl.append(...linhaDado("Água doce", n("distAgua") >= 65535 ? "nenhuma por perto" : n("distAgua") <= 1 ? "aqui ou do lado" : `a ${nf(n("distAgua"))} tiles`));
     const marcas = [d.fogo ? "pegando fogo" : "", d.cinza ? "cinzas de incêndio" : "", d.seco ? "rio seco" : ""].filter(Boolean);
-    if (marcas.length) dl.append(...linhaDado("Situação", marcas.join(", ")));
+    if (marcas.length)
+        dl.append(...linhaDado("Situação", marcas.join(", ")));
     if (Math.abs(n("tempMod")) > 0.05 || Math.abs(n("chuvaMod") - 1) > 0.02) {
         dl.append(...linhaDado("Alterado por você", `${n("tempMod") > 0 ? "+" : ""}${nf(n("tempMod"), 1)} °C, chuva x${nf(n("chuvaMod"), 2)}`));
     }
     out.push(secao("Este tile", dl));
-    const dono = d.dono as { cidade: number; nome: string; povo: number; povoNome: string; uso: string } | null;
+    const dono = d.dono;
     if (dono) {
         const dt = h("dl", { class: "sm-dados" });
         dt.append(...linhaDado("Povo", linkPovo(dono.povo)), ...linhaDado("Cidade", linkAlvo("cidade", dono.cidade, dono.nome)), ...linhaDado("Uso da terra", dono.uso));
@@ -11001,176 +10863,161 @@ function inspTile(): Node[] {
         rg.append(...linhaDado("Chuva dos últimos 30 dias", `${pct(n("chuva30"))} do normal`));
     }
     out.push(secao("Região", rg));
-    const pops = (d.pops as { e: number; ind: number; agr: number; g: Genes | null; inf: number }[]).filter((p) => p.ind > 0 || p.agr >= 0.05);
+    const pops = d.pops.filter((p) => p.ind > 0 || p.agr >= 0.05);
     const tabela = h("div", { class: "sm-pops-regiao" });
     for (const p of pops) {
         const esp = ui.especies[p.e];
-        if (!esp) continue;
-        const linha = h("div", { class: "sm-pop-regiao" },
-            h("div", { class: "sm-pop-cab" }, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("strong", { text: esp.plural }),
-                h("span", { class: "sm-valor", text: `${fmt(p.ind)} um por um · ${fmt(p.agr)} agregados` })));
-        if (p.g && p.agr >= 0.5) linha.append(h("p", { class: "sm-genes-linha", text: `Genes médios dos agregados: ${textoGenes(p.g)}${p.inf > 0.005 ? ` · ${pct(p.inf)} doentes` : ""}` }));
+        if (!esp)
+            continue;
+        const linha = h("div", { class: "sm-pop-regiao" }, h("div", { class: "sm-pop-cab" }, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), h("strong", { text: esp.plural }), h("span", { class: "sm-valor", text: `${fmt(p.ind)} um por um · ${fmt(p.agr)} agregados` })));
+        if (p.g && p.agr >= 0.5)
+            linha.append(h("p", { class: "sm-genes-linha", text: `Genes médios dos agregados: ${textoGenes(p.g)}${p.inf > 0.005 ? ` · ${pct(p.inf)} doentes` : ""}` }));
         const acoes = h("div", { class: "sm-acoes-peq" });
         acoes.append(h("button", { class: "sm-btn sm-peq", text: "Ajustar quantidade", onclick: () => ajustarPool(esp, n("c"), p.agr) }));
-        if (p.agr >= 1 && esp.modo !== undefined) acoes.append(h("button", { class: "sm-btn sm-peq", text: "Simular 10 um por um", title: "Tira 10 da população agregada e passa a simular cada um", onclick: () => cmd({ t: "individualizar", esp: esp.id, c: n("c"), k: 10 }) }));
-        if (p.ind > 0) acoes.append(h("button", { class: "sm-btn sm-peq", text: "Juntar os daqui", title: "Os simulados um por um desta região viram parte da população agregada", onclick: () => cmd({ t: "agregar", esp: esp.id, c: n("c") }) }));
+        if (p.agr >= 1 && esp.modo !== undefined)
+            acoes.append(h("button", { class: "sm-btn sm-peq", text: "Simular 10 um por um", title: "Tira 10 da população agregada e passa a simular cada um", onclick: () => cmd({ t: "individualizar", esp: esp.id, c: n("c"), k: 10 }) }));
+        if (p.ind > 0)
+            acoes.append(h("button", { class: "sm-btn sm-peq", text: "Juntar os daqui", title: "Os simulados um por um desta região viram parte da população agregada", onclick: () => cmd({ t: "agregar", esp: esp.id, c: n("c") }) }));
         linha.append(acoes);
         tabela.append(linha);
     }
     const addPop = h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Pôr uma população aqui", onclick: () => ajustarPool(null, n("c"), 0) }));
     out.push(secao("Populações nesta região", pops.length ? tabela : h("p", { class: "sm-vazio-peq", text: "Nenhum animal nesta região." }), n("terra") > 0 ? addPop : null));
-    const evs = d.eventos as (EventoAtivo & { restam: number })[];
+    const evs = d.eventos;
     if (evs.length) {
         const ul = h("ul", { class: "sm-lista-eventos" });
-        for (const ev of evs) ul.append(h("li", { text: `${EVENTOS.find((x) => x.id === ev.tipo)?.nome ?? (ev.tipo === "impacto" ? "Inverno de impacto" : ev.tipo)} · faltam ${nf(Math.max(0, ev.restam))} dias` }));
+        for (const ev of evs)
+            ul.append(h("li", { text: `${EVENTOS.find((x) => x.id === ev.tipo)?.nome ?? (ev.tipo === "impacto" ? "Inverno de impacto" : ev.tipo)} · faltam ${nf(Math.max(0, ev.restam))} dias` }));
         out.push(secao("Acontecimentos aqui", ul));
     }
     return out;
 }
-
-function textoGenes(g: Genes) {
+function textoGenes(g) {
     const t = Math.round(g.temp * 10) / 10 || 0;
     return `velocidade x${nf(g.vel, 2)}, tamanho x${nf(g.tam, 2)}, visão x${nf(g.visao, 2)}, fertilidade x${nf(g.fert, 2)}, clima ideal ${t >= 0 ? "+" : ""}${nf(t, 1)} °C`;
 }
-
-async function ajustarPool(esp: Especie | null, c: number, atual: number) {
+async function ajustarPool(esp, c, atual) {
     let alvo = esp;
     if (!alvo) {
         const r = await dialogo("Pôr uma população aqui", `Espécies: ${ui.especies.map((e) => e.nome).join(", ")}.`, [
             { nome: "esp", rotulo: "Nome da espécie", valor: ui.especies[0]?.nome ?? "" },
             { nome: "n", rotulo: "Quantidade", valor: "50" },
         ], "Pôr");
-        if (!r) return;
+        if (!r)
+            return;
         alvo = ui.especies.find((e) => e.nome.toLowerCase() === r.esp.trim().toLowerCase() || e.id === r.esp.trim().toLowerCase()) ?? null;
-        if (!alvo) return avisoRapido("Espécie não encontrada.", "erro");
+        if (!alvo)
+            return avisoRapido("Espécie não encontrada.", "erro");
         const q = Number(r.n.replace(",", "."));
-        if (!(q >= 0)) return avisoRapido("Quantidade inválida.", "erro");
+        if (!(q >= 0))
+            return avisoRapido("Quantidade inválida.", "erro");
         cmd({ t: "pool", esp: alvo.id, c, n: q });
         return;
     }
     const r = await dialogo(`População de ${alvo.plural.toLowerCase()}`, "Quantidade da população agregada nesta região (os simulados um por um não mudam).", [
         { nome: "n", rotulo: "Quantidade", valor: String(Math.round(atual)) },
     ], "Aplicar");
-    if (!r) return;
+    if (!r)
+        return;
     const q = Number(r.n.replace(",", "."));
-    if (!(q >= 0)) return avisoRapido("Quantidade inválida.", "erro");
+    if (!(q >= 0))
+        return avisoRapido("Quantidade inválida.", "erro");
     cmd({ t: "pool", esp: alvo.id, c, n: q });
 }
-
-function inspAgente(): Node[] {
-    const d = ui.insp as Record<string, unknown> | null;
-    const s = ui.sel as { tipo: "agente"; id: number };
-    if (!d || d.tipo !== "agente" || Number(d.id) !== s.id) return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
+function inspAgente() {
+    const d = ui.insp;
+    const s = ui.sel;
+    if (!d || d.tipo !== "agente" || Number(d.id) !== s.id)
+        return [h("p", { class: "sm-vazio-peq", text: "Carregando…" })];
     if (!d.vivo) {
         const esp = d.e !== undefined ? ui.especies[Number(d.e)] : null;
         const txt = d.sumiu ? "Este indivíduo foi removido ou passou a fazer parte de uma população agregada." :
             d.causa !== undefined ? `Este ${esp ? esp.nome.toLowerCase() : "indivíduo"} morreu. Causa: ${CAUSAS[Number(d.causa)]}.` : "Este indivíduo não existe mais.";
         $("#sm-insp-editor").replaceChildren();
         return [h("div", { class: "sm-insp-topo" }, h("h2", { text: `Nº ${s.id}` })), h("p", { text: txt }),
-        h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
+            h("button", { class: "sm-btn", text: "Limpar seleção", onclick: () => selecionar(null) })];
     }
-    const n = (k: string) => Number(d[k]);
+    const n = (k) => Number(d[k]);
     const esp = ui.especies[n("e")];
-    const out: Node[] = [];
-    out.push(h("div", { class: "sm-insp-topo" },
-        h("h2", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), `${esp.nome} nº ${n("id")}`),
-        h("p", { class: "sm-insp-sub", text: `${n("sexo") === 0 ? "Fêmea" : "Macho"} · ${idade(n("idade"))} · geração ${nf(n("geracao"))}` }),
-        h("button", { class: "sm-link", text: "Limpar seleção (Esc)", onclick: () => selecionar(null) })));
+    const out = [];
+    out.push(h("div", { class: "sm-insp-topo" }, h("h2", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), `${esp.nome} nº ${n("id")}`), h("p", { class: "sm-insp-sub", text: `${n("sexo") === 0 ? "Fêmea" : "Macho"} · ${idade(n("idade"))} · geração ${nf(n("geracao"))}` }), h("button", { class: "sm-link", text: "Limpar seleção (Esc)", onclick: () => selecionar(null) })));
     const dl = h("dl", { class: "sm-dados" });
     dl.append(...linhaDado("Fazendo agora", ESTADOS[n("estado")] ?? "?"));
     dl.append(...linhaDado("Energia", barra(n("energia"), "#facc15"), "Cai com o tempo e sobe ao comer. Em zero, a saúde começa a cair."));
     dl.append(...linhaDado("Saúde", barra(n("saude"), "#4ade80")));
-    if (esp.sede > 0) dl.append(...linhaDado("Sede", barra(n("sede"), "#60a5fa")));
-    if (n("reserva") > 0.05) dl.append(...linhaDado("Carne guardada", nf(n("reserva"), 2), "Sobra da última caça, que estraga aos poucos."));
-    if (n("doenca") > 0) dl.append(...linhaDado("Doença", `doente (mais ${nf(Math.ceil(n("doenca")))} dias)`));
-    else if (n("imune") > 0) dl.append(...linhaDado("Imunidade", `${nf(Math.ceil(n("imune")))} dias`));
+    if (esp.sede > 0)
+        dl.append(...linhaDado("Sede", barra(n("sede"), "#60a5fa")));
+    if (n("reserva") > 0.05)
+        dl.append(...linhaDado("Carne guardada", nf(n("reserva"), 2), "Sobra da última caça, que estraga aos poucos."));
+    if (n("doenca") > 0)
+        dl.append(...linhaDado("Doença", `doente (mais ${nf(Math.ceil(n("doenca")))} dias)`));
+    else if (n("imune") > 0)
+        dl.append(...linhaDado("Imunidade", `${nf(Math.ceil(n("imune")))} dias`));
     dl.append(...linhaDado("Filhotes", nf(n("filhos"))));
-    if (n("idade") >= esp.maturidade && n("sexo") === 0) dl.append(...linhaDado("Próxima ninhada", n("cria") > 0 ? `em ${nf(Math.ceil(n("cria")))} dias, no mínimo` : "pronta"));
-    else if (n("idade") < esp.maturidade) dl.append(...linhaDado("Adulto em", `${nf(Math.ceil(esp.maturidade - n("idade")))} dias`));
+    if (n("idade") >= esp.maturidade && n("sexo") === 0)
+        dl.append(...linhaDado("Próxima ninhada", n("cria") > 0 ? `em ${nf(Math.ceil(n("cria")))} dias, no mínimo` : "pronta"));
+    else if (n("idade") < esp.maturidade)
+        dl.append(...linhaDado("Adulto em", `${nf(Math.ceil(esp.maturidade - n("idade")))} dias`));
     dl.append(...linhaDado("Posição", `${nf(n("x"), 1)}, ${nf(n("y"), 1)}`));
     out.push(secao("Estado", dl));
-    out.push(secao("Genes", h("p", { class: "sm-genes-linha", text: textoGenes(d.g as Genes) })));
+    out.push(secao("Genes", h("p", { class: "sm-genes-linha", text: textoGenes(d.g) })));
     return out;
 }
-
-function montarEditorAgente(id: number) {
+function montarEditorAgente(id) {
     const caixa = $("#sm-insp-editor");
     caixa.replaceChildren();
-    const acoes = h("div", { class: "sm-acoes-peq" },
-        h("button", {
-            class: "sm-btn sm-peq", text: ui.seguir ? "Parar de seguir" : "Seguir com a câmera", onclick: (e: Event) => {
-                ui.seguir = !ui.seguir;
-                (e.target as HTMLButtonElement).textContent = ui.seguir ? "Parar de seguir" : "Seguir com a câmera";
-            }
-        }),
-        h("button", { class: "sm-btn sm-peq", text: "Curar", onclick: () => cmd({ t: "agente", id, curar: true }) }),
-        h("button", { class: "sm-btn sm-peq", text: "Alimentar e dar água", onclick: () => cmd({ t: "agente", id, energia: 1, sede: 0 }) }),
-        h("button", { class: "sm-btn sm-peq", text: "Juntar à população", title: "Deixa de ser simulado um por um e entra na população agregada da região", onclick: () => cmd({ t: "agregar", ids: [id] }) }),
-        h("button", { class: "sm-btn sm-peq sm-perigo", text: "Remover", onclick: () => cmd({ t: "remover-agente", id }) }));
+    const acoes = h("div", { class: "sm-acoes-peq" }, h("button", {
+        class: "sm-btn sm-peq", text: ui.seguir ? "Parar de seguir" : "Seguir com a câmera", onclick: (e) => {
+            ui.seguir = !ui.seguir;
+            e.target.textContent = ui.seguir ? "Parar de seguir" : "Seguir com a câmera";
+        }
+    }), h("button", { class: "sm-btn sm-peq", text: "Curar", onclick: () => cmd({ t: "agente", id, curar: true }) }), h("button", { class: "sm-btn sm-peq", text: "Alimentar e dar água", onclick: () => cmd({ t: "agente", id, energia: 1, sede: 0 }) }), h("button", { class: "sm-btn sm-peq", text: "Juntar à população", title: "Deixa de ser simulado um por um e entra na população agregada da região", onclick: () => cmd({ t: "agregar", ids: [id] }) }), h("button", { class: "sm-btn sm-peq sm-perigo", text: "Remover", onclick: () => cmd({ t: "remover-agente", id }) }));
     const form = h("form", { class: "sm-genes-form" });
-    const campos: Record<string, HTMLInputElement> = {};
-    const nomes: Record<keyof Genes, string> = { vel: "Velocidade (x)", tam: "Tamanho (x)", visao: "Visão (x)", fert: "Fertilidade (x)", temp: "Clima ideal (°C a mais)" };
-    for (const k of Object.keys(GENES_BASE) as (keyof Genes)[]) {
+    const campos = {};
+    const nomes = { vel: "Velocidade (x)", tam: "Tamanho (x)", visao: "Visão (x)", fert: "Fertilidade (x)", temp: "Clima ideal (°C a mais)" };
+    for (const k of Object.keys(GENES_BASE)) {
         const [a, b] = LIMITES_GENES[k];
         const inp = h("input", { type: "number", min: a, max: b, step: k === "temp" ? 0.5 : 0.05, class: "sm-num", name: k });
         campos[k] = inp;
         form.append(h("label", { class: "sm-campo sm-campo-linha" }, h("span", { text: nomes[k] }), inp));
     }
     const carregar = () => {
-        const d = ui.insp as Record<string, unknown> | null;
+        const d = ui.insp;
         if (d && d.vivo && Number(d.id) === id) {
-            const g = d.g as Genes;
-            for (const k of Object.keys(campos) as (keyof Genes)[]) campos[k].value = String(Math.round(g[k] * 100) / 100);
+            const g = d.g;
+            for (const k of Object.keys(campos))
+                campos[k].value = String(Math.round(g[k] * 100) / 100);
             return true;
         }
         return false;
     };
     if (!carregar()) {
         const t = setInterval(() => {
-            if (carregar() || painel.chaveInfo !== `a${id}`) clearInterval(t);
+            if (carregar() || painel.chaveInfo !== `a${id}`)
+                clearInterval(t);
         }, 120);
     }
     form.append(h("button", { type: "submit", class: "sm-btn sm-peq sm-principal", text: "Aplicar genes" }));
     form.onsubmit = (e) => {
         e.preventDefault();
-        const g: Partial<Genes> = {};
+        const g = {};
         for (const [k, inp] of Object.entries(campos)) {
             const v = Number(inp.value);
-            if (Number.isFinite(v)) g[k as keyof Genes] = v;
+            if (Number.isFinite(v))
+                g[k] = v;
         }
         cmd({ t: "agente", id, g });
         avisoRapido("Genes alterados. Os filhotes herdam a mistura dos genes dos pais.", "ok");
     };
     caixa.append(secao("Ações", acoes), secao("Mudar os genes", form));
 }
-
-// ----- Aba Gráficos -----
-
-interface Serie {
-    nome: string;
-    cor: string;
-    v: number[];
-    eixo?: 0 | 1;
-}
-
-interface DadosGrafico {
-    xs: number[];
-    series: Serie[];
-    log: boolean;
-    fmtY: (v: number) => string;
-    fmtY2?: (v: number) => string;
-    hover: number;
-}
-
-const graficos = new WeakMap<HTMLCanvasElement, DadosGrafico>();
-const opGraf = { periodo: "diario" as "diario" | "mensal", log: false, espNasc: 0, compA: -1, compB: -1 };
-
-function rotuloPasso(p: number, curto = true) {
+const graficos = new WeakMap();
+const opGraf = { periodo: "diario", log: false, espNasc: 0, compA: -1, compB: -1 };
+function rotuloPasso(p, curto = true) {
     const d = dataDe(Math.max(0, p - 1));
     return curto ? `${MESES[d.mes].slice(0, 3)}/${d.ano}` : `${d.diaMes} de ${MESES[d.mes]} do ano ${d.ano}`;
 }
-
-function desenharGrafico(cv: HTMLCanvasElement, g: DadosGrafico) {
+function desenharGrafico(cv, g) {
     graficos.set(cv, g);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(10, Math.round(cv.clientWidth * dpr)), hh = Math.max(10, Math.round(cv.clientHeight * dpr));
@@ -11178,7 +11025,7 @@ function desenharGrafico(cv: HTMLCanvasElement, g: DadosGrafico) {
         cv.width = w;
         cv.height = hh;
     }
-    const ctx = cv.getContext("2d")!;
+    const ctx = cv.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, hh);
     ctx.scale(dpr, dpr);
@@ -11192,28 +11039,36 @@ function desenharGrafico(cv: HTMLCanvasElement, g: DadosGrafico) {
         ctx.fillText("Ainda não há dados suficientes. Deixe o tempo passar.", ml, mt + ph / 2);
         return;
     }
-    const tf = (v: number) => (g.log ? Math.log10(1 + Math.max(0, v)) : v);
-    const faixa = (eixo: 0 | 1) => {
+    const tf = (v) => (g.log ? Math.log10(1 + Math.max(0, v)) : v);
+    const faixa = (eixo) => {
         let a = Infinity, b = -Infinity;
         for (const s of g.series) {
-            if ((s.eixo ?? 0) !== eixo) continue;
+            if ((s.eixo ?? 0) !== eixo)
+                continue;
             for (const v of s.v) {
-                if (!Number.isFinite(v)) continue;
+                if (!Number.isFinite(v))
+                    continue;
                 const t = eixo === 0 ? tf(v) : v;
-                if (t < a) a = t;
-                if (t > b) b = t;
+                if (t < a)
+                    a = t;
+                if (t > b)
+                    b = t;
             }
         }
-        if (!Number.isFinite(a)) return [0, 1];
-        if (eixo === 0 && a > 0 && !g.log) a = 0;
-        if (g.log && eixo === 0) a = 0;
-        if (b - a < 1e-6) b = a + 1;
+        if (!Number.isFinite(a))
+            return [0, 1];
+        if (eixo === 0 && a > 0 && !g.log)
+            a = 0;
+        if (g.log && eixo === 0)
+            a = 0;
+        if (b - a < 1e-6)
+            b = a + 1;
         const folga = (b - a) * 0.06;
         return [a - (a === 0 ? 0 : folga), b + folga];
     };
     const [a0, b0] = faixa(0), [a1, b1] = faixa(1);
-    const X = (k: number) => ml + (k / (g.xs.length - 1)) * pw;
-    const Y = (v: number, eixo: 0 | 1) => {
+    const X = (k) => ml + (k / (g.xs.length - 1)) * pw;
+    const Y = (v, eixo) => {
         const [a, b] = eixo === 0 ? [a0, b0] : [a1, b1];
         const t = eixo === 0 ? tf(v) : v;
         return mt + ph - ((t - a) / (b - a)) * ph;
@@ -11249,12 +11104,15 @@ function desenharGrafico(cv: HTMLCanvasElement, g: DadosGrafico) {
         ctx.beginPath();
         let comecou = false;
         s.v.forEach((v, k) => {
-            if (!Number.isFinite(v)) return;
+            if (!Number.isFinite(v))
+                return;
             const x = X(k), y = Y(v, s.eixo ?? 0);
             if (!comecou) {
                 ctx.moveTo(x, y);
                 comecou = true;
-            } else ctx.lineTo(x, y);
+            }
+            else
+                ctx.lineTo(x, y);
         });
         ctx.stroke();
     }
@@ -11286,35 +11144,35 @@ function desenharGrafico(cv: HTMLCanvasElement, g: DadosGrafico) {
         });
     }
 }
-
-function ligarHoverGrafico(cv: HTMLCanvasElement) {
+function ligarHoverGrafico(cv) {
     cv.addEventListener("pointermove", (e) => {
         const g = graficos.get(cv);
-        if (!g || g.xs.length < 2) return;
+        if (!g || g.xs.length < 2)
+            return;
         const r = cv.getBoundingClientRect();
         const temDir = g.series.some((s) => s.eixo === 1);
         const ml = 46, mr = temDir ? 52 : 10;
         const t = (e.clientX - r.left - ml) / Math.max(1, r.width - ml - mr);
         const k = Math.round(clamp(t, 0, 1) * (g.xs.length - 1));
-        if (k !== g.hover) desenharGrafico(cv, { ...g, hover: k });
+        if (k !== g.hover)
+            desenharGrafico(cv, { ...g, hover: k });
     });
     cv.addEventListener("pointerleave", () => {
         const g = graficos.get(cv);
-        if (g) desenharGrafico(cv, { ...g, hover: -1 });
+        if (g)
+            desenharGrafico(cv, { ...g, hover: -1 });
     });
 }
-
-function amostras(): Amostra[] {
+function amostras() {
     return opGraf.periodo === "diario" ? ui.diario : ui.mensal;
 }
-
 function renderGraficos() {
     const el = $("#sm-aba-graficos");
     const temCiv = !!ui.civ?.povos.length;
     if (!painel.montadoGraficos) {
         painel.montadoGraficos = true;
         const per = botoesModo([["diario", "Últimos 2 anos (por dia)"], ["mensal", "Toda a história (por mês)"]], opGraf.periodo, (p) => {
-            opGraf.periodo = p as "diario" | "mensal";
+            opGraf.periodo = p;
             renderGraficos();
         });
         const log = h("input", { type: "checkbox", checked: opGraf.log });
@@ -11326,23 +11184,14 @@ function renderGraficos() {
         const cvAmb = h("canvas", { class: "sm-grafico", id: "sm-g-amb", "aria-label": "Gráfico do ambiente" });
         const cvNasc = h("canvas", { class: "sm-grafico", id: "sm-g-nasc", "aria-label": "Gráfico de nascimentos e mortes" });
         const cvPov = h("canvas", { class: "sm-grafico", id: "sm-g-povos", "aria-label": "Gráfico da população dos povos" });
-        for (const cv of [cvPop, cvPov, cvAmb, cvNasc]) ligarHoverGrafico(cv);
+        for (const cv of [cvPop, cvPov, cvAmb, cvNasc])
+            ligarHoverGrafico(cv);
         const selNasc = h("select", { id: "sm-g-nasc-esp", "aria-label": "Espécie" });
         selNasc.onchange = () => {
             opGraf.espNasc = Number(selNasc.value);
             renderGraficos();
         };
-        el.replaceChildren(
-            h("div", { class: "sm-graf-controles" }, per, h("label", { class: "sm-check" }, log, h("span", { text: "Escala logarítmica" }))),
-            secao("Populações de animais", h("div", { id: "sm-g-pop-leg", class: "sm-graf-leg" }), cvPop),
-            h("div", { id: "sm-g-povos-caixa" }, secao("Pessoas por povo", h("div", { id: "sm-g-povos-leg", class: "sm-graf-leg" }), cvPov)),
-            secao("Ambiente (médias da terra firme)", h("div", { class: "sm-graf-leg" },
-                h("span", null, h("span", { class: "sm-bolinha", style: { background: "#4ade80" } }), "Vegetação"),
-                h("span", null, h("span", { class: "sm-bolinha", style: { background: "#60a5fa" } }), "Umidade do solo"),
-                h("span", null, h("span", { class: "sm-bolinha", style: { background: "#f97316" } }), "Temperatura (eixo da direita)")), cvAmb),
-            secao("Nascimentos e mortes", h("label", { class: "sm-campo sm-campo-linha" }, h("span", { text: "Espécie" }), selNasc), cvNasc),
-            secao("Situação das espécies", h("div", { id: "sm-g-tabela", class: "sm-tabela-rolagem" })),
-            secao("Comparar dois momentos", h("p", { class: "sm-opcoes-dica", text: "Escolha dois meses da história (as amostras mensais ficam guardadas para sempre)." }), h("div", { id: "sm-g-comp" })));
+        el.replaceChildren(h("div", { class: "sm-graf-controles" }, per, h("label", { class: "sm-check" }, log, h("span", { text: "Escala logarítmica" }))), secao("Populações de animais", h("div", { id: "sm-g-pop-leg", class: "sm-graf-leg" }), cvPop), h("div", { id: "sm-g-povos-caixa" }, secao("Pessoas por povo", h("div", { id: "sm-g-povos-leg", class: "sm-graf-leg" }), cvPov)), secao("Ambiente (médias da terra firme)", h("div", { class: "sm-graf-leg" }, h("span", null, h("span", { class: "sm-bolinha", style: { background: "#4ade80" } }), "Vegetação"), h("span", null, h("span", { class: "sm-bolinha", style: { background: "#60a5fa" } }), "Umidade do solo"), h("span", null, h("span", { class: "sm-bolinha", style: { background: "#f97316" } }), "Temperatura (eixo da direita)")), cvAmb), secao("Nascimentos e mortes", h("label", { class: "sm-campo sm-campo-linha" }, h("span", { text: "Espécie" }), selNasc), cvNasc), secao("Situação das espécies", h("div", { id: "sm-g-tabela", class: "sm-tabela-rolagem" })), secao("Comparar dois momentos", h("p", { class: "sm-opcoes-dica", text: "Escolha dois meses da história (as amostras mensais ficam guardadas para sempre)." }), h("div", { id: "sm-g-comp" })));
         montarComparacao();
     }
     const am = amostras();
@@ -11353,11 +11202,11 @@ function renderGraficos() {
     const comVida = pico.map((_, e) => e).filter((e) => pico[e] >= 0.5).sort((a, b) => pico[b] - pico[a]);
     const noGrafico = comVida.slice(0, 10);
     leg.replaceChildren(...noGrafico.map((e) => h("span", null, h("span", { class: "sm-bolinha", style: { background: ui.especies[e].cor } }), ui.especies[e].plural)), comVida.length > 10 ? h("span", { text: `(as 10 maiores de ${comVida.length})` }) : "");
-    desenharGrafico($<HTMLCanvasElement>("#sm-g-pop"), {
+    desenharGrafico($("#sm-g-pop"), {
         xs, log: opGraf.log, hover: -1, fmtY: (v) => fmt(v),
         series: noGrafico.map((e) => ({ nome: ui.especies[e].plural, cor: ui.especies[e].cor, v: am.map((a) => a.pop[e] ?? 0) })),
     });
-    desenharGrafico($<HTMLCanvasElement>("#sm-g-amb"), {
+    desenharGrafico($("#sm-g-amb"), {
         xs, log: false, hover: -1, fmtY: (v) => pct(v), fmtY2: (v) => `${nf(v, 1)} °C`,
         series: [
             { nome: "Vegetação", cor: "#4ade80", v: am.map((a) => a.veg) },
@@ -11366,18 +11215,20 @@ function renderGraficos() {
         ],
     });
     $("#sm-g-povos-caixa").hidden = !temCiv;
-    if (temCiv) graficoPovos(am);
-    const sel = $<HTMLSelectElement>("#sm-g-nasc-esp");
+    if (temCiv)
+        graficoPovos(am);
+    const sel = $("#sm-g-nasc-esp");
     const chaveSel = ui.especies.map((s) => s.id + s.nome).join() + temCiv;
     if (sel.dataset.chave !== chaveSel && document.activeElement !== sel) {
         sel.dataset.chave = chaveSel;
         sel.replaceChildren(...ui.especies.map((esp, e) => h("option", { value: String(e), text: esp.nome })));
-        if (temCiv) sel.append(h("option", { value: "-1", text: "Pessoas" }));
+        if (temCiv)
+            sel.append(h("option", { value: "-1", text: "Pessoas" }));
     }
     opGraf.espNasc = clamp(opGraf.espNasc, temCiv ? -1 : 0, Math.max(0, ui.especies.length - 1));
     sel.value = String(opGraf.espNasc);
     const e = opGraf.espNasc;
-    desenharGrafico($<HTMLCanvasElement>("#sm-g-nasc"), {
+    desenharGrafico($("#sm-g-nasc"), {
         xs, log: opGraf.log, hover: -1, fmtY: (v) => fmt(v),
         series: [
             { nome: opGraf.periodo === "diario" ? "Nascimentos no dia" : "Nascimentos no mês", cor: "#4ade80", v: am.map((a) => (e < 0 ? a.hnasc : a.nasc[e]) ?? 0) },
@@ -11385,9 +11236,9 @@ function renderGraficos() {
         ],
     });
     renderTabelaEspecies();
-    if ($<HTMLSelectElement>("#sm-comp-a").options.length !== ui.mensal.length) montarComparacao();
+    if ($("#sm-comp-a").options.length !== ui.mensal.length)
+        montarComparacao();
 }
-
 function renderTabelaEspecies() {
     const caixa = $("#sm-g-tabela");
     const t = h("table", { class: "sm-tabela" });
@@ -11395,25 +11246,20 @@ function renderTabelaEspecies() {
     const tb = h("tbody");
     ordemEsp().forEach((e) => {
         const r = ui.resumo[e], esp = ui.especies[e];
-        if (!r || (r.introduzida === null && r.pico < 0.5)) return;
+        if (!r || (r.introduzida === null && r.pico < 0.5))
+            return;
         const n = r.ind + r.agr;
-        const causas = r.total.causas.map((v, k) => [k, v] as [number, number]).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const causas = r.total.causas.map((v, k) => [k, v]).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3);
         const situ = r.extinta !== null && n < 0.5 ? `Extinta em ${textoData(r.extinta)}` : esp.geracao > 0 ? `Surgiu em ${textoData(esp.surgiu)}` : r.introduzida ? `Introduzida em ${textoData(r.introduzida)}` : "Desde o começo";
-        tb.append(h("tr", null,
-            h("td", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.nome),
-            h("td", { text: `${fmt(n)} (${fmt(r.ind)} um por um)` }),
-            h("td", { text: fmt(r.pico) }),
-            h("td", { text: `+${fmt(r.nascMes)} / -${fmt(r.mortMes)}` }),
-            h("td", { text: causas.length ? causas.map(([k, v]) => `${CAUSAS[k]} ${fmt(v)}`).join(", ") : "nenhuma" }),
-            h("td", { text: situ })));
+        tb.append(h("tr", null, h("td", null, h("span", { class: "sm-bolinha", style: { background: esp.cor } }), esp.nome), h("td", { text: `${fmt(n)} (${fmt(r.ind)} um por um)` }), h("td", { text: fmt(r.pico) }), h("td", { text: `+${fmt(r.nascMes)} / -${fmt(r.mortMes)}` }), h("td", { text: causas.length ? causas.map(([k, v]) => `${CAUSAS[k]} ${fmt(v)}`).join(", ") : "nenhuma" }), h("td", { text: situ })));
     });
     t.append(tb);
     caixa.replaceChildren(t);
 }
-
 function montarComparacao() {
     const caixa = document.getElementById("sm-g-comp");
-    if (!caixa) return;
+    if (!caixa)
+        return;
     const opcoes = () => ui.mensal.map((a, k) => h("option", { value: String(k), text: rotuloPasso(a.p, false).replace(/^\d+ de /, "") }));
     const sa = h("select", { id: "sm-comp-a", "aria-label": "Primeiro momento" }, ...opcoes());
     const sb = h("select", { id: "sm-comp-b", "aria-label": "Segundo momento" }, ...opcoes());
@@ -11423,8 +11269,10 @@ function montarComparacao() {
         return;
     }
     const n = ui.mensal.length;
-    if (opGraf.compA < 0 || opGraf.compA >= n) opGraf.compA = 0;
-    if (opGraf.compB < 0 || opGraf.compB >= n) opGraf.compB = n - 1;
+    if (opGraf.compA < 0 || opGraf.compA >= n)
+        opGraf.compA = 0;
+    if (opGraf.compB < 0 || opGraf.compB >= n)
+        opGraf.compB = n - 1;
     sa.value = String(opGraf.compA);
     sb.value = String(opGraf.compB);
     const saida = h("div", { class: "sm-tabela-rolagem" });
@@ -11435,7 +11283,7 @@ function montarComparacao() {
         const t = h("table", { class: "sm-tabela" });
         t.append(h("thead", null, h("tr", null, h("th", { text: "" }), h("th", { text: rotuloPasso(A.p) }), h("th", { text: rotuloPasso(Bm.p) }), h("th", { text: "Mudança" }))));
         const tb = h("tbody");
-        const linha = (nome: Filho, a: number, b: number, f: (v: number) => string, rel = true) => {
+        const linha = (nome, a, b, f, rel = true) => {
             const dif = b - a;
             const txt = rel ? (a > 0.5 ? `${dif >= 0 ? "+" : ""}${pct(dif / a)}` : b > 0.5 ? "surgiu" : "-") : `${dif >= 0 ? "+" : ""}${f(dif)}`;
             tb.append(h("tr", null, h("td", null, nome), h("td", { text: f(a) }), h("td", { text: f(b) }), h("td", { class: dif > 0 ? "sm-sobe" : dif < 0 ? "sm-desce" : "", text: txt })));
@@ -11444,7 +11292,8 @@ function montarComparacao() {
         if (A.hum || Bm.hum) {
             linha(h("strong", { text: "Pessoas" }), A.hum ?? 0, Bm.hum ?? 0, fmt);
             const pa = new Map(A.povos ?? []), pb = new Map(Bm.povos ?? []);
-            for (const id of new Set([...pa.keys(), ...pb.keys()])) linha(linkPovo(id), pa.get(id) ?? 0, pb.get(id) ?? 0, fmt);
+            for (const id of new Set([...pa.keys(), ...pb.keys()]))
+                linha(linkPovo(id), pa.get(id) ?? 0, pb.get(id) ?? 0, fmt);
         }
         linha("Vegetação média", A.veg, Bm.veg, (v) => nf(v, 3), false);
         linha("Temperatura média", A.temp, Bm.temp, (v) => `${nf(v, 1)} °C`, false);
@@ -11457,17 +11306,13 @@ function montarComparacao() {
     caixa.replaceChildren(h("div", { class: "sm-comp-sel" }, h("label", { class: "sm-campo" }, h("span", { text: "De" }), sa), h("label", { class: "sm-campo" }, h("span", { text: "Até" }), sb)), saida);
     desenhar();
 }
-
 // ----- Aba Histórico -----
-
 const opHist = { tipo: "", busca: "", limite: 300 };
-
 function renderHistorico() {
     const el = $("#sm-aba-historico");
     if (!painel.montadoHistorico) {
         painel.montadoHistorico = true;
-        const tipo = h("select", { id: "sm-hist-tipo", "aria-label": "Tipo" }, h("option", { value: "", text: "Todos os tipos" }), h("option", { value: "civ", text: "História dos povos (tudo)", selected: opHist.tipo === "civ" }),
-            ...Object.entries(NOMES_TIPOS).map(([k, v]) => h("option", { value: k, text: v, selected: k === opHist.tipo })));
+        const tipo = h("select", { id: "sm-hist-tipo", "aria-label": "Tipo" }, h("option", { value: "", text: "Todos os tipos" }), h("option", { value: "civ", text: "História dos povos (tudo)", selected: opHist.tipo === "civ" }), ...Object.entries(NOMES_TIPOS).map(([k, v]) => h("option", { value: k, text: v, selected: k === opHist.tipo })));
         tipo.onchange = () => {
             opHist.tipo = tipo.value;
             opHist.limite = 300;
@@ -11487,45 +11332,44 @@ function renderHistorico() {
     ol.replaceChildren();
     const mostrar = lista.slice(-opHist.limite).reverse();
     for (const r of mostrar) {
-        const li = h("li", { class: "sm-hist-item sm-tipo-" + r.tipo },
-            h("div", { class: "sm-hist-cab" }, h("span", { class: "sm-hist-tipo", text: NOMES_TIPOS[r.tipo] ?? r.tipo }), h("time", { text: textoData(r.p) })),
-            h("p", { text: r.txt }));
+        const li = h("li", { class: "sm-hist-item sm-tipo-" + r.tipo }, h("div", { class: "sm-hist-cab" }, h("span", { class: "sm-hist-tipo", text: NOMES_TIPOS[r.tipo] ?? r.tipo }), h("time", { text: textoData(r.p) })), h("p", { text: r.txt }));
         if (r.x !== undefined && r.y !== undefined) {
             const x = r.x, y = r.y;
             li.append(h("button", {
                 class: "sm-link", text: "ver no mapa", onclick: () => {
                     mapa.centrarEm(x, y);
-                    selecionar({ tipo: "tile", x: clamp(Math.round(x), 0, ui.mundo!.W - 1), y: clamp(Math.round(y), 0, ui.mundo!.H - 1) });
+                    selecionar({ tipo: "tile", x: clamp(Math.round(x), 0, ui.mundo.W - 1), y: clamp(Math.round(y), 0, ui.mundo.H - 1) });
                 }
             }));
         }
-        if (r.povo !== undefined && ui.civ?.povos.some((p) => p.id === r.povo)) li.append(" ", linkPovo(r.povo));
+        if (r.povo !== undefined && ui.civ?.povos.some((p) => p.id === r.povo))
+            li.append(" ", linkPovo(r.povo));
         ol.append(li);
     }
-    if (!mostrar.length) ol.append(h("li", { class: "sm-vazio-peq", text: "Nada encontrado." }));
+    if (!mostrar.length)
+        ol.append(h("li", { class: "sm-vazio-peq", text: "Nada encontrado." }));
     const mais = $("#sm-hist-mais");
     mais.replaceChildren();
-    if (lista.length > opHist.limite) mais.append(h("button", {
-        class: "sm-btn", text: `Mostrar mais (${nf(lista.length - opHist.limite)} antigos)`, onclick: () => {
-            opHist.limite += 500;
-            renderHistorico();
-        }
-    }));
+    if (lista.length > opHist.limite)
+        mais.append(h("button", {
+            class: "sm-btn", text: `Mostrar mais (${nf(lista.length - opHist.limite)} antigos)`, onclick: () => {
+                opHist.limite += 500;
+                renderHistorico();
+            }
+        }));
 }
-
 // ----- Desenho das criaturas -----
-
-const desenhos = new Map<string, string>();
-
+const desenhos = new Map();
 /** Desenha a criatura a partir do corpo dela: peso, dieta, inteligência e partes. Devolve um SVG em texto. */
-function svgCriatura(e: Pick<Especie, "id" | "cor" | "dieta" | "massa" | "cerebro" | "partes">): string {
+function svgCriatura(e) {
     const chave = `${e.id}|${e.cor}|${e.dieta}|${Math.round(Math.log(e.massa) * 4)}|${Math.round(e.cerebro / 10)}|${e.partes.join()}`;
     const pronto = desenhos.get(chave);
-    if (pronto) return pronto;
-    const tem = (p: string) => e.partes.includes(p);
-    const n = hashTexto(e.id), f = (k: number) => ((n >>> (k * 5)) & 31) / 31;
+    if (pronto)
+        return pronto;
+    const tem = (p) => e.partes.includes(p);
+    const n = hashTexto(e.id), f = (k) => ((n >>> (k * 5)) & 31) / 31;
     const cor = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : "#94a3c2";
-    const tom = (v: number) => "#" + [1, 3, 5].map((k) => clamp(Math.round(parseInt(cor.slice(k, k + 2), 16) * v), 0, 255).toString(16).padStart(2, "0")).join("");
+    const tom = (v) => "#" + [1, 3, 5].map((k) => clamp(Math.round(parseInt(cor.slice(k, k + 2), 16) * v), 0, 255).toString(16).padStart(2, "0")).join("");
     const esc = tom(0.62), claro = tom(1.25), preto = "#0b1220";
     const g = clamp((Math.log10(e.massa) + 1) / 4.5, 0, 1); // 0 = bicho miúdo, 1 = gigante
     const rx = 19 + 9 * g + 3 * f(0), ry = 11 + 6 * g + 3 * f(1);
@@ -11533,111 +11377,124 @@ function svgCriatura(e: Pick<Especie, "id" | "cor" | "dieta" | "massa" | "cerebr
     const chao = 84, cx = 45, cy = chao - perna - ry * 0.75;
     const rc = 8.5 + 3 * (1 - g) + clamp(e.cerebro / 100, 0, 1.5) * 4 + (tem("encefalo") ? 2 : 0);
     const hx = cx + rx + rc * 0.35, hy = cy - ry * (0.55 + 0.5 * f(3));
-    const o: string[] = [];
-    const linha = (d: string, c: string, w: number) => o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
-    const forma = (d: string, c: string) => o.push(`<path d="${d}" fill="${c}"/>`);
-    const bola = (x: number, y: number, a: number, b: number, c: string) => o.push(`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}"/>`);
+    const o = [];
+    const linha = (d, c, w) => o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    const forma = (d, c) => o.push(`<path d="${d}" fill="${c}"/>`);
+    const bola = (x, y, a, b, c) => o.push(`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}"/>`);
     // Rabo, pernas de trás e asa de trás
     linha(`M${cx - rx + 3} ${cy}q-${10 + 6 * f(4)} -2 -${11 + 5 * f(5)} -${4 + 12 * f(1)}`, esc, 4 + 2 * g);
-    const pe = (x: number, c: string) => {
+    const pe = (x, c) => {
         linha(`M${x} ${cy + ry * 0.5}L${x + 1} ${chao}`, c, 4.5 + 4 * g);
-        if (tem("garras")) linha(`M${x} ${chao}l5 1M${x} ${chao}l3 3`, "#f1f5f9", 1.6);
+        if (tem("garras"))
+            linha(`M${x} ${chao}l5 1M${x} ${chao}l3 3`, "#f1f5f9", 1.6);
     };
     pe(cx - rx * 0.4, esc);
     pe(cx + rx * 0.6, esc);
-    if (tem("asas")) forma(`M${cx - 4} ${cy - ry * 0.5}q-6 -30 -28 -30q8 8 6 14q8 2 8 8q8 0 14 8z`, esc);
-    if (tem("espinhos")) for (let k = -3; k <= 3; k++) {
-        const x = cx + (k * rx) / 4, y = cy - ry * Math.sqrt(1 - (k / 4) ** 2);
-        forma(`M${x - 3.5} ${y + 3}L${x - 2 + k} ${y - 9}L${x + 3.5} ${y + 3}z`, claro);
-    }
-    if (tem("corcova")) bola(cx - 3, cy - ry * 0.85, rx * 0.42, ry * 0.75, cor);
+    if (tem("asas"))
+        forma(`M${cx - 4} ${cy - ry * 0.5}q-6 -30 -28 -30q8 8 6 14q8 2 8 8q8 0 14 8z`, esc);
+    if (tem("espinhos"))
+        for (let k = -3; k <= 3; k++) {
+            const x = cx + (k * rx) / 4, y = cy - ry * Math.sqrt(1 - (k / 4) ** 2);
+            forma(`M${x - 3.5} ${y + 3}L${x - 2 + k} ${y - 9}L${x + 3.5} ${y + 3}z`, claro);
+        }
+    if (tem("corcova"))
+        bola(cx - 3, cy - ry * 0.85, rx * 0.42, ry * 0.75, cor);
     bola(cx, cy, rx, ry, cor);
     bola(cx + 1, cy + ry * 0.42, rx * 0.72, ry * 0.45, claro);
-    if (tem("camuflagem")) for (let k = 0; k < 5; k++) bola(cx - rx * 0.6 + k * rx * 0.3, cy - ry * 0.25 + (k % 2) * ry * 0.4, 3, 2.3, esc);
-    if (tem("veneno")) for (let k = 0; k < 3; k++) linha(`M${cx - rx * 0.4 + k * rx * 0.4} ${cy - ry * 0.7}l-3 ${ry * 0.9}`, "#a3e635", 2.6);
-    if (tem("pelo")) for (let k = 0; k < 8; k++) linha(`M${cx - rx * 0.8 + k * rx * 0.23} ${cy + ry * 0.45}l-1.5 7`, esc, 2);
+    if (tem("camuflagem"))
+        for (let k = 0; k < 5; k++)
+            bola(cx - rx * 0.6 + k * rx * 0.3, cy - ry * 0.25 + (k % 2) * ry * 0.4, 3, 2.3, esc);
+    if (tem("veneno"))
+        for (let k = 0; k < 3; k++)
+            linha(`M${cx - rx * 0.4 + k * rx * 0.4} ${cy - ry * 0.7}l-3 ${ry * 0.9}`, "#a3e635", 2.6);
+    if (tem("pelo"))
+        for (let k = 0; k < 8; k++)
+            linha(`M${cx - rx * 0.8 + k * rx * 0.23} ${cy + ry * 0.45}l-1.5 7`, esc, 2);
     if (tem("carapaca")) {
         forma(`M${cx - rx - 2} ${cy + 2}A${rx + 2} ${ry + 6} 0 0 1 ${cx + rx + 2} ${cy + 2}z`, esc);
         linha(`M${cx - rx * 0.4} ${cy}l3 -${ry}M${cx + rx * 0.35} ${cy}l-3 -${ry}`, tom(0.42), 1.8);
     }
     pe(cx - rx * 0.65, tom(0.82));
-    if (tem("maos")) linha(`M${cx + rx * 0.55} ${cy + 2}l11 7l6 -5M${cx + rx * 0.55 + 17} ${cy + 4}l5 -1M${cx + rx * 0.55 + 17} ${cy + 4}l3 -5M${cx + rx * 0.55 + 17} ${cy + 4}l4 3`, tom(0.82), 3);
-    else pe(cx + rx * 0.38, tom(0.82));
-    if (tem("asas")) forma(`M${cx + 6} ${cy - ry * 0.4}q-2 -30 -24 -36q5 9 2 15q7 3 6 10q6 3 8 12z`, claro);
+    if (tem("maos"))
+        linha(`M${cx + rx * 0.55} ${cy + 2}l11 7l6 -5M${cx + rx * 0.55 + 17} ${cy + 4}l5 -1M${cx + rx * 0.55 + 17} ${cy + 4}l3 -5M${cx + rx * 0.55 + 17} ${cy + 4}l4 3`, tom(0.82), 3);
+    else
+        pe(cx + rx * 0.38, tom(0.82));
+    if (tem("asas"))
+        forma(`M${cx + 6} ${cy - ry * 0.4}q-2 -30 -24 -36q5 9 2 15q7 3 6 10q6 3 8 12z`, claro);
     // Pescoço e cabeça
     linha(`M${cx + rx * 0.7} ${cy - ry * 0.2}L${hx} ${hy}`, cor, rc * 1.1);
     if (tem("orelhas")) {
         bola(hx - rc * 0.7, hy - rc * 1.1, rc * 0.38, rc * 0.95, cor);
         bola(hx - rc * 0.7, hy - rc * 1.05, rc * 0.2, rc * 0.65, "#f0a8a8");
     }
-    if (tem("chifres")) linha(`M${hx - 1} ${hy - rc + 1}q-1 -9 -8 -12M${hx + 3} ${hy - rc + 1}q1 -9 7 -12`, "#f3e8c8", 3);
+    if (tem("chifres"))
+        linha(`M${hx - 1} ${hy - rc + 1}q-1 -9 -8 -12M${hx + 3} ${hy - rc + 1}q1 -9 7 -12`, "#f3e8c8", 3);
     bola(hx, hy, rc, rc * 0.92, cor);
-    if (tem("bico")) forma(`M${hx + rc * 0.7} ${hy - 2.5}L${hx + rc + 9} ${hy + 2.5}L${hx + rc * 0.6} ${hy + 5.5}z`, "#f59e0b");
+    if (tem("bico"))
+        forma(`M${hx + rc * 0.7} ${hy - 2.5}L${hx + rc + 9} ${hy + 2.5}L${hx + rc * 0.6} ${hy + 5.5}z`, "#f59e0b");
     else {
         bola(hx + rc * 0.75, hy + 2.5, rc * 0.5, rc * 0.4, tem("mandibula") ? tom(0.82) : claro);
-        if (e.dieta !== "herbivoro") forma(`M${hx + rc * 0.6} ${hy + 4}l1.6 4.5l1.8 -4.5zM${hx + rc * 0.95} ${hy + 4}l1.5 ${tem("mandibula") ? 5.5 : 3.5}l1.6 -4.5z`, "#ffffff");
+        if (e.dieta !== "herbivoro")
+            forma(`M${hx + rc * 0.6} ${hy + 4}l1.6 4.5l1.8 -4.5zM${hx + rc * 0.95} ${hy + 4}l1.5 ${tem("mandibula") ? 5.5 : 3.5}l1.6 -4.5z`, "#ffffff");
     }
     const ro = tem("olhos") ? 4.6 : 3;
     bola(hx + rc * 0.25, hy - 2.2, ro, ro, tem("noturno") ? "#fde047" : "#ffffff");
     bola(hx + rc * 0.25 + ro * 0.3, hy - 2.2, tem("noturno") ? ro * 0.25 : ro * 0.5, ro * (tem("noturno") ? 0.8 : 0.5), preto);
-    if (e.cerebro >= CEREBRO_SAPIENTE && tem("maos")) linha(`M${cx + rx * 0.55 + 21} ${cy + 26}l9 -32`, "#d6b27a", 2.4); // um cajado: a primeira ferramenta
+    if (e.cerebro >= CEREBRO_SAPIENTE && tem("maos"))
+        linha(`M${cx + rx * 0.55 + 21} ${cy + 26}l9 -32`, "#d6b27a", 2.4); // um cajado: a primeira ferramenta
     const s = `<svg viewBox="-4 -8 112 98" aria-hidden="true" focusable="false">${o.join("")}</svg>`;
-    if (desenhos.size > 600) desenhos.clear();
+    if (desenhos.size > 600)
+        desenhos.clear();
     desenhos.set(chave, s);
     return s;
 }
-
-function criatura(e: Parameters<typeof svgCriatura>[0], classe = "") {
+function criatura(e, classe = "") {
     const el = h("span", { class: "sm-criatura " + classe });
     el.innerHTML = svgCriatura(e);
     return el;
 }
-
 // ----- Aba Espécies -----
-
-const opEsp = { arvoreExtintas: false, chaveArvore: "", ordem: [] as string[] };
-const popEsp = (e: number) => (ui.resumo[e] ? ui.resumo[e].ind + ui.resumo[e].agr : 0);
+const opEsp = { arvoreExtintas: false, chaveArvore: "", ordem: [] };
+const popEsp = (e) => (ui.resumo[e] ? ui.resumo[e].ind + ui.resumo[e].agr : 0);
 /** Está viva: solta na natureza ou morando em cidades. */
-const estaViva = (e: number) => popEsp(e) >= 0.5 || (ui.resumo[e]?.pessoas ?? 0) > 0;
+const estaViva = (e) => popEsp(e) >= 0.5 || (ui.resumo[e]?.pessoas ?? 0) > 0;
 /** Índices das espécies, das mais numerosas para as menos. */
 const ordemEsp = () => ui.especies.map((_, e) => e).sort((a, b) => popEsp(b) - popEsp(a));
-
 /** Árvore da vida: quem descende de quem, com os galhos que acabaram. */
 function renderArvore() {
     const caixa = document.getElementById("sm-arvore");
-    if (!caixa) return;
+    if (!caixa)
+        return;
     const chave = `${opEsp.arvoreExtintas}|${ui.fosseis.length}|` + ui.especies.map((s, e) => `${s.id}${estaViva(e) ? 1 : 0}${s.partes.length}${s.sapiente >= 0 ? "i" : ""}`).join();
-    if (chave === opEsp.chaveArvore && caixa.childElementCount) return;
+    if (chave === opEsp.chaveArvore && caixa.childElementCount)
+        return;
     opEsp.chaveArvore = chave;
-    type No = { s: Pick<Especie, "id" | "nome" | "cor" | "dieta" | "massa" | "cerebro" | "partes" | "origem" | "surgiu" | "sapiente">; viva: boolean; fim: number | null; filhos: No[] };
-    const nos = new Map<string, No>();
-    for (const s of ui.fosseis) nos.set(s.id, { s, viva: false, fim: s.extinta, filhos: [] });
+    const nos = new Map();
+    for (const s of ui.fosseis)
+        nos.set(s.id, { s, viva: false, fim: s.extinta, filhos: [] });
     ui.especies.forEach((s, e) => {
-        if (estaViva(e) || ui.resumo[e]?.introduzida != null) nos.set(s.id, { s, viva: estaViva(e), fim: ui.resumo[e]?.extinta ?? null, filhos: [] });
+        if (estaViva(e) || ui.resumo[e]?.introduzida != null)
+            nos.set(s.id, { s, viva: estaViva(e), fim: ui.resumo[e]?.extinta ?? null, filhos: [] });
     });
-    const raizes: No[] = [];
-    for (const n of nos.values()) (nos.get(n.s.origem)?.filhos ?? raizes).push(n);
+    const raizes = [];
+    for (const n of nos.values())
+        (nos.get(n.s.origem)?.filhos ?? raizes).push(n);
     /** Tira os galhos sem nenhum descendente vivo. */
-    const podar = (n: No): boolean => {
+    const podar = (n) => {
         n.filhos = n.filhos.filter(podar);
         return opEsp.arvoreExtintas || n.viva || n.filhos.length > 0;
     };
     const total = nos.size;
     const lista = raizes.filter(podar);
     let ficaram = 0;
-    const ramo = (l: No[]): HTMLElement => h("ul", null, ...l.sort((a, b) => a.s.surgiu - b.s.surgiu).map((n) => {
+    const ramo = (l) => h("ul", null, ...l.sort((a, b) => a.s.surgiu - b.s.surgiu).map((n) => {
         ficaram++;
         const datas = n.viva ? `desde o ano ${dataDe(n.s.surgiu).ano}` : `ano ${dataDe(n.s.surgiu).ano}${n.fim !== null ? ` a ${dataDe(n.fim).ano}` : ""}`;
-        return h("li", { class: n.viva ? "" : "sm-morta" },
-            h("div", { class: "sm-ramo", title: n.s.partes.map((p) => parte(p)?.nome).join(", ") }, criatura(n.s, "sm-criatura-p"), h("strong", { text: n.s.nome }), n.s.sapiente >= 0 ? h("span", { class: "sm-selo", text: "inteligente" }) : null,
-                h("span", { class: "sm-lista-detalhe", text: `${nomeDieta(n.s.dieta).toLowerCase()}, ${pesoTexto(n.s.massa)} · ${datas}${n.viva ? "" : " †"}` })),
-            n.filhos.length ? ramo(n.filhos) : null);
+        return h("li", { class: n.viva ? "" : "sm-morta" }, h("div", { class: "sm-ramo", title: n.s.partes.map((p) => parte(p)?.nome).join(", ") }, criatura(n.s, "sm-criatura-p"), h("strong", { text: n.s.nome }), n.s.sapiente >= 0 ? h("span", { class: "sm-selo", text: "inteligente" }) : null, h("span", { class: "sm-lista-detalhe", text: `${nomeDieta(n.s.dieta).toLowerCase()}, ${pesoTexto(n.s.massa)} · ${datas}${n.viva ? "" : " †"}` })), n.filhos.length ? ramo(n.filhos) : null);
     }));
     const arv = lista.length ? ramo(lista) : h("p", { class: "sm-vazio-peq", text: "Ainda não há animais." });
     caixa.replaceChildren(h("div", { class: "sm-arvore" }, arv), ficaram < total ? h("p", { class: "sm-opcoes-dica", text: `${nf(total - ficaram)} espécies de galhos que acabaram estão escondidas.` }) : "");
 }
-
-
 function renderEspecies() {
     const el = $("#sm-aba-especies");
     if (!painel.montadoEspecies) {
@@ -11646,14 +11503,11 @@ function renderEspecies() {
         const base = h("select", { "aria-label": "Espécie de base" }, ...ui.especies.map((e) => h("option", { value: e.id, text: e.nome })));
         const nome = h("input", { type: "text", maxLength: 40, placeholder: "Nome da nova espécie" });
         const cor = h("input", { type: "color", value: "#a78bfa", "aria-label": "Cor" });
-        const form = h("form", { class: "sm-nova-esp" },
-            h("label", { class: "sm-campo" }, h("span", { text: "Nome" }), nome),
-            h("label", { class: "sm-campo" }, h("span", { text: "Copiar características de" }), base),
-            h("label", { class: "sm-campo sm-campo-cor" }, h("span", { text: "Cor" }), cor),
-            h("button", { type: "submit", class: "sm-btn sm-principal", text: "Criar espécie" }));
+        const form = h("form", { class: "sm-nova-esp" }, h("label", { class: "sm-campo" }, h("span", { text: "Nome" }), nome), h("label", { class: "sm-campo" }, h("span", { text: "Copiar características de" }), base), h("label", { class: "sm-campo sm-campo-cor" }, h("span", { text: "Cor" }), cor), h("button", { type: "submit", class: "sm-btn sm-principal", text: "Criar espécie" }));
         form.onsubmit = (e) => {
             e.preventDefault();
-            if (!nome.value.trim()) return avisoRapido("Dê um nome para a espécie.", "erro");
+            if (!nome.value.trim())
+                return avisoRapido("Dê um nome para a espécie.", "erro");
             cmd({ t: "nova-especie", base: base.value, nome: nome.value.trim(), cor: cor.value });
             nome.value = "";
             setTimeout(() => {
@@ -11667,15 +11521,16 @@ function renderEspecies() {
             renderArvore();
         };
         opEsp.chaveArvore = "";
-        el.replaceChildren(h("p", { id: "sm-especies-resumo", class: "sm-insp-sub" }), h("div", { id: "sm-especies-lista" }),
-            secao("Árvore da vida", h("label", { class: "sm-check" }, ext, h("span", { text: "Mostrar também os galhos que acabaram" })), h("div", { id: "sm-arvore" })), secao("Nova espécie", h("p", { class: "sm-opcoes-dica", text: "A nova espécie começa igual à de base. Depois use Editar para mudar o que quiser, e a ferramenta Criar organismos para soltá-la." }), form));
+        el.replaceChildren(h("p", { id: "sm-especies-resumo", class: "sm-insp-sub" }), h("div", { id: "sm-especies-lista" }), secao("Árvore da vida", h("label", { class: "sm-check" }, ext, h("span", { text: "Mostrar também os galhos que acabaram" })), h("div", { id: "sm-arvore" })), secao("Nova espécie", h("p", { class: "sm-opcoes-dica", text: "A nova espécie começa igual à de base. Depois use Editar para mudar o que quiser, e a ferramenta Criar organismos para soltá-la." }), form));
     }
     const lista = $("#sm-especies-lista");
-    if (painel.editando) return;
+    if (painel.editando)
+        return;
     const ordem = ordemEsp();
     // A ordem só muda quando uma espécie surge ou some, para os cartões não trocarem de lugar debaixo do mouse
     const agora = ordem.filter(estaViva).map((e) => ui.especies[e].id);
-    if (agora.length !== opEsp.ordem.length || agora.some((id) => !opEsp.ordem.includes(id))) opEsp.ordem = agora;
+    if (agora.length !== opEsp.ordem.length || agora.some((id) => !opEsp.ordem.includes(id)))
+        opEsp.ordem = agora;
     const vivas = opEsp.ordem.map((id) => ui.especies.findIndex((s) => s.id === id));
     const extintas = ui.fosseis.length + ui.especies.filter((_, e) => ui.resumo[e] && !estaViva(e) && ui.resumo[e].extinta !== null).length;
     const espertas = vivas.filter((e) => ui.especies[e].sapiente >= 0).length;
@@ -11684,82 +11539,51 @@ function renderEspecies() {
     lista.replaceChildren(...[...vivas, ...ordem.filter((e) => !estaViva(e) && !ui.especies[e].geracao)].map((e) => cartaoEspecie(ui.especies[e], e)));
     renderArvore();
 }
-
-const nomeDaEspecie = (id: string) => (ui.especies.find((s) => s.id === id) ?? ui.fosseis.find((s) => s.id === id))?.nome ?? "uma espécie esquecida";
-
-function cartaoEspecie(esp: Especie, e: number) {
+const nomeDaEspecie = (id) => (ui.especies.find((s) => s.id === id) ?? ui.fosseis.find((s) => s.id === id))?.nome ?? "uma espécie esquecida";
+function cartaoEspecie(esp, e) {
     const r = ui.resumo[e];
     const n = r ? r.ind + r.agr : 0;
     const presas = esp.presas.map((id) => ui.especies.find((x) => x.id === id)?.nome.toLowerCase() ?? id);
-    const card = h("article", { class: "sm-esp" },
-        h("div", { class: "sm-esp-cab" }, criatura(esp),
-            h("div", { class: "sm-esp-nome" }, h("h3", { text: esp.nome }), h("p", { class: "sm-insp-sub", text: `${nomeDieta(esp.dieta)} · ${pesoTexto(esp.massa)} · novos membros: ${esp.modo === "individual" ? "um por um" : "agregados"}` })),
-            h("span", { class: "sm-valor sm-esp-n", text: fmt(n) })),
-        esp.partes.length ? h("ul", { class: "sm-fichas" }, ...esp.partes.map((p) => h("li", { title: parte(p)?.descricao, text: parte(p)?.nome }))) : null,
-        h("dl", { class: "sm-dados" },
-            ...linhaDado("Inteligência", h("span", null, barra(Math.min(1, esp.cerebro / CEREBRO_SAPIENTE), esp.cerebro >= CEREBRO_SAPIENTE ? "#facc15" : "#60a5fa"), ` ${faseCerebro(esp)}`), "Com 100% e mãos, a espécie começa a fundar povos"),
-            ...(r?.povos ? linhaDado("Povos", `${nf(r.povos)}, com ${fmt(r.pessoas)} pessoas`) : []),
-            ...(esp.geracao ? linhaDado("Origem", `${nomeDaEspecie(esp.origem)}, ${textoData(esp.surgiu)}`) : []),
-            ...linhaDado("Ataque e defesa", `x${nf(esp.ataque, 1)} e x${nf(esp.defesa, 1)}`),
-            ...linhaDado("Agora", r ? `${fmt(r.ind)} um por um, ${fmt(r.agr)} agregados` : "-"),
-            ...(esp.presas.length ? linhaDado("Caça", presas.join(", ")) : []),
-            ...linhaDado("Habitat", esp.habitat.map((b) => BIOMAS[b].nome.toLowerCase()).join(", ") || "nenhum preferido"),
-            ...linhaDado("Clima ideal", `${nf(esp.tempIdeal)} °C, tolera ±${nf(esp.tolerancia)} °C`),
-            ...(r && r.g ? linhaDado("Genes médios", textoGenes(r.g)) : []),
-            ...(r && r.extinta !== null && n < 0.5 ? linhaDado("Situação", `extinta em ${textoData(r.extinta)}`) : [])),
-        h("div", { class: "sm-acoes-peq" },
-            h("button", { class: "sm-btn sm-peq", text: "Editar", onclick: () => editarEspecie(esp, card) }),
-            ...(n >= 1 ? [
-                h("button", { class: "sm-btn sm-peq", text: "Evoluir", title: "A espécie inteira muda um pouco, na direção que ajuda onde ela vive", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "mudar" }) }),
-                h("button", { class: "sm-btn sm-peq", text: "Separar uma nova", title: "Um grupo dela vira uma espécie nova", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "ramo" }) }),
-                esp.sapiente < 0 ? h("button", { class: "sm-btn sm-peq", text: "Tornar inteligente", title: "Ganha mãos e inteligência, e tenta fundar uma aldeia", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "despertar" }) }) : null,
-            ] : []),
-            h("button", {
-                class: "sm-btn sm-peq", text: "Soltar no mapa", onclick: () => {
-                    opc.organismos.esp = esp.id;
-                    opc.organismos.modo = esp.modo;
-                    escolherFerramenta("organismos");
-                }
-            }),
-            r && r.ind > 0 ? h("button", { class: "sm-btn sm-peq", text: "Juntar todos os indivíduos", title: "Todos os simulados um por um viram parte das populações agregadas", onclick: () => cmd({ t: "agregar", esp: esp.id }) }) : null,
-            h("button", {
-                class: "sm-btn sm-peq", text: "Ver no mapa de população", onclick: () => {
-                    mapa.camada = "populacao";
-                    mapa.camadaEsp = e;
-                    $<HTMLSelectElement>("#sm-camada").value = "populacao";
-                    mapa.sujoRaster = true;
-                    atualizarLegenda();
-                }
-            })));
+    const card = h("article", { class: "sm-esp" }, h("div", { class: "sm-esp-cab" }, criatura(esp), h("div", { class: "sm-esp-nome" }, h("h3", { text: esp.nome }), h("p", { class: "sm-insp-sub", text: `${nomeDieta(esp.dieta)} · ${pesoTexto(esp.massa)} · novos membros: ${esp.modo === "individual" ? "um por um" : "agregados"}` })), h("span", { class: "sm-valor sm-esp-n", text: fmt(n) })), esp.partes.length ? h("ul", { class: "sm-fichas" }, ...esp.partes.map((p) => h("li", { title: parte(p)?.descricao, text: parte(p)?.nome }))) : null, h("dl", { class: "sm-dados" }, ...linhaDado("Inteligência", h("span", null, barra(Math.min(1, esp.cerebro / CEREBRO_SAPIENTE), esp.cerebro >= CEREBRO_SAPIENTE ? "#facc15" : "#60a5fa"), ` ${faseCerebro(esp)}`), "Com 100% e mãos, a espécie começa a fundar povos"), ...(r?.povos ? linhaDado("Povos", `${nf(r.povos)}, com ${fmt(r.pessoas)} pessoas`) : []), ...(esp.geracao ? linhaDado("Origem", `${nomeDaEspecie(esp.origem)}, ${textoData(esp.surgiu)}`) : []), ...linhaDado("Ataque e defesa", `x${nf(esp.ataque, 1)} e x${nf(esp.defesa, 1)}`), ...linhaDado("Agora", r ? `${fmt(r.ind)} um por um, ${fmt(r.agr)} agregados` : "-"), ...(esp.presas.length ? linhaDado("Caça", presas.join(", ")) : []), ...linhaDado("Habitat", esp.habitat.map((b) => BIOMAS[b].nome.toLowerCase()).join(", ") || "nenhum preferido"), ...linhaDado("Clima ideal", `${nf(esp.tempIdeal)} °C, tolera ±${nf(esp.tolerancia)} °C`), ...(r && r.g ? linhaDado("Genes médios", textoGenes(r.g)) : []), ...(r && r.extinta !== null && n < 0.5 ? linhaDado("Situação", `extinta em ${textoData(r.extinta)}`) : [])), h("div", { class: "sm-acoes-peq" }, h("button", { class: "sm-btn sm-peq", text: "Editar", onclick: () => editarEspecie(esp, card) }), ...(n >= 1 ? [
+        h("button", { class: "sm-btn sm-peq", text: "Evoluir", title: "A espécie inteira muda um pouco, na direção que ajuda onde ela vive", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "mudar" }) }),
+        h("button", { class: "sm-btn sm-peq", text: "Separar uma nova", title: "Um grupo dela vira uma espécie nova", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "ramo" }) }),
+        esp.sapiente < 0 ? h("button", { class: "sm-btn sm-peq", text: "Tornar inteligente", title: "Ganha mãos e inteligência, e tenta fundar uma aldeia", onclick: () => cmd({ t: "evoluir", esp: esp.id, modo: "despertar" }) }) : null,
+    ] : []), h("button", {
+        class: "sm-btn sm-peq", text: "Soltar no mapa", onclick: () => {
+            opc.organismos.esp = esp.id;
+            opc.organismos.modo = esp.modo;
+            escolherFerramenta("organismos");
+        }
+    }), r && r.ind > 0 ? h("button", { class: "sm-btn sm-peq", text: "Juntar todos os indivíduos", title: "Todos os simulados um por um viram parte das populações agregadas", onclick: () => cmd({ t: "agregar", esp: esp.id }) }) : null, h("button", {
+        class: "sm-btn sm-peq", text: "Ver no mapa de população", onclick: () => {
+            mapa.camada = "populacao";
+            mapa.camadaEsp = e;
+            $("#sm-camada").value = "populacao";
+            mapa.sujoRaster = true;
+            atualizarLegenda();
+        }
+    })));
     return card;
 }
-
-const DICAS_ESPECIE: Record<string, string> = {
+const DICAS_ESPECIE = {
     massa: "kg", vel: "tiles por passo", visao: "tiles", metabolismo: "energia por dia", ganhoVeg: "energia por unidade de planta",
     vidaMedia: "dias", maturidade: "dias", intervaloRepro: "dias", ninhada: "filhotes", tempIdeal: "°C", tolerancia: "°C",
     sede: "por dia (0 = não bebe)", densidadeMax: "por tile", ataque: "x", defesa: "x", cerebro: "100 = inteligente",
 };
-
-function editarEspecie(esp: Especie, card: HTMLElement) {
+function editarEspecie(esp, card) {
     painel.editando = esp.id;
     const form = h("form", { class: "sm-editor" });
-    const campos: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+    const campos = {};
     const nome = h("input", { type: "text", value: esp.nome, maxLength: 40 });
     const plural = h("input", { type: "text", value: esp.plural, maxLength: 40 });
     const cor = h("input", { type: "color", value: esp.cor });
-    const dieta = h("select", null, ...(["herbivoro", "onivoro", "carnivoro"] as Dieta[]).map((d) => h("option", { value: d, text: nomeDieta(d), selected: esp.dieta === d })));
+    const dieta = h("select", null, ...["herbivoro", "onivoro", "carnivoro"].map((d) => h("option", { value: d, text: nomeDieta(d), selected: esp.dieta === d })));
     const modo = h("select", null, h("option", { value: "agregado", text: "População agregada", selected: esp.modo === "agregado" }), h("option", { value: "individual", text: "Um por um", selected: esp.modo === "individual" }));
     const noturno = h("input", { type: "checkbox", checked: esp.noturno });
-    form.append(
-        h("label", { class: "sm-campo" }, h("span", { text: "Nome" }), nome),
-        h("label", { class: "sm-campo" }, h("span", { text: "Plural" }), plural),
-        h("label", { class: "sm-campo sm-campo-cor" }, h("span", { text: "Cor" }), cor),
-        h("label", { class: "sm-campo" }, h("span", { text: "Dieta" }), dieta),
-        h("label", { class: "sm-campo" }, h("span", { text: "Novos membros" }), modo),
-        h("label", { class: "sm-check" }, noturno, h("span", { text: "Descansa de dia (noturno)" })));
+    form.append(h("label", { class: "sm-campo" }, h("span", { text: "Nome" }), nome), h("label", { class: "sm-campo" }, h("span", { text: "Plural" }), plural), h("label", { class: "sm-campo sm-campo-cor" }, h("span", { text: "Cor" }), cor), h("label", { class: "sm-campo" }, h("span", { text: "Dieta" }), dieta), h("label", { class: "sm-campo" }, h("span", { text: "Novos membros" }), modo), h("label", { class: "sm-check" }, noturno, h("span", { text: "Descansa de dia (noturno)" })));
     const grade = h("div", { class: "sm-editor-grade" });
     for (const [k, [a, b]] of Object.entries(LIMITES_ESPECIE)) {
-        const v = (esp as unknown as Record<string, number>)[k];
+        const v = esp[k];
         const inp = h("input", { type: "number", min: a, max: b, step: "any", value: String(Number(v.toPrecision(3))), class: "sm-num" });
         campos[k] = inp;
         grade.append(h("label", { class: "sm-campo" }, h("span", { text: `${NOMES_ESPECIE[k] ?? k} (${DICAS_ESPECIE[k] ?? ""})` }), inp));
@@ -11767,16 +11591,20 @@ function editarEspecie(esp: Especie, card: HTMLElement) {
     form.append(grade);
     const presas = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Caça (para carnívoros e onívoros)" }));
     for (const [e, outra] of ui.especies.entries()) {
-        if (outra.id === esp.id || (!estaViva(e) && !esp.presas.includes(outra.id) && outra.geracao > 0)) continue;
+        if (outra.id === esp.id || (!estaViva(e) && !esp.presas.includes(outra.id) && outra.geracao > 0))
+            continue;
         presas.append(h("label", { class: "sm-check" }, h("input", { type: "checkbox", name: "presa", value: outra.id, checked: esp.presas.includes(outra.id) }), h("span", { text: outra.nome })));
     }
     const habitat = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Habitat (onde come melhor e prefere ficar)" }));
     BIOMAS.forEach((bi, k) => {
-        if (bi.agua) return;
+        if (bi.agua)
+            return;
         habitat.append(h("label", { class: "sm-check" }, h("input", { type: "checkbox", name: "habitat", value: String(k), checked: esp.habitat.includes(k) }), h("span", { text: bi.nome })));
     });
     const corpo = h("fieldset", { class: "sm-checks" }, h("legend", { text: "Partes do corpo (somam seus efeitos aos números acima)" }));
-    for (const p of PARTES) if (p.id !== "moer") corpo.append(h("label", { class: "sm-check", title: p.descricao }, h("input", { type: "checkbox", value: p.id, checked: esp.partes.includes(p.id) }), h("span", { text: p.nome })));
+    for (const p of PARTES)
+        if (p.id !== "moer")
+            corpo.append(h("label", { class: "sm-check", title: p.descricao }, h("input", { type: "checkbox", value: p.id, checked: esp.partes.includes(p.id) }), h("span", { text: p.nome })));
     form.append(corpo, presas, habitat);
     const cancelar = h("button", { type: "button", class: "sm-btn", text: "Cancelar" });
     form.append(h("div", { class: "sm-dlg-botoes" }, cancelar, h("button", { type: "submit", class: "sm-btn sm-principal", text: "Salvar alterações" })));
@@ -11787,28 +11615,27 @@ function editarEspecie(esp: Especie, card: HTMLElement) {
     cancelar.onclick = fechar;
     form.onsubmit = (e) => {
         e.preventDefault();
-        const mudar: Record<string, unknown> = {
+        const mudar = {
             nome: nome.value.trim() || esp.nome, plural: plural.value.trim() || esp.plural, cor: cor.value, dieta: dieta.value, modo: modo.value, noturno: noturno.checked,
-            partes: [...corpo.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value),
-            presas: [...presas.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value),
-            habitat: [...habitat.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => Number(i.value)),
+            partes: [...corpo.querySelectorAll("input:checked")].map((i) => i.value),
+            presas: [...presas.querySelectorAll("input:checked")].map((i) => i.value),
+            habitat: [...habitat.querySelectorAll("input:checked")].map((i) => Number(i.value)),
         };
         for (const [k, inp] of Object.entries(campos)) {
             const v = Number(inp.value);
             // Só o que foi mexido: o campo mostra o número arredondado
-            if (Number.isFinite(v) && inp.value !== (inp as HTMLInputElement).defaultValue) mudar[k] = v;
+            if (Number.isFinite(v) && inp.value !== inp.defaultValue)
+                mudar[k] = v;
         }
-        cmd({ t: "especie", esp: esp.id, mudar: mudar as Partial<Especie> });
+        cmd({ t: "especie", esp: esp.id, mudar: mudar });
         avisoRapido(`${esp.nome}: alterações aplicadas.`, "ok");
         setTimeout(fechar, 300);
     };
     card.replaceChildren(h("h3", { text: `Editar ${esp.nome.toLowerCase()}` }), h("p", { class: "sm-opcoes-dica", text: "Os números fora dos limites são ajustados para o limite mais próximo. A mudança vale para todos os indivíduos e populações dessa espécie." }), form);
     nome.focus();
 }
-
 // ----- Aba Regras -----
-
-const TEXTO_REGRAS: Record<string, string> = {
+const TEXTO_REGRAS = {
     tempGlobal: "Graus somados ao mundo inteiro (mudança climática). Os biomas se adaptam ao longo dos anos.",
     chuvaGlobal: "Multiplica a chuva em todo lugar.",
     crescimentoPlantas: "Multiplica a velocidade com que a vegetação cresce.",
@@ -11827,76 +11654,78 @@ const TEXTO_REGRAS: Record<string, string> = {
     evolucao: "Velocidade com que as espécies mudam, se dividem e ficam (ou não) inteligentes. Em 0, as espécies ficam como estão.",
     limiteEspecies: "Quantas espécies vivas o mundo aguenta. Perto do limite, quase não surgem novas até que alguma se extinga. Muitas espécies deixam a simulação mais lenta.",
 };
-
-let regrasTimer: ReturnType<typeof setTimeout> | 0 = 0;
-const regrasPendentes: Partial<Regras> = {};
-
-function mudarRegra(k: keyof Regras, v: number | boolean) {
-    (regrasPendentes as Record<string, unknown>)[k] = v;
-    if (regrasTimer) clearTimeout(regrasTimer);
+let regrasTimer = 0;
+const regrasPendentes = {};
+function mudarRegra(k, v) {
+    regrasPendentes[k] = v;
+    if (regrasTimer)
+        clearTimeout(regrasTimer);
     regrasTimer = setTimeout(() => {
         regrasTimer = 0;
         cmd({ t: "regras", regras: { ...regrasPendentes } });
-        for (const key of Object.keys(regrasPendentes)) delete (regrasPendentes as Record<string, unknown>)[key];
+        for (const key of Object.keys(regrasPendentes))
+            delete regrasPendentes[key];
     }, 350);
 }
-
 function renderRegras() {
     const el = $("#sm-aba-regras");
     el.replaceChildren(h("p", { class: "sm-opcoes-dica", text: "As regras valem para o mundo inteiro e podem ser mudadas a qualquer momento. Cada mudança fica registrada no histórico." }));
-    for (const k of Object.keys(REGRAS_PADRAO) as (keyof Regras)[]) {
+    for (const k of Object.keys(REGRAS_PADRAO)) {
         const v = ui.regras[k];
         if (typeof v === "boolean") {
             const ck = h("input", { type: "checkbox", checked: v });
             ck.onchange = () => mudarRegra(k, ck.checked);
             el.append(h("div", { class: "sm-regra" }, h("label", { class: "sm-check" }, ck, h("strong", { text: NOMES_REGRAS[k] })), h("p", { class: "sm-opcoes-dica", text: TEXTO_REGRAS[k] })));
-        } else {
+        }
+        else {
             const [a, b] = LIMITES_REGRAS[k];
             const passo = k === "limiteIndividuos" ? 10 : k === "limiteEspecies" ? 1 : k === "tempGlobal" ? 0.5 : 0.05;
-            const texto = (x: number) => k === "tempGlobal" ? `${x > 0 ? "+" : ""}${nf(x, 1)} °C` : k === "limiteIndividuos" || k === "limiteEspecies" ? nf(x) : `x${nf(x, 2)}`;
+            const texto = (x) => k === "tempGlobal" ? `${x > 0 ? "+" : ""}${nf(x, 1)} °C` : k === "limiteIndividuos" || k === "limiteEspecies" ? nf(x) : `x${nf(x, 2)}`;
             el.append(h("div", { class: "sm-regra" }, deslizante(NOMES_REGRAS[k], a, b, passo, v, texto, (x) => mudarRegra(k, x)), h("p", { class: "sm-opcoes-dica", text: TEXTO_REGRAS[k] })));
         }
     }
     el.append(h("button", { class: "sm-btn", text: "Voltar às regras padrão", onclick: () => cmd({ t: "regras", regras: { ...REGRAS_PADRAO } }) }));
 }
-
 // ---------- Início da página ----------
-
 function ligarBotoes() {
     $("#sm-novo").onclick = () => abrirNovo();
     $("#sm-importar").onclick = () => importar();
     $("#sm-comparar").onclick = () => compararMundos();
-    const form = $<HTMLFormElement>("#sm-form");
+    const form = $("#sm-form");
     const camposTerreno = ["semente", "tamanho", "largura", "altura", "agua", "continentes", "montanhas", "temperatura", "variacao", "umidade", "vegetacao", "inicio"];
     const pn = $(".sm-painel");
     pn.addEventListener("pointerdown", () => (painel.apertado = true));
-    for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, () => setTimeout(() => (painel.apertado = false), 0));
+    for (const ev of ["pointerup", "pointercancel"])
+        document.addEventListener(ev, () => setTimeout(() => (painel.apertado = false), 0));
     form.addEventListener("input", (e) => {
         atualizarFormulario();
-        const nome = (e.target as HTMLInputElement).name;
-        if (camposTerreno.includes(nome)) pedirPrevia();
+        const nome = e.target.name;
+        if (camposTerreno.includes(nome))
+            pedirPrevia();
     });
     form.addEventListener("change", (e) => {
-        const nome = (e.target as HTMLInputElement).name;
+        const nome = e.target.name;
         // Na vida primitiva os povos vêm da evolução; dá para pôr humanos mesmo assim
-        if (nome === "inicio") $<HTMLInputElement>("[name=povos]", form).value = (e.target as HTMLInputElement).value === "primordial" ? "0" : "4";
+        if (nome === "inicio")
+            $("[name=povos]", form).value = e.target.value === "primordial" ? "0" : "4";
         atualizarFormulario();
-        if (camposTerreno.includes(nome)) pedirPrevia();
+        if (camposTerreno.includes(nome))
+            pedirPrevia();
     });
     form.onsubmit = (e) => {
         e.preventDefault();
         criarDoFormulario();
     };
     $("#sm-sortear").onclick = () => {
-        $<HTMLInputElement>("[name=semente]", form).value = sementeAleatoria();
+        $("[name=semente]", form).value = sementeAleatoria();
         pedirPrevia();
     };
     $("#sm-cancelar-novo").onclick = () => abrirLista();
     $("#sm-voltar").onclick = () => voltarParaLista();
     $("#sm-salvar").onclick = () => salvar(true);
     $("#sm-nome").onclick = () => renomearAberto();
-    const menu = $<HTMLDetailsElement>("#sm-menu");
-    const acaoMenu = (sel: string, f: () => void) => {
+    const menu = $("#sm-menu");
+    const acaoMenu = (sel, f) => {
         $(sel).onclick = () => {
             menu.open = false;
             f();
@@ -11907,27 +11736,30 @@ function ligarBotoes() {
     acaoMenu("#sm-m-renomear", () => renomearAberto());
     acaoMenu("#sm-m-fechar", () => voltarParaLista());
     document.addEventListener("click", (e) => {
-        if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+        if (menu.open && !menu.contains(e.target))
+            menu.open = false;
     });
     $("#sm-play").onclick = () => (ui.rodando || ui.avancando ? pausar() : tocar());
     $("#sm-passo").onclick = () => pausarEPasso();
     const vels = $("#sm-vels");
     vels.replaceChildren(...VELOCIDADES.map((v, k) => h("button", { type: "button", class: "sm-vel", text: `${v}x`, title: `${v}x (tecla ${k + 1})`, dataset: { vel: String(v) }, onclick: () => tocar(v) })));
-    for (const b of document.querySelectorAll<HTMLButtonElement>("[data-dias]")) b.onclick = () => avancar(Number(b.dataset.dias));
+    for (const b of document.querySelectorAll("[data-dias]"))
+        b.onclick = () => avancar(Number(b.dataset.dias));
     $("#sm-ate").onclick = () => avancarAte();
     $("#sm-zoom-mais").onclick = () => mapa.zoom(1.3, mapa.cv.width / 2, mapa.cv.height / 2);
     $("#sm-zoom-menos").onclick = () => mapa.zoom(1 / 1.3, mapa.cv.width / 2, mapa.cv.height / 2);
     $("#sm-enquadrar").onclick = () => mapa.enquadrar();
-    for (const b of document.querySelectorAll<HTMLButtonElement>(".sm-aba")) b.onclick = () => painel.trocar(b.dataset.aba as Aba);
+    for (const b of document.querySelectorAll(".sm-aba"))
+        b.onclick = () => painel.trocar(b.dataset.aba);
 }
-
 function iniciarPagina() {
     ui.motor = new Motor(aoMotor);
     ligarBotoes();
     ligarMapa();
     abrirLista();
     setInterval(() => {
-        if (ui.tela === "sim" && ui.mundo && ui.bdOk && !ui.erro && !ui.salvando && (ui.sujo || ui.passo !== ui.passoSalvo)) salvar(false);
+        if (ui.tela === "sim" && ui.mundo && ui.bdOk && !ui.erro && !ui.salvando && (ui.sujo || ui.passo !== ui.passoSalvo))
+            salvar(false);
         atualizarCabecalho();
     }, 60000);
     setInterval(() => atualizarCabecalho(), 5000);
@@ -11938,15 +11770,16 @@ function iniciarPagina() {
         }
     });
     document.addEventListener("visibilitychange", () => {
-        if (document.hidden && ui.tela === "sim" && ui.mundo && ui.bdOk && !ui.erro && (ui.sujo || ui.passo !== ui.passoSalvo)) salvar(false);
+        if (document.hidden && ui.tela === "sim" && ui.mundo && ui.bdOk && !ui.erro && (ui.sujo || ui.passo !== ui.passoSalvo))
+            salvar(false);
     });
 }
-
 // #endregion
-
 // O mesmo arquivo serve de Worker (motor) e de página (interface). No Node (testes), só exporta as funções.
 {
-    const escopo = globalThis as unknown as { WorkerGlobalScope?: new () => unknown; document?: Document };
-    if (typeof escopo.WorkerGlobalScope === "function" && globalThis instanceof escopo.WorkerGlobalScope) iniciarWorker();
-    else if (escopo.document && escopo.document.getElementById("sm-lista")) iniciarPagina();
+    const escopo = globalThis;
+    if (typeof escopo.WorkerGlobalScope === "function" && globalThis instanceof escopo.WorkerGlobalScope)
+        iniciarWorker();
+    else if (escopo.document && escopo.document.getElementById("sm-lista"))
+        iniciarPagina();
 }
