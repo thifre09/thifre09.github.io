@@ -116,3 +116,16 @@
 .mis .feito span { color: var(--soft); text-decoration: line-through; }
 .mis .ck input:disabled { opacity: 1; }
 .imp > span { white-space: nowrap; }
+.ctpos .li small { white-space: pre-line; }
+.esps { display: grid; gap: 4px; }
+.esps .sp small { margin-left: 8px; color: var(--soft); }
+
+/* capa da campanha com imagem enviada: a foto cobre tudo e o nome fica embaixo, sobre um escurecido */
+.fol.foto { position: relative; grid-template-rows: 1fr; align-items: end; color: #fff; }
+.fol.foto img { position: absolute; inset: 0; object-fit: cover; object-position: center; }
+.fol.foto::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(#0b112000, #0b1120e6); }
+.fol.foto b { position: relative; z-index: 1; text-shadow: 0 1px 4px #000; }
+.capa { align-items: center; gap: 14px; }
+.capa .fol { flex: none; width: 112px; padding: 9px; }
+.capa .fol b { font-size: 12.5px; }
+.capa .col { flex: 1 1 200px; }

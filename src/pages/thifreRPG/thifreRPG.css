@@ -858,6 +858,11 @@ body {
                 .divider-title {
                     gap: 8px;
                 }
+
+                .niveis-e-espacos {
+                    flex-direction: column;
+                    gap: 0;
+                }
             }
         }
     }

@@ -52,6 +52,17 @@ const rules = {
             },
         }
     },
+    "termos": {
+        title: "Termos",
+        children: {
+            "espaco-de-magia": {
+                title: "Espaço de magia"
+            },
+            "ponto-de-criacao": {
+                title: "Ponto de criação"
+            }
+        }
+    },
     "ataques": {
         title: "Ataques",
         children: {
@@ -80,11 +91,21 @@ const rules = {
                 title: "Exemplos"
             }
         }
+    },
+    "combinacao-de-efeitos": {
+        title: "Combinação de efeitos"
+    },
+    "debuffs": {
+        title: "Debuffs"
+    },
+    "buffs": {
+        title: "Buffs"
     }
 };
 const rulesPage = document.getElementById("regras");
 const navigation = rulesPage.querySelector("#rules-navigation");
 const content = rulesPage.querySelector("#rules-content");
+const rulesMain = rulesPage.querySelector("#rules-main");
 const search = rulesPage.querySelector("#rules-search");
 const currentLocation = document.getElementById("current-location");
 const parentsLocation = document.getElementById("parents-location");
@@ -113,6 +134,7 @@ function showRule(ruleId, button) {
     }
     currentLocation.textContent = rule.title;
     parentsLocation.textContent = "Compêndio";
+    rulesMain.scrollTop = 0;
 }
 function renderRules(rulesToRender, parent, level = 0) {
     for (const [ruleId, rule] of Object.entries(rulesToRender)) {
@@ -179,18 +201,28 @@ search.addEventListener("input", () => {
 });
 const clickElements = document.querySelectorAll("[click]");
 clickElements.forEach((element) => {
-    element.addEventListener("click", () => {
+    element.addEventListener("click", (event) => {
+        event.preventDefault();
         const targetId = element.getAttribute("click");
         if (!targetId)
             return;
         const targetButton = document.getElementById(`rule-button-${targetId}`);
         if (!targetButton)
             return;
+        for (let item = targetButton.parentElement?.closest(".rules-navigation-children")?.parentElement; item; item = item.parentElement?.closest(".rules-navigation-children")?.parentElement) {
+            item.classList.add("expanded");
+            item.querySelector(":scope > button")?.setAttribute("aria-expanded", "true");
+        }
         showRule(targetId, targetButton);
     });
 });
 const characterPage = document.getElementById("personagem");
 const classOptions = Object.values(rules.classes.children ?? {}).map(({ title }) => title);
+/** Especializações de cada classe, lidas da página da classe no compêndio. */
+const specializationOptions = new Map(Object.entries(rules.classes.children ?? {}).map(([id, { title }]) => [
+    title,
+    Array.from(document.querySelectorAll(`#${id} [data-especializacao]`)).map((heading) => heading.textContent?.trim() ?? "")
+]));
 const pointBudgets = new Map();
 document.querySelectorAll("#ataques tbody tr").forEach((row) => {
     const cells = row.querySelectorAll("td");
@@ -210,6 +242,7 @@ const attachedAttackList = characterPage.querySelector("#character-attacks");
 const characterLibrary = characterPage.querySelector("#character-library");
 const attackLibrary = characterPage.querySelector("#attack-library");
 const characterClassSelect = characterForm.elements.namedItem("className");
+const specializationSelect = characterForm.elements.namedItem("specialization");
 const attackOptions = new Map();
 let currentCharacterId;
 let editingAttackId;
@@ -224,8 +257,29 @@ for (const className of classOptions) {
     option.textContent = className;
     characterClassSelect.appendChild(option);
 }
+function fillSpecializations(selected = "") {
+    const names = specializationOptions.get(characterClassSelect.value) ?? [];
+    specializationSelect.replaceChildren(new Option(characterClassSelect.value ? "Escolher depois" : "Selecione uma classe primeiro...", ""), ...names.map((name) => new Option(name, name)));
+    specializationSelect.value = names.includes(selected) ? selected : "";
+    specializationSelect.disabled = names.length === 0;
+}
+/** Troca a linha "+1 | +2m" da tabela de alcance pelas distâncias que ela representa (16m, 18m...). */
+function expandRangeStep(options) {
+    const stepIndex = options.findIndex(({ label }) => /^\+\d+m$/.test(label));
+    const step = options[stepIndex];
+    const previous = options[stepIndex - 1];
+    if (!step?.cost || previous?.cost == null)
+        return options;
+    const meters = parseFloat(step.label);
+    const costLimit = options[stepIndex + 1]?.cost ?? previous.cost + 1;
+    const expanded = [];
+    for (let cost = previous.cost + step.cost, range = parseFloat(previous.label) + meters; cost < costLimit; cost += step.cost, range += meters) {
+        expanded.push({ label: `${range}m`, cost });
+    }
+    return [...options.slice(0, stepIndex), ...expanded, ...options.slice(stepIndex + 1)];
+}
 for (const select of attackForm.querySelectorAll("select[data-table]")) {
-    const options = Array.from(document.querySelectorAll(`#${select.dataset.table} tbody tr`)).map((row) => {
+    let options = Array.from(document.querySelectorAll(`#${select.dataset.table} tbody tr`)).map((row) => {
         const cells = row.querySelectorAll("td");
         const costText = cells[0]?.textContent?.trim() ?? "0";
         return {
@@ -233,6 +287,8 @@ for (const select of attackForm.querySelectorAll("select[data-table]")) {
             cost: /^\+?\d+$/.test(costText) ? Number(costText) : null
         };
     }).filter(({ label }) => label.length > 0);
+    if (select.name === "range")
+        options = expandRangeStep(options);
     options.push({ label: "Custo do mestre", cost: null, master: true });
     attackOptions.set(select.name, options);
     const placeholder = document.createElement("option");
@@ -308,8 +364,9 @@ function formatAttackDamage(attack) {
 }
 function formatAttackArmor(attack) {
     const base = attack.armor ? formatAttackAttribute(attack, "armor", formatDiceOption(attack.armor, attack.armorDice)) : "";
+    const bonus = attack.armor && attack.armorBonus > 0 ? `+${attack.armorBonus}` : "";
     const modifier = attack.armorModifier ? `+${attack.armorModifier}` : "";
-    return [base, modifier].filter(Boolean).join(" ") || "Nenhum";
+    return [base, bonus, modifier].filter(Boolean).join(" ") || "Nenhum";
 }
 function formatAttackAttribute(attack, field, displayValue) {
     const label = attack[field];
@@ -374,7 +431,8 @@ function renderCharacterList() {
         name.textContent = character.name;
         const details = document.createElement("span");
         const budget = pointsForLevel(character.level);
-        details.textContent = `${character.className} · Nível ${character.level} · ${budget} pontos por ataque`;
+        const specialization = character.specialization ? ` (${character.specialization})` : "";
+        details.textContent = `${character.className}${specialization} · Nível ${character.level} · ${budget} pontos por ataque`;
         select.append(name, details);
         const remove = makeButton("Excluir", "builder-icon-button builder-delete-character", `Excluir ${character.name}`, () => {
             builderData.characters = builderData.characters.filter((entry) => entry.id !== character.id);
@@ -538,6 +596,9 @@ function updateCharacterBudget() {
         ? `Um ou mais ataques ultrapassam o limite de ${budget} pontos por ataque.`
         : `Cada ataque pode custar até ${budget} pontos.`;
     characterPage.querySelector("#character-budget-message").classList.toggle("is-over-budget", hasOverBudgetAttack);
+    characterPage.querySelector("#specialization-note").textContent = level < 4
+        ? "As habilidades da especialização começam no nível 4."
+        : "";
     characterPage.querySelector("#character-editor-title").textContent = character ? "Editar Personagem" : "Novo Personagem";
     characterPage.querySelector("#save-character-button").textContent = character ? "Salvar alterações" : "Salvar personagem";
 }
@@ -552,6 +613,7 @@ function selectCharacter(character) {
     currentCharacterId = character.id;
     characterForm.elements.namedItem("name").value = character.name;
     characterClassSelect.value = character.className;
+    fillSpecializations(character.specialization);
     characterForm.elements.namedItem("level").value = String(character.level);
     setMessage("character-form-message", "");
     renderAll();
@@ -560,6 +622,7 @@ function startNewCharacter() {
     currentCharacterId = undefined;
     characterForm.reset();
     characterClassSelect.value = "";
+    fillSpecializations();
     setMessage("character-form-message", "");
     renderAll();
 }
@@ -584,6 +647,9 @@ function updateAttackCost() {
     const damageBonus = Math.max(0, Math.min(999, Math.floor(Number(damageBonusInput.value) || 0)));
     damageBonusInput.value = String(damageBonus);
     const armorDice = diceCount("armorDice");
+    const armorBonusInput = attackForm.elements.namedItem("armorBonus");
+    const armorBonus = Math.max(0, Math.min(999, Math.floor(Number(armorBonusInput.value) || 0)));
+    armorBonusInput.value = String(armorBonus);
     const damageDiceInput = attackForm.elements.namedItem("damageDice");
     const armorDiceInput = attackForm.elements.namedItem("armorDice");
     const effect = selected.effect;
@@ -603,6 +669,7 @@ function updateAttackCost() {
     damageDiceInput.hidden = !isDiceOption(selected.damage);
     damageBonusInput.hidden = !selected.damage.label;
     armorDiceInput.hidden = !isDiceOption(selected.armor);
+    armorBonusInput.hidden = !selected.armor.label;
     attackForm.querySelectorAll("[data-dice-label]").forEach((label) => {
         const fieldName = label.dataset.diceLabel;
         label.hidden = attackForm.elements.namedItem(fieldName).hidden;
@@ -623,7 +690,7 @@ function updateAttackCost() {
     const armorBaseCost = optionCost(selected.armor, armorDice, selectedMasterCost("armor"));
     const costs = {
         damage: !selected.damage.label && !damageModifier ? null : ((damageBaseCost ?? 0) + (selected.damage.label ? damageBonus * 2 : 0) + modifierCost("damage")) * (healing ? 2 : 1),
-        armor: !selected.armor.label && !armorModifier ? null : (armorBaseCost ?? 0) + modifierCost("armor"),
+        armor: !selected.armor.label && !armorModifier ? null : (armorBaseCost ?? 0) + (selected.armor.label ? armorBonus * 2 : 0) + modifierCost("armor"),
         range: optionCost(selected.range, 1, selectedMasterCost("range")),
         area: optionCost(selected.area, 1, selectedMasterCost("area")),
         targets: optionCost(selected.targets, 1, selectedMasterCost("targets")),
@@ -658,6 +725,7 @@ function startAttackEdit(attack) {
     attackForm.elements.namedItem("damageModifier").value = attack.damageModifier;
     attackForm.elements.namedItem("armor").value = optionIndex("armor", attack.armor);
     attackForm.elements.namedItem("armorDice").value = String(attack.armorDice);
+    attackForm.elements.namedItem("armorBonus").value = String(attack.armorBonus);
     attackForm.elements.namedItem("armorModifier").value = attack.armorModifier;
     attackForm.elements.namedItem("range").value = optionIndex("range", attack.range);
     attackForm.elements.namedItem("area").value = optionIndex("area", attack.area);
@@ -697,12 +765,14 @@ characterForm.addEventListener("input", (event) => {
     if (event.target.getAttribute("name") === "level")
         updateCharacterBudget();
 });
+characterClassSelect.addEventListener("change", () => fillSpecializations());
 characterForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const formData = new FormData(characterForm);
     const level = Number(formData.get("level"));
     const name = String(formData.get("name")).trim();
     const className = String(formData.get("className"));
+    const specialization = String(formData.get("specialization") ?? "");
     const existing = builderData.characters.find((character) => character.id === currentCharacterId);
     const attackIds = existing?.attackIds ?? [];
     const budget = pointsForLevel(level);
@@ -713,10 +783,11 @@ characterForm.addEventListener("submit", (event) => {
     if (existing) {
         existing.name = name;
         existing.className = className;
+        existing.specialization = specialization;
         existing.level = level;
     }
     else {
-        const character = { id: crypto.randomUUID(), name, className, level, attackIds: [] };
+        const character = { id: crypto.randomUUID(), name, className, specialization, level, attackIds: [] };
         builderData.characters.push(character);
         currentCharacterId = character.id;
     }
@@ -748,6 +819,7 @@ attackForm.addEventListener("submit", (event) => {
         healing: formData.has("healing"),
         armor: selectedAttackOption("armor").label,
         armorDice: diceCount("armorDice"),
+        armorBonus: selectedAttackOption("armor").label ? Math.max(0, Math.min(999, Math.floor(Number(formData.get("armorBonus")) || 0))) : 0,
         armorModifier: String(formData.get("armorModifier") ?? ""),
         range: selectedAttackOption("range").label,
         area: selectedAttackOption("area").label,
@@ -774,6 +846,7 @@ attackForm.addEventListener("submit", (event) => {
     startNewAttack();
     renderAll();
 });
+fillSpecializations();
 renderAll();
 updateAttackCost();
 // #region Save
@@ -817,6 +890,7 @@ function transformFromJson(json) {
             id: character.id ?? crypto.randomUUID(),
             name: character.name ?? "",
             className: character.className ?? "",
+            specialization: character.specialization ?? "",
             level: Number(character.level) || 1,
             attackIds: Array.isArray(character.attackIds) ? character.attackIds.filter((id) => typeof id === "string") : []
         }));
@@ -831,6 +905,7 @@ function transformFromJson(json) {
             healing: Boolean(attack.healing),
             armor: attack.armor ?? "",
             armorDice: Math.max(1, Number(attack.armorDice) || 1),
+            armorBonus: Math.max(0, Number(attack.armorBonus) || 0),
             armorModifier: attack.armorModifier ?? "",
             range: attack.range ?? "",
             area: attack.area ?? "",
@@ -848,6 +923,7 @@ function transformFromJson(json) {
         editingAttackId = undefined;
         characterForm.reset();
         characterClassSelect.value = "";
+        fillSpecializations();
         startNewAttack();
         renderAll();
     }
