@@ -6,9 +6,9 @@ Acesse a versão publicada em [thifre09.github.io](https://thifre09.github.io/).
 
 ## URLs curtas
 
-No GitHub Pages, cada página pode ser acessada pelo nome da pasta em `src/pages/`. Por exemplo, use `/batatas` para abrir Batatas ou `/ThifreBD` para abrir ThifreBD. Os nomes não diferenciam maiúsculas de minúsculas. A lista de rotas fica em [404.html](404.html).
+No GitHub Pages, os atalhos são definidos explicitamente em [404.html](404.html); eles não são criados automaticamente para cada pasta. Por exemplo, use `/batatas`, `/ThifreBD` ou `/thifreVTT`. Os nomes dos atalhos não diferenciam maiúsculas de minúsculas.
 
-Essas URLs redirecionam para o arquivo HTML original, então a barra de endereço passa a exibir o caminho completo. Os atalhos funcionam no site publicado; o Vite e o Live Server não os reconhecem localmente por padrão.
+Essas URLs redirecionam para o arquivo HTML original, então a barra de endereço passa a exibir o caminho completo. Parâmetros e fragmentos da URL são mantidos no redirecionamento, inclusive o código de convite `?sala=` do ThifreVTT. Os atalhos funcionam no site publicado; o Vite e o Live Server não os reconhecem localmente por padrão.
 
 ## Conteúdo
 
@@ -17,6 +17,7 @@ A página inicial funciona como um menu para as principais experiências do site
 - **Batatas**: quiz de curiosidades aleatórias.
 - **Codificador**: codificador e decodificador baseado na Cifra de César.
 - **Cores**: consulta de cores com representações HEX, HSL, HWB e RGB.
+- **Criações de IA**: hub para projetos experimentais, incluindo Algoritmos e Estruturas de Dados, Simulador de Mundos, Super Chess e ThifreVTT.
 - **Curiosidades**: coleção de curiosidades sobre assuntos variados.
 - **Editor HTML**: criação de páginas HTML simples com visualização em tempo real.
 - **Mayor Simulator**: jogo de administração de uma cidade.
@@ -27,6 +28,8 @@ A página inicial funciona como um menu para as principais experiências do site
 - **Quadrado Clicker**: jogo incremental baseado em cliques e melhorias.
 - **Review de jogos**: opiniões e avaliações de jogos.
 - **ThifreBD**: interface experimental para criação e manipulação de bancos de dados.
+- **ThifreRPG**: sistema de criação de personagens e regras de RPG.
+- **ThifreVTT**: mesa virtual de RPG com mapa, fichas, dados e combate.
 
 O menu lateral também oferece recursos compartilhados, como bloco de notas, calculadora, notas de atualização, configurações e autenticação.
 
@@ -66,8 +69,9 @@ Depois, abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 | Comando | Descrição |
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento do Vite. |
-| `npm run build` | Gera a build de produção e verifica os tipos TypeScript. |
+| `npm run build` | Atualiza o manifesto de sequências de imagens e verifica os tipos TypeScript. |
 | `npm run watch` | Executa o TypeScript em modo de observação. |
+| `npm test` | Executa os testes automatizados. |
 
 ## Estrutura do projeto
 

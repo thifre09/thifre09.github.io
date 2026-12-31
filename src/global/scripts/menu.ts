@@ -123,6 +123,11 @@ class Atualizacao {
 }
 
 const atualizacoes = [
+    new Atualizacao("Beta 5.1", "31/12/2026", [
+        new NotaAtualizacao("A página Algoritmos e Estruturas de dados foi temporariamente removida", "A página Algoritmos e Estruturas de dados foi removida temporariamente devido a problemas técnicos, mas será reativada em breve.", tipoNota.RECURSO_REMOVIDO),
+        new NotaAtualizacao("Responsividade das páginas Editor HTML, ThifreBD e ThifreRPG", "As páginas Editor HTML, ThifreBD e ThifreRPG agora são totalmente responsivas, permitindo que sejam acessadas e utilizadas em dispositivos móveis.", tipoNota.ATUALIZACAO),
+        new NotaAtualizacao("Correção de pequenos bugs", "Foram corrigidos alguns bugs menores relacionados ao layout e funcionalidade do site.", tipoNota.CORRECAO)
+    ]),
     new Atualizacao("Beta 5.0", "19/12/2026", [
         new NotaAtualizacao("Criação da página ThifreRPG", "Foi criada a página ThifreRPG, que é um RPG de mesa baseado em turnos, com sistema de combate, criação de personagens e ataques.", tipoNota.NOVO_RECURSO),
         new NotaAtualizacao("Criação da página Algoritmos e Estruturas de dados", "Foi criada a página Algoritmos e Estruturas de dados, que contém uma coleção de algoritmos e estruturas de dados. É possível interagir com eles e ver como cada uma funciona.", tipoNota.NOVO_RECURSO),
