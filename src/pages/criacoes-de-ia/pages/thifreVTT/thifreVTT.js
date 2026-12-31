@@ -1220,6 +1220,8 @@ function vttRegras(root) {
     E.faseAcoes = (c) => c.actions || [];
     E.faseCai = () => false;
     E.faseZera = () => { };
+    E.faseMuda = () => [];
+    E.faseVai = () => { };
     /* ataques improvisados (vttImproviso) */
     E.impro = () => ({ niveis: [] });
     E.espacos = () => [];
@@ -1484,7 +1486,7 @@ function vttRegras(root) {
         return { ok, crit };
     }
     /* ---------- passos de uma ação ---------- */
-    E.TYPES = { damage: { n: 'Causar dano', d: { f: '1d8', dt: 'fisico' } }, heal: { n: 'Curar', d: { f: '1d8' } }, shield: { n: 'Dar vida temporária', d: { f: '10' } }, effect: { n: 'Aplicar efeito', d: { eff: '', rounds: 3, stacks: 1 } }, cleanse: { n: 'Remover efeitos', d: { eff: '*bad' } }, vari: { n: 'Mudar variável', d: { v: '', op: '+', f: '1' } }, campo: { n: 'Mudar campo da ficha', d: { k: '', op: '-', f: '1' } }, test: { n: 'Pedir um teste', d: { attr: 'agi', dc: '13', pass: [], fail: [] } }, blocks: { n: 'Gerar blocos', d: { kind: '', place: 'pattern', pat: ['111'], n: 4, rounds: 3 }, pt: 1 }, clear: { n: 'Destruir blocos', d: { r: 1 }, pt: 1 }, summon: { n: 'Invocar personagem', d: { tpl: '', f: '1', rounds: 0 }, pt: 1 }, push: { n: 'Empurrar ou puxar', d: { n: 2, dir: 'away' } }, teleport: { n: 'Teleportar para o ponto', d: {}, pt: 1 }, light: { n: 'Criar luz', d: { bright: 2, dim: 5, color: '#ffcf87', rounds: 5 }, pt: 1 }, coins: { n: 'Moedas', d: { f: '10', mode: 'steal' } }, extra: { n: 'Dar ação extra', d: { what: 'acts', f: '1' } }, chain: { n: 'Usar outra habilidade', d: { act: '' } }, say: { n: 'Narrar um texto', d: { x: '' } }, dado: { n: 'Rolar um dado para os próximos passos', d: { f: '1d6', k: 'dado' } }, espaco: { n: 'Recuperar espaços de magia', d: { n: 'soma', f: '1' } } };
+    E.TYPES = { damage: { n: 'Causar dano', d: { f: '1d8', dt: 'fisico' } }, heal: { n: 'Curar', d: { f: '1d8' } }, shield: { n: 'Dar vida temporária', d: { f: '10' } }, effect: { n: 'Aplicar efeito', d: { eff: '', rounds: 3, stacks: 1 } }, cleanse: { n: 'Remover efeitos', d: { eff: '*bad' } }, vari: { n: 'Mudar variável', d: { v: '', op: '+', f: '1' } }, campo: { n: 'Mudar campo da ficha', d: { k: '', op: '-', f: '1' } }, test: { n: 'Pedir um teste', d: { attr: 'agi', dc: '13', pass: [], fail: [] } }, blocks: { n: 'Gerar blocos', d: { kind: '', place: 'pattern', pat: ['111'], n: 4, rounds: 3 }, pt: 1 }, clear: { n: 'Destruir blocos', d: { r: 1 }, pt: 1 }, summon: { n: 'Invocar personagem', d: { tpl: '', f: '1', rounds: 0 }, pt: 1 }, push: { n: 'Empurrar ou puxar', d: { n: 2, dir: 'away' } }, teleport: { n: 'Teleportar para o ponto', d: {}, pt: 1 }, light: { n: 'Criar luz', d: { bright: 2, dim: 5, color: '#ffcf87', rounds: 5 }, pt: 1 }, coins: { n: 'Moedas', d: { f: '10', mode: 'steal' } }, extra: { n: 'Dar ação extra', d: { what: 'acts', f: '1' } }, chain: { n: 'Usar outra habilidade', d: { act: '' } }, say: { n: 'Narrar um texto', d: { x: '' } }, dado: { n: 'Rolar um dado para os próximos passos', d: { f: '1d6', k: 'dado' } }, espaco: { n: 'Recuperar espaços de magia', d: { n: 'soma', f: '1' } }, fase: { n: 'Mudar de estágio', d: { to: 'self', n: 'prox', v: 2, x: '' } } };
     E.WHEN = [['hit', 'Se acertar'], ['miss', 'Se errar'], ['always', 'Acertando ou não'], ['crit', 'Se for crítico'], ['kill', 'Se derrubar o alvo'], ['cast', 'Uma vez, ao usar']];
     E.TO = [['target', 'o alvo'], ['self', 'quem usa'], ['allies', 'aliados em volta de quem usa'], ['enemies', 'inimigos em volta de quem usa'], ['tallies', 'aliados em volta do alvo'], ['tenemies', 'inimigos em volta do alvo'], ['ferido', 'o aliado mais ferido em volta de quem usa'], ['perto', 'o inimigo mais perto de quem usa'], ['todos', 'todos em volta de quem usa, até objetos']];
     function whoOf(tx, b, x) {
@@ -1599,6 +1601,9 @@ function vttRegras(root) {
                 giveEffect(tx, src, id, b.eff, rd, E.roll(b.stacks || 1, g).total, { ...b, fonte: b.fonte || x.fonte });
                 break;
             }
+            case 'fase':
+                E.faseVai(tx, id, b, src);
+                break;
             case 'dado': {
                 const r = E.roll(b.f, g);
                 tx.dados = { ...tx.dados, [b.k || 'dado']: r.total };
@@ -2398,9 +2403,9 @@ function vttRegras(root) {
         out.head = { title: join.length ? 'Entrada no combate' : 'Saída do combate' };
         return out;
     };
-    const allActs = (w, c) => E.contAcoes(w, c, [...(c.fase ? E.faseAcoes(c) : c.actions || []), ...(c.picked || []).map((i) => byId(w.camp.actions, i)).filter(Boolean), ...(c.inv || []).filter((i) => i.act && (i.on || (!i.equip && i.qty > 0))).map((i) => ({ ...i.act, id: 'i_' + i.id, name: i.act.name || i.name, icon: i.icon || i.act.icon, item: i.kind === 'consumivel' ? i.id : null, qty: i.kind === 'consumivel' ? i.qty : undefined }))]);
+    const allActs = (w, c) => E.contAcoes(w, c, [...(c.fase ? E.faseAcoes(c) : c.actions || []), ...E.faseMuda(c), ...(c.picked || []).map((i) => byId(w.camp.actions, i)).filter(Boolean), ...(c.inv || []).filter((i) => i.act && (i.on || (!i.equip && i.qty > 0))).map((i) => ({ ...i.act, id: 'i_' + i.id, name: i.act.name || i.name, icon: i.icon || i.act.icon, item: i.kind === 'consumivel' ? i.id : null, qty: i.kind === 'consumivel' ? i.qty : undefined }))]);
     E.actionsOf = allActs;
-    function dropUses(tx, c, when) { const u = { ...c.uses }; for (const a of allActs(tx, c))
+    function dropUses(tx, c, when) { const u = { ...c.uses }; for (const a of [...allActs(tx, c), ...E.faseMuda(c, true)])
         if (when.includes(a.cost?.reset || 'longo'))
             u[E.usosDe(a)] = 0; return u; }
     E.choose = (w, id, trait, picks) => { const tx = new Tx(w), c = tx.chars[id]; c.pending = (c.pending || []).filter((p) => p.trait !== trait); c.picked = [...(c.picked || []), ...picks]; tx.say('text', { t: id, x: 'escolhe ' + picks.map((p) => byId(tx.camp.actions, p)?.name).join(', ') }); const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: byId(tx.camp.traits, trait)?.name || 'Escolha' }; return out; };
@@ -2745,6 +2750,7 @@ function vttRegras(root) {
         case 'test': return 'teste de ' + (byId(camp.attrs, b.attr)?.name || '') + ' CD ' + b.dc;
         case 'blocks': return 'blocos de ' + (byId(camp.kinds, b.kind)?.name || '?');
         case 'summon': return 'invoca personagem';
+        case 'fase': return b.n === 'ini' ? 'volta à forma inicial' : b.n === 'ant' ? 'volta ao estágio anterior' : b.n === 'num' ? 'vai para o estágio ' + b.v : b.n === 'nome' ? 'vai para o estágio ' + (b.x || '?') : b.n === 'id' ? 'muda de estágio' : 'vai para o próximo estágio';
         case 'push': return (b.dir === 'pull' ? 'puxa ' : 'empurra ') + b.n;
         case 'chain': return byId(camp.actions, b.act)?.name || T;
     } return T.toLowerCase(); };
@@ -3680,7 +3686,7 @@ function vttExemplo(root) {
     root.PISOS = (dt = 'fogo') => [{ id: 'piso_a', tile: 'a', name: 'Água', color: '#397b9c', slow: true }, { id: 'piso_s', tile: 's', name: 'Areia', color: '#d6ba82', slow: true }, { id: 'piso_n', tile: 'n', name: 'Neve', color: '#dbe3e6', slow: true }, { id: 'piso_l', tile: 'l', name: 'Lava', color: '#c4401b', onEnter: [S('damage', { f: '2d6', dt })], onTurn: [S('damage', { f: '2d6', dt })] }];
     /* regras de base usadas também na campanha vazia */
     root.BASE_RULES = () => ({
-        name: 'Nova campanha', metrics: [], sheets: [root.DND_SHEET()], unit: 'm', cell: 1.5, scene: '', gms: [],
+        name: 'Nova campanha', metrics: [], objetos: [], pisoFig: {}, sheets: [root.DND_SHEET()], unit: 'm', cell: 1.5, scene: '', gms: [],
         settings: { metric: 'dnd5', turns: true, moves: true, crit: true, shared: true, shopRange: 3, npcHp: 'barra', playersCreate: false, playersEdit: false, playersRest: false, playersDraw: true, playersVfx: true, sheet: 'dnd5e' },
         attrs: root.DND_ATTRS.map(([id, name]) => ({ id, name })),
         dtypes: [{ id: 'fisico', name: 'Físico', color: '#f1ede4' }, { id: 'fogo', name: 'Fogo', color: '#ff7a3c' }, { id: 'gelo', name: 'Gelo', color: '#8fd6ff' }, { id: 'raio', name: 'Raio', color: '#ffe24d' }, { id: 'veneno', name: 'Veneno', color: '#9bd84a' }, { id: 'sombra', name: 'Sombra', color: '#b792e8' }, { id: 'luz', name: 'Luz', color: '#fff3b0' }],
@@ -4016,6 +4022,28 @@ function vttArte(root) {
     I.vfx = F('M10 2L12.2 8.8 19 11 12.2 13.2 10 20 7.8 13.2 1 11 7.8 8.8ZM19 1.5L20 4.5 23 5.5 20 6.5 19 9.5 18 6.5 15 5.5 18 4.5ZM19 15L20 18 23 19 20 20 19 23 18 20 15 19 18 18Z');
     root.ICONS = I;
     root.ACTION_ICONS = 'espada giro ciclo coracao chifre lua totem sol folha raio fogo brasa muro bota nuvem arco chuva veneno coruja olho garra arma mao boca escudo pocao bomba estrela gota punho quebra alvo lesma corrente espiral caveira moeda'.split(' ');
+    /* ícone próprio: em vez do nome de um desenho, o campo icon guarda a imagem inteira, pequena (S.mini) */
+    root.ehFig = (n) => typeof n === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+(#[-\d.,]+)?$/.test(n);
+    /* posição da imagem: vai no fim do próprio valor, "imagem#x,y,w,h,a", para seguir junto quando a imagem é copiada.
+       É o pedaço que aparece, com a imagem medindo a (largura dividida pela altura) por 1. Pode passar das bordas. A imagem guardada fica inteira */
+    root.figPartes = (v) => { const i = typeof v === 'string' ? v.indexOf('#') : -1; if (i < 0)
+        return { base: v, pos: null }; const q = v.slice(i + 1).split(',').map(Number); return { base: v.slice(0, i), pos: q.length === 5 && q.every(Number.isFinite) && q[2] > 0 && q[3] > 0 && q[4] > 0 ? { x: q[0], y: q[1], w: q[2], h: q[3], a: q[4] } : null }; };
+    root.figPoe = (base, p) => base + '#' + [p.x, p.y, p.w, p.h, p.a].map(n => +n.toFixed(4)).join();
+    const figs = new Map();
+    /* endereço da imagem já na posição escolhida. Serve em <img> e no mapa */
+    root.figUrl = (v) => {
+        const { base, pos: p } = root.figPartes(v);
+        if (!p || !root.ehFig(base))
+            return base;
+        let u = figs.get(v);
+        if (u)
+            return u;
+        if (figs.size > 400)
+            figs.clear();
+        const k = 480 / Math.max(p.w, p.h);
+        figs.set(v, u = 'data:image/svg+xml;fig,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.max(1, Math.round(p.w * k)) + '" height="' + Math.max(1, Math.round(p.h * k)) + '" viewBox="' + [p.x, p.y, p.w, p.h].join(' ') + '"><image width="' + p.a + '" height="1" preserveAspectRatio="none" href="' + base + '"/></svg>'));
+        return u;
+    };
     root.iconSvg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n] || I.estrela}</svg>`;
 }
 /* Mesa sem servidor: o navegador do mestre guarda tudo e os jogadores se ligam direto nele (WebRTC).
@@ -5094,7 +5122,7 @@ function vttEstado(root) {
             continue;
         r[k] = Array.isArray(v) && v.length === 1 && v[0] && v[0]._o !== undefined ? v[0]._o : v;
     } return r; };
-    const SECT = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', impro: 'regras', comb: 'regras', missoes: 'missoes', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas' };
+    const SECT = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', impro: 'regras', comb: 'regras', missoes: 'missoes', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas', objetos: 'objetos', pisoFig: 'pisos' };
     const sect = (k) => SECT[k] || 'campanha';
     const S = { mode: 'local', ready: false, empty: false, camp: null, scenes: {}, chars: {}, log: [], players: {}, notes: {}, books: {}, pages: {}, draws: {}, cid: null, index: {}, people: {}, idxReady: false, me: { id: 'local', nick: '', color: '#9ec6e8', owner: true }, readonly: false, canUpload: false, peers: [], status: '' };
     const subs = [];
@@ -5455,8 +5483,11 @@ function vttEstado(root) {
     };
     /* exportar leva junto figuras e PDFs; importar guarda cada um no lugar certo */
     const kindOf = (b) => { const s = String.fromCharCode(...b.slice(0, 4)); return s === '%PDF' ? 'application/pdf' : s === 'RIFF' ? 'image/webp' : s === 'GIF8' ? 'image/gif' : b[0] === 0xFF ? 'image/jpeg' : 'image/png'; };
-    const asData = async (id) => { if (!id || /^data:/.test(id))
-        return id; try {
+    const asData = async (id0) => { if (!id0 || /^data:/.test(id0))
+        return id0; const { base: id, pos } = root.figPartes(id0); if (pos) {
+        const u = await asData(id);
+        return u && root.figPoe(u, pos);
+    } try {
         const b = new Uint8Array(await S.getFile(id));
         let s = '';
         for (let i = 0; i < b.length; i += 32768)
@@ -5474,8 +5505,10 @@ function vttEstado(root) {
         o += t.slice(i, m.index) + (n ? '![' + m[1] + '](' + n + ')' : '');
         i = m.index + m[0].length;
     } return o + String(t || '').slice(i); };
+    /* figuras guardadas à parte (arq-) nas cenas: portas, janelas, mecanismos e a das paredes */
+    const figCena = (d) => (d.scenes || []).flatMap((s) => [...s.walls || [], ...s.mecs || [], ...(s.muro ? [s.muro] : [])]).filter((x) => x.img);
     /* tudo que guarda figura no campo img: cenas, fichas (com os estágios) e páginas do diário */
-    const comFig = (d) => [...d.scenes || [], ...(d.chars || []).flatMap((c) => [c, ...c.fases || [], ...(c.fase0 ? [c.fase0] : [])]), ...d.notes || []];
+    const comFig = (d) => [...d.scenes || [], ...(d.chars || []).flatMap((c) => [c, ...c.fases || [], ...(c.fase0 ? [c.fase0] : [])]), ...d.notes || [], ...d.books || [], ...figCena(d)];
     S.missed = 0;
     S.pack = async () => { S.missed = 0; const d = E.clone(S.dump()), m = S.index[S.cid]; if (m)
         d.capa = { desc: m.desc || '', art: m.art, color: m.color, img: S.imgUrl(m.img) ? await asData(m.img) : null }; for (const x of comFig(d))
@@ -5492,7 +5525,10 @@ function vttEstado(root) {
             b.pdf = await asData(b.pdf); d.books = d.books.filter((b) => b.pdf !== null); return d; };
     const unpack = async (d) => {
         d = E.clone(d);
-        const put = async (u, ref) => { if (!assets)
+        const put = async (u0, ref) => { const { base: u, pos } = root.figPartes(u0); if (pos) {
+            const n = await put(u, ref);
+            return n && root.figPoe(n, pos);
+        } if (!assets)
             return u.length < 2e5 ? u : null; try {
             return (await assets.upload(asBlob(u), ...(root.REDE ? [{ ref }] : []))).id;
         }
@@ -5500,9 +5536,18 @@ function vttEstado(root) {
             return null;
         } };
         if (S.mode === 'db') {
+            const fora = new Set([...d.notes || [], ...figCena(d)]), ja = new Map();
             for (const x of comFig(d))
-                if (/^data:image\//.test(x.img || ''))
-                    x.img = await put(x.img, (d.notes || []).includes(x));
+                if (/^data:image\//.test(x.img || '')) {
+                    const f = fora.has(x), u = x.img;
+                    if (f && ja.has(u))
+                        x.img = ja.get(u);
+                    else {
+                        x.img = await put(u, f);
+                        if (f)
+                            ja.set(u, x.img);
+                    }
+                }
             for (const s of d.scenes || [])
                 if (Array.isArray(s.camadas)) {
                     for (const c of s.camadas)
@@ -5624,7 +5669,7 @@ function vttEstado(root) {
     const tab = E.rid().slice(0, 4);
     /* imagens: arquivo no armazenamento do artefato ou miniatura embutida no modo local */
     /* falta-: imagem que ficou no navegador de onde foi enviada (a conta não guarda imagens) */
-    S.imgUrl = (v) => !v || /^falta-/.test(v) ? null : /^(data:image\/|blob:)/.test(v) ? v : '/_blob/' + encodeURIComponent(v);
+    S.imgUrl = (v) => !v || /^falta-/.test(v) ? null : /^(data:image\/|blob:)/.test(v) ? root.figUrl(v) : '/_blob/' + encodeURIComponent(root.figPartes(v).base);
     S.upload = async (file, max = 512, ref) => {
         const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
         cv.width = Math.round(bmp.width * k);
@@ -5639,6 +5684,8 @@ function vttEstado(root) {
         }
         return cv.toDataURL('image/webp', .8);
     };
+    /* imagem pequena que mora dentro do próprio registro (ícones, pisos e blocos) */
+    S.mini = async (file, max = 96) => { const b = await createImageBitmap(file), k = Math.min(1, max / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(b.width * k)); cv.height = Math.max(1, Math.round(b.height * k)); cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height); return cv.toDataURL('image/webp', .85); };
     /* tira uma imagem de dentro da ficha ou cena e guarda à parte, para não viajar de novo a cada mudança */
     S.imgSolta = async (v) => { if (S.mode !== 'db' || !assets || !root.REDE || !/^data:image\//.test(v || ''))
         return v; try {
@@ -5945,13 +5992,17 @@ function vttMapa(root) {
     const rnd = (x, y, n) => { let h = (x * 374761393 + y * 668265263 + n * 1442695) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     /* pisos criados pelo mestre: tipos em camp.kinds com "own", a letra em "tile" e o desenho copiado de um piso pronto em "look" */
     const tom = (c, k) => { const n = parseInt((/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7c756d').slice(1), 16), q = (v) => Math.round(k <= 1 ? v * k : v + (255 - v) * (k - 1)); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => q(v).toString(16).padStart(2, '0')).join(''); };
-    const pisoArte = M.pisoArte = (k) => [k.name, tom(k.color, 1), tom(k.color, .93), tom(k.color, 'al'.includes(k.look) ? 1.55 : .58), k.look || '.'];
+    const comFigura = (a, img) => { if (img)
+        a.img = img; return a; }, pisoArte = M.pisoArte = (k) => comFigura([k.name, tom(k.color, 1), tom(k.color, .93), tom(k.color, 'al'.includes(k.look) ? 1.55 : .58), k.look || '.'], k.img);
     let pisosC = null;
-    const pisos = M.pisos = () => { const ks = S.camp?.kinds; if (pisosC?.ks !== ks || !pisosC) {
-        const own = (ks || []).filter((k) => k.own && k.tile), m = { ...TILES };
+    const pisos = M.pisos = () => { const ks = S.camp?.kinds, fg = S.camp?.pisoFig; if (!pisosC || pisosC.ks !== ks || pisosC.fg !== fg) {
+        const own = (ks || []).filter((k) => k.own && k.tile), m = { ...TILES }, rab = (u) => u ? u.length + u.slice(-40) : '';
+        for (const l in fg || {})
+            if (TILES[l])
+                m[l] = comFigura([...TILES[l]], fg[l]);
         for (const k of own)
             m[k.tile] = pisoArte(k);
-        pisosC = { ks, m, sig: own.map((k) => [k.tile, k.color, k.look].join()).join('|') };
+        pisosC = { ks, fg, m, sig: own.map((k) => [k.tile, k.color, k.look, rab(k.img)].join()).join('|') + '/' + Object.entries(fg || {}).map(([l, u]) => l + rab(u)).join() };
     } return pisosC.m; };
     const tileArt = M.tileArt = function (g, ch, x, y, T, plain, even, arte) {
         const P = arte || pisos()[ch], t = P || TILES.p;
@@ -5961,6 +6012,11 @@ function vttMapa(root) {
         const X = x * T, Y = y * T, r = (n) => rnd(x, y, n);
         g.fillStyle = even || (x + y) % 2 ? t[1] : t[2];
         g.fillRect(X, Y, T + .5, T + .5);
+        const fi = t.img && image(S.imgUrl(t.img));
+        if (fi) {
+            cobre(g, fi, X, Y, T + .5);
+            return;
+        }
         if (ch === '.')
             return;
         g.strokeStyle = t[3];
@@ -6055,18 +6111,31 @@ function vttMapa(root) {
     const image = M.image = (src) => { if (!src)
         return null; let i = imgs.get(src); if (!i) {
         i = new Image();
-        i.onload = () => { i.ok = true; floorKey = null; kick(); };
+        i.onload = () => { if (src.startsWith('data:image/svg+xml;fig,')) {
+            const c = document.createElement('canvas');
+            c.width = i.width;
+            c.height = i.height;
+            c.getContext('2d').drawImage(i, 0, 0);
+            i.cv = c;
+        } i.ok = true; floorKey = null; kick(); };
         i.src = src;
         imgs.set(src, i);
-    } return i.ok ? i : null; };
+    } return i.ok ? i.cv || i : null; };
+    /* o mesmo recorte, para as figuras guardadas à parte */
+    const cortes = new Map(), corta = (v, im, p) => { let c = cortes.get(v); if (c)
+        return c; if (cortes.size > 200)
+        cortes.clear(); const k = 480 / Math.max(p.w, p.h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(p.w * k)); c.height = Math.max(1, Math.round(p.h * k)); c.getContext('2d').drawImage(im, -p.x * k, -p.y * k, p.a * k, k); cortes.set(v, c); return c; };
     /* camadas de imagem da cena, de baixo para cima: {id, name, img, on, op (0 a 1), pos:'baixo'|'cima', x, y, w, h em casas}. Sem w, ocupa o mapa todo.
        Cenas de antes só têm s.img: vale como a primeira camada, até alguém mexer nas camadas */
     const camadas = M.camadas = (s) => Array.isArray(s?.camadas) ? s.camadas : s?.img ? [{ id: 'fundo', name: 'Imagem de fundo', img: s.img }] : [];
     const camBox = M.camBox = (s, l) => +l.w > 0 && +l.h > 0 ? { x: +l.x || 0, y: +l.y || 0, w: +l.w, h: +l.h } : { x: 0, y: 0, w: s.w, h: s.h };
     /* a figura pronta para desenhar, ou null. As guardadas à parte (arq-) chegam depois */
     const figs = new Map();
-    const figura = M.figura = (v) => { if (!/^arq-/.test(v || '') || !root.REDE)
-        return image(S.imgUrl(v)); let f = figs.get(v); if (!f) {
+    const figura = M.figura = (v0) => { if (!/^arq-/.test(v0 || '') || !root.REDE)
+        return image(S.imgUrl(v0)); const { base: v, pos } = root.figPartes(v0); if (pos) {
+        const im = figura(v);
+        return im && corta(v0, im, pos);
+    } let f = figs.get(v); if (!f) {
         figs.set(v, f = {});
         root.REDE.img(v).then((u) => { if (u)
             f.u = u;
@@ -6225,6 +6294,7 @@ function vttMapa(root) {
         return String(id).startsWith('w:') && M.obj ? M.obj.ve(id, vision(s)) : true; if (c.scene !== s.id)
         return false; const v = vision(s); return !v.see || v.see.has(id); };
     /* ---------- desenho ---------- */
+    const GIRO = -1.35; /* quanto a folha da porta gira ao abrir */
     const mask = document.createElement('canvas'), los = document.createElement('canvas'), blF = document.createElement('canvas');
     const pathOf = (g, p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2)
         i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]); g.closePath(); };
@@ -6233,8 +6303,14 @@ function vttMapa(root) {
     const pos = new Map(), hpShow = new Map(), hold = new Map(), anims = [];
     M.hold = hold;
     const teamColor = M.teamColor = (c) => c.color || E.byId(S.camp.teams, c.team)?.color || '#c9d6ea';
+    /* figura cobrindo um quadrado de lado l, sem esticar */
+    const cobre = (g, im, x, y, l) => { const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, x, y, l, l); };
     function block(g, b, k, t) {
-        const x = b.x, y = b.y, look = k.look || (k.solid ? 'pedra' : 'aura');
+        const x = b.x, y = b.y, look = k.look || (k.solid ? 'pedra' : 'aura'), im = k.img && image(S.imgUrl(k.img));
+        if (im) {
+            cobre(g, im, x, y, 1);
+            return;
+        }
         g.save();
         g.translate(x, y);
         g.lineJoin = 'round';
@@ -6358,7 +6434,33 @@ function vttMapa(root) {
         }
         g.restore();
     }
-    function wall(g, w, gmv = true) {
+    /* figura no lugar do desenho: porta e janela ocupam o vão inteiro; parede repete a cada casa */
+    function figPar(g, w0, im) {
+        const w = folha(w0), dx = w.x2 - w.x1, dy = w.y2 - w.y1, L = Math.hypot(dx, dy) || 1, n = w.t === 'parede' ? Math.max(1, Math.round(L)) : 1, l = L / n, e = E.clamp(l * im.height / im.width, .12, 1);
+        g.save();
+        g.translate(w.x1, w.y1);
+        g.rotate(Math.atan2(dy, dx));
+        if (w.v === 'grade' && w.open)
+            g.globalAlpha *= .35;
+        for (let i = 0; i < n; i++)
+            g.drawImage(im, i * l, -e / 2, l, e);
+        if (w.locked) {
+            g.fillStyle = INK;
+            g.beginPath();
+            g.arc(L / 2, 0, .1, 0, 7);
+            g.fill();
+            g.fillStyle = '#b9c4d6';
+            g.beginPath();
+            g.arc(L / 2, 0, .06, 0, 7);
+            g.fill();
+        }
+        g.restore();
+    }
+    function wall(g, w, gmv = true, muro = null) {
+        const fig = (z) => { const v = z.img || (z.t === 'parede' ? muro : null); return v ? figura(v) : null; }, base = (z) => { const im = fig(z); if (im)
+            figPar(g, z, im);
+        else
+            wall0(g, z); };
         const vx = w.x2 - w.x1, vy = w.y2 - w.y1, vl = Math.hypot(vx, vy) || 1, ux = vx / vl, uy = vy / vl, sumida = root.OBJ?.sumida(w), cor = w.v === 'grade' ? '#8a93a6' : w.t === 'porta' ? '#d4603c' : w.t === 'janela' ? '#9fdcf5' : '#d8cdbd';
         const fio = (a, b, c, l) => { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(w.x1 + ux * a, w.y1 + uy * a); g.lineTo(w.x1 + ux * b, w.y1 + uy * b); g.stroke(); };
         g.lineCap = 'butt';
@@ -6380,14 +6482,14 @@ function vttMapa(root) {
             return;
         }
         if (sumida) {
-            wall0(g, { ...w, t: 'parede', v: '' });
+            base({ ...w, t: 'parede', v: '', img: null, locked: false });
             if (gmv) {
                 g.setLineDash([.12, .1]);
                 fio(.05, vl - .05, '#c79bff', .08);
                 g.setLineDash([]);
             }
         }
-        else if (w.v === 'grade') {
+        else if (w.v === 'grade' && !fig(w)) {
             if (w.open) {
                 fio(0, .1, INK, .22);
                 fio(vl - .1, vl, INK, .22);
@@ -6412,8 +6514,8 @@ function vttMapa(root) {
             }
         }
         else {
-            wall0(g, w);
-            if (w.t === 'parede' && w.hpMax) {
+            base(w);
+            if (w.t === 'parede' && w.hpMax && !(w.img && fig(w))) {
                 g.strokeStyle = '#ff9a5c';
                 g.lineWidth = .045;
                 g.lineJoin = 'round';
@@ -6426,7 +6528,7 @@ function vttMapa(root) {
             }
         }
         if (w.hpMax && w.hp < w.hpMax && !sumida && (gmv || S.camp.settings?.npcHp !== 'oculta')) {
-            const k = E.clamp(w.hp / w.hpMax, 0, 1), x = (w.x1 + w.x2) / 2, y = (w.y1 + w.y2) / 2;
+            const k = E.clamp(w.hp / w.hpMax, 0, 1), fo = folha(w), x = (fo.x1 + fo.x2) / 2, y = (fo.y1 + fo.y2) / 2;
             g.fillStyle = INK;
             g.fillRect(x - .36, y - .3, .72, .15);
             g.fillStyle = k > .5 ? '#eef3fb' : k > .25 ? '#ffc04d' : '#ff5a45';
@@ -6440,7 +6542,7 @@ function vttMapa(root) {
             const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx);
             g.save();
             g.translate(w.x1, w.y1);
-            g.rotate(a + (w.open ? -1.35 : 0));
+            g.rotate(a + (w.open ? GIRO : 0));
             g.fillStyle = INK;
             g.fillRect(-.02, -.13, L + .04, .26);
             g.fillStyle = w.locked ? '#8a8f99' : '#d4603c';
@@ -6988,7 +7090,7 @@ function vttMapa(root) {
             g.restore();
         }
         for (const w of s.walls || [])
-            wall(g, w, gmv);
+            wall(g, w, gmv, s.muro?.img);
         M.obj?.mecs(g, s, gmv, (x, y) => !!explored(s)[y * s.w + x]);
         for (const d of trCena(s, gmv))
             traco(g, d);
@@ -7585,6 +7687,8 @@ function vttMapa(root) {
         if (!p || !q || (S.chars[a] && !M.sees(a) && S.chars[b] && !M.sees(b)))
             return Promise.resolve();
         const c = ctxEfx(p, q, col), x = efx(qualEfx(kind, c.d)), ms = x.dur(c.d) * sp;
+        if (ms && kind !== 'aura')
+            root.SFX?.golpe(qualEfx(kind, c.d));
         return ms ? add(ms, (g, k) => x.draw(g, k, c)) : Promise.resolve();
     };
     /* prévia no editor de ações: repete o efeito entre duas peças enquanto o quadro estiver na tela. le() devolve {anim, col, perto} */
@@ -7773,6 +7877,9 @@ function vttMapa(root) {
         }
         M.touch();
     }
+    /* onde a porta está desenhada agora: a que abre girando sai do vão; a grade aberta, não. Clique, mira e figura usam este lugar */
+    const folha = M.folha = (w) => { if (w.t !== 'porta' || !w.open || w.q || w.v === 'grade')
+        return w; const c = Math.cos(GIRO), s = Math.sin(GIRO), dx = w.x2 - w.x1, dy = w.y2 - w.y1; return { ...w, x2: w.x1 + dx * c - dy * s, y2: w.y1 + dx * s + dy * c }; };
     const canDoor = (w) => U.gm && !U.view || ((!w.locked) && !root.OBJ?.sumida(w) && (M.viewers() || []).some((c) => U.can(c) && Math.hypot(G.center(c).x - (w.x1 + w.x2) / 2, G.center(c).y - (w.y1 + w.y2) / 2) <= 1.9 + (c.size || 1) / 2));
     function where(e) { const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, x = wx(px), y = wy(py); return { px, py, x, y, shift: e.shiftKey, cx: Math.floor(x), cy: Math.floor(y), ax: scene()?.free ? Math.round((x - .5) * 100) / 100 : Math.floor(x), ay: scene()?.free ? Math.round((y - .5) * 100) / 100 : Math.floor(y), vx: e.shiftKey ? Math.round(x * 4) / 4 : Math.round(x), vy: e.shiftKey ? Math.round(y * 4) / 4 : Math.round(y), edge: edgeAt(x, y) }; }
     /* alças da peça escolhida: canto de baixo muda o tamanho (mestre), bolinha de cima gira */
@@ -7958,9 +8065,9 @@ function vttMapa(root) {
                             S.patch('scene', s.id, { lights: s.lights.filter((q) => q !== l) });
                             break;
                         }
-                        const w = (s.walls || []).map((q) => [segD(q, p.x, p.y), q]).sort((a, b) => a[0] - b[0])[0], hasB = (s.blocks || []).some((b) => b.x === p.cx && b.y === p.cy);
+                        const w = (s.walls || []).map((q) => [segD(folha(q), p.x, p.y), q]).sort((a, b) => a[0] - b[0])[0], hasB = (s.blocks || []).some((b) => b.x === p.cx && b.y === p.cy);
                         if (w && w[0] < .22 && !(hasB && w[0] > .12)) {
-                            const q = w[1], ax = q.x1 === q.x2 || q.y1 === q.y2, u = ax ? cut([q], p.edge) : [];
+                            const q = w[1], ax = q.x1 === q.x2 || q.y1 === q.y2, u = ax && folha(q) === q ? cut([q], p.edge) : [];
                             S.patch('scene', s.id, { walls: [...s.walls.filter((z) => z !== q), ...u] });
                             break;
                         }
@@ -8015,7 +8122,7 @@ function vttMapa(root) {
         o.push([c.x + h + u * d, c.y + h + v * d]);
     } return o; }
     /* olhe: o mestre também leva a visão de todos até o ponto (Shift + Alt + clique) */
-    function sinal(x, y, olhe) { M.ping(x, y, S.me.color); S.signal({ x, y, s: scene().id, c: S.me.color, ...(olhe && U.gm && !U.view ? { olhe: 1, by: S.me.id } : {}) }); if (olhe && U.gm && !U.view)
+    function sinal(x, y, olhe) { root.SFX?.toca('aviso', { k: .8 }); M.ping(x, y, S.me.color); S.signal({ x, y, s: scene().id, c: S.me.color, ...(olhe && U.gm && !U.view ? { olhe: 1, by: S.me.id } : {}) }); if (olhe && U.gm && !U.view)
         U.toast('Todos foram levados até este ponto.'); }
     M.signalAt = sinal;
     let presT = 0;
@@ -8152,7 +8259,7 @@ function vttMapa(root) {
         }
         kick();
     }
-    M.doorAt = (p) => { const s = scene(); return (s?.walls || []).find((w) => w.t === 'porta' && !w.q && segD(w, p.x, p.y) < .33 && canDoor(w)); };
+    M.doorAt = (p) => { const s = scene(); return (s?.walls || []).filter((w) => w.t === 'porta' && !w.q).map((w) => [segD(folha(w), p.x, p.y), w]).filter((q) => q[0] < .33 && canDoor(q[1])).sort((a, b) => a[0] - b[0])[0]?.[1]; };
     async function up(e) {
         const p = where(e);
         ptrs.delete(e.pointerId);
@@ -8350,6 +8457,7 @@ function vttMapa(root) {
     M.vista = () => ({ x: cam.x + W / 2 / cam.z, y: cam.y + H / 2 / cam.z, w: W / cam.z, h: H / cam.z });
     let olharF = 0;
     M.olhar = (v) => {
+        root.SFX?.toca('aviso', { k: .8 });
         if (!W || !H || !Number.isFinite(v.x) || !Number.isFinite(v.y))
             return;
         const ok = (n) => Number.isFinite(n) && n > 0, z1 = ok(v.w) && ok(v.h) ? E.clamp(Math.min(W / v.w, H / v.h), 10, 140) : cam.z, z0 = cam.z, c0 = { x: cam.x + W / 2 / z0, y: cam.y + H / 2 / z0 }, t0 = performance.now(), dur = calm.matches ? 0 : 700;
@@ -9077,7 +9185,8 @@ function vttEfeitos(root) {
     };
     const no2 = (c, u) => ({ x: c.p.x + (c.q.x - c.p.x) * u, y: c.p.y + (c.q.y - c.p.y) * u });
     const toca = (e, sid) => { if (vivos.length >= MAX)
-        vivos.shift(); vivos.push({ c: cria(e, performance.now()), s: sid }); M.kick(); };
+        vivos.shift(); vivos.push({ c: cria(e, performance.now()), s: sid }); if (sid === M.scene()?.id)
+        root.SFX?.vfx(e); M.kick(); };
     /* ---------- tocar para todos ---------- */
     V.pode = () => !S.readonly && (dono() || S.camp?.settings?.playersVfx !== false);
     const LIGMAX = 40;
@@ -9235,7 +9344,15 @@ function vttEditores(root) {
                 e.append(c.nodeType ? c : String(c));
         return e;
     };
-    const ic = root.ic = (n) => { const s = document.createElement('span'); s.innerHTML = root.iconSvg(n); return s.firstChild; };
+    const ic = root.ic = (n) => { if (root.ehFig(n)) {
+        const N = 'http://www.w3.org/2000/svg', v = document.createElementNS(N, 'svg'), i = document.createElementNS(N, 'image');
+        v.setAttribute('viewBox', '0 0 24 24');
+        v.setAttribute('aria-hidden', 'true');
+        for (const [k, q] of [['width', '24'], ['height', '24'], ['href', root.figUrl(n)]])
+            i.setAttribute(k, q);
+        v.append(i);
+        return v;
+    } const s = document.createElement('span'); s.innerHTML = root.iconSvg(n); return s.firstChild; };
     const btn = root.btn = (txt, fn, o = {}) => h('button', { type: 'button', class: 'b ' + (o.c || ''), title: o.t, disabled: o.off, 'aria-label': o.t, onclick: fn }, o.i && ic(o.i), txt);
     const disc = root.disc = (c, cls) => { const col = M.teamColor(c), src = S.imgUrl(c.img) || root.artUri(c.art, col); return h('span', { class: 'disc ' + (c.kind === 'totem' || c.kind === 'objeto' ? 'sq ' : '') + (c.down ? 'off ' : '') + (c.forma === 'cheia' ? 'int ' : '') + (cls || ''), style: 'background:' + M.rgba(col, 1) }, h('img', { src, alt: '' })); };
     let nid = 0;
@@ -9419,7 +9536,84 @@ function vttEditores(root) {
     const nameBar = () => h('details', {}, h('summary', { class: 'lk' }, 'Nomes que você pode usar nas fórmulas'), h('div', { class: 'names', style: 'margin-top:7px' }, ...E.names(camp()).map(([id, n]) => h('button', { type: 'button', title: 'Inserir ' + id, onpointerdown: (e) => e.preventDefault(), onclick: () => { if (!lastF?.[0].isConnected)
             return U.toast('Clique antes no campo da fórmula.'); const [i, o, k] = lastF, a = i.selectionStart ?? i.value.length; i.setRangeText(id, a, i.selectionEnd ?? a, 'end'); o[k] = i.value; i.dispatchEvent(new Event('input')); i.focus(); } }, n + ' = ' + id))), h('small', {}, 'Para ler o alvo, ponha “alvo.” antes: alvo.vida. Também valem min(), max(), piso(), teto() e 4d6kh3 (fica com os 3 maiores).'));
     const fs = (t, ...k) => h('fieldset', {}, h('legend', {}, t), ...k);
-    const iconPick = (o, k, rf, list = root.ACTION_ICONS) => h('div', { class: 'icp', role: 'group', 'aria-label': 'Ícone' }, ...list.map((n) => h('button', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': String(o[k] === n), onclick: () => { o[k] = n; rf(); } }, ic(n))));
+    /* botão de escolher uma imagem. manda(arquivo) diz como guardar; poe(valor) recebe o resultado */
+    const figBtn = D.figBtn = (txt, manda, poe) => h('label', { class: 'b sm' }, ic('subir'), txt, h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e) => { const q = e.target.files[0]; if (!q)
+            return; let v; try {
+            v = await manda(q);
+        }
+        catch (x) {
+            U.toast(x?.message || 'Não consegui abrir a imagem.');
+            return;
+        } poe(v); } }));
+    /* janela de ajustar a posição de uma imagem: arrasta e aproxima dentro da moldura.
+       o: asp = largura dividida pela altura da moldura; redondo; cabe = começa com a imagem inteira; formatos = [[asp, nome]] para escolher a moldura */
+    D.ajustaFig = async (v, poe, o = {}) => {
+        const { base, pos } = root.figPartes(v);
+        let im;
+        try {
+            const u = /^arq-/.test(base) && root.REDE ? await root.REDE.img(base) : S.imgUrl(base);
+            if (!u)
+                throw 0;
+            im = new Image();
+            im.src = u;
+            await im.decode();
+        }
+        catch {
+            return U.toast('Esta imagem não está neste navegador.');
+        }
+        const a = im.naturalWidth / im.naturalHeight, d = { asp: o.asp || 1 };
+        if (pos)
+            d.asp = pos.w / pos.h;
+        if (o.formatos)
+            d.asp = +o.formatos.map((q) => [Math.abs(Math.log(q[0] / (pos ? d.asp : a))), q[0]]).sort((p, q) => p[0] - q[0])[0][1];
+        else if (pos)
+            d.asp = o.asp || 1;
+        const cheio = () => o.cabe ? Math.max(a, d.asp) : Math.min(a, d.asp), centra = () => { d.cx = a / 2; d.cy = .5; d.z = 1; };
+        centra();
+        if (pos) {
+            d.cx = pos.x + pos.w / 2;
+            d.cy = pos.y + pos.h / 2;
+            d.z = E.clamp(cheio() / pos.w, .2, 8);
+        }
+        D.open({
+            title: 'Ajustar posição', w: 420, draft: d, saveText: 'Usar assim', save: (x) => { const w = cheio() / x.z, hh = w / x.asp; poe(root.figPoe(base, { x: x.cx - w / 2, y: x.cy - hh / 2, w, h: hh, a })); },
+            body: (x, rf) => {
+                const W = 300, H = Math.round(Math.min(300, Math.max(40, W / x.asp))), larg = Math.round(H * x.asp), cv = h('canvas', { id: 'figaj', width: larg * 2, height: H * 2, tabIndex: 0, role: 'img', 'aria-label': 'Imagem na moldura. Arraste, ou use as setas, para mover', style: 'width:' + larg + 'px;height:' + H + 'px;max-width:100%;touch-action:none;cursor:grab;justify-self:center;border-radius:' + (o.redondo ? '50%' : '8px') + ';box-shadow:0 0 0 2px var(--azul-claro)' });
+                const faixa = h('input', { type: 'range', id: 'figz', min: Math.log(.2), max: Math.log(8), step: .01, value: Math.log(x.z), oninput: (e) => { x.z = Math.exp(+e.target.value); pinta(); } });
+                const pinta = () => {
+                    const g = cv.getContext('2d'), k = cv.width / (cheio() / x.z), q = 16;
+                    for (let j = 0; j * q < cv.height; j++)
+                        for (let i = 0; i * q < cv.width; i++) {
+                            g.fillStyle = (i + j) % 2 ? '#1a2438' : '#111a2c';
+                            g.fillRect(i * q, j * q, q, q);
+                        }
+                    g.imageSmoothingQuality = 'high';
+                    g.drawImage(im, cv.width / 2 - x.cx * k, cv.height / 2 - x.cy * k, a * k, k);
+                }, anda = (dx, dy) => { const u = cheio() / x.z / (cv.getBoundingClientRect().width || larg); x.cx = E.clamp(x.cx - dx * u, 0, a); x.cy = E.clamp(x.cy - dy * u, 0, 1); pinta(); };
+                let l = null;
+                cv.addEventListener('pointerdown', (e) => { l = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+                cv.addEventListener('pointermove', (e) => { if (!l)
+                    return; anda(e.clientX - l[0], e.clientY - l[1]); l = [e.clientX, e.clientY]; });
+                for (const n of ['pointerup', 'pointercancel'])
+                    cv.addEventListener(n, () => { l = null; cv.style.cursor = 'grab'; });
+                cv.addEventListener('wheel', (e) => { e.preventDefault(); x.z = E.clamp(x.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), .2, 8); faixa.value = Math.log(x.z); pinta(); }, { passive: false });
+                cv.addEventListener('keydown', (e) => { const s = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key]; if (s) {
+                    e.preventDefault();
+                    anda(s[0], s[1]);
+                } });
+                pinta();
+                return [h('p', {}, 'Arraste a imagem para mover. A roda do mouse também aproxima.'), o.formatos && f('Formato', sel(x, 'asp', o.formatos, rf, { num: 1 })), cv, f('Tamanho', faixa), h('div', {}, btn('Centralizar', () => { centra(); rf(); }, { c: 'sm', i: 'centro' }))];
+            }
+        });
+    };
+    const ajustaBtn = D.ajustaBtn = (v, poe, o) => /^(data:image\/|arq-)/.test(v || '') && btn('Ajustar posição', () => D.ajustaFig(v, poe, o), { c: 'sm', i: 'centro' });
+    /* o mesmo, para um campo do rascunho */
+    const ajusta = (o, k, rf, p) => ajustaBtn(o[k], (v) => { o[k] = v; rf(); }, p), daPeca = (x) => ({ redondo: x.forma !== 'cheia' && x.kind !== 'totem' && x.kind !== 'objeto', cabe: x.forma === 'cheia' });
+    D.daPeca = daPeca;
+    /* imagem pequena num campo do rascunho, com a volta ao desenho */
+    const mini = D.mini = (o, k, rf, max = 192) => h('div', { class: 'row figp' }, root.ehFig(o[k]) && ic(o[k]), figBtn(o[k] ? 'Trocar imagem' : 'Usar uma imagem', (q) => S.mini(q, max), (v) => { o[k] = v; rf(); }), ajusta(o, k, rf), o[k] && btn('Voltar ao desenho', () => { o[k] = null; rf(); }, { c: 'sm' }));
+    const iconPick = (o, k, rf, list = root.ACTION_ICONS, so) => so ? iconL(o, k, rf, list) : h('div', { class: 'col' }, iconL(o, k, rf, list), h('div', { class: 'row figp' }, root.ehFig(o[k]) && ic(o[k]), figBtn(root.ehFig(o[k]) ? 'Trocar imagem' : 'Usar uma imagem', (q) => S.mini(q, 160), (v) => { o[k] = v; rf(); }), ajusta(o, k, rf, { cabe: 1 }), root.ehFig(o[k]) && h('small', {}, 'Escolha um desenho acima para tirar a imagem.')));
+    const iconL = (o, k, rf, list) => h('div', { class: 'icp', role: 'group', 'aria-label': 'Ícone' }, ...list.map((n) => h('button', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': String(o[k] === n), onclick: () => { o[k] = n; rf(); } }, ic(n))));
     const opt = (l) => (l || []).map((x) => [x.id, x.name]);
     const delb = (l, i, rf) => btn('', () => { l.splice(i, 1); rf(); }, { c: 'sm ic', i: 'x', t: 'Tirar' });
     const newId = (name, list) => { let b = E.slug(name).slice(0, 18), i = b, n = 2; const used = new Set([...(list || []).map((x) => x.id), ...E.names(camp()).map((x) => x[0])]); while (used.has(i) || /^d\d/.test(i))
@@ -9480,6 +9674,7 @@ function vttEditores(root) {
             case 'blocks': return [f('Bloco', sel(b, 'kind', opt(c.kinds.filter((k) => !k.tile)), rf, { req: 1 })), f('Duração em rodadas', inp(b, 'rounds', { num: 1 }), '0 = fica no mapa'), f('Como o jogador coloca', sel(b, 'place', [['pattern', 'desenho pronto, que gira'], ['free', 'escolhe casa por casa']], rf)), b.place === 'free' && f('Quantas casas', inp(b, 'n', { num: 1, min: 1 }), 'O alvo da ação precisa ser “Um ponto do mapa”.')];
             case 'clear': return f('Raio em casas', inp(b, 'r', { num: 1 }));
             case 'summon': return [f('Personagem modelo', sel(b, 'tpl', opt(Object.values(S.chars).filter((x) => x.tpl)), null, { none: 'Escolha um modelo' }), 'Marque uma ficha como modelo para ela aparecer aqui.'), ff('Quantos', b, 'f'), f('Duração em rodadas', inp(b, 'rounds', { num: 1 }), '0 = até ser derrubado')];
+            case 'fase': return [f('Vai para', sel(b, 'n', [['prox', 'o próximo estágio'], ['ant', 'o estágio anterior'], ['ini', 'a forma inicial'], ['num', 'o estágio de número'], ['nome', 'o estágio com este nome'], ...(b.n === 'id' ? [['id', 'o estágio desta ação']] : [])], rf, { req: 1 }), 'Os estágios são criados na ficha, na aba Estágios.'), b.n === 'num' && f('Número', inp(b, 'v', { num: 1, min: 1 }), '1 = forma inicial'), b.n === 'nome' && f('Nome do estágio', inp(b, 'x', { ph: 'ex.: Urso', len: 60 })), ['num', 'nome'].includes(b.n) && chk(b, 'alterna', 'Se já estiver nele, volta à forma inicial')];
             case 'push': return [f('Direção', sel(b, 'dir', [['away', 'empurra'], ['pull', 'puxa']])), f('Casas', inp(b, 'n', { num: 1, min: 1 }))];
             case 'light': return [f('Luz forte', inp(b, 'bright', { num: 1 })), f('Luz fraca até', inp(b, 'dim', { num: 1 })), f('Cor', col(b, 'color')), f('Rodadas', inp(b, 'rounds', { num: 1 }))];
             case 'coins': return [f('O que acontece', sel(b, 'mode', [['steal', 'rouba do alvo'], ['lose', 'alvo perde'], ['gain', 'alvo ganha']])), ff('Quantia', b, 'f'), f('Moeda', sel(b, 'cur', opt(c.currencies), null, { req: 1 }))];
@@ -9626,7 +9821,7 @@ function vttEditores(root) {
         }
     }));
     D.traitForm = (x, save, del, o = {}) => D.open({
-        float: true, title: x ? 'Editar característica' : 'Nova vantagem ou desvantagem', w: 760, draft: { name: '', good: true, desc: '', mods: [], triggers: [], ...x }, save, del, delText: o.delText, check: (v) => !v.name.trim() ? 'Dê um nome.' : D.badFormula(v), body: (v, rf) => [o.nota && h('p', { class: 'note' }, o.nota), h('div', { class: 'g2' }, f('Nome', inp(v, 'name')), f('Tipo', h('select', { id: fid(), onchange: (e) => { v.good = e.target.value === '1'; } }, h('option', { value: '1', selected: !!v.good }, 'Vantagem'), h('option', { value: '0', selected: !v.good }, 'Desvantagem')))), f('Descrição', inp(v, 'desc')), fs('Muda', mods(v, 'mods', rf)), fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()),
+        float: true, title: x ? 'Editar característica' : 'Nova vantagem ou desvantagem', w: 760, draft: { name: '', good: true, desc: '', mods: [], triggers: [], ...x }, save, del, delText: o.delText, check: (v) => !v.name.trim() ? 'Dê um nome.' : D.badFormula(v), body: (v, rf) => [o.nota && h('p', { class: 'note' }, o.nota), h('div', { class: 'g2' }, f('Nome', inp(v, 'name')), f('Tipo', h('select', { id: fid(), onchange: (e) => { v.good = e.target.value === '1'; } }, h('option', { value: '1', selected: !!v.good }, 'Vantagem'), h('option', { value: '0', selected: !v.good }, 'Desvantagem')))), f('Descrição', inp(v, 'desc')), fs('Ícone', iconPick(v, 'icon', rf)), fs('Muda', mods(v, 'mods', rf)), fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()),
             fs('Escolha no início do combate', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.pick, onchange: (e) => { v.pick = e.target.checked ? { n: 1, options: [] } : null; rf(); } }), 'O jogador escolhe habilidades quando o combate começa'), v.pick && f('Quantas pode escolher', inp(v.pick, 'n', { num: 1, min: 1 })), v.pick && h('div', { class: 'row' }, ...camp().actions.map((a) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: v.pick.options.includes(a.id), onchange: (e) => { v.pick.options = e.target.checked ? [...v.pick.options, a.id] : v.pick.options.filter((q) => q !== a.id); } }), a.name))), v.pick && !camp().actions.length && h('small', {}, 'Crie primeiro as opções em Mestre, Habilidades.'))]
     });
     D.trait = lib('traits', (x, save, del) => D.traitForm(x, save, del));
@@ -9638,7 +9833,7 @@ function vttEditores(root) {
         float: true, title: x ? 'Editar variável' : 'Nova variável', w: 760, draft: x || { name: '', color: '#6ea8fe', scope: 'all', min: 0, max: '10', start: 0, reset: 'combate', desc: '', rules: [] }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para a variável.' : v.max !== '' && E.formulaError(v.max, camp()), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Cor', col(v, 'color')), f('Quem tem', sel(v, 'scope', [['all', 'todos os personagens'], ['some', 'só quem eu escolher na ficha']])), f('Começa em', inp(v, 'start', { num: 1 })), f('Ao renovar', h('select', { id: fid(), onchange: (e) => { v.cheio = e.target.value === '1'; } }, h('option', { value: '0', selected: !v.cheio }, 'volta ao valor inicial'), h('option', { value: '1', selected: !!v.cheio }, 'enche até o máximo'))), f('Mínimo', inp(v, 'min', { num: 1, blank: 1 })), ff('Máximo', v, 'max', 'Aceita fórmula, vazio = sem limite'), f('Volta ao início', sel(v, 'reset', E.resetOpts(camp())))), f('Descrição', inp(v, 'desc')),
             fs('Quando sobe e desce', ...v.rules.map((r, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'Muda'), inp(r, 'gain', { num: 1, c: 'n', t: 'Quanto muda' }), h('span', {}, 'a cada'), inp(r, 'per', { num: 1, c: 'n', min: 1, t: 'A cada quanto' }), sel(r, 'on', evOpts(), null, { t: 'Acontecimento' }), sel(r, 'to', [['self', 'para ele mesmo'], ['allies', 'para o time todo']], null, { req: 1, t: 'Para quem' }), delb(v.rules, i, rf)), h('details', { open: r.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Só em certas condições'), h('div', { style: 'padding-top:7px' }, conds(r, 'conds', rf))))), h('div', {}, btn('Regra', () => { v.rules.push({ id: E.rid().slice(0, 5), on: 'dmgDealt', per: 50, gain: 1, to: 'self' }); rf(); }, { c: 'sm', i: 'mais' })), h('small', {}, 'O que sobra fica guardado: 30 de dano mais 30 de dano já contam um ganho de “a cada 50”. Para acelerar ou frear o ganho, use “Ganho de ' + (v.name || 'variável') + '” em vantagens, efeitos, itens ou auras.'))]
     }));
-    D.kind = lib('kinds', (x, save, del) => D.open({ float: true, title: x ? 'Editar bloco' : 'Novo tipo de bloco', w: 720, draft: x || { name: '', color: '#8d8478', look: 'pedra', solid: true, opaque: false }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para o bloco.' : D.badFormula(v), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Aparência', sel(v, 'look', [['pedra', 'Pedra'], ['cristal', 'Cristal ou gelo'], ['chama', 'Chama'], ['espinho', 'Espinhos'], ['nevoa', 'Névoa'], ['agua', 'Água'], ['aura', 'Marca no chão']], null, { req: 1 })), f('Cor', col(v, 'color')), f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }))), h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))] }));
+    D.kind = lib('kinds', (x, save, del) => D.open({ float: true, title: x ? 'Editar bloco' : 'Novo tipo de bloco', w: 720, draft: x || { name: '', color: '#8d8478', look: 'pedra', solid: true, opaque: false }, save, del, check: (v) => !v.name.trim() ? 'Dê um nome para o bloco.' : D.badFormula(v), body: (v, rf) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Aparência', sel(v, 'look', [['pedra', 'Pedra'], ['cristal', 'Cristal ou gelo'], ['chama', 'Chama'], ['espinho', 'Espinhos'], ['nevoa', 'Névoa'], ['agua', 'Água'], ['aura', 'Marca no chão']], null, { req: 1 })), f('Cor', col(v, 'color')), f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }))), h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Imagem', mini(v, 'img', rf)), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))] }));
     /* efeito de um piso. "l" é a letra dele em M.TILES */
     const pisoRegras = (v, rf) => [h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))];
     const pisoLuz = (v) => f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }));
@@ -9659,7 +9854,15 @@ function vttEditores(root) {
                 for (let x = 0; x < 6; x++)
                     root.M.tileArt(g, '', x, y, 48, false, false, a); };
             pinta();
-            return [h('div', { class: 'col', oninput: pinta, onchange: pinta }, h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Desenho', sel(v, 'look', [...Object.entries(root.M.TILES).filter(q => !'. '.includes(q[0])).map(([l, q]) => [l, q[0]]), ['.', 'Liso']], null, { req: 1 })), f('Cor', col(v, 'color')), pisoLuz(v)), cv), ...pisoRegras(v, rf)];
+            if (v.img) {
+                let n = 0;
+                const espera = () => { if (M.image(S.imgUrl(v.img)))
+                    pinta();
+                else if (n++ < 30)
+                    setTimeout(espera, 60); };
+                espera();
+            }
+            return [h('div', { class: 'col', oninput: pinta, onchange: pinta }, h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Desenho', sel(v, 'look', [...Object.entries(root.M.TILES).filter(q => !'. '.includes(q[0])).map(([l, q]) => [l, q[0]]), ['.', 'Liso']], null, { req: 1 })), f('Cor', col(v, 'color')), pisoLuz(v)), cv), fs('Imagem', mini(v, 'img', rf), h('small', {}, 'Ela se repete em cada casa pintada.')), ...pisoRegras(v, rf)];
         }
     }))(k, then);
     D.pisoLigado = () => camp().kinds.some((k) => k.tile && !k.own && !k.off);
@@ -9672,8 +9875,8 @@ function vttEditores(root) {
     D.item = lib('items', D.itemEd);
     /* ---------- listas do mestre ---------- */
     const LISTS = D.LISTS = { vars: ['Variáveis', D.variable, 'moeda', (v) => (v.rules || []).map(E.ruleText).join('; ') || 'sem regras ainda', 'Contadores que sobem e descem sozinhos, como as Cargas de fúria.'], effects: ['Efeitos', D.effect, null, (e) => (e.good ? 'Bom' : 'Ruim') + (e.rounds ? ', ' + e.rounds + ' rodadas' : '') + (e.stack ? ', acumula' : ''), 'Veneno, resistência, força e tudo que gruda em alguém.'], traits: ['Vantagens e desvantagens', D.trait, 'estrela', (t) => t.desc || '', 'O que muda um personagem para sempre.'], actions: ['Habilidades', D.libAction, null, (a) => E.actionText(camp(), a), 'Ações prontas para copiar para fichas, escolher no início do combate ou encadear.'], items: ['Itens', D.item, null, (i) => i.price + ' ' + (E.byId(camp().currencies, i.cur)?.short || '') + (i.desc ? ', ' + i.desc : ''), 'Modelos para inventários e lojas.'], kinds: ['Blocos', D.kind, 'bloco', (k) => [k.solid && 'impede passagem', k.opaque && 'tapa a visão', k.slow && 'terreno difícil', k.onEnter?.length && 'afeta quem entra', k.light && 'ilumina'].filter(Boolean).join(', ') || 'só enfeite', 'Tudo que ataques podem erguer no mapa.'] };
-    D.list = (key) => { const [title, ed, di, txt, why] = LISTS[key]; const m = D.open({ float: true, key: 'list:' + key, title, w: 600, draft: null, body: () => [h('p', {}, why), h('div', {}, ...camp()[key].filter((x) => !x.tile).map((x) => h('button', { type: 'button', class: 'li', onclick: () => ed(x) }, x.color ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);flex:none;background:' + M.rgba(x.color, 1) }) : ic(x.icon || di || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, txt(x))), ic('editar')))), !camp()[key].some((x) => !x.tile) && h('p', { class: 'note' }, 'Nada aqui ainda.')], foot: () => btn('Criar', () => ed(null), { c: 'go', i: 'mais' }) }); m.live = true; return m; };
-    D.pickFrom = (title, list, fn, make) => { const st = { q: '' }; D.open({ title, w: 520, draft: null, body: (_, rf, m) => { const box = h('div', {}); const draw = () => { const l = list().filter((x) => E.slug(x.name).includes(st.q ? E.slug(st.q) : '')); box.replaceChildren(...l.map((x) => h('button', { type: 'button', class: 'li', onclick: () => { m.close(); fn(x); } }, x.art ? disc(x) : x.color && !x.icon ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid;background:' + M.rgba(x.color, 1) }) : ic(x.icon || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.desc || (x.target ? E.actionText(camp(), x) : '') || ''))))); if (!l.length)
+    D.list = (key) => { const [title, ed, di, txt, why] = LISTS[key]; const m = D.open({ float: true, key: 'list:' + key, title, w: 600, draft: null, body: () => [h('p', {}, why), h('div', {}, ...camp()[key].filter((x) => !x.tile).map((x) => h('button', { type: 'button', class: 'li', onclick: () => ed(x) }, root.ehFig(x.img || x.icon) ? ic(x.img || x.icon) : x.art ? disc(x) : x.color ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);flex:none;background:' + M.rgba(x.color, 1) }) : ic(x.icon || di || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, txt(x))), ic('editar')))), !camp()[key].some((x) => !x.tile) && h('p', { class: 'note' }, 'Nada aqui ainda.')], foot: () => btn('Criar', () => ed(null), { c: 'go', i: 'mais' }) }); m.live = true; return m; };
+    D.pickFrom = (title, list, fn, make) => { const st = { q: '' }; D.open({ title, w: 520, draft: null, body: (_, rf, m) => { const box = h('div', {}); const draw = () => { const l = list().filter((x) => E.slug(x.name).includes(st.q ? E.slug(st.q) : '')); box.replaceChildren(...l.map((x) => h('button', { type: 'button', class: 'li', onclick: () => { m.close(); fn(x); } }, x.art ? disc(x) : root.ehFig(x.img) ? ic(x.img) : x.color && !x.icon ? h('i', { style: 'width:20px;height:20px;border-radius:50%;border:2px solid;background:' + M.rgba(x.color, 1) }) : ic(x.icon || 'estrela'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.desc || (x.target ? E.actionText(camp(), x) : '') || ''))))); if (!l.length)
             box.append(h('p', { class: 'note' }, 'Nada encontrado.')); }; draw(); return [h('input', { type: 'search', id: 'pickq', placeholder: 'Procurar', 'aria-label': 'Procurar', value: st.q, oninput: (e) => { st.q = e.target.value; draw(); } }), box]; }, foot: (m) => make ? btn(make[0], () => { m.close(); make[1](); }, { c: 'go', i: 'mais' }) : [] }); };
     /* ---------- times ---------- */
     D.teams = () => {
@@ -9748,7 +9951,7 @@ function vttEditores(root) {
     /* abas de edição da ficha: usadas ao criar e na janela solta, que salva sozinha */
     D.charTabs = (gm, neu) => [
         ['Geral', (x, rf) => [h('div', { class: 'g2' }, f('Nome', inp(x, 'name', { len: 60 })), f('Tipo', sel(x, 'kind', [['pj', 'Personagem de jogador'], ['npc', 'Personagem do mestre'], ['totem', 'Totem ou máquina'], ['objeto', 'Objeto'], ['invocado', 'Invocado']]))), neu && escolheClasse(x, rf),
-                h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf(); } }, disc({ ...x, art: n, img: null, forma: '', down: false })))), h('div', { class: 'row' }, upload(x, 'img', rf, 360), x.img && disc(x), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })),
+                h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf(); } }, disc({ ...x, art: n, img: null, forma: '', down: false })))), h('div', { class: 'row' }, upload(x, 'img', rf, 480), x.img && disc(x), ajusta(x, 'img', rf, daPeca(x)), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })),
                 gm && camp().pastas?.length > 0 && f('Pasta no Elenco', sel(x, 'pasta', [['', 'Sem pasta'], ...D.pastaOpts()])),
                 f('Formato no mapa', sel(x, 'forma', [['', 'Com círculo em volta'], ['cheia', 'Imagem inteira, sem círculo']], rf)),
                 h('div', { class: 'gf' }, gm && f('Time', sel(x, 'team', opt(camp().teams), rf)), root.C?.nivelDaClasse(camp(), x) ? doConteudo('Nível', E.nivel(comEla(x), x), 'vem da classe') : f('Nível', inp(x, 'level', { num: 1 })), (v => v && !v.soma ? doConteudo('Vida máxima', v.v, 'vem da classe') : f('Vida máxima', inp(x, 'hpMax', { num: 1, min: 1 }), v ? 'some a isto a vida da classe' : 'sem contar bônus'))(x.cont && E.contVida(comEla(x), x)), !neu && gm && f('Vida atual', inp(x, 'hp', { num: 1, min: 0 })), f('CA', inp(x, 'ca', { num: 1 })), f('Deslocamento', inp(x, 'move', { num: 1 }), 'em casas'), f('Iniciativa', inp(x, 'init', { num: 1 })), gm && f('Tamanho', sel(x, 'size', [...new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, +x.size || 1])].sort((a, b) => a - b).map(n => [n, n === 1 ? '1 casa' : M.num(n) + ' × ' + M.num(n)]), null, { num: 1 })), f('Giro', inp(x, 'rot', { num: 1, min: 0, max: 359 }), 'em graus'), gm && f('Alcance da visão', inp(x, 'vision', { num: 1 }), 'em casas'), f('Enxerga no escuro até', inp(x, 'dark', { num: 1 }), '0 = não enxerga')),
@@ -9763,7 +9966,7 @@ function vttEditores(root) {
                     x.actions.push(n);
                 else
                     x.actions[j] = n; rf(); }, () => { x.actions = x.actions.filter((q) => q.id !== a.id); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name }))), !x.actions.length && h('p', { class: 'note' }, 'Sem ações ainda. Crie um ataque ou copie da biblioteca.'), x.cont && E.concede(comEla(x), x).acoes.length > 0 && h('small', {}, 'As ações que vêm da classe aparecem na Ficha. Aqui ficam só as que você criar.')), h('div', { class: 'row' }, btn('Criar ação', () => D.action(null, (n) => { x.actions.push(n); rf(); }), { c: 'go', i: 'mais' }), btn('Copiar da biblioteca', () => D.pickFrom('Habilidades', () => camp().actions, (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); x.actions.push(n); rf(); })), btn('Copiar de outra ficha', () => D.pickFrom('Ações de outras fichas', () => Object.values(S.chars).filter((c2) => c2.id !== x.id && (gm || U.can(c2))).flatMap((c2) => (c2.actions || []).map((a) => ({ ...a, desc: 'de ' + c2.name }))), (a) => { const n = E.clone(a); n.id = 'a' + E.rid(); n.desc = ''; x.actions.push(n); rf(); })))]],
-        ['Vantagens', (x, rf) => [h('div', {}, ...x.traits.map((t, i) => { const q = t.ref ? E.byId(camp().traits, t.ref) : t; return h('div', { class: 'li' }, ic(q?.good === false ? 'quebra' : 'estrela'), h('span', { class: 't' }, h('b', {}, q?.name || 'Removida'), h('small', {}, q?.desc || '')), q && btn('', () => D.editTrait(t, (n) => { const k = x.traits.findIndex((z) => (z.ref || z.id) === (t.ref || t.id)); if (k >= 0)
+        ['Vantagens', (x, rf) => [h('div', {}, ...x.traits.map((t, i) => { const q = t.ref ? E.byId(camp().traits, t.ref) : t; return h('div', { class: 'li' }, ic(q?.icon || (q?.good === false ? 'quebra' : 'estrela')), h('span', { class: 't' }, h('b', {}, q?.name || 'Removida'), h('small', {}, q?.desc || '')), q && btn('', () => D.editTrait(t, (n) => { const k = x.traits.findIndex((z) => (z.ref || z.id) === (t.ref || t.id)); if (k >= 0)
                     x.traits[k] = n; rf(); }, () => { x.traits = x.traits.filter((z) => (z.ref || z.id) !== (t.ref || t.id)); rf(); }), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name }), delb(x.traits, i, rf)); }), !x.traits.length && h('p', { class: 'note' }, 'Nenhuma vantagem ou desvantagem.')), btn('Adicionar', () => D.addTrait(x.traits, (t) => { x.traits.push(t); rf(); }, gm), { i: 'mais' }),
                 fs('Auras', h('p', {}, 'Enquanto está de pé no mapa, muda quem estiver por perto. É assim que um totem funciona.'), ...(x.auras || []).map((a, i) => h('div', { class: 'st' }, h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome da aura', ph: 'Nome da aura' }), sel(a, 'who', [['allies', 'aliados'], ['enemies', 'inimigos'], ['any', 'todos']], null, { req: 1, t: 'Quem' }), h('span', {}, 'até'), inp(a, 'r', { num: 1, c: 'n', t: 'Raio' }), h('span', {}, 'casas'), delb(x.auras, i, rf)), chk(a, 'notSelf', 'Não vale para ele mesmo'), mods(a, 'mods', rf), triggers(a, 'triggers', rf))), h('div', {}, btn('Aura', () => { (x.auras = x.auras || []).push({ id: E.rid().slice(0, 5), name: '', r: 4, who: 'allies', mods: [{ s: camp().vars[0] ? 'gain:' + camp().vars[0].id : 'dmg', op: '%', v: 50 }], triggers: [] }); rf(); }, { c: 'sm', i: 'mais' })))]],
         ['Variáveis', (x, rf) => [h('p', {}, 'Marque quais variáveis este personagem acumula.'), ...camp().vars.map((v) => { const w = comEla(x); if (x.cont && !x.noVars && E.concede(w, x).vars.has(v.id)) {
@@ -10003,7 +10206,7 @@ function vttEditores(root) {
             fs('Atributos', simple(d.attrs, rf, () => ({ id: '', name: '' }))), fs('Tipos de dano', simple(d.dtypes, rf, () => ({ id: '', name: '', color: '#ffffff' }), (a) => col(a, 'color'))), fs('Moedas', simple(d.currencies, rf, () => ({ id: '', name: '', short: '' }), (a) => inp(a, 'short', { c: 'n', ph: 'sigla', t: 'Sigla', len: 4 }))),
             fs('Ações, movimento e descanso', h('div', { class: 'row' }, btn('Tipos de ação', D.actKinds, { c: 'sm', i: 'raio' }), btn('Formas de medir', D.metrics, { c: 'sm', i: 'regua' }), btn('Tipos de descanso', D.rests, { c: 'sm', i: 'cama' })))]
     });
-    D.F = { h, f, inp, sel, chk, col, area, form, ff, fs, upload, delb, nameBar, iconPick, opt };
+    D.F = { ajusta, h, f, inp, sel, chk, col, area, form, ff, fs, upload, delb, nameBar, iconPick, opt };
 }
 /*
  * Conteúdo personalizado: pacotes.
@@ -10082,7 +10285,7 @@ function vttPacotes(root) {
         if (typeof v === "number")
             return Number.isFinite(v) ? v : 0;
         if (typeof v === "string")
-            return v.slice(0, 4000);
+            return imagem(v) || v.slice(0, 4000);
         if (p > 14 || typeof v !== "object")
             return undefined;
         if (Array.isArray(v))
@@ -10135,7 +10338,7 @@ function vttPacotes(root) {
             })),
         };
         if (e.icon)
-            o.icon = txt(e.icon, 30);
+            o.icon = imagem(e.icon) || txt(e.icon, 30);
         if (e.img)
             o.img = imagem(e.img) || (/^falta-/.test(e.img) ? txt(e.img) : null);
         if (e.grupo)
@@ -10187,7 +10390,7 @@ function vttPacotes(root) {
         kinds: (x) => ({ ...x, tile: undefined, onEnter: lista(x.onEnter), onTurn: lista(x.onTurn) }),
     };
     C.normalCat = (c) => ({
-        id: ident(c.id) || "k" + E.rid(), name: txt(c.name, 40) || "Categoria", um: txt(c.um, 40) || txt(c.name, 40) || "Conteúdo", icon: txt(c.icon, 30) || "totem",
+        id: ident(c.id) || "k" + E.rid(), name: txt(c.name, 40) || "Categoria", um: txt(c.um, 40) || txt(c.name, 40) || "Conteúdo", icon: imagem(c.icon) || txt(c.icon, 30) || "totem",
         ...(c.niveis ? { niveis: true } : {}), ...(ident(c.pai) ? { pai: ident(c.pai) } : {}), ...(c.uma ? { uma: true } : {}),
         ...(c.exigePai ? { exigePai: true } : {}), ...(c.acao ? { acao: true } : {}),
     });
@@ -10208,7 +10411,7 @@ function vttPacotes(root) {
     };
     /** Troca ids em todas as referências, sem mexer em nomes e descrições. */
     const renomeia = (o, de) => JSON.parse(JSON.stringify(o), (k, v) => {
-        if (typeof v !== "string" || ["name", "desc", "img", "x", "grupo"].includes(k))
+        if (typeof v !== "string" || ["name", "desc", "img", "icon", "x", "grupo"].includes(k))
             return v;
         if (de.has(v))
             return de.get(v);
@@ -10531,7 +10734,7 @@ function vttEditor(root) {
                 U().toast("Não consegui abrir a imagem.");
             }
         }
-    })), e.img && btn("Usar o ícone", () => { e.img = null; rf(); }, { c: "sm" }));
+    })), D.F.ajusta(e, "img", rf), e.img && btn("Usar o ícone", () => { e.img = null; rf(); }, { c: "sm" }));
     /* ---------- prévia ---------- */
     const previa = (e, st) => (_, rf) => {
         const cat = C.cat(camp(), e.cat), pai = e.pai ? C.ent(camp(), e.pai) : null, comNivel = !!(cat.niveis || cat.exigePai), max = +(cat.niveis ? e.niveis : pai?.niveis) || 20;
@@ -10575,7 +10778,7 @@ function vttEditor(root) {
                             f("Descrição", area(x, "desc")),
                             f("Grupo, para organizar", h("input", { id: "ctgr", value: x.grupo || "", list: "ctgrl", maxLength: 60, placeholder: "ex.: Magias de mago, 1º círculo", oninput: (z) => { x.grupo = z.target.value; } }), "Também serve para limitar escolhas a um grupo."),
                             h("datalist", { id: "ctgrl" }, ...grupos.map((q) => h("option", { value: q }))),
-                            fs("Ícone", iconPick(x, "icon", rf), imagem(x, rf)),
+                            fs("Ícone", iconPick(x, "icon", rf, undefined, 1), imagem(x, rf)),
                             chk(x, "repete", "Pode ser escolhido mais de uma vez pelo mesmo personagem"),
                             ...filhas.map((q) => fs(q.name, novo ? h("small", {}, "Salve primeiro para criar as que pertencem a este conteúdo.") : [
                                 h("div", { class: "row" }, ...C.lista(camp()).filter((z) => z.pai === x.id && z.cat === q.id).map((z) => h("button", { type: "button", class: "ctchip", onclick: () => C.editar(z, rf) }, z.name))),
@@ -10618,7 +10821,7 @@ function vttEditor(root) {
     const linha = (e) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => C.editar(e) }, C.face(e, C.cat(camp(), e.cat).icon), h("span", { class: "t" }, h("b", {}, e.name), h("small", {}, resumoEnt(e)))), btn("", () => { const n = C.duplica(e); guarda(n); C.editar(n); }, { c: "sm ic", i: "copiar", t: "Duplicar " + e.name }), btn("", () => apaga(e), { c: "sm ic", i: "lixo", t: "Apagar " + e.name }));
     const linhaLib = (key, x, icone) => {
         const L = D.LISTS[key], poe = (l) => S.setCamp({ [key]: l });
-        return h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => L[1](x) }, ic(x.icon || icone), h("span", { class: "t" }, h("b", {}, x.name), h("small", {}, L[3](x)))), btn("", () => { const n = E.clone(x); n.id = E.slug(x.name).slice(0, 14) + "_" + E.rid().slice(0, 4); n.name += " (cópia)"; poe([...camp()[key], n]); }, { c: "sm ic", i: "copiar", t: "Duplicar " + x.name }), btn("", () => D.ask("Apagar “" + x.name + "”?", "Quem usa perde. Ctrl+Z traz de volta enquanto a mesa estiver aberta.", "Apagar", () => poe(camp()[key].filter((q) => q.id !== x.id))), { c: "sm ic", i: "lixo", t: "Apagar " + x.name }));
+        return h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => L[1](x) }, ic(root.ehFig(x.img) ? x.img : x.icon || icone), h("span", { class: "t" }, h("b", {}, x.name), h("small", {}, L[3](x)))), btn("", () => { const n = E.clone(x); n.id = E.slug(x.name).slice(0, 14) + "_" + E.rid().slice(0, 4); n.name += " (cópia)"; poe([...camp()[key], n]); }, { c: "sm ic", i: "copiar", t: "Duplicar " + x.name }), btn("", () => D.ask("Apagar “" + x.name + "”?", "Quem usa perde. Ctrl+Z traz de volta enquanto a mesa estiver aberta.", "Apagar", () => poe(camp()[key].filter((q) => q.id !== x.id))), { c: "sm ic", i: "lixo", t: "Apagar " + x.name }));
     };
     const biblioteca = (_, rf) => {
         const c = camp(), cats = C.cats(c), todos = C.lista(c), lig = LIGADAS.find((q) => q[0] === vista.cat);
@@ -10972,6 +11175,9 @@ function vttFicha(root) {
  * Estágios: um personagem que muda no meio da luta (chefe com várias fases).
  *
  * char.fases = [{id, name, quando, ...}]   char.fase = quantos já passaram (0 = forma inicial)
+ * quando = 'acao': só muda quando o personagem usa a ação que E.faseMuda cria para ele (tipo, gasta, usos, reset, acao = nome dela).
+ *   livre = essa ação vale em qualquer estágio; o estágio fica fora da sequência e os campos vazios vêm da forma inicial.
+ *   volta = quem está nele ganha também a ação de voltar à forma inicial
  * char.fase0 = aparência original, guardada enquanto um estágio está valendo
  *
  * Vida máxima, CA, deslocamento, bônus e golpes são calculados na hora, sem mexer na ficha. Só a aparência (imagem,
@@ -10984,14 +11190,21 @@ function vttFases(root) {
     /* ---------- motor ---------- */
     const APARENCIA = ["img", "art", "forma", "size", "name"];
     const vazio = (v) => v === "" || v == null;
-    const QUANDO = [["cai", "a vida chega a 0"], ["pct", "a vida fica baixa"], ["mao", "o mestre passar à mão"]];
-    E.faseNova = (o = {}) => ({ id: "s" + E.rid(), name: "", quando: "cai", pct: 50, segura: true, vida: 100, limpa: true, hpMax: "", ca: "", move: "", img: null, forma: "", size: "", nome: "", anim: "", fala: "", golpes: "soma", actions: [], mods: [], triggers: [], blocks: [], ...o });
+    const QUANDO = [["cai", "a vida chega a 0"], ["pct", "a vida fica baixa"], ["acao", "o personagem usar uma ação"], ["mao", "o mestre passar à mão"]];
+    E.faseNova = (o = {}) => ({ id: "s" + E.rid(), name: "", quando: "cai", pct: 50, segura: true, vida: 100, limpa: true, hpMax: "", ca: "", move: "", img: null, forma: "", size: "", nome: "", anim: "", fala: "", golpes: "soma", actions: [], mods: [], triggers: [], blocks: [], acao: "", icone: "ciclo", tipo: "tp_acao", gasta: 1, usos: 0, reset: "longo", cd: 0, livre: false, volta: true, voltaTipo: "", ...o });
+    const ehLivre = (f) => f?.quando === "acao" && !!f.livre;
     E.faseAtual = (c) => (c?.fase > 0 ? c.fases?.[c.fase - 1] || null : null);
     /** O último valor escrito, do estágio atual para trás. */
     const herda = (c, n, k) => {
-        for (let i = Math.min(n, c.fases?.length || 0) - 1; i >= 0; i--)
+        const u = Math.min(n, c.fases?.length || 0) - 1;
+        for (let i = u; i >= 0; i--) {
+            if (i < u && ehLivre(c.fases[i]))
+                continue;
             if (!vazio(c.fases[i][k]))
                 return c.fases[i][k];
+            if (ehLivre(c.fases[i]))
+                break;
+        }
         return "";
     };
     E.faseBase = (c, k, b) => {
@@ -11017,12 +11230,26 @@ function vttFases(root) {
         c.name = herda(c, n, "nome") || o.name;
     };
     /** Volta à forma inicial, sem mexer na vida. */
-    E.faseZera = (c) => {
+    const zera = E.faseZera = (c) => {
         if (c.fase0)
             for (const k of APARENCIA)
                 c[k] = c.fase0[k];
         delete c.fase0;
         delete c.fase;
+    };
+    /** Ações de mudar de estágio que o personagem tem agora. todas = também as que não valem no estágio atual. */
+    E.faseMuda = (c, todas) => {
+        const l = c.fases || [], n = c.fase || 0, o = [], nome = (f, i) => f.name || "Estágio " + (i + 2);
+        const faz = (id, name, desc, icon, tipo, cost, passo) => E.newAction({ id, name, desc, icon, hit: { mode: "auto" }, target: { mode: "self" }, cost: { act: 1, vars: [], hp: 0, coins: 0, cd: 0, uses: 0, reset: "longo", k: tipo || "tp_acao", ...cost }, steps: [{ id: id + "_p", type: "fase", when: "hit", to: "self", r: 0, chance: 100, ...passo }] });
+        l.forEach((f, i) => {
+            if (f.quando !== "acao")
+                return;
+            if (todas || (n !== i + 1 && (f.livre || n === i)))
+                o.push(faz("fase_" + f.id, f.acao || "Mudar para " + nome(f, i), "Muda para o estágio " + nome(f, i) + ".", f.icone || "ciclo", f.tipo, { act: f.gasta === "" || f.gasta == null ? 1 : +f.gasta || 0, uses: +f.usos || 0, reset: f.reset || "longo", cd: +f.cd || 0 }, { n: "id", x: f.id }));
+            if (!todas && n === i + 1 && f.volta !== false)
+                o.push(faz("fase_volta", "Voltar à forma inicial", "Deixa o estágio " + nome(f, i) + ".", "desfazer", f.voltaTipo || f.tipo, {}, { n: "ini" }));
+        });
+        return o;
     };
     /** Se cresceu, procura um lugar em que caiba. */
     const acomoda = (tx, c) => {
@@ -11060,12 +11287,45 @@ function vttFases(root) {
         if (tx.chars[id] && f.blocks?.length)
             E.runBlocks(tx, f.blocks, { src: id, self: id, tgt: src && tx.chars[src] ? src : id, when: "cast", trig: true });
     };
+    /** Volta à forma inicial no meio do jogo, com a mesma parte da vida. */
+    const sai = (tx, id) => {
+        const c = tx.chars[id], parte = c.hp / Math.max(1, E.stat(tx, c, "hpMax")), tam = c.size, f = E.faseAtual(c);
+        zera(c);
+        const mx = E.stat(tx, c, "hpMax");
+        c.hp = c.down ? 0 : E.clamp(Math.round(mx * parte), 1, Math.max(1, mx));
+        if (c.size > tam)
+            acomoda(tx, c);
+        tx.say("text", { t: id, x: "volta à forma inicial" });
+        tx.fx.push({ k: "fase", t: id, n: "Forma inicial", a: f?.anim || "", hp: c.hp });
+        E.emit(tx, "fase", id, 1, {});
+    };
+    /** Passo "Mudar de estágio" de uma ação. */
+    E.faseVai = (tx, id, b, src) => {
+        const c = tx.chars[id], l = c?.fases || [], n = c?.fase || 0, diz = (x) => tx.say("text", { t: id, x });
+        if (!l.length)
+            return diz("não tem estágios");
+        let k = b.n === "ini" ? 0 : b.n === "ant" ? Math.max(0, n - 1) : b.n === "num" ? Math.round(+b.v || 0) - 1 : b.n === "id" ? l.findIndex((f) => f.id === b.x) + 1 || -1 : b.n === "nome" ? l.findIndex((f) => E.slug(f.name || "") === E.slug(b.x || "")) + 1 || -1 : n + 1;
+        if (b.alterna && k === n)
+            k = 0;
+        if (k === n)
+            return diz(k ? "já está neste estágio" : "já está na forma inicial");
+        if (k < 0 || k > l.length)
+            return diz(b.n === "prox" ? "já está no último estágio" : "não tem este estágio");
+        if (k)
+            entra(tx, id, k, src);
+        else
+            sai(tx, id);
+    };
     /** Depois de perder vida: passa de estágio se for a hora. Devolve se passou. */
     E.faseCai = (tx, id, src) => {
         let passou = false;
         for (let k = 0; k < 20; k++) {
-            const c = tx.chars[id], n = c?.fase || 0, f = c?.fases?.[n];
-            if (!f || c.down || f.quando === "mao")
+            const c = tx.chars[id];
+            let n = c?.fase || 0;
+            while (ehLivre(c?.fases?.[n]))
+                n++;
+            const f = c?.fases?.[n];
+            if (!f || c.down || f.quando === "mao" || f.quando === "acao")
                 break;
             const mx = E.stat(tx, c, "hpMax");
             if (f.quando === "pct") {
@@ -11110,8 +11370,9 @@ function vttFases(root) {
         return;
     /* ---------- editor ---------- */
     const { S, D, M, h, btn, ic, disc } = root;
-    const { f, inp, sel, chk, fs, upload, area, nameBar } = D.F;
-    const quandoTxt = (q) => (q.quando === "pct" ? "Quando a vida fica em " + q.pct + "% ou menos" : q.quando === "mao" ? "Quando o mestre passar à mão" : "Quando a vida chega a 0");
+    const { f, inp, sel, chk, fs, upload, nameBar, iconPick } = D.F;
+    const tipoTxt = (k) => (E.byId(E.actKinds(S.camp), k) || E.byId(E.actKinds(S.camp), "tp_acao")).name;
+    const quandoTxt = (q) => (q.quando === "acao" ? "Quando ele usar: " + tipoTxt(q.tipo) + (q.livre ? ", em qualquer estágio" : "") : q.quando === "pct" ? "Quando a vida fica em " + q.pct + "% ou menos" : q.quando === "mao" ? "Quando o mestre passar à mão" : "Quando a vida chega a 0");
     const resumo = (q) => [quandoTxt(q), !vazio(q.hpMax) && q.hpMax + " de vida", q.img && "imagem própria", q.actions?.length && q.actions.length + (q.actions.length > 1 ? " golpes" : " golpe"), q.mods?.length && q.mods.length + " bônus"].filter(Boolean).join(", ");
     const acoes = (d, x, rf) => {
         const poe = (a) => { d.actions.push({ ...E.clone(a), id: "a" + E.rid() }); rf(); };
@@ -11124,7 +11385,8 @@ function vttFases(root) {
             h("div", { class: "row" }, btn("Criar golpe", () => D.action(null, (n) => { d.actions.push(n); rf(); }), { c: "go", i: "mais" }), btn("Copiar da biblioteca", () => D.pickFrom("Habilidades", () => S.camp.actions, poe)), x.actions?.length > 0 && btn("Copiar desta ficha", () => D.pickFrom("Golpes de " + x.name, () => x.actions, poe))),
         ];
     };
-    const edita = (x, q, i, salva) => D.open({
+    let comUsos = false;
+    const edita = (x, q, i, salva) => (comUsos = +q?.usos > 0, D.open({
         float: true, title: q ? "Estágio: " + (q.name || i + 2) : "Novo estágio", w: 720, draft: E.clone(E.faseNova(q || {})), save: salva,
         check: (d) => D.badFormula({ triggers: d.triggers, blocks: d.blocks }),
         tabs: [
@@ -11134,14 +11396,18 @@ function vttFases(root) {
                     else if (d.quando === "cai" && d.vida === "")
                         d.vida = 100; rf(); }))),
                     d.quando === "pct" && h("div", { class: "gf" }, f("Vida em % ou menos", inp(d, "pct", { num: 1, min: 1, max: 99 }))),
+                    d.quando === "acao" && fs("Ação que muda para este estágio", h("small", {}, "Ela aparece sozinha na barra do personagem, junto com as outras."), h("div", { class: "gf" }, f("Gasta", sel(d, "tipo", E.actKinds(S.camp).map((k) => [k.id, k.name]), rf, { req: 1 })), d.tipo !== "tp_livre" && f("Quantas gasta", inp(d, "gasta", { num: 1, min: 0, max: 20 })), f("Nome da ação", inp(d, "acao", { ph: "Mudar para " + (d.name || "estágio " + (i + 2)), len: 60 })), f("Espera entre usos", inp(d, "cd", { num: 1, min: 0 }), "em rodadas"), f("Limite de usos", inp(d, "usos", { num: 1, min: 0, on: () => { const q = d.usos > 0; if (q !== comUsos) {
+                            comUsos = q;
+                            rf();
+                        } } }), "0 = sem limite"), +d.usos > 0 && f("Usos voltam", sel(d, "reset", E.resetOpts(S.camp)))), iconPick(d, "icone", rf, ["ciclo", ...root.ACTION_ICONS.filter((k) => k !== "ciclo")]), chk(d, "livre", "Pode ser usada em qualquer estágio, e não só no anterior a este", rf), chk(d, "volta", "Também dá uma ação de voltar à forma inicial", rf), d.volta && h("div", { class: "gf" }, f("Voltar gasta", sel(d, "voltaTipo", [["", "o mesmo tipo"], ...E.actKinds(S.camp).map((k) => [k.id, k.name])])))),
                     d.quando === "pct" && chk(d, "segura", "Um golpe forte demais não pula este estágio: a vida para no limite"),
                     h("div", { class: "gf" }, f("Vida ao entrar, em %", inp(d, "vida", { num: 1, min: 1, max: 100, blank: 1, ph: "como está" }), "100 = cheia"), f("Vida máxima", inp(d, "hpMax", { num: 1, min: 1, blank: 1, ph: "igual" })), f("CA", inp(d, "ca", { num: 1, blank: 1, ph: "igual" })), f("Deslocamento", inp(d, "move", { num: 1, blank: 1, ph: "igual" }), "em casas")),
-                    h("small", {}, "Campo vazio fica igual ao estágio anterior."),
+                    h("small", {}, d.quando === "acao" && d.livre ? "Campo vazio fica igual à forma inicial." : "Campo vazio fica igual ao estágio anterior."),
                     chk(d, "limpa", "Perde os efeitos ruins ao entrar"),
                     f("Fala ou narração", inp(d, "fala", { ph: "ex.: Vocês ainda não viram nada!", len: 200 }), "aparece no registro da mesa"),
                 ]],
             ["Aparência", (d, rf) => [
-                    h("div", { class: "row" }, upload(d, "img", rf, 360), d.img && disc({ ...x, img: d.img, down: false }), d.img && btn("Usar a imagem anterior", () => { d.img = null; rf(); }, { c: "sm" })),
+                    h("div", { class: "row" }, upload(d, "img", rf, 480), d.img && disc({ ...x, img: d.img, forma: d.forma === "circulo" ? "" : d.forma || x.forma, down: false }), D.F.ajusta(d, "img", rf, D.daPeca({ ...x, forma: d.forma === "circulo" ? "" : d.forma || x.forma })), d.img && btn("Usar a imagem anterior", () => { d.img = null; rf(); }, { c: "sm" })),
                     h("div", { class: "gf" }, f("Nome na mesa", inp(d, "nome", { ph: "igual", len: 60 })), f("Tamanho", sel(d, "size", [["", "igual"], ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n])])), f("Formato no mapa", sel(d, "forma", [["", "igual"], ["circulo", "com círculo em volta"], ["cheia", "imagem inteira"]]))),
                     f("Efeito visual ao entrar", sel(d, "anim", [["", "Explosão de luz (padrão)"], ["nada", "Nenhum"], ...(M.vfx?.grupos() || [])])),
                 ]],
@@ -11151,14 +11417,14 @@ function vttFases(root) {
                     fs("Ao entrar neste estágio", h("small", {}, "Acontece uma vez, na hora da troca. Dá para invocar ajudantes, causar dano em volta ou aplicar efeitos. O alvo é quem causou a troca."), D.steps(d, "blocks", rf, { plain: 1 }), nameBar()),
                 ]],
         ],
-    });
+    }));
     /** Aba "Estágios" da edição da ficha. */
     D.fasesAba = (x, rf) => {
         const l = x.fases || [];
         const muda = (fn) => { const n = [...(x.fases || [])]; fn(n); x.fases = n; rf(); };
         const volta = () => { E.faseZera(x); rf(); };
         return [
-            h("p", {}, "Para chefes que mudam no meio da luta. A ficha é o estágio 1; crie os próximos aqui e a troca acontece sozinha."),
+            h("p", {}, "Para chefes que mudam no meio da luta e personagens que se transformam. A ficha é o estágio 1; crie os próximos aqui. A troca pode acontecer sozinha, pela vida, ou quando o personagem gastar uma ação, uma ação bônus ou outro tipo."),
             x.fase > 0 && h("div", { class: "note row" }, h("span", { style: "flex:1" }, "Agora está no estágio " + (x.fase + 1) + ". Para mudar a aparência da ficha, volte antes à forma inicial."), btn("Voltar à forma inicial", volta, { c: "sm" })),
             h("div", {}, h("div", { class: "li" }, h("b", { class: "ctn" }, "1"), h("span", { class: "t" }, h("b", {}, "Forma inicial"), h("small", {}, "O que está no resto da ficha"))), ...l.map((q, i) => h("div", { class: "li" }, h("b", { class: "ctn" }, i + 2), h("span", { class: "t" }, h("b", {}, q.name || "Estágio " + (i + 2)), h("small", {}, resumo(q))), i > 0 && !x.fase && btn("", () => muda((n) => n.splice(i - 1, 0, n.splice(i, 1)[0])), { c: "sm ic", i: "subir", t: "Subir" }), btn("", () => edita(x, q, i, (n) => muda((z) => { const j = z.findIndex((k) => k.id === q.id); if (j >= 0)
                 z[j] = n;
@@ -11365,6 +11631,7 @@ function vttReacoes(root) {
             return S.signal({ k: "reagiu", q: d.q, i: -1 });
         const p = pergunta(l, Math.max(0, +d.seg || 0));
         abertas.set(d.q, p.fecha);
+        root.SFX?.toca("vez");
         const i = await p.fim;
         abertas.delete(d.q);
         S.signal({ k: "reagiu", q: d.q, i: i < 0 ? -1 : nums[i] });
@@ -11534,7 +11801,7 @@ function vttCriador(root) {
         const quem = (rf) => [
             h("div", { class: "g2" }, f("Nome", inp(d, "name", { len: 60, ph: "Como ele se chama?" })), mestre() && Object.keys(S.players).length > 0 && f("Quem vai jogar com ele", (() => { const o = { p: d.controllers?.[0] || "" }; return sel(o, "p", [["", "só o mestre"], ...Object.values(S.players).map((p) => [p.id, p.nick || "Jogador"])], () => { d.controllers = o.p ? [o.p] : []; }); })())),
             h("div", { class: "icp" }, ...root.ART_LIST.map((n) => h("button", { type: "button", class: "a", title: root.ART_NAMES[n], "aria-label": root.ART_NAMES[n], "aria-pressed": String(!d.img && d.art === n), onclick: () => { d.art = n; d.img = null; rf(); } }, disc({ ...d, art: n, img: null, forma: "" })))),
-            h("div", { class: "row" }, upload(d, "img", rf, 360), d.img && disc(d), d.img && btn("Voltar ao desenho", () => { d.img = null; rf(); }, { c: "sm" })),
+            h("div", { class: "row" }, upload(d, "img", rf, 480), d.img && disc(d), D.F.ajusta(d, "img", rf, D.daPeca(d)), d.img && btn("Voltar ao desenho", () => { d.img = null; rf(); }, { c: "sm" })),
             d.img && f("Formato no mapa", sel(d, "forma", [["", "Com círculo em volta"], ["cheia", "Imagem inteira, sem círculo"]], rf)),
         ];
         const escolheCat = (cat) => (rf) => {
@@ -13026,6 +13293,7 @@ function vttMostrar(root) {
     const aberta = () => D.stack.find((m) => m.key === "mostra");
     /** A figura grande. */
     X.abre = (n, mestre = false) => {
+        root.SFX?.toca("pagina");
         aberta()?.close();
         return D.open({
             float: mestre, key: "mostra", cls: "mostra", title: n.name || "Imagem", w: mestre ? 560 : 1100, draft: null, body: () => [poe(h("img", { alt: n.name || "Imagem mostrada pelo mestre" }), n.img), n.text && h("p", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, n.text)],
@@ -13477,6 +13745,7 @@ function vttLivros(root) {
         const b = S.books[id];
         if (!b)
             return U.toast('Este livro não existe mais.');
+        root.SFX?.toca('pagina');
         const st = o.st || { page: o.page || null, pg: +o.pg || 1, q: '', z: 1, only: !b.shared && !gm() ? (o.page || 'pdf') : null };
         const m = D.open({ float: true, key: 'book' + id, cls: 'bk', size: [880, 640], title: b.name, w: 880, draft: null, body: (_, rf) => reader(S.books[id], st, rf) });
         m.book = id;
@@ -13557,9 +13826,9 @@ function vttLivros(root) {
     B.show = (b, o) => { S.addLog({ k: 'book', book: b.id, x: b.name + (o.page ? ': ' + (S.pages[o.page]?.name || '') : ', página ' + o.pg), page: o.page || null, pg: o.pg || null }); U.toast(S.mode === 'db' ? 'Aberto na tela dos jogadores.' : 'Os jogadores veriam esta página agora.'); };
     B.got = (e) => B.open(e.book, { page: e.page, pg: e.pg });
     /* ---------- criar e editar ---------- */
-    const look = (d, rf) => [h('div', { class: 'g2' }, f('Nome', inp(d, 'name', { len: 80 })), f('Cor da capa', col(d, 'color'))), f('Descrição', inp(d, 'desc')), h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(d.art === n), onclick: () => { d.art = n; rf(); } }, h('span', { class: 'disc', style: 'background:' + M.rgba(d.color, 1) }, h('img', { src: root.artUri(n, d.color), alt: '' })))))];
+    const look = (d, rf) => [h('div', { class: 'g2' }, f('Nome', inp(d, 'name', { len: 80 })), f('Cor da capa', col(d, 'color'))), f('Descrição', inp(d, 'desc')), h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!d.img && d.art === n), onclick: () => { d.art = n; d.img = null; rf(); } }, h('span', { class: 'disc', style: 'background:' + M.rgba(d.color, 1) }, h('img', { src: root.artUri(n, d.color), alt: '' }))))), h('div', { class: 'row capa' }, d.img && S.imgUrl(d.img) && cover({ ...d, name: d.name || 'Livro' }), D.F.upload(d, 'img', rf, 480), D.F.ajusta(d, 'img', rf, { asp: 3 / 4.1 }), d.img && btn('Voltar ao desenho', () => { d.img = null; rf(); }, { c: 'sm' }))];
     B.look = look;
-    B.edit = (b) => D.open({ float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, shared: !!x.shared }), del: () => { for (const p of B.pages(b))
+    B.edit = (b) => D.open({ float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, img: x.img || null, shared: !!x.shared }), del: () => { for (const p of B.pages(b))
             S.del('page', p.id); S.del('book', b.id); D.stack.filter((m) => m.key === 'book' + b.id).forEach((m) => m.close()); }, delText: 'Apagar livro', body: (x, rf) => [...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')] });
     B.pageEd = (b, p, then) => {
         const last = B.pages(b).at(-1);
@@ -13608,7 +13877,7 @@ function vttLivros(root) {
                         x.name = B.file.name.replace(/\.\w+$/, '').slice(0, 80); rf(); } })), h('span', {}, B.file ? B.file.name : 'Nenhum arquivo escolhido')),
                 ...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')],
             save: (x) => {
-                const file = B.file, id = 'l' + E.rid(), b = { id, name: x.name.trim(), desc: x.desc, art: x.art, color: x.color, shared: x.shared, t: Date.now() }, pg = (name, ord, o) => S.put('page', { id: 'p' + E.rid(), book: id, name, ord, kind: 'texto', text: '', hide: false, ...o });
+                const file = B.file, id = 'l' + E.rid(), b = { id, name: x.name.trim(), desc: x.desc, art: x.art, img: x.img || null, color: x.color, shared: x.shared, t: Date.now() }, pg = (name, ord, o) => S.put('page', { id: 'p' + E.rid(), book: id, name, ord, kind: 'texto', text: '', hide: false, ...o });
                 (async () => {
                     try {
                         if (x.how === 'pdf') {
@@ -13653,7 +13922,7 @@ function vttCampanhas(root) {
         delete c[k]; return { ...b, camp: { ...b.camp, ...c, scene: 'sala' }, chars: d.chars.filter((q) => q.tpl), books: d.books, pages: d.pages }; };
     const paper = (v) => h('div', { class: 'sw' }, ...PAPER.map(p => h('button', { type: 'button', title: 'Cor', 'aria-label': 'Cor ' + p, 'aria-pressed': String(v.color === p), style: 'padding:3px', onclick: (e) => { v.color = p; v._rf(); } }, h('i', { style: 'background:' + p + ';width:28px;height:28px' }))));
     /* imagem da capa: guardada pequena junto dos dados da lista, para aparecer antes de abrir a campanha */
-    const capa = (x, rf) => h('div', { class: 'row capa' }, x.img && S.imgUrl(x.img) && B.cover({ ...x, name: x.name || 'Nova campanha' }), h('div', { class: 'col' }, h('div', { class: 'row' }, upload(x, 'img', rf, 640), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })), h('small', {}, x.img && !S.imgUrl(x.img) ? 'A imagem desta capa ficou no navegador de onde foi enviada. Aqui aparece o desenho.' : x.img ? 'As bordas podem ser cortadas para caber na capa.' : 'Envie uma imagem sua ou escolha um desenho.')));
+    const capa = (x, rf) => h('div', { class: 'row capa' }, x.img && S.imgUrl(x.img) && B.cover({ ...x, name: x.name || 'Nova campanha' }), h('div', { class: 'col' }, h('div', { class: 'row' }, upload(x, 'img', rf, 640), D.F.ajusta(x, 'img', rf, { asp: 3 / 4.1 }), x.img && btn('Voltar ao desenho', () => { x.img = null; rf(); }, { c: 'sm' })), h('small', {}, x.img && !S.imgUrl(x.img) ? 'A imagem desta capa ficou no navegador de onde foi enviada. Aqui aparece o desenho.' : x.img ? 'As bordas podem ser cortadas para caber na capa.' : 'Envie uma imagem sua ou escolha um desenho.')));
     const look = (x, rf) => { Object.defineProperty(x, '_rf', { value: rf, enumerable: false, configurable: true }); return [h('div', { class: 'g2' }, f('Nome da campanha', inp(x, 'name', { len: 60 })), f('Descrição', inp(x, 'desc', { len: 160, ph: 'Terças à noite, nível 5' }))), capa(x, rf), h('div', { class: 'icp' }, ...root.ART_LIST.map((n) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf(); } }, h('span', { class: 'disc', style: 'background:' + M.rgba(x.color, 1) }, h('img', { src: root.artUri(n, x.color), alt: '' }))))), paper(x)]; };
     const seen = (x, rf) => [f('Quem vê esta campanha na lista', sel(x, 'vis', [['todos', 'todos na mesa'], ['lista', 'só quem eu marcar'], ['mestre', 'só os mestres, estou preparando']], rf, { req: 1 })), x.vis === 'lista' && h('div', { class: 'row' }, ...Object.values(S.people).filter((p) => p.id !== S.me.id).map((p) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.list || []).includes(p.id), onchange: (e) => { x.list = e.target.checked ? [...(x.list || []), p.id] : x.list.filter((q) => q !== p.id); } }), p.nick || 'Sem nome')), Object.values(S.people).filter((p) => p.id !== S.me.id).length === 0 && h('small', {}, 'As pessoas aparecem aqui depois de abrir a mesa pela primeira vez.'))];
     /* ---------- criar ---------- */
@@ -14267,6 +14536,425 @@ function vttEfeitosTela(root) {
     V.macros = (nova) => { const w = D.open({ float: true, key: 'macros', title: 'Macros', w: 460, live: true, draft: null, body: (_, rf) => { const l = V.meus('macros'); return [l.length ? h('div', {}, ...l.map((m) => h('div', { class: 'li' }, h('div', { class: 't' }, h('b', {}, m.n), h('small', {}, m.txt.split('\n')[0] + (gm() && m.todos ? ' (todos veem)' : ''))), btn('Usar', () => V.macro(m), { c: 'sm go' }), (gm() || m.local) && btn('', () => editaMacro(m, rf), { c: 'sm ic', i: 'editar', t: 'Editar ' + m.n })))) : h('p', {}, 'Uma macro junta falas, rolagens e efeitos num botão, que aparece em cima da conversa.'), btn('Criar macro', () => editaMacro(null, rf), { i: 'mais' })]; } }); if (nova)
         editaMacro(nova, () => w.refresh()); };
 }
+/**
+ * Sons do jogo. Tudo é gerado na hora pelo navegador (ruído e notas), sem nenhum arquivo.
+ * Som novo: uma linha em R (nome, grupo, desenho) e uma chamada root.SFX?.toca("nome").
+ * Só toca o que esta pessoa pode ver: o que está escondido do jogador fica em silêncio.
+ * O volume é de cada um (mesa.som: a = volume, b = clique dos botões, mudo) e fica só no navegador.
+ */
+function vttSons(root) {
+    "use strict";
+    const X = (root.SFX = {}), { S, E, G, M } = root, U = () => root.U;
+    const rnd = (a, b) => a + Math.random() * (b - a), lim = (v, a, b) => Math.min(b, Math.max(a, v));
+    /* ---------- as peças de que todo som é feito ---------- */
+    const ruidos = new WeakMap();
+    const ruido = (c) => {
+        let b = ruidos.get(c);
+        if (!b) {
+            b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+            const d = b.getChannelData(0);
+            for (let i = 0; i < d.length; i++)
+                d[i] = Math.random() * 2 - 1;
+            ruidos.set(c, b);
+        }
+        return b;
+    };
+    let vivas = 0;
+    const pecas = (c, saida) => {
+        const liga = (src, nos, t, dur, v, a) => {
+            if (vivas > 120)
+                return;
+            const g = c.createGain(), pico = Math.min(a, dur * .9);
+            g.gain.setValueAtTime(.0001, t);
+            g.gain.linearRampToValueAtTime(v, t + pico);
+            g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+            let n = src;
+            for (const q of nos) {
+                n.connect(q);
+                n = q;
+            }
+            n.connect(g);
+            g.connect(saida);
+            vivas++;
+            src.onended = () => { vivas--; g.disconnect(); };
+            if (src instanceof AudioBufferSourceNode)
+                src.start(t, Math.random() * 1.5);
+            else
+                src.start(t);
+            src.stop(t + dur + .02);
+        };
+        const filtro = (tp, t, dur, f, f2, q) => { const b = c.createBiquadFilter(); b.type = tp; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2 !== f)
+            b.frequency.exponentialRampToValueAtTime(f2, t + dur); return b; };
+        return {
+            /** sopro, batida ou chiado: ruído filtrado de f até f2 */
+            ru: (t, dur, o) => { const s = c.createBufferSource(); s.buffer = ruido(c); s.loop = true; liga(s, [filtro(o.tp || "bandpass", t, dur, o.f, o.f2 || o.f, o.q ?? .8)], t, dur, o.v, o.a ?? .003); },
+            /** nota de f até f2 */
+            to: (t, dur, o) => { const s = c.createOscillator(); s.type = o.o || "sine"; s.frequency.setValueAtTime(o.f, t); if (o.f2)
+                s.frequency.exponentialRampToValueAtTime(o.f2, t + dur); liga(s, o.lp ? [filtro("lowpass", t, dur, o.lp, o.lp, .7)] : [], t, dur, o.v, o.a ?? .004); },
+        };
+    };
+    const sino = (p, t, f, dur, v, l = [1, 2.76, 5.4]) => l.forEach((m, i) => p.to(t, dur / (1 + i * .7), { f: f * m, v: v / (1 + i * 1.6), a: .002 }));
+    const varios = (n, f) => { for (let i = 0; i < n; i++)
+        f(i); };
+    /* ---------- a lista: [nome, grupo, desenho(p, quando, variação)] ---------- */
+    const R = {
+        dado: ["Dado batendo", "Dados", (p, t) => { const f = rnd(1500, 2300); p.ru(t, .05, { f, q: 2.2, v: 1.1 }); p.to(t, .045, { f: f * .42, f2: f * .3, o: "triangle", v: .32 }); }],
+        acertou: ["Passou no teste", "Dados", (p, t) => { p.to(t, .16, { f: 660, o: "triangle", v: .26 }); p.to(t + .09, .28, { f: 990, o: "triangle", v: .26 }); }],
+        errou: ["Falhou no teste", "Dados", (p, t) => { p.to(t, .18, { f: 311, f2: 290, o: "triangle", v: .32 }); p.to(t + .13, .34, { f: 233, f2: 196, o: "triangle", v: .32 }); }],
+        critico: ["Crítico", "Dados", (p, t) => { [523, 659, 784, 1047].forEach((f, i) => p.to(t + i * .055, .4, { f, o: "triangle", v: .22 })); p.ru(t, .3, { f: 300, f2: 90, tp: "lowpass", v: .7 }); sino(p, t + .22, 2093, .7, .1); }],
+        desastre: ["Tirou 1", "Dados", (p, t) => [392, 370, 349, 262].forEach((f, i) => p.to(t + i * .14, i > 2 ? .6 : .17, { f, f2: i > 2 ? 220 : f, o: "sawtooth", lp: 900, v: .3 }))],
+        lamina: ["Lâmina", "Golpes", (p, t) => { p.ru(t, .16, { f: 1800, f2: 5200, q: 1.4, v: .55, a: .05 }); p.ru(t + .07, .09, { f: 3800, tp: "highpass", v: .3 }); sino(p, t + .07, rnd(1500, 1900), .3, .09, [1, 1.51, 2.67]); }],
+        pancada: ["Pancada", "Golpes", (p, t) => { p.to(t, .2, { f: rnd(150, 185), f2: 48, v: .85 }); p.ru(t, .1, { f: 900, f2: 250, tp: "lowpass", v: .75 }); }],
+        estocada: ["Estocada", "Golpes", (p, t) => { p.ru(t, .11, { f: 1200, f2: 3600, q: 2, v: .5, a: .04 }); p.to(t + .08, .1, { f: 240, f2: 90, v: .5 }); }],
+        garras: ["Garras", "Golpes", (p, t) => varios(3, (i) => p.ru(t + i * .06, .11, { f: 2600 - i * 300, f2: 900, q: 2.4, v: .6, a: .015 }))],
+        mordida: ["Mordida", "Golpes", (p, t) => { p.ru(t, .07, { f: 700, q: 1.5, v: .8 }); p.ru(t + .1, .06, { f: 2100, q: 3, v: .8 }); p.to(t + .1, .12, { f: 190, f2: 70, v: .6 }); }],
+        flecha: ["Flecha", "Golpes", (p, t) => { p.to(t, .16, { f: 240, f2: 150, o: "sawtooth", lp: 1400, v: .35 }); p.ru(t + .02, .3, { f: 3200, f2: 1300, q: 3, v: .42, a: .05 }); }],
+        tiro: ["Tiro", "Golpes", (p, t) => { p.ru(t, .32, { f: 5200, f2: 260, tp: "lowpass", v: 1.05, a: .001 }); p.to(t, .2, { f: 130, f2: 38, v: .9, a: .001 }); }],
+        arremesso: ["Arremesso", "Golpes", (p, t) => varios(4, (i) => p.ru(t + i * .075, .08, { f: 900 + i * 130, f2: 1500, q: 2, v: .55, a: .035 }))],
+        sopro: ["Golpe no ar", "Golpes", (p, t) => p.ru(t, .26, { f: 500, f2: 1900, q: 1.3, v: .55, a: .11 })],
+        esquiva: ["Errou o golpe", "Golpes", (p, t) => p.ru(t, .24, { f: 2300, f2: 480, q: 1.8, v: .6, a: .06 })],
+        madeira: ["Batida em objeto", "Golpes", (p, t) => { p.to(t, .1, { f: 210, f2: 120, o: "triangle", v: .8 }); p.ru(t, .07, { f: 1100, q: 2.5, v: .7 }); }],
+        queda: ["Alguém cai", "Golpes", (p, t) => { p.to(t, .3, { f: 220, f2: 70, o: "triangle", v: .4 }); p.to(t + .2, .38, { f: 95, f2: 34, v: .95 }); p.ru(t + .2, .28, { f: 520, f2: 110, tp: "lowpass", v: .9 }); }],
+        quebra: ["Quebrar", "Golpes", (p, t) => { p.ru(t, .3, { f: 2200, f2: 260, tp: "lowpass", v: .95 }); varios(7, (i) => p.ru(t + .04 + i * rnd(.03, .06), .06, { f: rnd(700, 2600), q: 4, v: .6 })); }],
+        fogo: ["Fogo", "Magias", (p, t) => { p.ru(t, .65, { f: 260, f2: 1100, tp: "lowpass", v: .85, a: .12 }); varios(8, (i) => p.ru(t + .08 + i * rnd(.05, .075), .025, { f: rnd(1800, 4200), q: 3, v: .55 })); }],
+        gelo: ["Gelo", "Magias", (p, t) => { varios(6, (i) => sino(p, t + i * rnd(.03, .06), rnd(1900, 3900), .32, .11, [1, 1.7])); p.ru(t, .3, { f: 5200, f2: 7500, tp: "highpass", v: .16, a: .04 }); }],
+        eletricidade: ["Raio", "Magias", (p, t) => { varios(9, (i) => p.ru(t + i * rnd(.022, .042), .03, { f: rnd(1600, 5200), q: 1.2, v: .85, a: .001 })); p.to(t, .34, { f: 118, f2: 82, o: "sawtooth", lp: 2300, v: .32 }); p.ru(t + .05, .6, { f: 420, f2: 70, tp: "lowpass", v: .6 }); }],
+        agua: ["Água", "Magias", (p, t) => { p.ru(t, .5, { f: 700, f2: 1500, q: .9, v: .5, a: .12 }); varios(6, () => { const f = rnd(420, 900); p.to(t + rnd(0, .4), .08, { f, f2: f * 1.9, v: .22 }); }); }],
+        terra: ["Terra", "Magias", (p, t) => { p.ru(t, .7, { f: 210, f2: 80, tp: "lowpass", v: 1.3, a: .06 }); p.to(t, .5, { f: 62, f2: 38, v: .65, a: .04 }); varios(5, () => p.ru(t + rnd(.05, .5), .05, { f: rnd(350, 900), q: 2, v: .6 })); }],
+        vento: ["Vento", "Magias", (p, t) => { p.ru(t, .8, { f: 420, f2: 1250, q: 2.6, v: .9, a: .3 }); p.ru(t + .15, .6, { f: 1500, f2: 700, q: 3, v: .45, a: .2 }); }],
+        luz: ["Luz sagrada", "Magias", (p, t) => [784, 988, 1175, 1568].forEach((f, i) => { p.to(t + i * .05, .85, { f, v: .15, a: .07 }); p.to(t + i * .05, .7, { f: f * 1.005, v: .1, a: .1 }); })],
+        trevas: ["Trevas", "Magias", (p, t) => { [82, 87, 123].forEach((f) => p.to(t, .85, { f, f2: f * .72, o: "sawtooth", lp: 520, v: .32, a: .18 })); p.ru(t, .8, { f: 900, f2: 180, q: 2, v: .5, a: .25 }); }],
+        veneno: ["Veneno ou ácido", "Magias", (p, t) => { varios(9, () => { const f = rnd(170, 480); p.to(t + rnd(0, .5), .09, { f, f2: f * 2.1, v: .32 }); }); p.ru(t, .6, { f: 3600, tp: "highpass", v: .13, a: .1 }); }],
+        arcana: ["Energia arcana", "Magias", (p, t) => { [440, 554, 740, 988, 1319].forEach((f, i) => p.to(t + i * .05, .3, { f, f2: f * 1.03, o: "triangle", v: .2 })); p.to(t, .45, { f: 210, f2: 640, v: .2, a: .1 }); }],
+        estouro: ["Explosão", "Magias", (p, t) => { p.ru(t, .8, { f: 1700, f2: 75, tp: "lowpass", v: 1.25 }); p.to(t, .55, { f: 105, f2: 30, v: .95 }); }],
+        cura: ["Cura", "Magias", (p, t) => [523, 659, 784, 1047].forEach((f, i) => p.to(t + i * .08, .5, { f, v: .2, a: .02 }))],
+        bom: ["Efeito bom", "Magias", (p, t) => { p.to(t, .3, { f: 440, f2: 880, o: "triangle", v: .22, a: .03 }); p.to(t + .12, .3, { f: 1320, v: .1 }); }],
+        ruim: ["Efeito ruim", "Magias", (p, t) => { p.to(t, .38, { f: 420, f2: 150, o: "sawtooth", lp: 1100, v: .28, a: .02 }); p.to(t, .38, { f: 445, f2: 141, o: "sawtooth", lp: 1100, v: .2, a: .02 }); }],
+        escudo: ["Escudo", "Magias", (p, t) => { sino(p, t, 587, .6, .22, [1, 1.5, 2.4]); p.ru(t, .12, { f: 1500, q: 2, v: .4 }); }],
+        transforma: ["Mudar de estágio", "Magias", (p, t) => { p.to(t, .75, { f: 90, f2: 720, o: "sawtooth", lp: 1500, v: .34, a: .3 }); p.ru(t, .75, { f: 260, f2: 3200, q: 1.5, v: .55, a: .5 }); p.ru(t + .66, .5, { f: 900, f2: 80, tp: "lowpass", v: 1 }); p.to(t + .66, .45, { f: 120, f2: 38, v: .8 }); }],
+        teleporte: ["Teletransporte", "Magias", (p, t) => { p.to(t, .32, { f: 260, f2: 1900, v: .24, a: .12 }); p.to(t + .3, .35, { f: 1700, f2: 220, v: .22 }); p.ru(t, .6, { f: 700, f2: 3200, q: 2.5, v: .35, a: .28 }); }],
+        recurso: ["Recurso muda", "Magias", (p, t, q) => p.to(t, .13, { f: q === "menos" ? 620 : 520, f2: q === "menos" ? 470 : 780, o: "triangle", v: .17 })],
+        passo: ["Passo", "Mapa", (p, t, q) => {
+                if (q === "agua") {
+                    p.ru(t, .15, { f: 750, f2: 1700, q: 1.2, v: .5, a: .03 });
+                    const f = rnd(420, 640);
+                    return p.to(t + .05, .08, { f, f2: f * 1.8, v: .16 });
+                }
+                if (q === "mole")
+                    return p.ru(t, .11, { f: rnd(480, 720), q: .7, v: .5, a: .022 });
+                const m = q === "madeira";
+                p.to(t, .07, { f: m ? 165 : 115, f2: m ? 95 : 60, v: .5 });
+                p.ru(t, .05, { f: m ? 750 : rnd(1300, 1800), q: 1.4, v: m ? .38 : .3 });
+            }],
+        pesado: ["Passo de peça grande", "Mapa", (p, t) => { p.to(t, .22, { f: 82, f2: 36, v: .95 }); p.ru(t, .16, { f: 330, f2: 110, tp: "lowpass", v: .8 }); }],
+        voo: ["Voar, subir ou descer", "Mapa", (p, t) => varios(2, (i) => p.ru(t + i * .17, .19, { f: 380, f2: 950, q: 1.2, v: .75, a: .08 }))],
+        arrasta: ["Arrastar objeto", "Mapa", (p, t) => { p.ru(t, .42, { f: 360, f2: 280, q: 1.6, v: 1, a: .06 }); varios(5, (i) => p.ru(t + .03 + i * .075, .04, { f: rnd(500, 900), q: 3, v: .45 })); }],
+        poe: ["Peça posta no mapa", "Mapa", (p, t) => { p.to(t, .08, { f: 330, f2: 190, o: "triangle", v: .5 }); p.ru(t, .035, { f: 1700, q: 2, v: .5 }); }],
+        portaAbre: ["Porta abrindo", "Mapa", (p, t) => { p.ru(t, .05, { f: 1500, q: 2.5, v: .75 }); varios(9, (i) => p.to(t + .08 + i * .042, .05, { f: 215 + i * 17 + rnd(-10, 10), f2: 235 + i * 19, o: "sawtooth", lp: 1300, v: .24 })); }],
+        portaFecha: ["Porta fechando", "Mapa", (p, t) => { varios(4, (i) => p.to(t + i * .04, .05, { f: 290 - i * 22, o: "sawtooth", lp: 1200, v: .2 })); p.to(t + .19, .18, { f: 120, f2: 55, v: .95 }); p.ru(t + .19, .1, { f: 700, f2: 260, tp: "lowpass", v: .9 }); p.ru(t + .25, .03, { f: 2400, q: 3, v: .5 }); }],
+        grade: ["Grade", "Mapa", (p, t) => { varios(7, (i) => sino(p, t + i * .062, rnd(480, 640), .13, .16, [1, 2.31, 3.9])); sino(p, t + .46, 330, .4, .26, [1, 2.4, 4.1]); }],
+        tranca: ["Trancar ou destrancar", "Mapa", (p, t) => { p.ru(t, .03, { f: 2700, q: 4, v: .9 }); p.ru(t + .11, .045, { f: 1500, q: 3.5, v: 1 }); p.to(t + .11, .06, { f: 330, f2: 210, o: "square", lp: 1500, v: .18 }); }],
+        alavanca: ["Alavanca", "Mapa", (p, t) => { varios(4, (i) => p.ru(t + i * .055, .03, { f: 1500 - i * 130, q: 4, v: .8 })); p.to(t + .23, .14, { f: 170, f2: 80, v: .8 }); p.ru(t + .23, .06, { f: 900, q: 1.5, v: .7 }); }],
+        botao: ["Botão do mapa", "Mapa", (p, t) => { p.ru(t, .03, { f: 1900, q: 3, v: .8 }); p.to(t, .07, { f: 260, f2: 170, o: "triangle", v: .5 }); p.ru(t + .1, .025, { f: 2600, q: 3, v: .5 }); }],
+        placa: ["Placa de pressão", "Mapa", (p, t) => { p.ru(t, .32, { f: 300, f2: 190, q: 1.4, v: 1, a: .05 }); p.to(t + .27, .13, { f: 130, f2: 65, v: .8 }); }],
+        armadilha: ["Armadilha", "Mapa", (p, t) => { p.ru(t, .03, { f: 3000, q: 3, v: .9 }); sino(p, t + .06, 1250, .32, .24, [1, 1.47, 2.9]); p.ru(t + .06, .14, { f: 2200, f2: 700, q: 1.2, v: .8 }); }],
+        acende: ["Luz acende", "Mapa", (p, t) => { p.ru(t, .3, { f: 500, f2: 2100, q: .9, v: .6, a: .05 }); varios(4, () => p.ru(t + rnd(.12, .4), .02, { f: rnd(2200, 4000), q: 3, v: .45 })); }],
+        apaga: ["Luz apaga", "Mapa", (p, t) => p.ru(t, .28, { f: 2400, f2: 420, q: .8, v: .5, a: .02 })],
+        cena: ["Trocar de cena", "Mapa", (p, t) => { p.ru(t, .8, { f: 260, f2: 1500, q: 1.1, v: .55, a: .38 }); p.to(t + .3, .7, { f: 196, v: .2, a: .2 }); p.to(t + .3, .7, { f: 294, v: .15, a: .2 }); }],
+        combate: ["Começa o combate", "Mesa", (p, t) => { [0, .19, .38].forEach((d, i) => { p.to(t + d, .32, { f: 112, f2: 46, v: i > 1 ? 1 : .7 }); p.ru(t + d, .12, { f: 420, tp: "lowpass", v: .55 }); }); [147, 220, 294].forEach((f) => p.to(t + .4, .95, { f, o: "sawtooth", lp: 1150, v: .19, a: .06 })); }],
+        fimCombate: ["Fim do combate", "Mesa", (p, t) => [[392, 0], [494, .13], [587, .26], [784, .4]].forEach(([f, d]) => p.to(t + d, d > .3 ? .85 : .25, { f, o: "triangle", v: .24, a: .012 }))],
+        turno: ["Passa a vez", "Mesa", (p, t) => { p.ru(t, .03, { f: 1900, q: 3, v: .5 }); p.to(t, .13, { f: 392, o: "triangle", v: .22 }); }],
+        vez: ["Sua vez", "Mesa", (p, t) => { sino(p, t, 784, .8, .24, [1, 2, 3.01]); sino(p, t + .17, 1175, .9, .22, [1, 2, 3.01]); }],
+        mensagem: ["Mensagem", "Mesa", (p, t) => { p.to(t, .08, { f: 620, f2: 780, v: .22 }); p.to(t + .075, .12, { f: 930, v: .2 }); }],
+        aviso: ["Olhem aqui", "Mesa", (p, t) => { sino(p, t, 1047, .5, .22, [1, 2.01]); sino(p, t + .16, 1047, .6, .15, [1, 2.01]); }],
+        moeda: ["Moedas", "Mesa", (p, t) => varios(4, (i) => sino(p, t + i * rnd(.045, .07), rnd(2500, 3500), .22, .13, [1, 1.52]))],
+        item: ["Item na bolsa", "Mesa", (p, t) => { p.ru(t, .13, { f: 700, f2: 1300, q: 1, v: .6, a: .035 }); p.to(t + .09, .08, { f: 300, f2: 200, o: "triangle", v: .4 }); }],
+        equipa: ["Equipar", "Mesa", (p, t) => { p.ru(t, .09, { f: 1500, f2: 3000, q: 1.4, v: .55, a: .03 }); sino(p, t + .08, 880, .28, .16, [1, 1.51, 2.6]); }],
+        nivel: ["Subir de nível", "Mesa", (p, t) => { [523, 659, 784, 1047].forEach((f, i) => p.to(t + i * .1, i > 2 ? 1 : .2, { f, o: "triangle", v: .25, a: .008 })); [659, 784].forEach((f) => p.to(t + .3, 1, { f, v: .15, a: .03 })); }],
+        missao: ["Missão cumprida", "Mesa", (p, t) => { [587, 740, 880, 1175].forEach((f, i) => p.to(t + i * .12, i > 2 ? 1 : .24, { f, o: "triangle", v: .24 })); sino(p, t + .4, 2349, .8, .08); }],
+        descanso: ["Descanso", "Mesa", (p, t) => [440, 392, 330, 262].forEach((f, i) => p.to(t + i * .24, .8, { f, v: .22, a: .07 }))],
+        pagina: ["Página de livro", "Mesa", (p, t) => { p.ru(t, .22, { f: 2300, f2: 4400, q: .8, v: .42, a: .09 }); p.ru(t + .16, .1, { f: 3200, f2: 1500, q: 1, v: .35, a: .02 }); }],
+        clique: ["Clique de botão", "Mesa", (p, t) => { p.to(t, .035, { f: 900, f2: 640, o: "triangle", v: .13 }); p.ru(t, .014, { f: 2800, q: 1.5, v: .16 }); }],
+    };
+    X.R = R;
+    /* acerto de volume, medido: sem isto a explosão cobre o fogo e os estalos somem */
+    const NIVEL = { dado: 1.5, fogo: 1.9, vento: 1.6, eletricidade: 1.4, gelo: 1.3, agua: 1.2, lamina: 1.5, flecha: 1.5, arremesso: 1.8, garras: 1.9, sopro: 1.6, esquiva: 1.6, quebra: 1.6, tranca: 1.8, portaAbre: 1.8, acende: 1.6, apaga: 1.4, arrasta: 1.6, voo: 1.6, equipa: 1.4, moeda: 1.3, mensagem: 1.3, turno: 1.4, estouro: .6, queda: .7, tiro: .7, combate: .7, transforma: .75, terra: .75, trevas: .65, pesado: .8, cena: .8, nivel: .85, portaFecha: .85 };
+    /** Desenha um som em qualquer saída (os testes usam uma que não vai para a caixa de som). */
+    X.desenha = (c, saida, nome, t = 0, q) => { if (!R[nome])
+        return; const g = c.createGain(); g.gain.value = NIVEL[nome] || 1; g.connect(saida); R[nome][2](pecas(c, g), t, q); };
+    /* ---------- volume e saída ---------- */
+    X.cfg = () => ({ a: .7, b: true, mudo: false, ...(S.ls.get("mesa.som") || {}) });
+    let ctx = null, geral = null;
+    X.volume = () => { const c = X.cfg(); if (geral && ctx)
+        geral.gain.setTargetAtTime(c.mudo ? 0 : lim(+c.a || 0, 0, 1), ctx.currentTime, .015); };
+    /* o navegador só deixa fazer som depois do primeiro clique ou tecla */
+    const acorda = () => {
+        if (!ctx) {
+            const A = window.AudioContext || window.webkitAudioContext;
+            if (!A)
+                return;
+            try {
+                ctx = new A();
+            }
+            catch {
+                return;
+            }
+            /* o compressor segura o volume quando muita coisa toca junto */
+            const lima = ctx.createDynamicsCompressor();
+            lima.threshold.value = -14;
+            lima.ratio.value = 6;
+            geral = ctx.createGain();
+            geral.gain.value = 0;
+            geral.connect(lima);
+            lima.connect(ctx.destination);
+            X.volume();
+        }
+        if (ctx.state !== "running")
+            ctx.resume().catch(() => { });
+    };
+    for (const e of ["pointerdown", "pointerup", "keydown"])
+        addEventListener(e, acorda, { capture: true, passive: true });
+    X.estado = () => ctx?.state || "";
+    /* com a aba escondida, só o que chama a pessoa de volta */
+    const CHAMA = new Set(["vez", "mensagem", "aviso"]), ultimo = new Map();
+    /** o.k = força (1 = normal), o.at = atraso em segundos, o.q = variação */
+    X.toca = (nome, o = {}) => {
+        const c = X.cfg();
+        if (!R[nome] || c.mudo || !(+c.a > 0) || !ctx || !geral || ctx.state !== "running" || (document.hidden && !CHAMA.has(nome)))
+            return false;
+        const t = ctx.currentTime + .005 + (+o.at || 0);
+        /* o mesmo som várias vezes no mesmo instante vira um só */
+        if (Math.abs(t - (ultimo.get(nome) ?? -9)) < .045)
+            return false;
+        ultimo.set(nome, t);
+        const g = ctx.createGain();
+        g.gain.value = lim(o.k ?? 1, 0, 1.5);
+        g.connect(geral);
+        X.desenha(ctx, g, nome, t, o.q);
+        setTimeout(() => g.disconnect(), ((+o.at || 0) + 3) * 1000);
+        return true;
+    };
+    /* ---------- dados, golpes e magias ---------- */
+    /** n dados rolando por ms: batem nos mesmos momentos em que o dado 3D toca a mesa. */
+    X.dados = (n, ms) => {
+        n = lim(n, 1, 5);
+        for (let i = 0; i < n; i++)
+            for (const [q, k] of [[.18, .8], [.4, .4], [.6, .6], [.78, .3], [.97, .4]])
+                X.toca("dado", { at: Math.max(0, (q + rnd(-.05, .05)) * ms / 1000), k: k * (n > 2 ? .75 : 1) });
+    };
+    const GOLPE = { corte: "lamina", cruz: "lamina", estocada: "estocada", pancada: "pancada", garras: "garras", mordida: "mordida", linha: "sopro", flecha: "flecha", tiro: "tiro", arremesso: "arremesso", fogo: "fogo", gelo: "gelo", raio: "eletricidade", feixe: "arcana", misseis: "arcana", veneno: "veneno", sombra: "trevas", luz: "luz" };
+    const TIPO = { explosao: "estouro", projetil: "sopro", impacto: "pancada", onda: "vento", golpe: "" };
+    /** Efeito da biblioteca: o som do elemento, mais o do tipo. */
+    X.vfx = (e) => {
+        const l = root.V?.parteId(e?.i);
+        if (!l)
+            return;
+        if (l[0] === "golpe") {
+            if (GOLPE[l[1]])
+                X.toca(GOLPE[l[1]]);
+            return;
+        }
+        if (l[0] === "cura" || l[0] === "teleporte") {
+            X.toca(l[0]);
+            return;
+        }
+        X.toca(l[1]);
+        if (TIPO[l[0]])
+            X.toca(TIPO[l[0]], { k: .7 });
+    };
+    /** A animação de uma ação sai de quem usou. */
+    X.golpe = (kind) => {
+        if (String(kind).startsWith("v:"))
+            X.vfx(root.V?.item(kind.slice(2))?.e);
+        else if (GOLPE[kind])
+            X.toca(GOLPE[kind], { k: .85 });
+    };
+    /* o elemento de um tipo de dano, pelo nome: vale também para os tipos criados pelo mestre */
+    const ELEM = [[/fogo|calor|quei|lava|chama/, "fogo"], [/gel|fri[oa]|congel|neve/, "gelo"], [/veneno|acid|toxi|radiac/, "veneno"], [/eletr|relamp|\braios?\b|choque/, "eletricidade"], [/sombra|necro|trev|escur|profan|morte/, "trevas"], [/\bluz|radian|sagrad|divin/, "luz"], [/trov|sonor|vento|\bar\b/, "vento"], [/agua/, "agua"], [/terra|pedra/, "terra"], [/arcan|magi|psiq|mental|energia/, "arcana"]];
+    X.elemento = (dt) => { const d = E.byId(S.camp?.dtypes, dt); if (!d)
+        return ""; const n = String(d.name || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); return ELEM.find(([r]) => r.test(n))?.[1] || ""; };
+    /** Cada parte de uma ação, na hora em que ela aparece na tela. fx = a ação inteira. */
+    X.parte = (x, fx, e) => {
+        if (x.k === "dmg") {
+            if (!(x.a > 0))
+                return;
+            const k = lim(.6 + x.a / 70, .6, 1.25), el = X.elemento(x.dt), c = S.chars[x.t], obj = String(x.t).startsWith("w:") || c?.kind === "objeto";
+            if (el)
+                X.toca(el, { k: k * .9 });
+            X.toca(obj ? "madeira" : "pancada", { k: el ? k * .55 : k });
+        }
+        else if (x.k === "heal") {
+            if (x.a > 0)
+                X.toca("cura");
+        }
+        else if (x.k === "cells") {
+            const alvos = fx.filter((y) => y.t), quem = e.head?.actor;
+            if ((alvos.length || quem) && !alvos.some((y) => M.sees(y.t)) && !(quem && M.sees(quem)))
+                return;
+            const d = fx.find((y) => y.k === "dmg");
+            if (d) {
+                const el = X.elemento(d.dt);
+                if (el)
+                    X.toca(el);
+                X.toca("estouro", { k: el === "gelo" || el === "luz" ? .4 : .75 });
+            }
+            else
+                X.toca(fx.some((y) => y.k === "heal") ? "luz" : "arcana", { k: .7 });
+        }
+        else if (x.k === "eff")
+            X.toca(x.e === "tmp" ? "escudo" : E.byId(S.camp.effects, x.e)?.good ? "bom" : "ruim", { k: .8 });
+        else if (x.k === "var") {
+            if (x.d)
+                X.toca("recurso", { q: x.d < 0 ? "menos" : "", k: .8 });
+        }
+        else if (x.k === "down")
+            X.toca(String(x.t).startsWith("w:") || S.chars[x.t]?.kind === "objeto" ? "quebra" : "queda");
+        else if (x.k === "fase")
+            X.toca("transforma");
+    };
+    /** O resultado de um teste ou ataque. */
+    X.resultado = (x) => {
+        if (x.crit)
+            X.toca("critico");
+        else if (x.ca) {
+            if (!x.ok)
+                X.toca("esquiva");
+        }
+        else if (x.ok != null)
+            X.toca(x.ok ? "acertou" : "errou");
+    };
+    /** Rolagem livre: só o 20 e o 1 num d20 têm som próprio. */
+    X.livre = (l) => { const d = l.filter((q) => q.s === 20 && q.k); if (d.some((q) => q.v === 20))
+        X.toca("critico");
+    else if (d.some((q) => q.v === 1))
+        X.toca("desastre", { k: .8 }); };
+    /* ---------- o que muda na mesa: portas, luzes, passos, bolsa, combate ---------- */
+    const mestre = () => U().gm && !U().view;
+    /* o jogador ouve o que acontece a até 12 casas de uma peça dele */
+    const ouve = (x, y) => { const l = M.viewers(); return !l || l.some((c) => { const p = G.center(c); return Math.hypot(p.x - x, p.y - y) <= 12; }); };
+    const chave = (w) => w.id || [w.x1, w.y1, w.x2, w.y2].join();
+    const cena = (a, b) => {
+        if (a.walls !== b.walls) {
+            const m = new Map((a.walls || []).map((w) => [chave(w), w]));
+            for (const w of b.walls || []) {
+                const o = m.get(chave(w));
+                if (!o || o === w || !ouve((w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2) || (!mestre() && root.OBJ?.sumida(w)))
+                    continue;
+                /* quebrada por um golpe: o som sai junto da animação */
+                if (w.q && !o.q) {
+                    if (!S.log.slice(-3).some((e) => e.fx?.some((x) => x.k === "down" && String(x.t).endsWith(":" + w.id))))
+                        X.toca("quebra");
+                }
+                else if (w.t === "porta" && !w.open !== !o.open)
+                    X.toca(w.v === "grade" ? "grade" : w.open ? "portaAbre" : "portaFecha");
+                else if (w.t === "porta" && !w.locked !== !o.locked)
+                    X.toca("tranca");
+            }
+        }
+        if (a.mecs !== b.mecs)
+            for (const m of b.mecs || []) {
+                const o = E.byId(a.mecs, m.id);
+                if (o && !m.on !== !o.on && (mestre() || !m.hid) && ouve(m.x, m.y))
+                    X.toca(m.k === "passagem" ? "teleporte" : R[m.k] ? m.k : "botao");
+            }
+        if (a.lights !== b.lights)
+            for (const l of b.lights || []) {
+                const o = E.byId(a.lights, l.id), on = l.on !== false;
+                if (o && (o.on !== false) !== on && ouve(l.x, l.y))
+                    X.toca(on ? "acende" : "apaga");
+            }
+    };
+    const piso = (s, c) => { const n = String(M.pisos()[s.tiles?.[Math.floor(c.y)]?.[Math.floor(c.x)]]?.[0] || ""); return /água|lama|pântano/i.test(n) ? "agua" : /grama|terra|areia|neve|tapete/i.test(n) ? "mole" : /madeira/i.test(n) ? "madeira" : ""; };
+    const anda = (s, o, c) => {
+        const d = Math.hypot(c.x - o.x, c.y - o.y), n = lim(Math.round(d), 1, 5), g = (c.size || 1) >= 2;
+        if ((+c.alt || 0) !== (+o.alt || 0) || +c.alt > 0)
+            return X.toca("voo", { k: .8 });
+        if (c.kind === "objeto")
+            return X.toca("arrasta", { k: .7 });
+        for (let i = 0; i < n; i++)
+            X.toca(g ? "pesado" : "passo", { at: i * (g ? .17 : .11), k: g ? .7 : .75, q: piso(s, c) });
+    };
+    const soma = (m) => Object.values(m || {}).reduce((t, v) => t + (+v || 0), 0);
+    const peca = (s, o, c) => {
+        if (c.tpl)
+            return;
+        if (s && c.scene === s.id && M.sees(c.id)) {
+            if (!o || o.scene !== c.scene)
+                X.toca("poe");
+            else if (o.x !== c.x || o.y !== c.y || (+o.alt || 0) !== (+c.alt || 0))
+                anda(s, o, c);
+            if (o && !o.light?.on !== !c.light?.on)
+                X.toca(c.light?.on ? "acende" : "apaga");
+        }
+        /* a bolsa e o nível, só de personagem jogador e só para quem cuida dele */
+        if (!o || c.kind !== "pj" || !U().can(c))
+            return;
+        const w = S.world();
+        if ((o.level !== c.level || o.cont !== c.cont) && E.nivel(w, c) > E.nivel(w, o))
+            X.toca("nivel");
+        else if (o.coins !== c.coins && soma(o.coins) !== soma(c.coins))
+            X.toca("moeda");
+        else if (o.inv !== c.inv) {
+            const q = (l, f) => (l || []).reduce((t, i) => t + f(i), 0), n = (i) => +i.qty || 0, u = (i) => (i.on ? 1 : 0);
+            if (q(o.inv, u) !== q(c.inv, u))
+                X.toca("equipa");
+            else if (q(o.inv, n) !== q(c.inv, n))
+                X.toca("item");
+        }
+    };
+    let antes = null;
+    S.on((k) => {
+        if (!S.cid || !S.ready || !S.camp) {
+            antes = null;
+            return;
+        }
+        if (!["camp", "scene", "char", "ready"].some((q) => k.has(q)))
+            return;
+        const s = M.scene(), cb = S.camp.combat, a = antes, n = (antes = { cid: S.cid, s, chars: S.chars, on: !!cb?.on, vez: E.turnId(S.world()), rodada: cb?.round, mis: S.camp.missoes });
+        if (!a || a.cid !== n.cid || k.has("ready"))
+            return;
+        if (a.on !== n.on)
+            X.toca(n.on ? "combate" : "fimCombate");
+        else if (n.on && (a.vez !== n.vez || a.rodada !== n.rodada)) {
+            const c = S.chars[n.vez];
+            /* a vez de alguém escondido não pode ser denunciada pelo som */
+            if (c && c.kind === "pj" && U().can(c) && (!mestre() || !c.controllers?.length))
+                X.toca("vez");
+            else if (c && (mestre() || !c.hidden))
+                X.toca("turno");
+        }
+        if (a.mis !== n.mis)
+            for (const q of n.mis || []) {
+                const o = E.byId(a.mis, q.id);
+                if (o && o.fim !== q.fim && q.fim && (mestre() || q.vis))
+                    X.toca(q.fim === "feita" ? "missao" : "errou");
+            }
+        if (a.s?.id !== n.s?.id) {
+            X.toca("cena");
+            return;
+        }
+        if (a.s && n.s && a.s !== n.s)
+            cena(a.s, n.s);
+        if (a.chars !== n.chars)
+            for (const id in n.chars)
+                if (a.chars[id] !== n.chars[id])
+                    peca(s, a.chars[id], n.chars[id]);
+    });
+    /* botões, listas e marcações da mesa (o menu do site fica de fora) */
+    document.addEventListener("click", (e) => { const a = e.target?.closest?.("button, summary, select, input[type=checkbox], input[type=radio]"); if (a?.closest(".vtt") && X.cfg().b)
+        X.toca("clique"); }, true);
+    /** A parte "Sons do jogo" da janela de sons. */
+    X.painel = (rf) => {
+        const { h, btn, D } = root, c = X.cfg(), poe = (p) => { S.ls.set("mesa.som", { ...(S.ls.get("mesa.som") || {}), ...p }); X.volume(); }, gr = {};
+        for (const n in R)
+            (gr[R[n][1]] = gr[R[n][1]] || []).push(n);
+        return [
+            D.F.f("Sons do jogo", h("input", { type: "range", id: "soma", min: 0, max: 100, value: Math.round(c.a * 100), oninput: (e) => poe({ a: e.target.value / 100 }), onchange: () => X.toca("dado") }), "Dados, golpes, magias, passos, portas e turnos."),
+            h("label", { class: "ck" }, h("input", { type: "checkbox", id: "sombot", checked: c.b, onchange: (e) => { poe({ b: e.target.checked }); rf(); } }), "Som ao clicar nos botões"),
+            h("details", {}, h("summary", { class: "lk" }, "Ouvir cada som do jogo"), ...Object.entries(gr).map(([g, l]) => h("div", { class: "col", style: "margin-top:9px;gap:6px" }, h("b", {}, g), h("div", { class: "row" }, ...l.map((n) => btn(R[n][0], () => X.toca(n), { c: "sm" })))))),
+        ];
+    };
+}
 /* Interface da mesa: topo, ferramentas, iniciativa, barra do personagem, mira, painel e diálogos. */
 function vttInterface(root) {
     'use strict';
@@ -14353,9 +15041,12 @@ function vttInterface(root) {
     const corDe = (e) => S.players[e.by]?.color || S.people?.[e.by]?.color || (e.by === S.me.id ? S.me.color : null);
     const dados = (l) => (l || []).flatMap((q) => q.r.map((v, i) => ({ v, k: q.k[i], s: q.s })));
     async function show(e) {
+        const SFX = root.SFX;
         if (e.k === 'roll' && e.dice)
             return showRoll(e);
         const fx = e.fx || [], rolls = fx.filter((x) => x.k === 'roll').length, sp = rolls > 7 ? .3 : rolls > 4 ? .5 : rolls > 2 ? .75 : 1, box = $('dice'), d3 = D3.on() && sp >= .75, d3d = d3 && fx.filter((x) => (x.k === 'dmg' || x.k === 'heal') && x.dice?.length).length < 4;
+        if (!e.head?.actor && Object.values(S.camp.rest || {}).some((r) => r?.name && r.name === e.head?.title))
+            SFX?.toca('descanso');
         for (const x of fx) {
             const vis = !x.t || M.sees(x.t);
             if (!vis && x.t) {
@@ -14370,7 +15061,7 @@ function vttInterface(root) {
                     M.burst(x.t, cor);
             }
             else if (x.k === 'cells')
-                M.area(x.c, /^#[0-9a-f]{6}$/i.test(x.dt || '') ? x.dt : '#ffffff', x.an, x.sh);
+                SFX?.parte(x, fx, e), M.area(x.c, /^#[0-9a-f]{6}$/i.test(x.dt || '') ? x.dt : '#ffffff', x.an, x.sh);
             else if (x.k === 'roll') {
                 const num = h('b', {}, '?'), d = h('span', { class: 'd20' });
                 d.innerHTML = D20;
@@ -14378,6 +15069,7 @@ function vttInterface(root) {
                 const st = h('strong', {}, x.n || (x.test ? 'Teste de ' + attrN(x.test) : e.head?.title || 'Ataque')), p = h('small', {}, nameOf(e, x.t)), z = h('div', { class: d3 ? 'dz' : 'dz roll' }, !d3 && d, h('p', {}, st, p));
                 box.replaceChildren(z);
                 const pn = x.r?.length || 1, pd = x.pd || 20;
+                SFX?.dados(pn, (d3 ? 1000 : 560) * sp);
                 const t0 = performance.now(), dur = 560 * sp;
                 if (d3)
                     await D3.roll((x.r || [x.nat]).map((v) => ({ v, s: pd })), corDe(e), 1000 * sp);
@@ -14389,6 +15081,7 @@ function vttInterface(root) {
                         num.textContent = q;
                         await sleep(55);
                     }
+                SFX?.resultado(x);
                 num.textContent = x.nat;
                 const mod = x.total - x.nat;
                 p.textContent = x.nat + (mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) + ' = ' + x.total : '') + (x.vs != null ? (x.ca ? (isGM() || x.ok ? ' contra CA ' + x.vs : '') : ' contra CD ' + x.vs) : '') + ', ' + nameOf(e, x.t);
@@ -14405,12 +15098,15 @@ function vttInterface(root) {
             else if (x.k === 'dmg' || x.k === 'heal') {
                 const c = x.k === 'heal' ? '#8be0a4' : dtN(x.dt)?.color || '#ffffff';
                 if (x.dice?.length) {
-                    if (d3d)
+                    if (d3d) {
+                        SFX?.dados(dados(x.dice).length, 800 * sp);
                         await D3.roll(dados(x.dice), corDe(e), 800 * sp);
+                    }
                     const all = x.dice.flatMap((q) => q.r.map((r, i) => [r, q.k[i], q.s]));
                     box.replaceChildren(h('div', { class: 'dz ' + (x.k === 'heal' ? 'ok' : '') }, h('span', { class: 'ds' }, ...all.slice(0, 16).map((q) => h('span', { class: 'dd' + (q[1] ? '' : ' x') + (q[0] === q[2] ? ' m' : '') }, q[0]))), h('p', {}, h('strong', {}, (x.k === 'heal' ? '+' : '−') + x.a), h('small', {}, (x.f || '') + (x.k === 'dmg' && dtN(x.dt) ? ', ' + dtN(x.dt).name.toLowerCase() : '')))));
                     await sleep(260 * sp);
                 }
+                SFX?.parte(x, fx, e);
                 M.float(x.t, (x.k === 'heal' ? '+' : '−') + x.a, c, x.a >= 40);
                 if (x.k === 'heal')
                     M.sparkle(x.t, c);
@@ -14421,18 +15117,23 @@ function vttInterface(root) {
                 await sleep(x.dice?.length ? 520 * sp : 120);
             }
             else if (x.k === 'eff') {
+                SFX?.parte(x, fx, e);
                 const d = E.byId(S.camp.effects, x.e);
                 if (d)
                     M.float(x.t, d.name, d.color);
             }
             else if (x.k === 'var') {
+                SFX?.parte(x, fx, e);
                 const v = E.byId(S.camp.vars, x.v);
                 if (v && Math.abs(x.d) > 0)
                     M.float(x.t, (x.d > 0 ? '+' : '−') + Math.abs(x.d) + ' ' + v.name, v.color);
             }
-            else if (x.k === 'down')
+            else if (x.k === 'down') {
+                SFX?.parte(x, fx, e);
                 M.shake();
+            }
             else if (x.k === 'fase' && D.faseMostra) {
+                SFX?.parte(x, fx, e);
                 D.faseMostra(x);
                 await sleep(700);
             }
@@ -14452,6 +15153,8 @@ function vttInterface(root) {
         const box = $('dice'), all = dados(e.dice), d3 = D3.on() && all.length > 0, few = d3 ? [] : all.slice(0, 6), st = h('strong', {}, '…');
         const z = h('div', { class: 'dz fr' }, !d3 && h('span', { class: 'dset' }, ...few.map((d, i) => { const b = h('b', {}, '?'), w = h('span', { class: 'die', style: '--i:' + i }); w.innerHTML = dieSvg(d.s); w.append(b); d.el = w; d.b = b; return w; }), all.length > few.length && h('em', {}, '+' + (all.length - few.length))), h('p', {}, st, h('small', {}, [e.as || e.nick || '', e.lab || '', e.f].filter(Boolean).join(' · ') + pvTxt(e))));
         box.replaceChildren(z);
+        if (all.length)
+            root.SFX?.dados(all.length, d3 ? 1200 : 650);
         if (d3)
             await D3.roll(all, corDe(e), 1200);
         const t0 = performance.now(), dur = d3 ? 0 : calm.matches ? 120 : 650;
@@ -14474,6 +15177,7 @@ function vttInterface(root) {
             z.append(h('span', { class: 'ds' }, ...dies(e.dice, 16)));
         st.textContent = String(e.total);
         z.classList.add('fim');
+        root.SFX?.livre(all);
         await sleep(1500);
     }
     function newLogs() {
@@ -14483,6 +15187,8 @@ function vttInterface(root) {
                 if (!canSee(e))
                     continue;
                 const fresh = e.t > started - 4000 && e.by !== S.me.id;
+                if (fresh && e.k === 'chat')
+                    root.SFX?.toca('mensagem');
                 if (fresh && e.k === 'roll' && e.dice?.length)
                     play(e);
                 if (fresh && e.k === 'chat' && (e.to?.includes(S.me.id) || (e.priv && isGM())))
@@ -14532,7 +15238,7 @@ function vttInterface(root) {
             U.gm && viewSel({ id: 'selver', class: U.viewKey ? '' : 'hide' }),
             (isGM() || barChar()) && !S.readonly && btn(h('span', { class: 'hm' }, 'Descanso'), () => isGM() ? restDlg() : askDlg(), { i: 'cama', t: 'Descanso' }),
             S.others().length > 0 && h('span', { id: 'who', title: 'Na mesa agora' }, ...S.others().slice(0, 6).map((p) => h('i', { title: String(p.presence?.n || 'Alguém').slice(0, 24), style: 'background:' + M.rgba(p.presence?.c, 1) }, String(p.presence?.n || '?').slice(0, 1).toUpperCase()))),
-            relogioChip(), SOM.bloq && btn('Ativar som', somLibera, { c: 'dk', i: 'som', t: 'O navegador segurou o som da mesa. Clique para ouvir.' }), (isGM() || sons().length > 0) && btn('', sonsWin, { c: 'ic' + (isGM() ? ' hide' : ''), i: tocando().length ? 'nota' : 'som', t: 'Sons da mesa' }),
+            relogioChip(), SOM.bloq && btn('Ativar som', somLibera, { c: 'dk', i: 'som', t: 'O navegador segurou o som da mesa. Clique para ouvir.' }), btn('', sonsWin, { c: 'ic' + (isGM() ? ' hide' : ''), i: somCfg().mudo ? 'mudo' : tocando().length ? 'nota' : 'som', t: 'Sons da mesa' }),
             Object.values(S.books).some((b) => isGM() || b.shared) && btn('', B.quick, { c: 'ic', i: 'livro', t: 'Livro de regras' }), btn('', help, { c: 'ic hide', i: 'ajuda', t: 'Como jogar' }), U.share(), S.mode === 'db' && root.REDE?.voltar?.(true)].filter(Boolean));
         let st = $('stat');
         if (S.status) {
@@ -14619,7 +15325,10 @@ function vttInterface(root) {
     };
     U.camadaMuda = (id, b) => { const s = M.scene(); if (s)
         camGrava(s, M.camadas(s).map((q) => q.id === id ? { ...q, ...b } : q)); };
-    const pisoFx = (l) => { const on = D.pisoLigado(), meu = S.camp.kinds.find((k) => k.own && k.tile === l); return [h('button', { class: 'lk', style: 'justify-self:start', onclick: () => D.meuPiso(null, (k) => { U.opt.tile = k.tile; fly(); }) }, 'Criar um piso'), h('label', { class: 'ck', title: 'Vale para a campanha inteira' }, h('input', { type: 'checkbox', id: 'pisofx', checked: on, onchange: (e) => D.pisoLiga(e.target.checked) }), 'Pisos prontos têm efeito no jogo'), meu ? h('div', { class: 'col' }, h('small', {}, meu.name + ': ' + D.pisoTxt(l) + '.'), btn('Editar piso', () => D.meuPiso(meu), { c: 'sm', i: 'editar' })) : on && !'. '.includes(l) && h('div', { class: 'col' }, h('small', {}, M.TILES[l][0] + ': ' + D.pisoTxt(l) + '.'), btn('Mudar efeito', () => D.piso(l), { c: 'sm', i: 'editar' }))]; };
+    const pisoFx = (l) => { const on = D.pisoLigado(), meu = S.camp.kinds.find((k) => k.own && k.tile === l); return [h('button', { class: 'lk', style: 'justify-self:start', onclick: () => D.meuPiso(null, (k) => { U.opt.tile = k.tile; fly(); }) }, 'Criar um piso'), h('label', { class: 'ck', title: 'Vale para a campanha inteira' }, h('input', { type: 'checkbox', id: 'pisofx', checked: on, onchange: (e) => D.pisoLiga(e.target.checked) }), 'Pisos prontos têm efeito no jogo'), !meu && !'. '.includes(l) && (() => { const fg = S.camp.pisoFig || {}, poe = (v) => { const n = { ...fg }; if (v)
+            n[l] = v;
+        else
+            delete n[l]; S.setCamp({ pisoFig: n }); fly(); }; return h('div', { class: 'row' }, D.figBtn(fg[l] ? 'Trocar imagem' : 'Usar uma imagem', (q) => S.mini(q, 192), poe), D.ajustaBtn(fg[l], poe), fg[l] && btn('Voltar ao desenho', () => poe(null), { c: 'sm' })); })(), meu ? h('div', { class: 'col' }, h('small', {}, meu.name + ': ' + D.pisoTxt(l) + '.'), btn('Editar piso', () => D.meuPiso(meu), { c: 'sm', i: 'editar' })) : on && !'. '.includes(l) && h('div', { class: 'col' }, h('small', {}, M.TILES[l][0] + ': ' + D.pisoTxt(l) + '.'), btn('Mudar efeito', () => D.piso(l), { c: 'sm', i: 'editar' }))]; };
     function fly() {
         const o = U.opt, s = M.scene();
         const abaPorta = (q) => { o.door = q; o.parId = null; setTool('porta'); }, topoP = () => h('div', { class: 'col' }, abas([['parede', 'Parede', () => setTool('parede')], ['porta', 'Porta', () => abaPorta('porta')], ['janela', 'Janela', () => abaPorta('janela')]], U.tool === 'porta' ? o.door === 'janela' ? 'janela' : o.door === 'fraca' ? 'parede' : 'porta' : U.tool), abas([['mec', 'Mecanismos', () => setTool('mec')], ['objeto', 'Objetos', () => setTool('objeto')]], U.tool)), topoC = () => abas([['piso', 'Piso', () => setTool('piso')], ['bloco', 'Blocos', () => setTool('bloco')], ['borracha', 'Borracha', () => setTool('borracha')]], U.tool);
@@ -14636,7 +15345,7 @@ function vttInterface(root) {
                 case 'parede':
                     x = [topoP(), h('div', { class: 'seg' }, h('button', { 'aria-pressed': 'true' }, 'Traçar'), h('button', { 'aria-pressed': 'false', onclick: () => abaPorta('fraca') }, 'Que quebra')), h('p', {}, 'Clique ponto a ponto. Clique de novo no último ponto, ou aperte Esc, para terminar.'), btn('Gerar pela borda do piso', () => { const keep = (s.walls || []).filter((w) => w.t !== 'parede' || w.hpMax); let l = G.autoWalls(s.tiles); for (const w of keep)
                             if (w.x1 === w.x2 || w.y1 === w.y2)
-                                l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); U.pushUndo({ sid: s.id, p: { walls: s.walls || [] } }); S.patch('scene', s.id, { walls: [...l, ...keep] }); }, { c: 'sm' })];
+                                l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); U.pushUndo({ sid: s.id, p: { walls: s.walls || [] } }); S.patch('scene', s.id, { walls: [...l, ...keep] }); }, { c: 'sm' }), root.OBJ.muroFig(s)];
                     break;
                 case 'porta':
                 case 'mec':
@@ -15116,7 +15825,7 @@ function vttInterface(root) {
                     S.patch('char', c.id, { attrs: { ...n.attrs, ...m } }); })) : b; }));
             },
             acoes: () => h('div', {}, ...E.actionsOf(w, c).map((a) => { const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q) => q.id === a.id); const linha = h('button', { class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', {}, [E.actionText(S.camp, a), a.hit?.mode === 'ca' ? 'rola ' + E.hitText(S.camp, a.hit) + ' contra CA' : a.hit?.mode === 'test' ? 'alvo testa ' + attrN(a.hit.attr) + ' CD ' + a.hit.dc : '', a.desc && a.steps?.length && a.steps.every((s) => s.type === 'say') ? a.desc : (a.steps || []).map((s) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. ')), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; ')))); return minha ? h('div', { class: 'lie' }, linha, btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha; })),
-            vantagens: () => !(c.traits || []).length ? mexe && h('small', {}, 'Nenhuma ainda.') : h('div', {}, ...c.traits.map((t) => { const q = t.ref ? E.byId(S.camp.traits, t.ref) : t; return q && h('div', { class: 'li' }, ic(q.good === false ? 'quebra' : 'estrela'), h('span', { class: 't' }, h('b', {}, q.name), h('small', {}, q.desc)), mexe && btn('', () => editaVant(c.id, t), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name })); })),
+            vantagens: () => !(c.traits || []).length ? mexe && h('small', {}, 'Nenhuma ainda.') : h('div', {}, ...c.traits.map((t) => { const q = t.ref ? E.byId(S.camp.traits, t.ref) : t; return q && h('div', { class: 'li' }, ic(q.icon || (q.good === false ? 'quebra' : 'estrela')), h('span', { class: 't' }, h('b', {}, q.name), h('small', {}, q.desc)), mexe && btn('', () => editaVant(c.id, t), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name })); })),
             auras: () => (c.auras || []).length > 0 && [...c.auras.map((a, i) => h('div', { class: 'row' }, h('span', { style: 'flex:1' }, h('b', {}, a.name || 'Aura'), ' ', h('small', {}, 'até ' + a.r + ' casas: ' + (a.mods || []).map((m) => (E.statList(S.camp).find((s) => s[0] === m.s)?.[1] || '') + ' ' + (m.op === '=' ? '= ' : m.v >= 0 ? '+' : '') + m.v + (m.op === '%' ? '%' : '')).join(', '))), own && btn(a.on === false ? 'Ligar' : 'Desligar', () => S.patch('char', c.id, { auras: c.auras.map((q, j) => j === i ? { ...q, on: a.on === false } : q) }), { c: 'sm' })))],
             bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i) => h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), h('small', {}, i.desc)), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v) => E.equip(v, c.id, i.id, !i.on), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
             notas: () => c.notes && (edit || o.demo) && h('p', { style: 'white-space:pre-wrap' }, c.notes)
@@ -15147,6 +15856,7 @@ function vttInterface(root) {
     let wz = 1;
     U.wins = wins;
     const canEdit = (c) => !S.readonly && (isGM() || (U.can(c) && S.camp.settings?.playersEdit));
+    /* v: 2 = tamanho novo, maior; o lugar guardado antes disso era do tamanho antigo e é ignorado */
     function openWin(id, tab) {
         const c = S.chars[id];
         if (!c)
@@ -15162,7 +15872,7 @@ function vttInterface(root) {
             w.raise();
             return w;
         }
-        const n = D.newWin(), geo = S.ls.get('mesa.jan.' + id) || {}, body = h('div', { class: 'wb' }), sub = h('div', { class: 'sub', role: 'tablist' }), face = h('span', { class: 'wf' }), ttl = h('h2', {}), bm = h('button', { type: 'button', onclick: () => w.mini() }), head = h('div', { class: 'mh' }, face, ttl, bm, h('button', { type: 'button', title: 'Fechar', 'aria-label': 'Fechar ficha', onclick: () => w.close() }, ic('x'))), grip = h('div', { class: 'grip', 'aria-hidden': 'true' });
+        const n = D.newWin(), geo = (g => g?.v === 2 ? g : {})(S.ls.get('mesa.jan.' + id)), body = h('div', { class: 'wb' }), sub = h('div', { class: 'sub', role: 'tablist' }), face = h('span', { class: 'wf' }), ttl = h('h2', {}), bm = h('button', { type: 'button', onclick: () => w.mini() }), head = h('div', { class: 'mh' }, face, ttl, bm, h('button', { type: 'button', title: 'Fechar', 'aria-label': 'Fechar ficha', onclick: () => w.close() }, ic('x'))), grip = h('div', { class: 'grip', 'aria-hidden': 'true' });
         const el = h('section', { class: 'win', role: 'dialog', 'aria-label': 'Ficha', tabIndex: -1 }, head, sub, body, grip);
         const full = () => E.clone({ ...E.newChar({}), ...S.chars[id] });
         const J = JSON.stringify;
@@ -15229,7 +15939,7 @@ function vttInterface(root) {
         w.go = (i) => { w.commit(); w.pull(); w.tab = i; body.scrollTop = 0; w.draw(); };
         w.raise = () => { el.style.zIndex = ++wz; };
         w.mini = () => { w.min = !w.min; el.classList.toggle('min', w.min); w.draw(); w.save(); };
-        w.save = () => S.ls.set('mesa.jan.' + id, { x: el.offsetLeft, y: el.offsetTop, w: w.min ? geo.w : el.offsetWidth, h: w.min ? geo.h : el.offsetHeight });
+        w.save = () => S.ls.set('mesa.jan.' + id, { v: 2, x: el.offsetLeft, y: el.offsetTop, w: w.min ? geo.w : el.offsetWidth, h: w.min ? geo.h : el.offsetHeight });
         w.close = () => { w.commit(); wins.delete(id); el.remove(); };
         /* campos digitados salvam depois de uma pausa; listas e marcações salvam na hora */
         body.addEventListener('input', () => { if (!w.tab)
@@ -15247,14 +15957,14 @@ function vttInterface(root) {
         D.bordas(el, () => { geo.w = el.offsetWidth; geo.h = el.offsetHeight; w.save(); });
         wins.set(id, w);
         $('wins').append(el);
-        const sm = D.small(), A = D.area(el), gw = sm ? A.w - 16 : Math.min(geo.w || 430, A.w - 16), gh = sm ? Math.round(A.h * .56) : Math.min(geo.h || Math.min(640, A.h - 90), A.h - 20);
+        const sm = D.small(), A = D.area(el), gw = sm ? A.w - 16 : Math.min(geo.w || 690, A.w - 16), gh = sm ? Math.round(A.h * .56) : Math.min(geo.h || Math.min(1024, A.h - 90), A.h - 20);
         geo.w = gw;
         geo.h = gh;
         el.style.width = gw + 'px';
         el.style.height = gh + 'px';
         w.draw();
         const k = wins.size - 1;
-        place(geo.x ?? (sm ? 8 : Math.max(8, $('stage').getBoundingClientRect().right - gw - 14 - k * 30)), geo.y ?? (sm ? 56 : 62 + k * 30));
+        place(geo.x ?? (sm ? 8 : Math.max(8, $('stage').getBoundingClientRect().right - gw - 14 - k * 30)), geo.y ?? (sm ? 56 : Math.max(8, Math.min(62 + k * 30, A.h - gh - 8))));
         w.raise();
         el.focus({ preventScroll: true });
         return w;
@@ -15513,7 +16223,7 @@ function vttInterface(root) {
     /* ---------- mestre ---------- */
     function gmTab() {
         const s = M.scene(), go = (i, t, d, fn) => h('button', { class: 'li', onclick: fn }, ic(i), h('span', { class: 't' }, h('b', {}, t), h('small', {}, d)), ic('dir')), c = S.camp;
-        return [h('div', { class: 'sec soc' }, D.F.f('Ver a mesa como', viewSel({}))), h('div', { class: 'sec' }, h('h3', {}, 'Regras'), h('div', {}, go('ciclo', 'Variáveis', c.vars.map((v) => v.name).join(', ') || 'Crie contadores como as Cargas de fúria', () => D.list('vars')), go('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects')), go('estrela', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits')), go('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions')), go('bloco', 'Blocos', c.kinds.filter((k) => !k.tile).map((k) => k.name).join(', '), () => D.list('kinds')), go('pocao', 'Itens', c.items.length + ' itens', () => D.list('items')), go('ficha', 'Modelos de ficha', c.sheets.length ? c.sheets.map((q) => q.name).join(', ') : 'Monte a ficha do seu sistema', SH.list), go('ficha', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela()), go('livro', 'Livro de regras', Object.values(S.books).map((q) => q.name).join(', ') || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create()), root.TAB && go('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela()), root.IMPRO && go('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config()), root.COMB && go('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config()), go('raio', 'Tipos de ação', E.actKinds(c).map((k) => k.name).join(', '), D.actKinds), go('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics), go('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings))),
+        return [h('div', { class: 'sec soc' }, D.F.f('Ver a mesa como', viewSel({}))), h('div', { class: 'sec' }, h('h3', {}, 'Regras'), h('div', {}, go('ciclo', 'Variáveis', c.vars.map((v) => v.name).join(', ') || 'Crie contadores como as Cargas de fúria', () => D.list('vars')), go('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects')), go('estrela', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits')), go('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions')), go('bloco', 'Blocos', c.kinds.filter((k) => !k.tile).map((k) => k.name).join(', '), () => D.list('kinds')), go('mochila', 'Tipos de objeto', (c.objetos || []).map((q) => q.name).join(', ') || 'Crie móveis, altares e outros objetos para o mapa', () => D.list('objetos')), go('pocao', 'Itens', c.items.length + ' itens', () => D.list('items')), go('ficha', 'Modelos de ficha', c.sheets.length ? c.sheets.map((q) => q.name).join(', ') : 'Monte a ficha do seu sistema', SH.list), go('ficha', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela()), go('livro', 'Livro de regras', Object.values(S.books).map((q) => q.name).join(', ') || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create()), root.TAB && go('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela()), root.IMPRO && go('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config()), root.COMB && go('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config()), go('raio', 'Tipos de ação', E.actKinds(c).map((k) => k.name).join(', '), D.actKinds), go('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics), go('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings))),
             h('div', { class: 'sec' }, h('h3', {}, 'Pessoas'), h('div', {}, root.ENC && go('caveira', 'Encontros prontos', root.ENC.resumo(c), () => root.ENC.janela()), root.CRIA && go('elenco', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config()), go('escudo', 'Times', c.teams.map((t) => t.name).join(', '), D.teams), go('elenco', 'Jogadores', Object.keys(S.players).length + ' na mesa', players), go('cama', 'Tipos de descanso', E.restList(c).map((r) => r.name).join(', '), D.rests)), h('div', { class: 'col' }, ...[['playersCreate', 'Jogadores podem criar os próprios personagens'], ['playersEdit', 'Jogadores podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n)))),
             h('div', { class: 'sec' }, h('h3', {}, 'Cenas', btn('Criar cena', () => D.scene(null), { c: 'sm', i: 'mais' })), h('div', {}, ...Object.values(S.scenes).map((x) => h('div', { class: 'li' }, ic('piso'), h('span', { class: 't' }, h('b', {}, x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? ', aberta agora' : ''))), x.id !== s?.id && h('span', { class: 'row nw', style: 'gap:4px' }, btn('Abrir', () => U.goScene(x.id), { c: 'sm' }), btn('Ir com heróis', () => bring(x), { c: 'sm', t: 'Abrir a cena e levar os personagens dos jogadores' })), btn('', () => D.scene(x), { c: 'sm ic', i: 'editar', t: 'Editar ' + x.name }))))),
             s && h('div', { class: 'sec' }, h('h3', {}, 'Grade e movimento desta cena'), ...gridCtl(s, 'g')),
@@ -15603,7 +16313,7 @@ function vttInterface(root) {
         const o = { to: to?.id || others[0].id, what: from.inv?.[0] ? 'i:' + from.inv[0].id : 'c:' + S.camp.currencies[0].id, n: 1 };
         D.open({ title: 'Entregar', w: 440, draft: null, body: (_, rf) => [f('Para', sel(o, 'to', others.map((c) => [c.id, c.name]))), f('O quê', sel(o, 'what', [...S.camp.currencies.map((m) => ['c:' + m.id, m.name + ' (tem ' + (+from.coins?.[m.id] || 0) + ')']), ...(from.inv || []).map((i) => ['i:' + i.id, i.name + (i.qty > 1 ? ' ×' + i.qty : '')])])), f('Quantidade', inp(o, 'n', { num: 1, min: 1 }))], foot: (m) => [h('span', { class: 'sp' }), btn('Entregar', () => run((w) => E.give(w, { from: from.id, to: o.to, ...(o.what[0] === 'c' ? { cur: o.what.slice(2), amt: o.n } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }) })).then(p => p && m.close()), { c: 'go' })] });
     }
-    function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. Delete tira da cena a peça embaixo do mouse ou as escolhidas; a ficha continua no Elenco. Lá, o + põe mais uma peça da mesma personagem na cena. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. Na aba Mestre, em Mesa, ficam o relógio do mundo, os sons e o resumo da sessão para o diário.'))], foot: (m) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick(); }), btn('Entendi', () => m.close(), { c: 'go' })] }); }
+    function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. Delete tira da cena a peça embaixo do mouse ou as escolhidas; a ficha continua no Elenco. Lá, o + põe mais uma peça da mesma personagem na cena. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. Na aba Mestre, em Mesa, ficam o relógio do mundo, os sons e o resumo da sessão para o diário.'))], foot: (m) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick(); }), btn('Entendi', () => m.close(), { c: 'go' })] }); }
     U.nick = () => nick();
     function nick(first) { const o = { n: S.me.nick || '', c: S.me.color }; D.open({ title: first ? 'Bem-vindo à mesa' : 'Seu nome', w: 420, draft: o, body: (_, rf) => [f('Como quer ser chamado?', inp(o, 'n', { len: 24 })), U.conta && o.n.trim() !== U.conta && h('button', { type: 'button', class: 'b sm', style: 'justify-self:start', onclick: () => { o.n = U.conta; rf(); } }, 'Usar o nome da conta: ' + U.conta), f('Sua cor no mapa', D.F.col(o, 'c'))].filter(Boolean), check: (x) => x.n.trim() ? '' : 'Escreva um nome.', saveText: first ? 'Entrar' : 'Salvar', save: () => { const n = o.n.trim(); S.setNick(n, o.c, !!U.conta && n === U.conta); all(); L.draw(); } }); }
     /* ---------- sons da mesa ---------- */
@@ -15644,7 +16354,7 @@ function vttInterface(root) {
         top(); };
     const somVolTodos = () => { for (const a of SOM.toca.values())
         if (a._ok && !a._f)
-            a.volume = somVol(somDef(a._id)); };
+            a.volume = somVol(somDef(a._id)); root.SFX?.volume(); };
     function somSync() {
         if (!S.camp)
             return;
@@ -15722,8 +16432,8 @@ function vttInterface(root) {
                 return [h('div', { class: 'sec' }, h('h3', {}, 'Tocando agora'), h('p', {}, now.length ? now.join(', ') : 'Nada.'), SOM.bloq && btn('Ativar som', somLibera, { c: 'go', i: 'som' })),
                     gm && h('div', { class: 'sec' }, h('div', { class: 'row' }, pick, btn('Enviar sons', () => pick.click(), { c: 'go', i: 'subir' }), tocando().length > 0 && btn('Parar tudo', () => U.somParar(), { i: 'parar' })), h('small', {}, 'MP3, OGG, WAV ou M4A, até 32 MB cada. Uma música nova troca a anterior; ambientes tocam juntos; efeitos tocam uma vez. Sons maiores que 1,5 MB ficam só neste navegador e não vão para a sua conta do site.')),
                     ...KIND.map(([k, , t]) => { const l = sons().filter((d) => (d.kind || 'musica') === k); return l.length > 0 && h('div', { class: 'sec' }, h('h3', {}, t), h('div', {}, ...l.map(row))); }),
-                    !sons().length && h('p', { class: 'note' }, gm ? 'Nenhum som ainda. Envie músicas, sons de ambiente (chuva, taverna, floresta) e efeitos (porta, trovão).' : 'O mestre ainda não pôs sons na mesa.'),
-                    h('div', { class: 'sec' }, h('h3', {}, 'Meu volume'), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'sommudo', checked: cfg.mudo, onchange: (e) => { setCfg({ mudo: e.target.checked }); rf(); } }), 'Sem som nesta mesa'), h('div', { class: 'g2' }, f('Música e ambiente', h('input', { type: 'range', id: 'somm', min: 0, max: 100, value: Math.round(cfg.m * 100), oninput: (e) => setCfg({ m: e.target.value / 100 }) })), f('Efeitos', h('input', { type: 'range', id: 'some', min: 0, max: 100, value: Math.round(cfg.e * 100), oninput: (e) => setCfg({ e: e.target.value / 100 }) }))), h('small', {}, 'Vale só para você, neste navegador.'))];
+                    !sons().length && h('p', { class: 'note' }, gm ? 'Os sons do jogo (dados, golpes, portas, passos) já vêm prontos. Aqui você pode enviar músicas, sons de ambiente (chuva, taverna, floresta) e efeitos.' : 'O mestre ainda não pôs músicas na mesa.'),
+                    h('div', { class: 'sec' }, h('h3', {}, 'Meu volume'), h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'sommudo', checked: cfg.mudo, onchange: (e) => { setCfg({ mudo: e.target.checked }); top(); rf(); } }), 'Sem som nesta mesa'), ...(root.SFX?.painel(rf) || []), h('div', { class: 'g2' }, f('Música e ambiente', h('input', { type: 'range', id: 'somm', min: 0, max: 100, value: Math.round(cfg.m * 100), oninput: (e) => setCfg({ m: e.target.value / 100 }) })), f('Efeitos enviados', h('input', { type: 'range', id: 'some', min: 0, max: 100, value: Math.round(cfg.e * 100), oninput: (e) => setCfg({ e: e.target.value / 100 }) }))), h('small', {}, 'Vale só para você, neste navegador.'))];
             }
         });
         m.live = true;
@@ -16123,6 +16833,7 @@ function vttInterface(root) {
             return;
         }
         if (aqui) {
+            root.SFX?.toca('aviso', { k: .8 });
             M.ping(d.x, d.y, /^#[0-9a-f]{6}$/i.test(d.c || '') ? d.c : '#8ab4ff');
             if (d.olhe && doMestre(d))
                 M.olhar({ x: d.x, y: d.y });
@@ -16256,7 +16967,7 @@ function vttInterface(root) {
             U.toast(fl.length > 1 ? 'Criando ' + fl.length + ' peças' : 'Criando a peça');
             for (const q of fl)
                 try {
-                    const img = await S.upload(q, 360), s = S.scenes[sid];
+                    const img = await S.upload(q, 480), s = S.scenes[sid];
                     if (S.cid !== cid || !s)
                         return;
                     const c = E.newChar({ name: q.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60) || 'Imagem', img, forma: S.ls.get(FORMA) === 'cheia' ? 'cheia' : '', team: S.camp.teams[0]?.id, scene: sid, x: E.clamp(at.x, 0, s.w - 1), y: E.clamp(at.y, 0, s.h - 1) });
@@ -18141,13 +18852,16 @@ function vttObjetos(root) {
         vaso: { n: "Vaso", hp: 4, ca: 8, some: true }, bau: { n: "Baú", hp: 30, ca: 12 }, mesa: { n: "Mesa", hp: 15, ca: 10, size: 2 }, estatua: { n: "Estátua", hp: 60, ca: 14 },
         pilar: { n: "Pilar", hp: 100, ca: 15 }, cristal: { n: "Cristal", hp: 20, ca: 12, luz: "#8fd6ff" }, braseiro: { n: "Braseiro", hp: 12, ca: 11, luz: "#ffb45e" }, outro: { n: "Objeto", art: "caixa", hp: 10, ca: 10 },
     };
+    /** Prontos mais os criados pelo mestre: camp.objetos = [{id, name, desc, art, img, hp, ca, size, vida, some, luz (cor), forte, fraca, flick, explode, raio, dt, mods, triggers}] */
+    O.tipos = (camp) => { const { outro, ...p } = O.PRONTOS; return { ...p, ...Object.fromEntries((camp?.objetos || []).map((t) => [t.id, { ...t, n: t.name, meu: true }])), outro }; };
     /** Ficha de um objeto. o = {m: modelo, name, hp, ca, size, vida, some, img} */
     O.ficha = (camp, o) => {
-        const p = O.PRONTOS[o.m] || O.PRONTOS.outro, fogo = E.byId(camp.dtypes, "fogo") || camp.dtypes?.[0], time = E.byId(camp.teams, "neutros") || camp.teams?.[camp.teams.length - 1];
+        const p = O.tipos(camp)[o.m] || O.PRONTOS.outro, fogo = E.byId(camp.dtypes, p.dt) || E.byId(camp.dtypes, "fogo") || camp.dtypes?.[0], time = E.byId(camp.teams, "neutros") || camp.teams?.[camp.teams.length - 1];
         return E.newChar({
             name: o.name || p.n, kind: "objeto", obj: o.m, art: p.art || (O.PRONTOS[o.m] ? o.m : "caixa"), img: o.img || null, forma: o.img ? "cheia" : "", team: time?.id, size: +o.size || 1, hp: Math.max(1, +o.hp || 1), hpMax: Math.max(1, +o.hp || 1), ca: +o.ca || 0,
-            move: 0, noTurn: true, immortal: o.vida === false, vanish: !!o.some, sheet: "std", ...(p.luz ? { light: { on: true, bright: 2, dim: 5, color: p.luz, flick: o.m === "braseiro" } } : {}),
-            ...(p.explode ? { traits: [{ id: "t" + E.rid(), name: "Explode", desc: "Ao quebrar, causa " + p.explode + " de dano em tudo a até 2 casas.", good: true, mods: [], triggers: [{ id: E.rid(), on: "downed", per: 1, blocks: [E.newStep("damage", { f: p.explode, dt: fogo?.id, to: "todos", r: 2 })] }] }] } : {}),
+            move: 0, noTurn: true, immortal: o.vida === false, vanish: !!o.some, sheet: "std", ...(p.luz ? { light: { on: true, bright: +(p.forte ?? 2) || 0, dim: +(p.fraca ?? 5) || 0, color: p.luz, flick: p.meu ? !!p.flick : o.m === "braseiro" } } : {}),
+            ...(p.desc ? { notes: p.desc } : {}),
+            traits: [...(p.mods?.length || p.triggers?.length ? [{ id: "t" + E.rid(), name: p.n, desc: p.desc || "", good: true, mods: E.clone(p.mods || []), triggers: E.clone(p.triggers || []) }] : []), ...(p.explode ? [{ id: "t" + E.rid(), name: "Explode", desc: "Ao quebrar, causa " + p.explode + " de dano em tudo a até " + (+p.raio || 2) + " casas.", good: true, mods: [], triggers: [{ id: E.rid(), on: "downed", per: 1, blocks: [E.newStep("damage", { f: p.explode, dt: fogo?.id, to: "todos", r: +p.raio || 2 })] }] }] : [])],
         });
     };
     if (!root.D)
@@ -18155,12 +18869,33 @@ function vttObjetos(root) {
     /* ---------- no mapa ---------- */
     const { S, M, D, h, btn } = root, { f, inp, sel, chk, upload } = D.F, INK = "#0b1120", U = () => root.U;
     const mestre = () => U().gm && !U().view, op = () => U().opt;
-    const opc = () => { const o = op(); o.vida = o.vida || { on: false, hp: 20, ca: 12 }; o.mecK = o.mecK || "alavanca"; o.obj = o.obj || modelo("barril"); return o; };
-    const modelo = (m) => { const p = O.PRONTOS[m]; return { m, name: p.n, hp: p.hp, ca: p.ca, size: p.size || 1, vida: true, some: !!p.some, img: null }; };
+    const opc = () => { const o = op(); o.vida = o.vida || { on: false, hp: 20, ca: 12 }; o.mecK = o.mecK || "alavanca"; o.figs = o.figs || {}; o.obj = o.obj || modelo("barril"); return o; };
+    const modelo = (m) => { const p = O.tipos(S.camp)[m] || O.PRONTOS.outro; return { m, name: p.n, hp: p.hp, ca: p.ca, size: p.size || 1, vida: p.vida !== false, some: !!p.some, img: p.img || null }; };
+    /** Cria ou edita um tipo de objeto. base = tipo de onde copiar, num novo. */
+    D.objeto = (x, depois, base) => {
+        const lista = () => S.camp.objetos || [], { n: _n, meu: _m, ...b } = base || {};
+        return D.open({
+            float: true, title: x ? "Tipo de objeto: " + x.name : "Novo tipo de objeto", w: 640,
+            draft: { name: "", desc: "", art: "caixa", img: null, hp: 10, ca: 10, size: 1, vida: true, some: false, luz: "", forte: 2, fraca: 5, flick: false, explode: "", raio: 2, dt: S.camp.dtypes[0]?.id, mods: [], triggers: [], ...E.clone(b), ...E.clone(x || {}) },
+            check: (d) => (!d.name.trim() ? "Dê um nome para o objeto." : d.explode && E.formulaError(d.explode, S.camp) ? "Corrija o dano ao quebrar." : D.badFormula({ triggers: d.triggers })),
+            save: (d) => { const n = { ...d, id: x?.id || "ob_" + E.rid(), name: d.name.trim(), hp: Math.max(1, +d.hp || 1) }, l = lista(); S.setCamp({ objetos: l.some((q) => q.id === n.id) ? l.map((q) => (q.id === n.id ? n : q)) : [...l, n] }); depois?.(n); },
+            del: x ? () => { S.setCamp({ objetos: lista().filter((q) => q.id !== x.id) }); const o = opc(); if (o.obj.m === x.id)
+                o.obj = modelo("barril"); redesenha(); } : null,
+            body: (d, rf) => [
+                h("div", { class: "g2" }, f("Nome", inp(d, "name", { len: 60, ph: "ex.: Altar" })), f("Descrição", inp(d, "desc"))),
+                D.F.fs("Aparência", h("div", { class: "icp" }, ...root.ART_LIST.map((n) => h("button", { type: "button", class: "a", title: root.ART_NAMES[n], "aria-label": root.ART_NAMES[n], "aria-pressed": String(!d.img && d.art === n), onclick: () => { d.art = n; d.img = null; rf(); } }, root.disc({ art: n, kind: "objeto" })))), h("div", { class: "row" }, upload(d, "img", rf, 480), d.img && root.disc({ art: d.art, img: d.img, kind: "objeto", forma: "cheia" }), D.F.ajusta(d, "img", rf, { cabe: 1 }), d.img && btn("Voltar ao desenho", () => { d.img = null; rf(); }, { c: "sm" })), h("div", { class: "gf" }, f("Tamanho", sel(d, "size", [1, 2, 3, 4, 5, 6].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n]), null, { num: 1 })))),
+                D.F.fs("Vida", chk(d, "vida", "Tem vida, pode ser quebrado", rf), d.vida && h("div", { class: "g2" }, f("Vida", inp(d, "hp", { num: 1, min: 1 })), f("CA", inp(d, "ca", { num: 1, min: 0 }))), d.vida && chk(d, "some", "Some do mapa ao quebrar"), d.vida && h("div", { class: "gf" }, D.F.ff("Dano ao quebrar", d, "explode", "vazio = nenhum", { ph: "ex.: 3d6" }), f("Tipo do dano", sel(d, "dt", D.F.opt(S.camp.dtypes), null, { req: 1 })), f("Pega até (casas)", inp(d, "raio", { num: 1, min: 1 })))),
+                D.F.fs("Luz", h("label", { class: "ck" }, h("input", { type: "checkbox", id: "obluz", checked: !!d.luz, onchange: (e) => { d.luz = e.target.checked ? "#ffb45e" : ""; rf(); } }), "Ilumina em volta"), d.luz && h("div", { class: "gf" }, f("Cor", D.F.col(d, "luz")), f("Luz forte (casas)", inp(d, "forte", { num: 1, min: 0 })), f("Luz fraca até", inp(d, "fraca", { num: 1, min: 0 }))), d.luz && chk(d, "flick", "Tremula")),
+                D.F.fs("Regras", h("small", {}, "O que acontece com ele ou por causa dele. Ex.: a cada vez que cai, invoca alguém ou solta um efeito em volta."), D.triggers(d, "triggers", rf), D.F.nameBar()),
+                x && h("small", {}, "A mudança vale para os que você puser daqui em diante. Os que já estão no mapa continuam como estão."),
+            ],
+        });
+    };
+    D.LISTS.objetos = ["Tipos de objeto", (x) => D.objeto(x), "bloco", (t) => [t.vida === false ? "não quebra" : t.hp + " de vida, CA " + t.ca, t.luz && "ilumina", t.explode && "causa " + t.explode + " ao quebrar"].filter(Boolean).join(", "), "Móveis, altares, armadilhas e o que mais quiser pôr no mapa, com a ferramenta Objetos."];
     const longe = (w, x, y) => { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, q = E.clamp(((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(w.x1 + dx * q - x, w.y1 + dy * q - y); };
     const meio = (w) => ({ x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 });
     const R = (M.obj = {});
-    R.meio = (id) => { const w = O.paredeDe(S.world(), id); return w && meio(w); };
+    R.meio = (id) => { const w = O.paredeDe(S.world(), id); return w && meio(M.folha(w)); };
     /* o jogador enxerga esta parede agora? */
     R.ve = (id, v) => { const w = O.paredeDe(S.world(), id), s = M.scene(); if (!w || partes(id)[0] !== s?.id)
         return false; if (!v.vw)
@@ -18169,6 +18904,20 @@ function vttObjetos(root) {
     const mec = (g, m) => {
         const ok = O.vale(m), { x, y } = m, bola = (cx, cy, r, cor) => { g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, r + .025, 0, 7); g.fill(); g.fillStyle = cor; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); };
         g.lineCap = "round";
+        const im = m.img && M.figura(m.img);
+        if (im) {
+            const l = m.k === "botao" ? .44 : m.k === "alavanca" ? .56 : .86, q = l / Math.max(im.width, im.height), a = im.width * q, b = im.height * q;
+            if (!ok)
+                g.globalAlpha *= .5;
+            g.translate(x, y);
+            if (m.k === "alavanca" && m.on)
+                g.scale(-1, 1);
+            g.drawImage(im, -a / 2, -b / 2, a, b);
+            if (m.k === "alavanca" && m.on)
+                g.scale(-1, 1);
+            g.translate(-x, -y);
+            return;
+        }
         if (m.k === "botao") {
             caixa(g, x, y, .15, "#7f8aa3");
             bola(x, y, .085, ok ? "#ff5a45" : "#596175");
@@ -18235,9 +18984,9 @@ function vttObjetos(root) {
             g.restore();
         }
     };
-    const paredes = (s, p, d = .3) => (s.walls || []).map((w) => [longe(w, p.x, p.y), w]).filter((q) => q[0] < d).sort((a, b) => a[0] - b[0])[0]?.[1];
+    const paredes = (s, p, d = .3) => (s.walls || []).map((w) => [longe(M.folha(w), p.x, p.y), w]).filter((q) => q[0] < d).sort((a, b) => a[0] - b[0])[0]?.[1];
     /* parede com vida sob o ponto mirado, entre os alvos válidos */
-    R.alvoEm = (p, A, d) => { const s = M.scene(), w = S.world(); return Object.keys(A.valid || {}).filter(ehParede).map((id) => [longe(O.paredeDe(w, id) || { x1: 99, y1: 99, x2: 99, y2: 99 }, p.x, p.y), id]).filter((q) => s && q[0] < d).sort((a, b) => a[0] - b[0])[0]?.[1] || null; };
+    R.alvoEm = (p, A, d) => { const s = M.scene(), w = S.world(); return Object.keys(A.valid || {}).filter(ehParede).map((id) => [longe(M.folha(O.paredeDe(w, id) || { x1: 99, y1: 99, x2: 99, y2: 99 }), p.x, p.y), id]).filter((q) => s && q[0] < d).sort((a, b) => a[0] - b[0])[0]?.[1] || null; };
     /** Paredes que entram na mira de um alvo só: {id: motivo de não dar, ou ''} */
     R.mira = (c, act) => {
         const s = M.scene(), w = S.world(), o = {};
@@ -18261,8 +19010,8 @@ function vttObjetos(root) {
                 const q = O.paredeDe(w, id);
                 if (!q || A.valid?.[id] && perto !== id)
                     continue;
-                const m = meio(q), alvo = A.targets.includes(id);
-                risca(q, alvo ? "#ff5a45" : A.valid?.[id] ? "#8a93a6" : A.color || "#ffe28a", Math.max(.1, 5 * px), alvo ? undefined : [.16, .16]);
+                const m = meio(M.folha(q)), alvo = A.targets.includes(id);
+                risca(M.folha(q), alvo ? "#ff5a45" : A.valid?.[id] ? "#8a93a6" : A.color || "#ffe28a", Math.max(.1, 5 * px), alvo ? undefined : [.16, .16]);
                 if (alvo || perto === id)
                     label(g, A.valid?.[id] || A.info?.[id] || "alvo", m.x, m.y - .3, { bg: A.valid?.[id] ? "#5b524a" : "#c22f1f" });
             }
@@ -18273,7 +19022,7 @@ function vttObjetos(root) {
         if (t === "porta") {
             const q = E.byId(s.walls, o.parId);
             if (q)
-                risca(q, "#8ab4ff", Math.max(.1, 5 * px), [.14, .16]);
+                risca(M.folha(q), "#8ab4ff", Math.max(.1, 5 * px), [.14, .16]);
         }
         if (t !== "mec")
             return;
@@ -18310,7 +19059,7 @@ function vttObjetos(root) {
     };
     const ponto = (s, q) => { if (q.k === "w") {
         const w = E.byId(s.walls, q.id);
-        return w && meio(w);
+        return w && meio(M.folha(w));
     } if (q.k === "c") {
         const c = S.chars[q.id];
         return c?.scene === s.id ? G.center(c) : null;
@@ -18344,14 +19093,14 @@ function vttObjetos(root) {
     R.baixa = (s, p) => {
         const o = opc(), t = U().tool;
         if (t === "porta") {
-            const e = p.edge, mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, tem = (s.walls || []).find((w) => (w.t !== "parede" || w.hpMax) && longe(w, mx, my) < .05);
+            const e = p.edge, mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, tem = (s.walls || []).find((w) => (w.t !== "parede" || w.hpMax) && longe(w, mx, my) < .05) || (s.walls || []).find((w) => M.folha(w) !== w && longe(M.folha(w), p.x, p.y) < .2);
             if (tem) {
                 o.parId = comId(s, tem);
                 o.door = O.tipoDe(tem);
                 redesenha();
                 return null;
             }
-            const k = o.door, vida = o.vida.on || k === "fraca", w = { id: E.rid(), x1: e[0], y1: e[1], x2: e[2], y2: e[3], ...tipo(k), open: false, ...(k === "grade" ? { locked: true } : {}), ...(vida ? { hpMax: +o.vida.hp || 1, hp: +o.vida.hp || 1, ca: +o.vida.ca || 0 } : {}) };
+            const k = o.door, vida = o.vida.on || k === "fraca", w = { id: E.rid(), x1: e[0], y1: e[1], x2: e[2], y2: e[3], ...tipo(k), open: false, ...(k === "grade" ? { locked: true } : {}), ...(vida ? { hpMax: +o.vida.hp || 1, hp: +o.vida.hp || 1, ca: +o.vida.ca || 0 } : {}), ...(o.figs[k] ? { img: o.figs[k] } : {}) };
             if (!w.v)
                 delete w.v;
             S.patch("scene", s.id, { walls: [...M.cut(s.walls || [], e), w] });
@@ -18400,7 +19149,7 @@ function vttObjetos(root) {
             redesenha();
             return { k: "mec", id: m.id, px: p.px, py: p.py, l0: s.mecs };
         }
-        const k = o.mecK, fixo = ["placa", "armadilha", "passagem"].includes(k), n = { id: E.rid(), k, name: O.MECS[k], ...lugar(p, fixo), on: false, l: [], ...(k === "armadilha" ? { hid: true, uma: true, dano: { f: "2d6", dt: S.camp.dtypes[0]?.id, r: 0 } } : {}) };
+        const k = o.mecK, fixo = ["placa", "armadilha", "passagem"].includes(k), n = { id: E.rid(), k, name: O.MECS[k], ...lugar(p, fixo), on: false, l: [], ...(o.figs["m_" + k] ? { img: o.figs["m_" + k] } : {}), ...(k === "armadilha" ? { hid: true, uma: true, dano: { f: "2d6", dt: S.camp.dtypes[0]?.id, r: 0 } } : {}) };
         const so = k === "passagem" && (s.mecs || []).find((q) => q.k === "passagem" && !q.par);
         if (so)
             n.par = so.id;
@@ -18417,6 +19166,11 @@ function vttObjetos(root) {
     R.apaga = (s, p) => { const m = mecEm(s, p); if (!m)
         return false; S.patch("scene", s.id, { mecs: s.mecs.filter((q) => q !== m).map((q) => (q.par === m.id ? { ...q, par: "" } : q)) }); return true; };
     /* ---------- painéis ---------- */
+    /* linha de imagem própria: escolher, ajustar e voltar ao desenho. A imagem fica guardada à parte e aqui vai só a referência */
+    const figLinha = (v, poe, a, ...mais) => S.canUpload && h("div", { class: "col", style: "gap:6px" }, h("b", {}, "Imagem"), h("div", { class: "row" }, D.figBtn(v ? "Trocar imagem" : "Usar uma imagem", (q) => S.upload(q, 480, true), poe), D.ajustaBtn(v, poe, a), v && btn("Voltar ao desenho", () => poe(null), { c: "sm" }), ...mais));
+    const DEITADA = { cabe: 1, formatos: [[1, "quadrado"], [2, "2 por 1"], [3, "3 por 1"], [4, "4 por 1"], [6, "6 por 1"]] };
+    /** Imagem de todas as paredes comuns da cena. */
+    O.muroFig = (s) => figLinha(s.muro?.img, (v) => { S.patch("scene", s.id, { muro: v ? { img: v } : null }); redesenha(); }, DEITADA);
     const MAT = [["Vidro", 5, 10], ["Madeira", 20, 12], ["Pedra", 60, 14], ["Ferro", 80, 16]];
     const materiais = (hp, ca, poe) => h("div", { class: "sw" }, ...MAT.map(([n, a, b]) => h("button", { "aria-pressed": String(hp === a && ca === b), onclick: () => poe(a, b) }, n)));
     const num = (id, rot, v, muda, min = 0) => f(rot, h("input", { type: "number", id, min, value: v, inputmode: "numeric", onchange: (e) => muda(Math.max(min, Math.round(+e.target.value) || 0)) }));
@@ -18427,7 +19181,7 @@ function vttObjetos(root) {
         const dica = { porta: "No modo de mover, um clique abre a porta e o botão direito tranca.", grade: "Dá para ver por ela, mas não passar. Nasce trancada: só o mestre ou um mecanismo abre.", secreta: "Os jogadores veem uma parede comum até ela ser aberta ou você mostrar.", janela: "Dá para ver por ela, mas não passar.", fraca: "Parece uma parede rachada. Some quando a vida acaba." }[k];
         const cab = w ? [h("div", { class: "row nw" }, h("h3", { style: "flex:1" }, O.nomeParede({ ...w, achada: true })), btn("Nova", () => { o.parId = null; redesenha(); }, { c: "sm" })), f("Tipo", sel({ k }, "k", O.VAR, null, { t: "Tipo" }))] : [];
         if (w)
-            cab[1].querySelector("select").onchange = (e) => { const n = e.target.value, vida = n === "fraca" && !w.hpMax ? { hpMax: 60, hp: 60, ca: 14 } : n === "parede" ? { hpMax: null, hp: null, ca: null, q: null } : {}; o.door = n === "parede" ? "porta" : n; if (n === "parede")
+            cab[1].querySelector("select").onchange = (e) => { const n = e.target.value, vida = n === "fraca" && !w.hpMax ? { hpMax: 60, hp: 60, ca: 14 } : n === "parede" ? { hpMax: null, hp: null, ca: null, q: null, img: null } : {}; o.door = n === "parede" ? "porta" : n; if (n === "parede")
                 o.parId = null; poe({ ...tipo(n), open: false, achada: null, ...vida }); };
         const vida = w ? !!w.hpMax : o.vida.on || fraca, hp = w ? w.hpMax : o.vida.hp, ca = w ? w.ca : o.vida.ca, muda = (a, b) => { if (w)
             poe({ hpMax: Math.max(1, a), hp: w.q ? 0 : a === w.hpMax ? w.hp : Math.max(1, a), ca: b });
@@ -18450,6 +19204,13 @@ function vttObjetos(root) {
             w && vida && h("small", {}, w.q ? "Está quebrada." : "Agora: " + (w.hp ?? w.hpMax) + " de " + w.hpMax + "."), w && (w.q || (vida && w.hp < w.hpMax)) && btn("Consertar", () => poe({ q: null, ...(vida ? { hp: w.hpMax } : {}) }), { c: "sm" }),
             w && w.t === "porta" && !w.q && h("div", { class: "row" }, btn(w.open ? "Fechar" : "Abrir", () => poe({ open: !w.open, ...(w.v === "secreta" && !w.open ? { achada: true } : {}) }), { c: "sm" }), btn(w.locked ? "Destrancar" : "Trancar", () => poe({ locked: !w.locked, ...(w.locked ? {} : { open: false }) }), { c: "sm" })),
             w?.v === "secreta" && marca("parach", "Os jogadores já acharam", !!w.achada, (v) => poe({ achada: v })),
+            figLinha(w ? w.img : o.figs[k], (v) => { if (w)
+                poe({ img: v });
+            else {
+                o.figs[k] = v;
+                redesenha();
+            } }, DEITADA, w && (s.walls || []).some((q) => q !== w && O.tipoDe(q) === k && q.img !== w.img) && btn("Pôr em todas iguais", () => { S.patch("scene", s.id, { walls: S.scenes[s.id].walls.map((q) => { if (O.tipoDe(q) !== k)
+                    return q; const { img: _i, ...z } = q; return w.img ? { ...z, img: w.img } : z; }) }); redesenha(); }, { c: "sm" })),
             w && btn("Tirar", () => { const a = S.scenes[s.id]; o.parId = null; S.patch("scene", s.id, { walls: a.walls.filter((q) => q.id !== w.id) }); redesenha(); }, { c: "sm no" })];
     };
     const nomeLiga = (s, q) => { if (q.k === "w") {
@@ -18463,7 +19224,8 @@ function vttObjetos(root) {
         const o = opc(), m = E.byId(s.mecs, o.mecId), poe = (p) => poeMec(s.id, m.id, p);
         if (!m)
             return [chips(Object.entries(O.MECS), o.mecK, (k) => { o.mecK = k; redesenha(); }), h("p", {}, "Clique no mapa para pôr. Depois diga o que ele move."),
-                h("small", {}, { botao: "Quem estiver perto clica para apertar.", alavanca: "Quem estiver perto clica para puxar.", placa: "Dispara quando alguém pisa.", armadilha: "Escondida dos jogadores. Fere quem pisa, uma vez.", passagem: "Leva quem pisa até outra passagem. Ponha duas: elas se ligam sozinhas." }[o.mecK])];
+                h("small", {}, { botao: "Quem estiver perto clica para apertar.", alavanca: "Quem estiver perto clica para puxar.", placa: "Dispara quando alguém pisa.", armadilha: "Escondida dos jogadores. Fere quem pisa, uma vez.", passagem: "Leva quem pisa até outra passagem. Ponha duas: elas se ligam sozinhas." }[o.mecK]),
+                figLinha(o.figs["m_" + o.mecK], (v) => { o.figs["m_" + o.mecK] = v; redesenha(); }, { cabe: 1 })];
         const d = m.dano || {}, poeD = (p) => poe({ dano: { ...d, ...p } }), l = (m.l || []).map((q, i) => [q, i, nomeLiga(s, q)]).filter((q) => q[2]), outras = (s.mecs || []).filter((q) => q.k === "passagem" && q !== m);
         const texto = (id, v, ph, muda) => h("input", { type: "text", id, value: v || "", placeholder: ph, maxLength: 160, onchange: (e) => muda(e.target.value.trim()) });
         const lista = (id, v, op, muda, rot) => h("select", { id, "aria-label": rot, onchange: (e) => muda(e.target.value) }, ...op.map(([a, b]) => h("option", { value: a, selected: a === v }, b)));
@@ -18473,18 +19235,23 @@ function vttObjetos(root) {
             h("b", {}, "O que ele move"), ...l.map(([q, i, n]) => h("div", { class: "col", style: "gap:3px" }, h("span", {}, n), h("div", { class: "row nw" }, lista("mecl" + i, q.f, O.fazDe(s, q), (v) => poe({ l: m.l.map((x) => (x === q ? { ...x, f: v } : x)) }), "O que faz com " + n), btn("", () => poe({ l: m.l.filter((x) => x !== q) }), { c: "sm ic", i: "x", t: "Desligar de " + n })))),
             btn(o.mecLiga ? "Pronto" : "Ligar a algo", () => { o.mecLiga = !o.mecLiga; redesenha(); }, { c: "sm" + (o.mecLiga ? " go" : ""), i: o.mecLiga ? "ok" : "mais" }), h("small", {}, o.mecLiga ? "Clique no mapa em portas, janelas, luzes, peças ou outros mecanismos." : "Portas, janelas, luzes, peças e outros mecanismos."),
             marca("mechid", "Escondido dos jogadores", !!m.hid, (v) => poe({ hid: v })), marca("mecuma", "Funciona uma vez só", !!m.uma, (v) => poe({ uma: v, gasto: null })), marca("mecoff", "Desativado", !!m.off, (v) => poe({ off: v })),
+            figLinha(m.img, (v) => poe({ img: v }), { cabe: 1 }),
             f("Mensagem na conversa", texto("mecmsg", m.msg, "Ex.: o chão treme", (v) => poe({ msg: v }))),
             h("details", { open: abreDano || m.k === "armadilha", ontoggle: (e) => { abreDano = e.target.open; } }, h("summary", { class: "lk" }, "Dano e efeito"), h("div", { class: "col", style: "margin-top:8px" }, f("Dano", texto("mecdf", d.f, "Ex.: 2d6", (v) => { const er = v && E.formulaError(v, S.camp); if (er)
                 return U().toast(typeof er === "string" ? er : "Fórmula de dano errada."); poeD({ f: v }); })), f("Tipo", lista("mecdt", d.dt || "", S.camp.dtypes.map((t) => [t.id, t.name]), (v) => poeD({ dt: v }))), num("mecdr", "Pega em volta, em casas (0 = só quem acionou)", +d.r || 0, (v) => poeD({ r: v })), f("Teste para evitar", lista("mecda", d.attr || "", [["", "nenhum"], ...S.camp.attrs.map((a) => [a.id, a.name])], (v) => poeD({ attr: v, ...(v && !d.cd ? { cd: 13 } : {}) }))), d.attr && num("mecdc", "Dificuldade", +d.cd || 0, (v) => poeD({ cd: v })), d.attr && marca("mecdm", "Quem passa leva metade", !!d.meia, (v) => poeD({ meia: v })), f("Efeito", lista("mecde", d.eff || "", [["", "nenhum"], ...(S.camp.effects || []).map((x) => [x.id, x.name])], (v) => poeD({ eff: v }))), d.eff && num("mecder", "Por quantas rodadas", +d.rounds || 1, (v) => poeD({ rounds: v }), 1))),
             h("div", { class: "row" }, btn("Acionar agora", () => U().run((w) => E.mecUsa(w, s.id, m.id, null)), { c: "sm" }), m.gasto && btn("Rearmar", () => poe({ gasto: null }), { c: "sm" }), btn("Tirar", () => { const a = S.scenes[s.id]; o.mecId = null; o.mecLiga = false; S.patch("scene", s.id, { mecs: a.mecs.filter((q) => q.id !== m.id).map((q) => (q.par === m.id ? { ...q, par: "" } : q)) }); redesenha(); }, { c: "sm no" }))];
     };
     const painelObj = () => {
-        const o = opc(), b = o.obj, re = () => redesenha();
-        return [chips(Object.entries(O.PRONTOS).map(([k, p]) => [k, k === "outro" ? "Outro" : p.n]), b.m, (k) => { o.obj = modelo(k); re(); }), h("p", {}, "Clique no mapa para pôr. Clique num objeto para abrir a ficha dele."),
+        const o = opc(), tipos = O.tipos(S.camp), re = () => redesenha(), fica = (t) => { o.obj = modelo(t.id); re(); };
+        if (!tipos[o.obj.m])
+            o.obj = modelo("barril");
+        const b = o.obj, p = tipos[b.m], base = p.meu ? p : { ...p, name: p.n, art: p.art || b.m, ...(p.luz ? { flick: b.m === "braseiro" } : {}), ...(p.explode ? { dt: (E.byId(S.camp.dtypes, "fogo") || S.camp.dtypes[0])?.id } : {}) };
+        return [chips(Object.entries(tipos).map(([k, q]) => [k, k === "outro" ? "Outro" : q.n]), b.m, (k) => { o.obj = modelo(k); re(); }),
+            h("div", { class: "row" }, btn("Criar tipo", () => D.objeto(null, fica), { c: "sm go", i: "mais" }), p.meu ? btn("Editar tipo", () => D.objeto(E.byId(S.camp.objetos, b.m), fica), { c: "sm", i: "editar" }) : b.m !== "outro" && btn("Copiar este", () => D.objeto(null, fica, { ...base, name: p.n + " (cópia)" }), { c: "sm", i: "copiar" })), h("p", {}, "Clique no mapa para pôr. Clique num objeto para abrir a ficha dele."),
             f("Nome", inp(b, "name", { len: 60 })), marca("objvida", "Tem vida, pode ser quebrado", b.vida, (v) => { b.vida = v; re(); }),
             b.vida && materiais(+b.hp, +b.ca, (x, y) => { b.hp = x; b.ca = y; re(); }), b.vida && h("div", { class: "g2" }, num("objhp", "Vida", b.hp, (v) => { b.hp = v; re(); }, 1), num("objca", "CA", b.ca, (v) => { b.ca = v; re(); })),
-            b.vida && chk(b, "some", "Some do mapa ao quebrar"), O.PRONTOS[b.m].explode && h("small", {}, "Ao quebrar, causa " + O.PRONTOS[b.m].explode + " em tudo a até 2 casas. Mude na ficha dele, em Vantagens."),
-            f("Tamanho", sel(b, "size", [1, 2, 3, 4].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n]), null, { num: 1 })), h("div", { class: "row" }, upload(b, "img", re, 360), b.img && btn("Voltar ao desenho", () => { b.img = null; re(); }, { c: "sm" }))];
+            b.vida && chk(b, "some", "Some do mapa ao quebrar"), p.explode && h("small", {}, "Ao quebrar, causa " + p.explode + " em tudo a até " + (+p.raio || 2) + " casas. Mude na ficha dele, em Vantagens."),
+            f("Tamanho", sel(b, "size", [1, 2, 3, 4].map((n) => [n, n === 1 ? "1 casa" : n + " × " + n]), null, { num: 1 })), h("div", { class: "row" }, upload(b, "img", re, 480), D.F.ajusta(b, "img", re, { cabe: 1 }), b.img && btn("Voltar ao desenho", () => { b.img = null; re(); }, { c: "sm" }))];
     };
     O.painel = (s, traca) => (U().tool === "mec" ? painelMec(s) : U().tool === "objeto" ? painelObj() : painelPar(s, traca));
 }
@@ -18530,6 +19297,7 @@ function vttLiga() {
         vttDados(window);
         vttEfeitosTela(window);
         vttInterface(window);
+        vttSons(window);
     }
 }
 vttLiga();
