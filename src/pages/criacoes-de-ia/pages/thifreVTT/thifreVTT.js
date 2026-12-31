@@ -4110,13 +4110,32 @@ function vttRede(root) {
     const askIn = (db, st, mode, f) => new Promise((r, x) => { const t = db.transaction(st, mode), q = f(t.objectStore(st)); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); t.onabort = () => x(t.error); });
     const ask = (st, mode, f) => askIn(idb, st, mode, f);
     const readAll = async (db, st) => { const [k, v] = await Promise.all([askIn(db, st, 'readonly', (s) => s.getAllKeys()), askIn(db, st, 'readonly', (s) => s.getAll())]); const o = {}; k.forEach((p, i) => o[p] = v[i]); return o; };
+    /* A identidade de mestre (mestre-...) é sorteada em cada endereço e em cada navegador, mas as campanhas vêm da conta para todos eles.
+       Quem abre a mesa como mestre é a mesma pessoa: tudo que está no nome de outra identidade de mestre passa para a de agora.
+       Só o que está na memória muda; vai para a conta junto com a próxima mudança de verdade, para dois sites abertos não disputarem a cópia.
+       Jogadores são sempre j-..., então as campanhas deles não mudam de dono. */
+    const OUTRO = /"mestre-[a-z0-9]{10}"/g, OUTRO_P = /(^|\/)mestre-[a-z0-9]{10}(?=\/|$)/g;
+    function comoEu(docs) {
+        const eu = R.uid, o = {};
+        for (const p in docs) {
+            const q = p.replace(OUTRO_P, (_, a) => a + eu);
+            if (q !== p && docs[q])
+                continue;
+            let v = docs[p];
+            const s = JSON.stringify(v);
+            if (s?.match(OUTRO)?.some(x => x !== '"' + eu + '"'))
+                v = JSON.parse(s.replace(OUTRO, '"' + eu + '"'), (_, x) => Array.isArray(x) ? x.filter((y, i) => y !== eu || x.indexOf(y) === i) : x);
+            o[q] = v;
+        }
+        return o;
+    }
     async function loadAll() {
         nuvem = await nuvemPronta;
         dono = nuvem ? await nuvem.usuario().catch(() => null) : null;
         let docs = {};
         try {
             idb = await openIdb(banco(dono));
-            docs = await readAll(idb, 'docs');
+            docs = comoEu(await readAll(idb, 'docs'));
             navigator.storage?.persist?.().catch(() => { });
         }
         catch {
@@ -4153,6 +4172,7 @@ function vttRede(root) {
         saveT = setTimeout(save, 250); subir(); };
     /* troca o que está na memória (e no banco do navegador, se grava) por outra cópia: a da conta, ou a de antes de entrar nela */
     async function usar(docs, arq, t, grava = true) {
+        docs = comoEu(docs);
         const antes = [...cols.keys()];
         cols.clear();
         todo.clear();

@@ -2411,9 +2411,21 @@ function vttRede(root: Solto) {
   const askIn = (db: Solto, st: Solto, mode: Solto, f: Solto) => new Promise<Solto>((r, x) => { const t = db.transaction(st, mode), q = f(t.objectStore(st)); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); t.onabort = () => x(t.error) });
   const ask = (st: Solto, mode: Solto, f: Solto) => askIn(idb, st, mode, f);
   const readAll = async (db: Solto, st: Solto) => { const [k, v]: Solto = await Promise.all([askIn(db, st, 'readonly', (s: Solto) => s.getAllKeys()), askIn(db, st, 'readonly', (s: Solto) => s.getAll())]); const o: Solto = {}; k.forEach((p: Solto, i: Solto) => o[p] = v[i]); return o };
+  /* A identidade de mestre (mestre-...) é sorteada em cada endereço e em cada navegador, mas as campanhas vêm da conta para todos eles.
+     Quem abre a mesa como mestre é a mesma pessoa: tudo que está no nome de outra identidade de mestre passa para a de agora.
+     Só o que está na memória muda; vai para a conta junto com a próxima mudança de verdade, para dois sites abertos não disputarem a cópia.
+     Jogadores são sempre j-..., então as campanhas deles não mudam de dono. */
+  const OUTRO = /"mestre-[a-z0-9]{10}"/g, OUTRO_P = /(^|\/)mestre-[a-z0-9]{10}(?=\/|$)/g;
+  function comoEu(docs: Solto) {
+    const eu = R.uid, o: Solto = {}; for (const p in docs) {
+      const q = p.replace(OUTRO_P, (_, a) => a + eu); if (q !== p && docs[q]) continue; let v = docs[p]; const s = JSON.stringify(v);
+      if (s?.match(OUTRO)?.some(x => x !== '"' + eu + '"')) v = JSON.parse(s.replace(OUTRO, '"' + eu + '"'), (_, x) => Array.isArray(x) ? x.filter((y, i) => y !== eu || x.indexOf(y) === i) : x);
+      o[q] = v
+    } return o
+  }
   async function loadAll() {
     nuvem = await nuvemPronta; dono = nuvem ? await nuvem.usuario().catch(() => null) : null; let docs: Solto = {};
-    try { idb = await openIdb(banco(dono)); docs = await readAll(idb, 'docs'); navigator.storage?.persist?.().catch(() => { }) } catch { idb = null; R.nosave = true }
+    try { idb = await openIdb(banco(dono)); docs = comoEu(await readAll(idb, 'docs')); navigator.storage?.persist?.().catch(() => { }) } catch { idb = null; R.nosave = true }
     quando = docs[HORA]?.t || 0; for (const p in docs) if (DOC.test(p)) put('set', p, docs[p]);
     if (dono) { const m = document.getElementById('loadmsg'); if (m) m.textContent = 'Buscando suas campanhas na sua conta do site.'; await juntar(!Object.keys(docs).some(p => DOC.test(p))); if (m) m.textContent = '' }
   }
@@ -2421,7 +2433,7 @@ function vttRede(root: Solto) {
   const keep = (p: Solto) => { todo.set(p, value(p) ?? null); quando = Date.now(); if (!saveT) saveT = setTimeout(save, 250); subir() };
   /* troca o que está na memória (e no banco do navegador, se grava) por outra cópia: a da conta, ou a de antes de entrar nela */
   async function usar(docs: Solto, arq: Solto, t: Solto, grava = true) {
-    const antes = [...cols.keys()]; cols.clear(); todo.clear(); clearTimeout(saveT); saveT = 0;
+    docs = comoEu(docs); const antes = [...cols.keys()]; cols.clear(); todo.clear(); clearTimeout(saveT); saveT = 0;
     for (const p in docs) if (DOC.test(p)) put('set', p, docs[p]); for (const c of antes) if (!cols.has(c)) mark(c); quando = t;
     if (grava && idb) try {
       await new Promise<Solto>((r, x) => {
