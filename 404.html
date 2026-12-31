@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Página não encontrada</title>
+</head>
+
+<body>
+    <h1>Página não encontrada</h1>
+    <p>Confira o endereço ou <a href="/">volte ao início</a>.</p>
+
+    <script>
+        const rotas = {
+            "algoritmos-e-estruturas-de-dados": "/src/pages/criacoes-de-ia/pages/algoritmos-e-estruturas-de-dados/algoritmos-e-estruturas-de-dados.html",
+            "aniversario": "/src/pages/aniversario/aniversario.html",
+            "batatas": "/src/pages/batatas/batatas.html",
+            "bom-dia": "/src/pages/bom-dia/bom-dia.html",
+            "codificador": "/src/pages/codificador/codificador.html",
+            "conversa": "/src/pages/conversa/conversa.html",
+            "cores": "/src/pages/cores/cores.html",
+            "criacoes-de-ia": "/src/pages/criacoes-de-ia/criacoes-de-ia.html",
+            "curiosidades": "/src/pages/curiosidades/curiosidades.html",
+            "editor-html": "/src/pages/editor-html/editor-html.html",
+            "mayor-simulator": "/src/pages/mayor-simulator/mayor-simulator.html",
+            "memes": "/src/pages/memes/memes.html",
+            "nao-va-a-falencia": "/src/pages/nao-va-a-falencia/nao-va-a-falencia.html",
+            "numeros": "/src/pages/numeros/numeros.html",
+            "poder-do-css": "/src/pages/poder-do-css/poder-do-css.html",
+            "python": "/src/pages/python/python.html",
+            "quadrado-clicker": "/src/pages/quadrado-clicker/quadrado-clicker.html",
+            "review-jogos": "/src/pages/review-jogos/review-jogos.html",
+            "simulador-de-mundos": "/src/pages/criacoes-de-ia/pages/simulador-de-mundos/simulador-de-mundos.html",
+            "super-chess": "/src/pages/criacoes-de-ia/pages/super-chess/super-chess.html",
+            "thifrebd": "/src/pages/thifreBD/thifreBD.html",
+            "thifrerpg": "/src/pages/thifreRPG/thifreRPG.html",
+            "thifrevtt": "/src/pages/criacoes-de-ia/pages/thifreVTT/thifreVTT.html"
+        };
+
+        const apelido = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+        const destino = rotas[apelido];
+
+        if (destino) {
+            window.location.replace(`${destino}${window.location.search}${window.location.hash}`);
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,88 @@
+h1#menu-principal-h1 {
+    text-align: center;
+    margin: var(--p2);
+}
+
+div#principal {
+    display: flex;
+    gap: 0.5%;
+}
+
+p#aviso {
+    padding: 10px;
+    text-align: center;
+}
+
+div#central {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    box-sizing: border-box;
+
+    a {
+        min-height: 78px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-decoration: none;
+        border: 2px solid var(--black);
+        border-radius: 10px;
+        color: var(--black);
+        animation-name: texto, var(--bg-animation-name, none);
+        animation-duration: 10s, 40s;
+        animation-iteration-count: infinite, infinite;
+        animation-timing-function: linear, linear;
+        text-decoration: none;
+        transition: var(--transition-time1);
+        font-size: var(--fs1);
+        text-align: center;
+        padding: 3rem 0;
+        cursor: pointer;
+        background: no-repeat center;
+
+        &:hover {
+            transform: scale(1.04);
+        }
+    }
+}
+
+@keyframes texto {
+    0% {
+        color: red;
+    }
+
+    12.5% {
+        color: orange;
+    }
+
+    25% {
+        color: yellow;
+    }
+
+    37.5% {
+        color: green;
+    }
+
+    50% {
+        color: blue;
+    }
+
+    62.5% {
+        color: indigo;
+    }
+
+    75% {
+        color: violet;
+    }
+
+    87.5% {
+        color: rgb(0, 0, 0);
+    }
+
+    100% {
+        color: red;
+    }
+}

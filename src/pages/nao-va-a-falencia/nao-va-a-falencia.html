@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Não vá a falência</title>
+    <link rel="stylesheet" href="./nao-va-a-falencia.css">
+    <link rel="stylesheet" href="/src/global/variables.css">
+</head>
+
+<body>
+    <section id="tela-inicial">
+        <header class="header-inicial">
+            <h1>Não vá a falência!</h1>
+        </header>
+        <div class="menu">
+            <div class="botao" id="botao-jogar">
+                <img src="/src/images/mayor-simulator/play.png" alt="Jogar" class="botao">
+            </div>
+        </div>
+    </section>
+
+    <section id="jogo" style="display: none">
+        <div id="grid">
+            <div id="title" class="col-span-2">
+                <h1>Não vá a falência!</h1>
+            </div>
+            <div id="top-bar" class="col-span-10">
+                <div class="top-bar-info">
+                    <div>
+                        <h2>Patrimônio total</h2>
+                        <p id="patrimonio-total" style="color: var(--green4);">1.100.000</p>
+                    </div>
+                </div>
+                <div class="top-bar-info">
+                    <div>
+                        <h2>Prestígio</h2>
+                        <p id="prestigio" style="color: var(--purple2);">87</p>
+                    </div>
+                </div>
+                <div class="top-bar-info">
+                    <div>
+                        <h2>Estabilidade familiar</h2>
+                        <p id="estabilidade-familiar" style="color: var(--red3);">90</p>
+                    </div>
+                </div>
+                <div class="top-bar-info">
+                    <div>
+                        <h2>Ano</h2>
+                        <p id="ano-atual">1891</p>
+                    </div>
+                </div>
+                <button id="botao-proximo-ano">
+                    <h4>Próximo ano</h4>
+                    <h6 id="acoes-restantes">Ações: 5</h6>
+                </button>
+            </div>
+            <div id="div-acontecimento" class="col-span-8">
+                <div id="textos-acontecimento">
+                    <h2 id="titulo-acontecimento">Uma discussão</h2>
+                    <p id="descricao-acontecimento">Mário e uma de suas irmãs tiveram uma discussão.</p>
+                </div>
+                <div id="opcoes-acontecimento">
+                    <button>
+                        <p>Conversar com os dois</p>
+                        <p>1 ação</p>
+                    </button>
+                    <button>
+                        <p>Defender Mário</p>
+                        <p>1 ação</p>
+                    </button>
+                    <button>
+                        <p>Não se envolver</p>
+                        <p>0 ações</p>
+                    </button>
+                </div>
+            </div>
+            <div id="div-patrimonio" class="col-span-4">
+                <h2>Patrimônio</h2>
+                <div id="patrimonio">
+                    <div>
+                        <div>
+                            <h3>Dinheiro</h3>
+                            <p id="dinheiro-display">100.000</p>
+                        </div>
+                        <div>
+                            <h3>Patrimônio</h3>
+                            <p id="patrimonio-display">1.000.000</p>
+                        </div>
+                        <div>
+                            <h3>Renda Anual</h3>
+                            <p id="renda-anual-display">75.000</p>
+                        </div>
+                        <div>
+                            <h3>Despesas Anuais</h3>
+                            <p id="despesas-anuais-display">10.000</p>
+                        </div>
+                    </div>
+                    <div>
+                        <button id="botao-investimentos">Investimentos</button>
+                        <button id="botao-propriedades">Propriedades</button>
+                        <!-- <button id="botao-bens">Bens</button> -->
+                        <button id="botao-emprestimos">Empréstimos</button>
+                    </div>
+                </div>
+            </div>
+            <div id="div-familia" class="col-span-3">
+                <h2>Família</h2>
+                <div id="familia">
+                </div>
+            </div>
+            <div id="div-conhecidos" class="col-span-3">
+                <h2>Conhecidos</h2>
+                <div id="conhecidos">
+                </div>
+            </div>
+            <!-- <div id="div-eventos" class="col-span-3">
+                <h2>Evento do ano</h2>
+                <div>
+                    <h3 id="nome-evento"></h3>
+                    <p id="descricao-evento"></p>
+                </div>
+            </div> -->
+            <div id="div-diario" class="col-span-6">
+                <h2>Diário</h2>
+                <div id="diario">
+                </div>
+            </div>
+        </div>
+
+        <div id="janelas">
+            <div id="janela-investimentos" style="display: none;">
+                <div class="janela-header">
+                    <h2>Investimentos</h2>
+                    <svg id="close-investimentos" viewBox="0 -960 960 960" fill="currentecolor">
+                        <path
+                            d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+                    </svg>
+                </div>
+                <div>
+                    <div id="lista-investimentos" class="sidebar"></div>
+                    <div>
+                        <div id="centro-investimentos">
+                        </div>
+                        <div id="direita-investimentos">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="janela-propriedades" style="display: none;">
+                <div class="janela-header">
+                    <h2>Propriedades</h2>
+                    <svg id="close-propriedades" viewBox="0 -960 960 960" fill="currentecolor">
+                        <path
+                            d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+                    </svg>
+                </div>
+                <div>
+                    <div id="lista-propriedades" class="sidebar"></div>
+                    <div>
+                        <div id="centro-propriedades">
+                        </div>
+                        <div id="direita-propriedades">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- <div id="janela-bens" style="display: none;">
+                <div class="janela-header">
+                    <h2>Bens</h2>
+                    <svg id="close-bens" viewBox="0 -960 960 960" fill="currentecolor">
+                        <path
+                            d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+                    </svg>
+                </div>
+                <div>
+                    <div id="lista-bens"></div>
+                    <div id="bem-selecionado">
+                        <div class="bem-cabecalho">
+                            <span>Bem selecionado</span>
+                            <h3 id="nome-bem">Placeholder</h3>
+                        </div>
+                        <div class="bem-imagem">
+                            <img id="imagem-bem" src="/src/images/memes img/cavalo.jpg" alt="Placeholder">
+                        </div>
+                        <div class="bem-detalhes">
+                            <p id="descricao-bem">Descrição do bem selecionado.</p>
+                            <div class="bem-valores">
+                                <div>
+                                    <span>Valor</span>
+                                    <strong id="valor-bem">R$ 1.000,00</strong>
+                                </div>
+                                <div>
+                                    <span>Manutenção</span>
+                                    <strong id="manutencao-bem">R$ 10,00</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="buttons-bens">
+                            <button type="button">Usar</button>
+                            <button type="button">Vender</button>
+                        </div>
+                    </div>
+                </div>
+            </div> -->
+
+            <div id="janela-emprestimos" style="display: none;">
+                <div class="janela-header">
+                    <h2>Empréstimos</h2>
+                    <svg id="close-emprestimos" viewBox="0 -960 960 960" fill="currentecolor">
+                        <path
+                            d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+                    </svg>
+                </div>
+                <div>
+                    <div id="lista-bancos" class="sidebar"></div>
+                    <div id="criar-emprestimo"></div>
+                    <div id="informacoes-emprestimos"></div>
+                </div>
+            </div>
+
+            <div id="janela-final-jogo" style="display: none;">
+                <h2>Fim de jogo</h2>
+                <h3 id="nome-final">Você conquistou sua fortuna</h3>
+                <p id="descricao-final"></p>
+                <div class="final-resumo" aria-label="Resumo da partida">
+                    <div>
+                        <span>Ano final</span>
+                        <strong id="ano-final">1891</strong>
+                    </div>
+                    <div>
+                        <span>Patrimônio total</span>
+                        <strong id="patrimonio-final">R$ 0,00</strong>
+                    </div>
+                    <div>
+                        <span>Dinheiro disponível</span>
+                        <strong id="dinheiro-final">R$ 0,00</strong>
+                    </div>
+                    <div>
+                        <span>Renda anual</span>
+                        <strong id="renda-final">R$ 0,00</strong>
+                    </div>
+                    <div>
+                        <span>Prestígio</span>
+                        <strong id="prestigio-final">0</strong>
+                    </div>
+                    <div>
+                        <span>Estabilidade familiar</span>
+                        <strong id="estabilidade-final">0</strong>
+                    </div>
+                    <div>
+                        <span>Propriedades</span>
+                        <strong id="propriedades-final">0</strong>
+                    </div>
+                    <div>
+                        <span>Investimentos</span>
+                        <strong id="investimentos-final">0</strong>
+                    </div>
+                </div>
+                <p class="final-rodape">Obrigado por jogar. Cada decisão construiu a sua história.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="tutorial">
+
+    </section>
+    <script type="module" src="./nao-va-a-falencia.js"></script>
+    <script type="module" src="/src/global/scripts/menu.js"></script>
+</body>
+
+</html>

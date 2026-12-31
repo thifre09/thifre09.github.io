@@ -4,9 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "predev": "node src/global/scripts/generate-image-sequences.js",
     "build": "tsc --noEmit",
+    "prebuild": "node src/global/scripts/generate-image-sequences.js",
+    "prewatch": "node src/global/scripts/generate-image-sequences.js",
     "watch": "tsc --watch",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test testes/*.test.mjs",
     "dev": "vite"
   },
   "repository": {

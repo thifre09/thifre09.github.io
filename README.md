@@ -4,6 +4,12 @@ Site pessoal e laboratório de projetos do Thifre. O projeto reúne páginas int
 
 Acesse a versão publicada em [thifre09.github.io](https://thifre09.github.io/).
 
+## URLs curtas
+
+No GitHub Pages, os atalhos são definidos explicitamente em [404.html](404.html); eles não são criados automaticamente para cada pasta. Por exemplo, use `/batatas`, `/ThifreBD` ou `/thifreVTT`. Os nomes dos atalhos não diferenciam maiúsculas de minúsculas.
+
+Essas URLs redirecionam para o arquivo HTML original, então a barra de endereço passa a exibir o caminho completo. Parâmetros e fragmentos da URL são mantidos no redirecionamento, inclusive o código de convite `?sala=` do ThifreVTT. Os atalhos funcionam no site publicado; o Vite e o Live Server não os reconhecem localmente por padrão.
+
 ## Conteúdo
 
 A página inicial funciona como um menu para as principais experiências do site:
@@ -11,6 +17,7 @@ A página inicial funciona como um menu para as principais experiências do site
 - **Batatas**: quiz de curiosidades aleatórias.
 - **Codificador**: codificador e decodificador baseado na Cifra de César.
 - **Cores**: consulta de cores com representações HEX, HSL, HWB e RGB.
+- **Criações de IA**: hub para projetos experimentais, incluindo Algoritmos e Estruturas de Dados, Simulador de Mundos, Super Chess e ThifreVTT.
 - **Curiosidades**: coleção de curiosidades sobre assuntos variados.
 - **Editor HTML**: criação de páginas HTML simples com visualização em tempo real.
 - **Mayor Simulator**: jogo de administração de uma cidade.
@@ -21,6 +28,8 @@ A página inicial funciona como um menu para as principais experiências do site
 - **Quadrado Clicker**: jogo incremental baseado em cliques e melhorias.
 - **Review de jogos**: opiniões e avaliações de jogos.
 - **ThifreBD**: interface experimental para criação e manipulação de bancos de dados.
+- **ThifreRPG**: sistema de criação de personagens e regras de RPG.
+- **ThifreVTT**: mesa virtual de RPG com mapa, fichas, dados e combate.
 
 O menu lateral também oferece recursos compartilhados, como bloco de notas, calculadora, notas de atualização, configurações e autenticação.
 
@@ -60,32 +69,36 @@ Depois, abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 | Comando | Descrição |
 | --- | --- |
 | `npm run dev` | Inicia o servidor de desenvolvimento do Vite. |
-| `npm run build` | Gera a build de produção e verifica os tipos TypeScript. |
+| `npm run build` | Atualiza o manifesto de sequências de imagens e verifica os tipos TypeScript. |
 | `npm run watch` | Executa o TypeScript em modo de observação. |
+| `npm test` | Executa os testes automatizados. |
 
 ## Estrutura do projeto
 
 ```text
 .
+├── 404.html                # Redireciona URLs curtas no GitHub Pages
 ├── index.html              # Página inicial
 ├── src/
-│   ├── css/                # Estilos específicos das páginas
-│   ├── global/             # Menu e estilos compartilhados
-│   ├── html/               # Páginas HTML
+│   ├── global/             # Menu, estilos e scripts compartilhados
+│   │   └── scripts/        # Scripts globais em JavaScript e TypeScript
 │   ├── images/             # Imagens e recursos visuais
-│   ├── js/                 # JavaScript executado pelo site
 │   ├── jsons/              # Dados, schemas e exemplos
-│   ├── others/             # Scripts auxiliares e materiais de apoio
-│   └── ts/                 # Código-fonte TypeScript
+│   ├── others/             # Ferramentas, materiais de apoio e áudio
+│   ├── pages/              # Cada página com HTML, CSS e seus scripts
+│   └── supabase/           # Módulos de autenticação, cliente e banco
+├── testes/                 # Testes automatizados
 ├── package.json
 └── tsconfig.json
 ```
 
 ## Desenvolvimento
 
-As páginas são documentos HTML independentes e compartilham o menu e os estilos globais. Ao criar uma nova página, mantenha essa organização e adicione o link correspondente ao menu principal quando necessário.
+Cada página fica em sua própria pasta dentro de `src/pages/`, com HTML, CSS e scripts juntos. As páginas compartilham o menu e os estilos globais. Ao criar uma nova página, siga essa estrutura e adicione o link correspondente ao menu principal quando necessário.
 
-O código TypeScript fica em `src/ts/`, enquanto os arquivos JavaScript em `src/js/` são os arquivos consumidos diretamente pelas páginas existentes. Antes de publicar alterações, execute:
+Para animar o fundo de um link no menu principal, crie uma pasta com o mesmo `id` do link em `src/images/links/` e coloque nela imagens com números no final do nome, como `quadro1.jpg`, `quadro2.png`. O manifesto é gerado automaticamente ao iniciar `npm run dev`, `npm run watch` ou `npm run build`.
+
+O TypeScript de cada página fica na pasta dela, e o JavaScript gerado é salvo ao lado do `.ts`. Os scripts globais ficam em `src/global/scripts/`, e os módulos do Supabase em `src/supabase/`. Execute `npm run watch` durante o desenvolvimento para compilar as alterações; antes de publicar, execute:
 
 ```bash
 npm run build

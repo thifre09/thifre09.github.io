@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu site incrível</title>
+    <link rel="stylesheet" href="./conversa.css">
+    <link rel="icon" type="image/png" href="/src/images/links/batatas/batata1.jpg">
+</head>
+
+<body data-title="Conversa">
+    <div id="div-main">
+        <section id="menu-principal">
+
+            <h3>Desative a barra principal para uma melhor experiência</h3>
+
+            <div id="opcoes-principal">
+                <button id="jogar">Jogar</button>
+            </div>
+        </section>
+
+        <div id="jogo" style="display: none;">
+            <div id="ia">
+                <div id="texto">
+                </div>
+                <div id="prompt">Pergunte qualquer coisa</div>
+            </div>
+
+            <div id="opcoes">
+                <button id="reiniciar">Reiniciar</button>
+                <div></div>
+            </div>
+        </div>
+
+        <section id="final" style="display: none;">
+            <p id="final-numero"></p>
+            <h2 id="final-titulo"></h2>
+            <p id="final-texto"></p>
+            <div id="final-extra"></div>
+            <p id="final-contador"></p>
+            <button id="jogar-de-novo">Jogar de novo</button>
+        </section>
+
+    </div>
+    <script type="module" src="./conversa.js"></script>
+    <script type="module" src="/src/global/scripts/menu.js"></script>
+</body>
+
+</html>
