@@ -507,8 +507,17 @@ function vttRegras(root: Solto) {
   ...[['cura', 'cura'], ['dado', 'dano'], ['acerto', 'acerto'], ['alcance', 'alcance'], ['area', 'área'], ['alvos', 'número de alvos'], ['efeitos', 'efeitos'], ['maior', 'a parte mais cara']].map(([k, n]) => ['custo:' + k, 'Improvisar: custo de ' + n]),
   ...(camp.dtypes || []).map((d: Solto) => ['res:' + d.id, 'Dano de ' + d.name + ' sofrido']), ...[...E.sheetIndex(camp).all].map(([id, f]) => ['f:' + id, 'Ficha: ' + (f.label || id)])];
   const byId = (l: Solto, id: Solto) => (l || []).find((x: Solto) => x.id === id); E.byId = byId;
-  E.team = (w: Solto, c: Solto) => byId(w.camp.teams, c?.team);
-  E.rel = (w: Solto, a: Solto, b: Solto) => { if (!a || !b) return 'neutral'; if (a.id === b.id || a.team === b.team) return 'ally'; const t = byId(w.camp.teams, a.team), u = byId(w.camp.teams, b.team); return t?.rel?.[b.team] || u?.rel?.[a.team] || 'enemy' };
+  /** A campanha usa times? Sem o campo, sim: é o caso das campanhas antigas. */
+  E.times = (w: Solto): boolean => w.camp.settings?.times !== false;
+  /** Sem times, o lado sai da própria peça: 'g' é o grupo, 'm' é do mestre e 'n' não é de ninguém (objeto, loja, quem não pode ser atacado). */
+  E.lado = (w: Solto, c: Solto): string => !c || c.kind === 'objeto' ? 'n' : c.kind === 'pj' || c.controllers?.length > 0 || (c.owner && c.owner !== c.id && E.lado(w, { ...w.chars[c.owner], owner: null }) === 'g') ? 'g' : c.immortal || c.shop?.open ? 'n' : 'm';
+  E.team = (w: Solto, c: Solto) => E.times(w) ? byId(w.camp.teams, c?.team) : undefined;
+  /** São da mesma turma? */
+  E.mesmoTime = (w: Solto, a: Solto, b: Solto): boolean => !!a && !!b && (E.times(w) ? !!a.team && a.team === b.team : E.lado(w, a) !== 'n' && E.lado(w, a) === E.lado(w, b));
+  /** Separa a lista por time (ou, sem times, por quem joga): [{id, name, color, l}], sem os vazios. */
+  E.porTime = (w: Solto, l: Solto[]): Solto[] => (E.times(w) ? [...w.camp.teams.map((t: Solto) => ({ id: t.id, name: t.name, color: t.color, l: l.filter((c) => c.team === t.id) })), { id: '_sem', name: 'Sem time', color: null, l: l.filter((c) => !byId(w.camp.teams, c.team)) }]
+    : [{ id: '_grupo', name: 'Personagens dos jogadores', color: null, l: l.filter((c) => E.lado(w, c) === 'g') }, { id: '_resto', name: 'Outros personagens', color: null, l: l.filter((c) => E.lado(w, c) !== 'g') }]).filter((g) => g.l.length);
+  E.rel = (w: Solto, a: Solto, b: Solto) => { if (!a || !b) return 'neutral'; if (!E.times(w)) { const p = E.lado(w, a), q = E.lado(w, b); return a.id === b.id ? 'ally' : p === 'n' || q === 'n' ? 'neutral' : p === q ? 'ally' : 'enemy' } if (a.id === b.id || a.team === b.team) return 'ally'; const t = byId(w.camp.teams, a.team), u = byId(w.camp.teams, b.team); return t?.rel?.[b.team] || u?.rel?.[a.team] || 'enemy' };
   const relOk = (who: Solto, rel: Solto) => who === 'any' || (who === 'allies' && rel === 'ally') || (who === 'enemies' && rel === 'enemy');
   const alive = (c: Solto) => c && !c.down && !c.tpl; E.alive = alive;
   /* nome, bônus, gatilhos, marcas e aura podem vir na própria aplicação do efeito, no lugar dos do modelo */
@@ -669,7 +678,7 @@ function vttRegras(root: Solto) {
       case 'dark': case 'lit': { const s = w.scenes?.[c.scene]; if (!s) return false; const p = G.center(c), l = G.lightAt(s, w.camp.kinds, Object.values<Solto>(w.chars).filter((x: Solto) => x.scene === c.scene), p.x, p.y); return q.t === 'dark' ? l < .35 : l >= .35 }
       case 'kind': { const s = w.scenes?.[c.scene]; return !!s && G.cellsOf(c).some(([x, y]: Solto) => G.floorMap(w.camp.kinds)[s.tiles?.[y]?.[x]]?.id === q.k || (s.blocks || []).some((b: Solto) => b.x === x && b.y === y && b.k === q.k)) }
       case 'trait': return (c.traits || []).some((t: Solto) => t.ref === q.k || t.id === q.k); case 'item': return (c.inv || []).some((i: Solto) => slug(i.name) === slug(q.k || '') && i.qty > 0);
-      case 'team': return c.team === q.k; case 'dist': return self && tgt ? o(dist(w, self, tgt), n) : false; case 'down': return !!c.down
+      case 'team': return !E.times(w) || c.team === q.k; case 'dist': return self && tgt ? o(dist(w, self, tgt), n) : false; case 'down': return !!c.down
     }
     return true
   };
@@ -1056,7 +1065,7 @@ function vttRegras(root: Solto) {
   E.fereObj = (act: Solto) => act.target?.who !== 'allies' && (act.hit?.mode === 'ca' || fere(act.steps));
   E.canTarget = (w: Solto, a: Solto, act: Solto, t: Solto) => {
     const g = act.target || {}; if (!t || t.tpl || t.scene !== a.scene) return 'fora da cena'; if (!!t.down !== !!g.down) return g.down ? 'só funciona em caídos' : t.kind === 'objeto' ? 'está quebrado' : 'está caído';
-    const self = t.id === a.id; if (self && g.who !== 'any' && g.who !== 'allies') return 'não pode mirar em si'; if (!relOk(g.who || 'enemies', E.rel(w, a, t)) && !(t.kind === 'objeto' && ['single', 'multi'].includes(g.mode) && E.fereObj(act))) return 'não é um alvo válido'; if (t.immortal && g.who !== 'allies') return 'não pode ser atacado';
+    const self = t.id === a.id; if (self && g.who !== 'any' && g.who !== 'allies') return 'não pode mirar em si'; if (!relOk(g.who || 'enemies', E.rel(w, a, t)) && !(t.kind === 'objeto' && ['single', 'multi'].includes(g.mode) && E.fereObj(act)) && !(!self && !E.times(w) && ['single', 'multi'].includes(g.mode))) return 'não é um alvo válido'; if (t.immortal && g.who !== 'allies') return 'não pode ser atacado';
     if (!self && E.rel(w, a, t) === 'enemy' && E.flag(w, t, 'invisible') && !within(w, a, t, 1) && !(E.stat(w, a, 'verinv') > 0)) return 'está invisível';
     if (['single', 'multi'].includes(g.mode) && !self && !within(w, a, t, E.rangeOf(w, a, act))) return 'fora de alcance';
     const s = w.scenes[a.scene]; if (g.los !== false && !self && !G.sees(s, w.camp.kinds, a, t)) return 'sem linha de visão';
@@ -1261,7 +1270,7 @@ function vttRegras(root: Solto) {
     const copy = { ...clone(it), qty, on: false }; if (sell) { s.shop.stock = addItem(s.shop.stock, copy) } else { b.inv = addItem(b.inv, copy); emit(tx, 'spent', b.id, cost, { other: seller }) }
     tx.say('text', { x: (sell ? 'vende ' : 'compra ') + qty + '× ' + it.name + ' por ' + cost + ' ' + sh }); const out: Solto = tx.done(); out.head = { actor: b.id, name: b.name, team: b.team, title: sell ? 'Venda' : 'Compra', targets: [s.name] }; return out
   };
-  const addItem = E.addItem = (list: Solto, it: Solto) => { list = [...(list || [])]; const same = list.find((q: Solto) => q.name === it.name && !q.equip && !it.equip && q.qty !== '' && q.qty != null); if (same) same.qty = +same.qty + +it.qty; else { if (list.some((q: Solto) => q.id === it.id)) it.id = rid(); list.push(it) } return list };
+  const addItem = E.addItem = (list: Solto, it: Solto) => { list = [...(list || [])]; const same = list.find((q: Solto) => q.name === it.name && (q.seg || '') === (it.seg || '') && !q.equip && !it.equip && q.qty !== '' && q.qty != null); if (same) same.qty = +same.qty + +it.qty; else { if (list.some((q: Solto) => q.id === it.id)) it.id = rid(); list.push(it) } return list };
   E.give = (w: Solto, { from, to, item, qty = 1, cur, amt }: Solto) => {
     const tx: Solto = new Tx(w), a = tx.chars[from], b = tx.chars[to]; if (!a || !b) return { err: 'personagem não encontrado' };
     if (cur) { amt = Math.floor(+amt); if (!(amt > 0)) return { err: 'informe um valor' }; if ((+a.coins?.[cur] || 0) < amt) return { err: 'moedas insuficientes' }; a.coins = { ...a.coins, [cur]: a.coins[cur] - amt }; b.coins = { ...b.coins, [cur]: (+b.coins?.[cur] || 0) + amt }; tx.say('text', { x: 'entrega ' + amt + ' ' + (byId(tx.camp.currencies, cur)?.short || '') + ' para ' + b.name }) }
@@ -2934,7 +2943,7 @@ function vttEstado(root: Solto) {
   /* campos-objeto vão embrulhados em lista para que uma gravação parcial os troque por inteiro */
   const enc = (o: Solto) => { const r: Solto = {}; for (const k in o) { const v = o[k]; if (v === undefined) continue; r[k] = v && typeof v === 'object' && !Array.isArray(v) ? [{ _o: v }] : v } return r };
   const dec = (o: Solto) => { const r: Solto = {}; for (const k in o) { const v = o[k]; if (v === null && k !== 'img' && k !== 'scene') continue; r[k] = Array.isArray(v) && v.length === 1 && v[0] && v[0]._o !== undefined ? v[0]._o : v } return r };
-  const SECT: Solto = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', impro: 'regras', climas: 'regras', receitas: 'itens', comb: 'regras', missoes: 'missoes', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas', objetos: 'objetos', baralhos: 'baralhos', pisoFig: 'pisos' };
+  const SECT: Solto = { vars: 'regras', effects: 'regras', traits: 'regras', kinds: 'regras', actions: 'habilidades', items: 'itens', combat: 'combate', metrics: 'regras', actKinds: 'regras', impro: 'regras', climas: 'regras', receitas: 'itens', salas: 'salas', comb: 'regras', missoes: 'missoes', sheets: 'modelos', sounds: 'sons', playing: 'sons', clock: 'relogio', conteudo: 'conteudo', contCats: 'conteudo', contCfg: 'conteudo', contPacs: 'conteudo', criador: 'conteudo', encontros: 'encontros', tabelas: 'tabelas', objetos: 'objetos', baralhos: 'baralhos', pisoFig: 'pisos' };
   const sect = (k: Solto) => SECT[k] || 'campanha';
   const S: Solto = { mode: 'local', ready: false, empty: false, camp: null, scenes: {}, chars: {}, log: [], players: {}, notes: {}, books: {}, pages: {}, draws: {}, memos: {}, cid: null, index: {}, people: {}, idxReady: false, me: { id: 'local', nick: '', color: '#9ec6e8', owner: true }, readonly: false, canUpload: false, peers: [], status: '' };
   const subs: Solto = []; S.on = (f: Solto) => subs.push(f); let due = false, kinds = new Set<Solto>();
@@ -3051,7 +3060,9 @@ function vttEstado(root: Solto) {
   /* figuras guardadas à parte (arq-) nas cenas: portas, janelas, mecanismos e a das paredes */
   const figCena = (d: Solto) => (d.scenes || []).flatMap((s: Solto) => [...s.walls || [], ...s.mecs || [], ...(s.muro ? [s.muro] : [])]).filter((x: Solto) => x.img);
   /* tudo que guarda figura no campo img: cenas, fichas (com os estágios) e páginas do diário */
-  const comFig = (d: Solto) => [...d.scenes || [], ...(d.chars || []).flatMap((c: Solto) => [c, ...c.fases || [], ...(c.fase0 ? [c.fase0] : [])]), ...d.notes || [], ...d.books || [], ...figCena(d)];
+  /* aparência de verdade de quem está disfarçado e o que há nas salas guardadas */
+  const figExtra = (d: Solto) => [...(d.draws || []).flatMap((q: Solto) => q.k === 'seg' && q.t === 'cara' ? [q.real, q.base] : []), ...(d.camp?.salas || []).flatMap((q: Solto) => [...(q.d?.chars || []).flatMap((c: Solto) => [c, ...c.fases || []]), ...q.d?.walls || [], ...q.d?.mecs || [], ...q.d?.camadas || []])].filter((x: Solto) => x?.img);
+  const comFig = (d: Solto) => [...d.scenes || [], ...(d.chars || []).flatMap((c: Solto) => [c, ...c.fases || [], ...(c.fase0 ? [c.fase0] : [])]), ...d.notes || [], ...d.books || [], ...figCena(d), ...figExtra(d)];
   /* o mesmo formato, a partir dos documentos guardados de uma campanha (cópias de segurança) */
   S.dumpDe = (id: Solto, docs: Solto) => { const b = base(id), d: Solto = { mesa: 1, camp: root.BASE_RULES() }, k: Solto = { cenas: 'scenes', fichas: 'chars', diario: 'notes', livros: 'books', paginas: 'pages', desenhos: 'draws' }; for (const c in k) d[k[c]] = []; for (const p in docs) { if (!p.startsWith(b) || p.split('/').length !== b.split('/').length + 1) continue; const [c, i] = p.slice(b.length).split('/'); if (c === 'mesa') Object.assign(d.camp, dec(docs[p])); else if (k[c]) d[k[c]].push({ ...dec(docs[p]), id: i }) } return d };
   S.missed = 0; S.pack = async (d0?: Solto, m0?: Solto) => { S.missed = 0; const d = E.clone(d0 || S.dump()), m = d0 ? m0 : (S.index as Solto)[(S.cid as Solto)]; if (m) d.capa = { desc: m.desc || '', art: m.art, color: m.color, img: S.imgUrl(m.img) ? await asData(m.img) : null }; for (const x of comFig(d)) if (x.img) x.img = await asData(x.img); for (const s of d.scenes) if (s.camadas) { for (const c of s.camadas) c.img = await asData(c.img); s.camadas = s.camadas.filter((c: Solto) => c.img) } for (const p of d.pages) if (/!\[[^\]]*\]\([\w-]{8,}\)/.test(p.text || '')) p.text = await swapImgs(p.text, /!\[([^\]]*)\]\(([\w-]{8,})\)/g, asData); for (const b of d.books) if (b.pdf) b.pdf = await asData(b.pdf); d.books = d.books.filter((b: Solto) => b.pdf !== null); return d };
@@ -3247,7 +3258,7 @@ function vttMapa(root: Solto) {
   /* ---------- visão ---------- */
   M.viewers = () => {
     if (U.gm && !U.view) return null; const ids = U.view ? (U.view as Solto).ids : Object.values<Solto>(S.chars).filter((c: Solto) => c.controllers?.includes(S.me.id) && !c.tpl).map((c: Solto) => c.id), s = scene();
-    let l = onScene().filter((c: Solto) => ids.includes(c.id)); if (S.camp.settings?.shared !== false && l.length) { const t = new Set<Solto>(l.map((c: Solto) => c.team)); l = onScene().filter((c: Solto) => ids.includes(c.id) || (t.has(c.team) && !c.hidden && c.kind !== 'objeto')) } return s ? l.filter((c: Solto) => !c.down || ids.includes(c.id)) : []
+    let l = onScene().filter((c: Solto) => ids.includes(c.id)); if (S.camp.settings?.shared !== false && l.length) { const w = S.world(), g = !E.times(w), t = new Set<Solto>(l.map((c: Solto) => c.team)); l = onScene().filter((c: Solto) => ids.includes(c.id) || ((g ? E.lado(w, c) === 'g' : t.has(c.team)) && !c.hidden && c.kind !== 'objeto')) } return s ? l.filter((c: Solto) => !c.down || ids.includes(c.id)) : []
   };
   let vis: Solto = { ver: -1 }, polyC = new Map<Solto, Solto>(), polySeg: Solto = null;
   const poly = (x: Solto, y: Solto, R: Solto, sg: Solto, s: Solto) => { if (polySeg !== sg) { polySeg = sg; polyC.clear() } const k = x.toFixed(2) + '_' + y.toFixed(2) + '_' + R.toFixed(1); let p = polyC.get(k); if (!p) { if (polyC.size > 300) polyC.clear(); p = G.visPoly(x, y, R, sg, s.w, s.h); polyC.set(k, p) } return p };
@@ -3258,7 +3269,7 @@ function vttMapa(root: Solto) {
   const expl = new Map<Solto, Solto>(), VK = (s: Solto) => 'mesa.vista.' + (S.cid && S.cid !== S.MAIN ? S.cid + '.' : '') + s.id;
   const lembra = () => S.camp?.settings?.memoria !== false, meusIds = (): Solto => U.view ? (U.view as Solto).ids : Object.values<Solto>(S.chars).filter((c: Solto) => c.controllers?.includes(S.me.id) && !c.tpl).map((c: Solto) => c.id);
   /* personagens cuja memória vale para quem olha: os dele e, com a visão dividida, os do time */
-  const memoDe = () => { const ids = meusIds(); if (!ids.length || S.camp.settings?.shared === false) return new Set<Solto>(ids); const t = new Set<Solto>(ids.map((i: Solto) => S.chars[i]?.team)); return new Set<Solto>(Object.values<Solto>(S.chars).filter((c: Solto) => ids.includes(c.id) || t.has(c.team)).map((c: Solto) => c.id)) };
+  const memoDe = () => { const ids = meusIds(); if (!ids.length || S.camp.settings?.shared === false) return new Set<Solto>(ids); const w = S.world(), g = !E.times(w), t = new Set<Solto>(ids.map((i: Solto) => S.chars[i]?.team)); return new Set<Solto>(Object.values<Solto>(S.chars).filter((c: Solto) => ids.includes(c.id) || (g ? E.lado(w, c) === 'g' : t.has(c.team))).map((c: Solto) => c.id)) };
   M.bits = { faz: (e: Solto) => { const b = new Uint8Array(Math.ceil(e.length / 8)); e.forEach((v: Solto, i: Solto) => { if (v) b[i >> 3] |= 1 << (i & 7) }); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s) }, soma: (e: Solto, t: Solto) => { let s = ''; try { s = atob(t) } catch { } let n = 0; for (let i = 0; i < e.length; i++) if (!e[i] && s.charCodeAt(i >> 3) >> (i & 7) & 1) { e[i] = 1; n++ } return n } };
   const somaMemo = (s: Solto, e: Solto) => { const q = memoDe(); let n = 0; for (const d of Object.values<Solto>(S.memos)) if (d.s === s.id && d.w === s.w && d.h === s.h && (d.q || 0) === (s.esq || 0) && q.has(d.c)) n += M.bits.soma(e, d.b); return n };
   let agora: Solto = null;
@@ -3310,7 +3321,7 @@ function vttMapa(root: Solto) {
   const pathOf = (g: Solto, p: Solto) => { g.beginPath(); for (let i = 0; i < p.length; i += 2)i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]); g.closePath() };
   const rgba = (h: Solto, a: Solto) => { h = root.corTema(h); const n = parseInt((/^#[0-9a-f]{6}$/i.test(h || '') ? h : '#ffffff').slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})` }; M.rgba = rgba;
   const pos = new Map<Solto, Solto>(), hpShow = new Map<Solto, Solto>(), hold = new Map<Solto, Solto>(), anims: Solto = []; M.hold = hold;
-  const teamColor = M.teamColor = (c: Solto) => c.color || E.byId(S.camp.teams, c.team)?.color || '#c9d6ea';
+  const teamColor = M.teamColor = (c: Solto) => c.color || (S.camp.settings?.times !== false && E.byId(S.camp.teams, c.team)?.color) || '#c9d6ea';
   /* figura cobrindo um quadrado de lado l, sem esticar */
   const cobre = (g: Solto, im: Solto, x: Solto, y: Solto, l: Solto) => { const m = Math.min(im.width, im.height); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, x, y, l, l) };
   function block(g: Solto, b: Solto, k: Solto, t: Solto) {
@@ -3373,7 +3384,7 @@ function vttMapa(root: Solto) {
     if (im && ch) { const k = Math.min(s / im.width, s / im.height), w = im.width * k, h = im.height * k; g.save(); if (c.down) { g.globalAlpha *= .6; g.translate(x, y); g.rotate(1.3); g.translate(-x, -y) } g.drawImage(im, x - w / 2, y - h / 2, w, h); g.restore() }
     else if (im) { g.save(); shape(g, r - .05); g.clip(); const q = r - .05, k = Math.max(q * 2 / im.width, q * 2 / im.height), w = im.width * k, h = im.height * k; if (c.down) { g.translate(x, y); g.rotate(1.3); g.translate(-x, -y) } g.drawImage(im, x - w / 2, y - h / 2, w, h); g.restore() }
     g.restore();
-    const mx = Math.max(1, E.stat(S.world(), c, 'hpMax')), hp = hpShow.get(c.id) ?? c.hp, k = E.clamp(hp / mx, 0, 1); const show = U.gm && !U.view || c.controllers?.includes(S.me.id) || S.camp.settings?.npcHp !== 'oculta' || c.team === 'herois';
+    const mx = Math.max(1, E.stat(S.world(), c, 'hpMax')), hp = hpShow.get(c.id) ?? c.hp, k = E.clamp(hp / mx, 0, 1); const show = U.gm && !U.view || c.controllers?.includes(S.me.id) || S.camp.settings?.npcHp !== 'oculta' || (S.camp.settings?.times === false ? E.lado(S.world(), c) === 'g' : c.team === 'herois');
     const semVida = c.kind === 'objeto' && (c.immortal || (hp >= mx && !(U.aim && U.aim.valid?.[c.id] === '')));
     if (ch && !semVida && show && !c.down) {/* sem o círculo, a vida vira uma barra embaixo, com a cor do time na borda */const e = Math.sqrt(s), w = s * .8, a = .09 * e, X = x - w / 2, Y = P.y + s - a - .04; const b = (m: Solto, cor: Solto, q = 1) => { g.fillStyle = cor; g.fillRect(X - m, Y - m, (w + 2 * m) * q, a + 2 * m) }; b(.055, INK); b(.03, col); b(0, INK); b(0, k > .5 ? '#eef3fb' : k > .25 ? '#ffc04d' : '#ff5a45', k); if (c.tmp > 0) { g.fillStyle = '#8fb7ff'; g.fillRect(X, Y, w * E.clamp(c.tmp / mx, 0, 1), a * .4) } }
     else if (!semVida && show && !c.down) {
@@ -3475,7 +3486,7 @@ function vttMapa(root: Solto) {
       if (blF.width !== cv.width || blF.height !== cv.height) { blF.width = cv.width; blF.height = cv.height } const m: Solto = blF.getContext('2d'); m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, blF.width, blF.height); world(m, dpr); for (const b of seenB) if (km[b.k]) block(m, b, km[b.k], t);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = bop; g.drawImage(blF, 0, 0); g.restore()
     }
-    for (const w of s.walls || []) wall(g, w, gmv, s.muro?.img); M.obj?.mecs(g, s, gmv, (x: Solto, y: Solto) => !!jaViu?.[y * s.w + x]);
+    for (const w of s.walls || []) wall(g, w, gmv, s.muro?.img); M.obj?.mecs(g, s, gmv, (x: Solto, y: Solto) => !!jaViu?.[y * s.w + x]); M.chao?.desenha(g, s, drag?.k === 'chao' ? drag : null);
     for (const d of trCena(s, gmv)) traco(g, d); if (risco) traco(g, risco.d); if (gmv && s.predio) root.ANDAR?.fantasma(g, s);
     /* brilho colorido no chão, depois as peças, depois a máscara de escuridão */
     const amb = +s.ambient || 0, flk = (l: Solto, i: Solto) => l.flick && !calm.matches ? 1 + .035 * Math.sin(t / 130 + i * 2.1) + .02 * Math.sin(t / 57 + i) : 1;
@@ -3496,7 +3507,7 @@ function vttMapa(root: Solto) {
       if (los.width !== mw || los.height !== mh) { los.width = mw; los.height = mh } const m: Solto = los.getContext('2d'); m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'copy'; m.fillStyle = '#0b090e'; m.fillRect(0, 0, mw, mh); m.globalCompositeOperation = 'destination-out'; world(m, mk); const e = explored(s); m.fillStyle = 'rgba(0,0,0,.6)'; memory(m, s, e);
       m.fillStyle = '#000'; for (const q of v.vw) { pathOf(m, q.poly); m.fill() } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(los, 0, 0, W, H); world(g, dpr)
     }
-    live = overlay(g, s, t, v, gmv) || live; M.notas?.desenha(g, s, cur, drag?.k === 'nota' ? drag : null, label); M.vfx?.mira?.(g, drag?.k === 'vfx' && drag.moved ? drag : null); live = M.vfx?.vivo() || live;
+    live = overlay(g, s, t, v, gmv) || live; M.notas?.desenha(g, s, cur, drag?.k === 'nota' ? drag : null, label); M.chao?.nomes(g, s, cur, label); M.segredos?.(g, label); if (gmv) M.salas?.desenha(g, s, cur, label); live = M.sinais?.(g, s, t) || live; M.vfx?.mira?.(g, drag?.k === 'vfx' && drag.moved ? drag : null); live = M.vfx?.vivo() || live;
     for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i], k = (t - a.t0) / a.dur; if (k >= 1) { anims.splice(i, 1); a.end?.() } else { if (a.draw && k >= 0) { g.save(); a.draw(g, k, cam.z); g.restore() } live = true } }
     M.clima?.quadro({ s, v, cam, W, H });
     if (live) kick(); else if (M.vfx?.ligado()) { clearTimeout((frame as Solto).t); (frame as Solto).t = setTimeout(kick, 33) } else if (!calm.matches && !document.hidden && ((amb < .98 && v.lights.some((l: Solto) => l.flick)) || (s.blocks || []).some((b: Solto) => ['chama', 'nevoa'].includes(km[b.k]?.look)))) { clearTimeout((frame as Solto).t); (frame as Solto).t = setTimeout(kick, 85) }
@@ -3689,6 +3700,7 @@ function vttMapa(root: Solto) {
      Cada uma devolve o nome do que saiu, ou '' se não havia nada. Quem chama confere se a pessoa pode */
   M.ponto = (clientX: number, clientY: number) => where({ clientX, clientY });
   M.pecaEm = (p: Solto) => pick(p.x, p.y);
+  M.paredeEm = (p: Solto) => paredeEm(scene(), p); M.trToca = trToca;
   const paredeEm = (s: Solto, p: Solto) => { const w = (s.walls || []).map((q: Solto) => [segD(folha(q), p.x, p.y), q]).sort((a: Solto, b: Solto) => a[0] - b[0])[0]; return w && w[0] < .22 && !(w[0] > .12 && (s.blocks || []).some((b: Solto) => b.x === p.cx && b.y === p.cy)) ? w[1] : null };
   M.tira = {
     luz(s: Solto, p: Solto) { const l = (s.lights || []).find((q: Solto) => p ? Math.hypot(q.x - p.x, q.y - p.y) < .4 : q.id === U.opt.lightId); if (!l) return ''; if (U.opt.lightId === l.id) U.opt.lightId = null; S.patch('scene', s.id, { lights: s.lights.filter((q: Solto) => q !== l) }); return 'luz' },
@@ -3709,7 +3721,7 @@ function vttMapa(root: Solto) {
     if (ptrs.size > 2) return; const s = scene(); if (!s) return; const start = { px: p.px, py: p.py, cx0: cam.x, cy0: cam.y };
     if (e.button === 1 || e.button === 2 || space) { drag = { k: 'pan', ...start, btn: e.button }; return }
     if (e.altKey) { sinal(p.x, p.y, e.shiftKey); return }
-    clearTimeout(longT); if (e.pointerType === 'touch' && U.tool === 'cursor' && !U.aim) longT = setTimeout(() => { if (drag && !drag.moved) { sinal(p.x, p.y); drag = null } }, 600);
+    clearTimeout(longT); if (M.salas?.carimbo()) { drag = { k: 'carimbo', ...start }; return } if (e.pointerType === 'touch' && U.tool === 'cursor' && !U.aim) longT = setTimeout(() => { if (drag && !drag.moved) { sinal(p.x, p.y); drag = null } }, 600);
     const gm = U.gm && !U.view;
     if (U.aim) { drag = { k: 'aim', ...start }; U.aimHover?.(p); return }
     switch (U.tool) {
@@ -3720,6 +3732,7 @@ function vttMapa(root: Solto) {
       case 'vfx': drag = { k: 'vfx', ...start, x0: p.x, y0: p.y }; break;
       case 'parede': if (gm) { if (chain && (chain.x !== p.vx || chain.y !== p.vy)) { S.patch('scene', s.id, { walls: [...(s.walls || []), { x1: chain.x, y1: chain.y, x2: p.vx, y2: p.vy, t: 'parede' }] }); chain = { x: p.vx, y: p.vy } } else if (chain) chain = null; else chain = { x: p.vx, y: p.vy } } break;
       case 'porta': case 'mec': case 'objeto': if (gm) drag = M.obj.baixa(s, p); break;
+      case 'area': if (gm) drag = { ...M.salas.baixa(p), ...start }; break;
       case 'luz': if (gm) { const l = (s.lights || []).find((q: Solto) => Math.hypot(q.x - p.x, q.y - p.y) < .45); if (l) { U.opt.lightId = l.id; drag = { k: 'light', id: l.id, l0: s.lights }; U.onTool?.() } else { const n = { id: E.rid(), x: Math.floor(p.x) + .5, y: Math.floor(p.y) + .5, ...U.opt.light, on: true }; S.patch('scene', s.id, { lights: [...(s.lights || []), n] }); U.opt.lightId = n.id; U.onTool?.() } } break;
       case 'camada': if (gm) {
         const l = camadas(s), at = l.find((q: Solto) => q.id === (U.opt as Solto).camada && +q.w > 0), ba = at && camBox(s, at), dentro = (q: Solto) => { const b = camBox(s, q); return p.x >= b.x && p.y >= b.y && p.x <= b.x + b.w && p.y <= b.y + b.h }, al = 16 / cam.z;
@@ -3733,7 +3746,7 @@ function vttMapa(root: Solto) {
       } break;
       default: {
         const nt = M.notas?.em(p); if (nt) { drag = { k: 'nota', id: nt.id, ...start, x0: p.x, y0: p.y }; break }
-        const al = pegaAlca(p, e.pointerType === 'touch'); if (al) { drag = al; break } const c: Solto = pick(p.x, p.y), soma = e.shiftKey || e.ctrlKey || e.metaKey, laco = { ...start, x0: p.x, y0: p.y, soma };
+        const al = pegaAlca(p, e.pointerType === 'touch'); if (al) { drag = al; break } const c: Solto = pick(p.x, p.y), soma = e.shiftKey || e.ctrlKey || e.metaKey, laco = { ...start, x0: p.x, y0: p.y, soma }; if (!c && !soma && gm) { const q = M.chao?.em(p); if (q) { drag = { k: 'chao', id: q.id, ...start, x0: p.x, y0: p.y }; break } }
         if (soma && c && U.can(c)) { drag = { k: 'marca', id: c.id, ...laco }; break }
         const sl = U.selec?.() || []; if (c && sl.length > 1 && sl.includes(c.id)) { drag = { k: 'grupo', id: c.id, l: sl, ...laco, dx: 0, dy: 0 }; break }
         if (c && U.can(c) && !gm && E.noColo(S.world(), c)) U.toast(c.name + ' está sendo levado. Para andar sozinho, escolha Descer.');
@@ -3768,9 +3781,12 @@ function vttMapa(root: Solto) {
       else if (drag.k === 'light') { const s = scene(), x = e.shiftKey ? p.x : Math.floor(p.x) + .5, y = e.shiftKey ? p.y : Math.floor(p.y) + .5; S.scenes[s.id] = { ...s, lights: s.lights.map((l: Solto) => l.id === drag.id ? { ...l, x, y } : l) }; drag.moved = true; M.touch() }
       else if (drag.k === 'mec') { if (drag.moved) M.obj.arrasta(drag, p) }
       else if (drag.k === 'nota') { if (drag.moved) M.notas.arrasta(drag, p) }
+      else if (drag.k === 'chao') { if (drag.moved) M.chao.arrasta(drag, p) }
+      else if (drag.k === 'area') { if (drag.moved) M.salas.arrasta(drag, p) }
+      else if (drag.k === 'carimbo' && drag.moved) { cam.x = drag.cx0 - (p.px - drag.px) / cam.z; cam.y = drag.cy0 - (p.py - drag.py) / cam.z }
       else if (drag.k === 'paint') { if (!(U.tool === 'piso' && U.opt.rect)) stroke(brush(p.cx, p.cy)) }
       else if (drag.k === 'token' && drag.moved) { const c = S.chars[drag.id] && E.andador(S.world(), S.chars[drag.id]); if (!c) { drag = null; return } const gm = U.gm && !U.view, s = scene(), rd = s.free ? (v: Solto) => Math.round(v * 50) / 50 : Math.round, x = E.clamp(rd(p.x - drag.ox), 0, s.w - (c.size || 1)), y = E.clamp(rd(p.y - drag.oy), 0, s.h - (c.size || 1)); if (x !== drag.x || y !== drag.y || !drag.set) { drag.set = true; drag.x = x; drag.y = y; const same = x === c.x && y === c.y; let can, cost, way; if (drag.wk) { way = drag.wk.route(x, y); can = !!way && drag.wk.free(x, y); cost = way ? E.pathCost(S.world(), c, way).cost : Infinity } else { can = drag.R.can(x, y); cost = drag.R.cost[Math.round(y) * s.w + Math.round(x)]; way = can ? drag.R.path(x, y) : [] } drag.cost = cost; drag.path = can && !e.altKey ? way : []; drag.ok = same || (can && cost <= drag.max + 1e-6) || gm; drag.why = !drag.my ? 'espere a sua vez' : way && drag.wk && !can ? 'lugar ocupado' : can && cost > drag.max ? 'passa do deslocamento (' + M.far(cost) + ')' : ''; S.pres({ d: { i: c.id, x, y } }) } }
-    } else { const al = pegaAlca(p), c: Solto = pick(p.x, p.y); if (c?.id !== hover?.id) { hover = c; U.onHover?.(c) } if (U.aim) U.aimHover?.(p); cv.style.cursor = U.aim || U.tool !== 'cursor' ? 'crosshair' : al ? (al.k === 'tam' ? 'nwse-resize' : 'grab') : c ? (U.can(c) ? 'grab' : 'pointer') : (M.obj?.em(p) || M.doorAt(p) ? 'pointer' : 'default'); if (!U.aim && (U.tool === 'cursor' || U.tool === 'nota') && M.notas?.em(p)) cv.style.cursor = 'pointer' }
+    } else { const al = pegaAlca(p), c: Solto = pick(p.x, p.y); if (c?.id !== hover?.id) { hover = c; U.onHover?.(c) } if (U.aim) U.aimHover?.(p); cv.style.cursor = U.aim || U.tool !== 'cursor' ? 'crosshair' : al ? (al.k === 'tam' ? 'nwse-resize' : 'grab') : c ? (U.can(c) ? 'grab' : 'pointer') : (M.obj?.em(p) || M.doorAt(p) ? 'pointer' : 'default'); if (!U.aim && (U.tool === 'cursor' || U.tool === 'nota') && M.notas?.em(p)) cv.style.cursor = 'pointer'; if (M.salas?.carimbo()) cv.style.cursor = 'copy'; else if (!U.aim && !c && U.tool === 'cursor' && M.chao?.em(p)) cv.style.cursor = 'pointer' }
     kick()
   }
   M.doorAt = (p: Solto) => { const s = scene(); return (s?.walls || []).filter((w: Solto) => w.t === 'porta' && !w.q).map((w: Solto) => [segD(folha(w), p.x, p.y), w]).filter((q: Solto) => q[0] < .33 && canDoor(q[1])).sort((a: Solto, b: Solto) => a[0] - b[0])[0]?.[1] };
@@ -3781,8 +3797,8 @@ function vttMapa(root: Solto) {
     else if (d.k === 'marca') U.marca?.([d.id], 'troca');
     else if (d.k === 'grupo') { if (!d.moved) U.onSelect?.(troca(d.id, p)); else M.moveGrupo(d.l, d.dx, d.dy) }
     else if (d.k === 'tam' || d.k === 'giro') { const c = S.chars[d.id], k = d.k === 'tam' ? 'size' : 'rot'; if (c && (+c[k] || (k === 'size' ? 1 : 0)) !== d.v) S.patch('char', d.id, { [k]: d.v }) }
-    else if ((d.k === 'pan' || d.k === 'laco') && !d.moved && d.btn !== 2 && d.btn !== 1) { if (d.click) { U.onSelect?.(troca(d.click, p)) } else { const mc = M.obj?.em(p), w = !mc && M.doorAt(p); if (mc) M.obj.usa(mc); else if (w) { S.patch('scene', s.id, { walls: s.walls.map((q: Solto) => q === w ? { ...q, open: !q.open, ...(q.v === 'secreta' ? { achada: true } : {}) } : q) }) } else U.onSelect?.(null) } }
-    else if (d.k === 'pan' && !d.moved && d.btn === 2) { if (U.aim) U.cancelAim?.(); else if (chain) chain = null; else { const c = pick(p.x, p.y); if (c) U.onMenu?.(c, p); else if (U.gm && !U.view) { const w = M.doorAt(p); if (w) S.patch('scene', s.id, { walls: s.walls.map((q: Solto) => q === w ? { ...q, locked: !q.locked, open: false } : q) }) } } }
+    else if ((d.k === 'pan' || d.k === 'laco') && !d.moved && d.btn !== 2 && d.btn !== 1) { if (d.click) { U.onSelect?.(troca(d.click, p)) } else { const ch = M.chao?.em(p), mc = !ch && M.obj?.em(p), w = !ch && !mc && M.doorAt(p); if (ch) M.chao.abre(ch.id); else if (mc) M.obj.usa(mc); else if (w) { S.patch('scene', s.id, { walls: s.walls.map((q: Solto) => q === w ? { ...q, open: !q.open, ...(q.v === 'secreta' ? { achada: true } : {}) } : q) }) } else U.onSelect?.(null) } }
+    else if (d.k === 'pan' && !d.moved && d.btn === 2) { if (U.aim) U.cancelAim?.(); else if (M.salas?.larga()) { } else if (chain) chain = null; else { const c = pick(p.x, p.y); if (c) U.onMenu?.(c, p); else if (U.gm && !U.view) { const w = M.doorAt(p); if (w) S.patch('scene', s.id, { walls: s.walls.map((q: Solto) => q === w ? { ...q, locked: !q.locked, open: false } : q) }) } } }
     else if (d.k === 'vfx') M.vfx.solto?.(d, p, e);
     else if (d.k === 'risco' || d.k === 'apaga') desUp();
     else if (d.k === 'aim') { if (!d.moved) U.aimClick?.(p, e.pointerType) }
@@ -3790,6 +3806,9 @@ function vttMapa(root: Solto) {
     else if (d.k === 'light' && d.moved) { U.pushUndo({ sid: s.id, p: { lights: d.l0 } }); S.patch('scene', s.id, { lights: S.scenes[s.id].lights }) }
     else if (d.k === 'mec') M.obj.solta(d)
     else if (d.k === 'nota') M.notas.solta(d)
+    else if (d.k === 'chao') M.chao.solta(d)
+    else if (d.k === 'area') M.salas.solta(d)
+    else if (d.k === 'carimbo') { if (!d.moved) M.salas.pousa(p) }
     else if (d.k === 'meas') { setTimeout(() => { if (!drag) { meas = null; kick() } }, 1600) }
     else if (d.k === 'paint' && paint) { const q = paint; if (U.tool === 'piso' && U.opt.rect) stroke(rectCells(q.x0, q.y0, p.cx, p.cy)); if (paint.tiles) S.patch('scene', q.sid, { tiles: paint.tiles }); if (paint.blocks) S.patch('scene', q.sid, { blocks: paint.blocks }); U.pushUndo?.({ sid: q.sid, p: paint.tiles ? { tiles: q.ot } : { blocks: q.ob || [] } }); paint = null }
     else if (d.k === 'token') { S.pres({ d: null }); if (!d.moved) U.onSelect?.(troca(d.id, p)); else { const c = S.chars[d.id]; if (c && d.ok && (d.x !== c.x || d.y !== c.y)) U.doMove(d.id, d.path.length ? d.path : [[d.x, d.y]], !d.path.length) } }
@@ -4236,7 +4255,7 @@ function vttEditores(root: Solto) {
   const keyOpts = (t: Solto) => (({ var: opt(camp().vars), attr: opt(camp().attrs), eff: opt(camp().effects), kind: camp().kinds.map((k: Solto) => [k.id, k.tile ? 'Piso: ' + k.name : k.name]), trait: opt(camp().traits), team: opt(camp().teams), field: opt(E.fieldList(camp())), ...Object.fromEntries(Object.entries<Solto>(E.chaves(camp())).map(([k, l]) => [k, opt(l)])) } as Solto)[t] || []);
   const conds = D.conds = (o: Solto, k: Solto, rf: Solto, p: Solto = {}) => {
     const c = o[k] || (o[k] = { mode: 'all', list: [] }); return h('div', { class: 'col' }, c.list.length > 1 && h('div', { class: 'rr' }, h('span', {}, 'Precisa valer'), sel(c, 'mode', [['all', 'tudo isto'], ['any', 'qualquer uma']])),
-      ...c.list.map((q: Solto, i: Solto) => { const d = E.CONDS[q.t] || E.CONDS.hpPct; return h('div', { class: 'rr' }, p.target !== false && sel(q, 'of', [['self', 'Quem usa'], ['target', 'O alvo']], null, { req: 1, t: 'De quem' }), sel(q, 't', Object.entries<Solto>(E.CONDS).filter(([a]) => !p.tipos || p.tipos.includes(a)).map(([a, b]: Solto) => [a, b.n]), () => { delete q.k; rf() }, { t: 'Condição' }), d.key && (d.key === 'text' ? inp(q, 'k', q.t === 'livre' ? { t: 'Requisito', ph: 'ex.: treinou com o mestre Oran' } : q.t === 'acao' ? { t: 'Nome da ação', ph: 'nome da ação' } : { t: 'Nome do item', ph: 'nome do item' }) : sel(q, 'k', keyOpts(d.key), null, { req: 1, t: 'Qual' })), d.r && h('span', {}, 'em'), d.r && inp(q, 'r', { num: 1, c: 'n', t: 'Casas' }), d.r && h('span', {}, 'casas:'), d.num && sel(q, 'op', E.OPS, null, { req: 1, t: 'Comparação' }), d.num && inp(q, 'v', { num: 1, c: 'n', t: 'Valor' }), delb(c.list, i, rf)) }),
+      ...c.list.map((q: Solto, i: Solto) => { const d = E.CONDS[q.t] || E.CONDS.hpPct; return h('div', { class: 'rr' }, p.target !== false && sel(q, 'of', [['self', 'Quem usa'], ['target', 'O alvo']], null, { req: 1, t: 'De quem' }), sel(q, 't', Object.entries<Solto>(E.CONDS).filter(([a]) => (!p.tipos || p.tipos.includes(a)) && (a !== 'team' || q.t === 'team' || camp().settings?.times !== false)).map(([a, b]: Solto) => [a, b.n]), () => { delete q.k; rf() }, { t: 'Condição' }), d.key && (d.key === 'text' ? inp(q, 'k', q.t === 'livre' ? { t: 'Requisito', ph: 'ex.: treinou com o mestre Oran' } : q.t === 'acao' ? { t: 'Nome da ação', ph: 'nome da ação' } : { t: 'Nome do item', ph: 'nome do item' }) : sel(q, 'k', keyOpts(d.key), null, { req: 1, t: 'Qual' })), d.r && h('span', {}, 'em'), d.r && inp(q, 'r', { num: 1, c: 'n', t: 'Casas' }), d.r && h('span', {}, 'casas:'), d.num && sel(q, 'op', E.OPS, null, { req: 1, t: 'Comparação' }), d.num && inp(q, 'v', { num: 1, c: 'n', t: 'Valor' }), delb(c.list, i, rf)) }),
       h('div', {}, btn(p.nome || 'Condição', () => { c.list.push({ of: 'self', ...(p.novo || { t: 'hpPct', op: '<', v: 50 }) }); rf() }, { c: 'sm', i: 'mais' })))
   };
   const mods = D.mods = (o: Solto, k: Solto, rf: Solto) => { const l = o[k] || (o[k] = []); return h('div', { class: 'col' }, ...l.map((m: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, sel(m, 's', E.statList(camp()), null, { t: 'O que muda' }), sel(m, 'op', [['+', 'soma'], ['%', 'soma em %'], ['=', 'fixa em']], null, { t: 'Como' }), h('input', { class: 'n', value: m.tab ? m.tab.map((x: Solto) => x ?? '-').join('; ') : m.v, 'aria-label': 'Valor', title: 'Num efeito com níveis, separe com ponto e vírgula para dar um valor a cada nível: 25; 50; 100', id: fid(), oninput: (e: Solto) => { const v = e.target.value.trim(); if (v.includes(';')) { m.tab = v.split(';').map((x: Solto) => x.trim()).filter(Boolean).map((x: Solto) => isNaN(+x) ? null : +x); m.v = m.tab[0] ?? 0 } else { delete m.tab; m.v = v !== '' && !isNaN(v) ? +v : v } } }), delb(l, i, rf)), m.conds?.list?.length ? h('div', { class: 'col' }, h('small', {}, 'Só vale quando:'), conds(m, 'conds', rf, { target: false })) : h('div', {}, h('button', { type: 'button', class: 'lk', onclick: () => { m.conds = { mode: 'all', list: [{ t: 'hpPct', op: '<', v: 50 }] }; rf() } }, 'Só valer em certa condição')))), h('div', {}, btn('Bônus ou penalidade', () => { l.push({ s: 'dmg', op: '+', v: 1 }); rf() }, { c: 'sm', i: 'mais' }))) };
@@ -4421,11 +4440,12 @@ function vttEditores(root: Solto) {
   /* ---------- times ---------- */
   D.teams = () => {
     const era = camp().teams, vai: Solto = {}, gente = (id: Solto) => Object.values<Solto>(S.chars).filter((c: Solto) => c.team === id).length; return D.open({
-      float: true, title: 'Times', w: 680, draft: E.clone(era), save: (d: Solto) => {
+      float: true, title: 'Times', w: 680, draft: { usa: camp().settings?.times !== false, l: E.clone(era) }, save: (x: Solto) => {
+        const d = x.l;
         /* ninguém some junto com o time: quem estava nele muda para o escolhido */
         for (const c of Object.values<Solto>(S.chars)) if (!d.some((t: Solto) => t.id === (c as Solto).team)) S.patch('char', (c as Solto).id, { team: d.some((t: Solto) => t.id === vai[(c as Solto).team]) ? vai[(c as Solto).team] : d[0].id });
-        for (const t of d) { t.rel = t.rel || {}; for (const u of d) if (u !== t && !t.rel[u.id]) t.rel[u.id] = u.rel?.[t.id] || 'enemy' } S.setCamp({ teams: d })
-      }, body: (d: Solto, rf: Solto) => [h('p', {}, 'Quem é do mesmo time é aliado. Entre times, escolha a relação. Ela decide quem os ataques, curas e auras podem atingir.'), ...d.map((t: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, col(t, 'color'), inp(t, 'name', { t: 'Nome do time' }), d.length > 1 && delb(d, i, rf)), ...d.filter((u: Solto) => u !== t && d.indexOf(u) > i).map((u: Solto) => { t.rel = t.rel || {}; u.rel = u.rel || {}; return h('div', { class: 'rr' }, h('span', { style: 'flex:1' }, 'com ' + (u.name || '?')), sel(t.rel, u.id, [['enemy', 'inimigos'], ['ally', 'aliados'], ['neutral', 'neutros']], () => { u.rel[t.id] = t.rel[u.id] }, { req: 1, t: 'Relação com ' + u.name })) }))), ...era.filter((t: Solto) => !d.some((u: Solto) => u.id === t.id) && gente(t.id)).map((t: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', { style: 'flex:1' }, (gente(t.id) > 1 ? 'Os ' + gente(t.id) + ' personagens' : 'O personagem') + ' de “' + t.name + '” ' + (gente(t.id) > 1 ? 'vão' : 'vai') + ' para'), sel(vai, t.id, opt(d), null, { req: 1, t: 'Novo time de quem era de ' + t.name })))), h('div', {}, btn('Time', () => { d.push({ id: E.rid().slice(0, 5), name: 'Novo time', color: ['#9ec6e8', '#d5b6e8', '#f0a267', '#cfd58a'][d.length % 4], rel: {} }); rf() }, { c: 'sm', i: 'mais' }))]
+        for (const t of d) { t.rel = t.rel || {}; for (const u of d) if (u !== t && !t.rel[u.id]) t.rel[u.id] = u.rel?.[t.id] || 'enemy' } S.setCamp({ teams: d, settings: { ...camp().settings, times: !!x.usa } })
+      }, body: (x: Solto, rf: Solto) => (d => [chk(x, 'usa', 'Usar times nesta campanha', rf), ...(x.usa ? [h('p', {}, 'Quem é do mesmo time é aliado. Entre times, escolha a relação. Ela decide quem os ataques, curas e auras podem atingir.'), ...d.map((t: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, col(t, 'color'), inp(t, 'name', { t: 'Nome do time' }), d.length > 1 && delb(d, i, rf)), ...d.filter((u: Solto) => u !== t && d.indexOf(u) > i).map((u: Solto) => { t.rel = t.rel || {}; u.rel = u.rel || {}; return h('div', { class: 'rr' }, h('span', { style: 'flex:1' }, 'com ' + (u.name || '?')), sel(t.rel, u.id, [['enemy', 'inimigos'], ['ally', 'aliados'], ['neutral', 'neutros']], () => { u.rel[t.id] = t.rel[u.id] }, { req: 1, t: 'Relação com ' + u.name })) }))), ...era.filter((t: Solto) => !d.some((u: Solto) => u.id === t.id) && gente(t.id)).map((t: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', { style: 'flex:1' }, (gente(t.id) > 1 ? 'Os ' + gente(t.id) + ' personagens' : 'O personagem') + ' de “' + t.name + '” ' + (gente(t.id) > 1 ? 'vão' : 'vai') + ' para'), sel(vai, t.id, opt(d), null, { req: 1, t: 'Novo time de quem era de ' + t.name })))), h('div', {}, btn('Time', () => { d.push({ id: E.rid().slice(0, 5), name: 'Novo time', color: ['#9ec6e8', '#d5b6e8', '#f0a267', '#cfd58a'][d.length % 4], rel: {} }); rf() }, { c: 'sm', i: 'mais' }))] : [h('p', {}, 'Sem times, um ataque ou uma cura pode mirar em qualquer um. O que atinge vários de uma vez, como áreas e auras, separa os personagens dos jogadores dos seus: quem ataca acerta o outro lado, quem ajuda alcança o próprio.'), h('small', {}, 'As peças ficam todas da mesma cor. Os times que você já montou continuam guardados e voltam se você ligar de novo.')])])(x.l)
     })
   };
 
@@ -4455,8 +4475,8 @@ function vttEditores(root: Solto) {
     ['Geral', (x: Solto, rf: Solto) => [h('div', { class: 'g2' }, f('Nome', inp(x, 'name', { len: 60 })), f('Tipo', sel(x, 'kind', [['pj', 'Personagem de jogador'], ['npc', 'Personagem do mestre'], ['totem', 'Totem ou máquina'], ['objeto', 'Objeto'], ['invocado', 'Invocado']]))), neu && escolheClasse(x, rf),
     h('div', { class: 'icp' }, ...root.ART_LIST.map((n: Solto) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!x.img && x.art === n), onclick: () => { x.art = n; x.img = null; rf() } }, disc({ ...x, art: n, img: null, forma: '', down: false })))), h('div', { class: 'row' }, upload(x, 'img', rf, 480), x.img && disc(x), ajusta(x, 'img', rf, daPeca(x)), x.img && btn('Voltar ao desenho', () => { x.img = null; rf() }, { c: 'sm' })),
     gm && camp().pastas?.length > 0 && f('Pasta no Elenco', sel(x, 'pasta', [['', 'Sem pasta'], ...D.pastaOpts()])),
-    f('Formato no mapa', sel(x, 'forma', [['', 'Com círculo em volta'], ['cheia', 'Imagem inteira, sem círculo']], rf)),
-    h('div', { class: 'gf' }, gm && f('Time', sel(x, 'team', opt(camp().teams), rf)), root.C?.nivelDaClasse(camp(), x) ? doConteudo('Nível', E.nivel(comEla(x), x), 'vem da classe') : f('Nível', inp(x, 'level', { num: 1 })), (v => v && !v.soma ? doConteudo('Vida máxima', v.v, 'vem da classe') : f('Vida máxima', inp(x, 'hpMax', { num: 1, min: 1 }), v ? 'some a isto a vida da classe' : 'sem contar bônus'))(x.cont && E.contVida(comEla(x), x)), !neu && gm && f('Vida atual', inp(x, 'hp', { num: 1, min: 0 })), f('CA', inp(x, 'ca', { num: 1 })), f('Deslocamento', inp(x, 'move', { num: 1 }), 'em casas'), f('Iniciativa', inp(x, 'init', { num: 1 })), gm && f('Tamanho', sel(x, 'size', [...new Set<Solto>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, +x.size || 1])].sort((a, b) => a - b).map(n => [n, n === 1 ? '1 casa' : M.num(n) + ' × ' + M.num(n)]), null, { num: 1 })), f('Giro', inp(x, 'rot', { num: 1, min: 0, max: 359 }), 'em graus'), gm && f('Alcance da visão', inp(x, 'vision', { num: 1 }), 'em casas'), f('Enxerga no escuro até', inp(x, 'dark', { num: 1 }), '0 = não enxerga')),
+    h('div', { class: 'gf' }, f('Formato no mapa', sel(x, 'forma', [['', 'Com círculo em volta'], ['cheia', 'Imagem inteira, sem círculo']], rf)), f('Cor da peça', x.color ? h('div', { class: 'row nw' }, h('input', { type: 'color', id: fid(), value: x.color, 'aria-label': 'Cor da peça', onchange: (e: Solto) => { x.color = e.target.value; rf() } }), btn('Cor padrão', () => { x.color = ''; rf() }, { c: 'sm' })) : btn('Escolher uma cor', () => { x.color = '#9ec6e8'; rf() }, { c: 'sm' }))),
+    h('div', { class: 'gf' }, gm && camp().settings?.times !== false && f('Time', sel(x, 'team', opt(camp().teams), rf)), root.C?.nivelDaClasse(camp(), x) ? doConteudo('Nível', E.nivel(comEla(x), x), 'vem da classe') : f('Nível', inp(x, 'level', { num: 1 })), (v => v && !v.soma ? doConteudo('Vida máxima', v.v, 'vem da classe') : f('Vida máxima', inp(x, 'hpMax', { num: 1, min: 1 }), v ? 'some a isto a vida da classe' : 'sem contar bônus'))(x.cont && E.contVida(comEla(x), x)), !neu && gm && f('Vida atual', inp(x, 'hp', { num: 1, min: 0 })), f('CA', inp(x, 'ca', { num: 1 })), f('Deslocamento', inp(x, 'move', { num: 1 }), 'em casas'), f('Iniciativa', inp(x, 'init', { num: 1 })), gm && f('Tamanho', sel(x, 'size', [...new Set<Solto>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, +x.size || 1])].sort((a, b) => a - b).map(n => [n, n === 1 ? '1 casa' : M.num(n) + ' × ' + M.num(n)]), null, { num: 1 })), f('Giro', inp(x, 'rot', { num: 1, min: 0, max: 359 }), 'em graus'), gm && f('Alcance da visão', inp(x, 'vision', { num: 1 }), 'em casas'), f('Enxerga no escuro até', inp(x, 'dark', { num: 1 }), '0 = não enxerga')),
     !neu && modeloFicha(x, rf),
     fs('Luz que carrega', h('div', { class: 'row' }, chk(x.light, 'on', 'Acesa'), chk(x.light, 'flick', 'Tremula como fogo')), h('div', { class: 'gf' }, f('Luz forte', inp(x.light, 'bright', { num: 1 })), f('Luz fraca até', inp(x.light, 'dim', { num: 1 })), f('Cor', col(x.light, 'color')))),
     gm && fs('Controle', h('p', {}, 'Quem pode mover e agir com esta ficha, além do mestre:'), h('div', { class: 'row' }, ...Object.values<Solto>(S.players).map((p: Solto) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.controllers || []).includes(p.id), onchange: (e: Solto) => { x.controllers = e.target.checked ? [...(x.controllers || []), p.id] : x.controllers.filter((q: Solto) => q !== p.id) } }), p.nick || 'Sem nome')), !Object.keys(S.players).length && h('small', {}, 'Os jogadores aparecem aqui depois de entrar na mesa.')), h('div', { class: 'row' }, chk(x, 'tpl', 'É um modelo (para invocar ou copiar)'), chk(x, 'hidden', 'Escondido dos jogadores'), chk(x, 'noTurn', 'Fora da iniciativa'), chk(x, 'immortal', 'Não pode ser atacado'), chk(x, 'vanish', 'Some do mapa ao cair'))),
@@ -4529,7 +4549,7 @@ function vttEditores(root: Solto) {
         const W = v.W, H = v.H, tem = (q: Solto) => q.x >= 0 && q.y >= 0 && q.x < W && q.y < H; aplica({
           w: W, h: H, img: null, camadas: M.camadas(s).map((q: Solto) => q.id === c.id ? { ...q, x: 0, y: 0, w: 0, h: 0 } : q),
           tiles: Array.from({ length: H }, (_, y) => v.limpa ? '.'.repeat(W) : (s.tiles?.[y] || '').slice(0, W).padEnd(W, '.')),
-          walls: v.semPar ? [] : (s.walls || []).filter((q: Solto) => Math.max(q.x1, q.x2) <= W && Math.max(q.y1, q.y2) <= H), blocks: (s.blocks || []).filter(tem), lights: (s.lights || []).filter(tem), mecs: (s.mecs || []).filter(tem)
+          walls: v.semPar ? [] : (s.walls || []).filter((q: Solto) => Math.max(q.x1, q.x2) <= W && Math.max(q.y1, q.y2) <= H), blocks: (s.blocks || []).filter(tem), lights: (s.lights || []).filter(tem), mecs: (s.mecs || []).filter(tem), ...(s.chao?.length ? { chao: s.chao.filter(tem) } : {})
         })
       },
       body: (v: Solto, rf: Solto) => {
@@ -4594,11 +4614,11 @@ function vttEditores(root: Solto) {
   /* ---------- regras gerais ---------- */
   const simple = (l: Solto, rf: Solto, mk: Solto, extra?: Solto) => h('div', { class: 'col' }, ...l.map((a: Solto, i: Solto) => h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome' }), extra?.(a), l.length > 1 && delb(l, i, rf))), h('div', {}, btn('Adicionar', () => { l.push(mk()); rf() }, { c: 'sm', i: 'mais' })));
   D.settings = () => D.open({
-    float: true, key: 'settings', title: 'Regras da mesa', w: 680, draft: E.clone({ name: camp().name, unit: camp().unit, cell: camp().cell, settings: { playersDraw: true, playersVfx: true, memoria: true, reacoes: 1, reageSeg: 15, turnoSeg: 0, turnoFim: '', ...camp().settings }, attrs: camp().attrs, dtypes: camp().dtypes, currencies: camp().currencies }), save: (d: Solto) => { for (const [k, l] of [['attrs', d.attrs], ['dtypes', d.dtypes], ['currencies', d.currencies]]) for (const a of l) if (!a.id) { a.id = newId(a.name, l.filter((q: Solto) => q.id)); if (k === 'currencies') a.short = a.short || a.name.slice(0, 3).toLowerCase() } d.settings.metric = camp().settings.metric || 'dnd5'; S.setCamp(d) }, tabs: [['Geral', (d: Solto) => [f('Nome da campanha', inp(d, 'name')), h('div', { class: 'g2' }, f('Cada casa mede', inp(d, 'cell', { num: 1 })), f('Unidade', inp(d, 'unit', { len: 6 }))),
+    float: true, key: 'settings', title: 'Regras da mesa', w: 680, draft: E.clone({ name: camp().name, unit: camp().unit, cell: camp().cell, settings: { playersDraw: true, playersVfx: true, memoria: true, times: true, reacoes: 1, reageSeg: 15, turnoSeg: 0, turnoFim: '', ...camp().settings }, attrs: camp().attrs, dtypes: camp().dtypes, currencies: camp().currencies }), save: (d: Solto) => { for (const [k, l] of [['attrs', d.attrs], ['dtypes', d.dtypes], ['currencies', d.currencies]]) for (const a of l) if (!a.id) { a.id = newId(a.name, l.filter((q: Solto) => q.id)); if (k === 'currencies') a.short = a.short || a.name.slice(0, 3).toLowerCase() } d.settings.metric = camp().settings.metric || 'dnd5'; S.setCamp(d) }, tabs: [['Geral', (d: Solto) => [f('Nome da campanha', inp(d, 'name')), h('div', { class: 'g2' }, f('Cada casa mede', inp(d, 'cell', { num: 1 })), f('Unidade', inp(d, 'unit', { len: 6 }))),
     fs('Ações, movimento e descanso', h('div', { class: 'row' }, btn('Tipos de ação', D.actKinds, { c: 'sm', i: 'raio' }), btn('Formas de medir', D.metrics, { c: 'sm', i: 'regua' }), btn('Tipos de descanso', D.rests, { c: 'sm', i: 'cama' })))]],
     ['Combate e dados', (d: Solto, rf: Solto) => [fs('Durante o combate', chk(d.settings, 'turns', 'Jogadores só agem no próprio turno'), chk(d.settings, 'moves', 'Limitar o movimento pelo deslocamento'), chk(d.settings, 'crit', 'Tirar o mínimo nos dados sempre erra (1 no d20)'), h('div', { class: 'gf' }, f('Reações por rodada', inp(d.settings, 'reacoes', { num: 1, min: 0 }), 'de cada personagem; 0 = sem limite'), f('Tempo para reagir', inp(d.settings, 'reageSeg', { num: 1, min: 0 }), 'em segundos; 0 = espera a resposta')), ...(root.TURNO ? root.TURNO.campos(d.settings) : [])),
     fs('Dados', h('div', { class: 'gf' }, f('Ataque: quantos', inp(d.settings, 'hitN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Ataque: tipo', dieSel(d.settings, rf, 'hitD', 'hit', false)), f('Testes: quantos', inp(d.settings, 'testN', { num: 1, min: 1, max: 60, blank: 1, ph: '1' })), f('Testes: tipo', dieSel(d.settings, rf, 'testD', 'test', false))), h('small', {}, 'Cada ataque pode usar outros dados na própria ação. Os testes incluem a iniciativa.'))]],
-    ['Jogadores', (d: Solto) => [h('div', { class: 'col' }, chk(d.settings, 'shared', 'O time enxerga pelos olhos de todos os aliados'), chk(d.settings, 'memoria', 'O que já foi explorado continua no mapa, escurecido'), chk(d.settings, 'playersCreate', 'Podem criar os próprios personagens'), chk(d.settings, 'playersEdit', 'Podem editar a própria ficha'), chk(d.settings, 'playersRest', 'Podem descansar sem pedir'), chk(d.settings, 'playersDraw', 'Podem desenhar no mapa'), chk(d.settings, 'playersVfx', 'Podem usar efeitos visuais'), f('Barra de vida dos inimigos', sel(d.settings, 'npcHp', [['barra', 'aparece'], ['oculta', 'fica escondida']], null, { req: 1 })), h('div', { class: 'rr' }, h('span', {}, 'Loja funciona a até'), inp(d.settings, 'shopRange', { num: 1, c: 'n', t: 'Casas' }), h('span', {}, 'casas do vendedor (0 = qualquer lugar)')))]],
+    ['Jogadores', (d: Solto) => [h('div', { class: 'col' }, chk(d.settings, 'times', 'Usar times, com aliados e inimigos'), chk(d.settings, 'shared', 'O grupo enxerga pelos olhos de todos os aliados'), chk(d.settings, 'memoria', 'O que já foi explorado continua no mapa, escurecido'), chk(d.settings, 'playersCreate', 'Podem criar os próprios personagens'), chk(d.settings, 'playersEdit', 'Podem editar a própria ficha'), chk(d.settings, 'playersRest', 'Podem descansar sem pedir'), chk(d.settings, 'playersDraw', 'Podem desenhar no mapa'), chk(d.settings, 'playersVfx', 'Podem usar efeitos visuais'), f('Barra de vida dos inimigos', sel(d.settings, 'npcHp', [['barra', 'aparece'], ['oculta', 'fica escondida']], null, { req: 1 })), h('div', { class: 'rr' }, h('span', {}, 'Loja funciona a até'), inp(d.settings, 'shopRange', { num: 1, c: 'n', t: 'Casas' }), h('span', {}, 'casas do vendedor (0 = qualquer lugar)')))]],
     ['Atributos, danos e moedas', (d: Solto, rf: Solto) => [fs('Atributos', simple(d.attrs, rf, () => ({ id: '', name: '' }))), fs('Tipos de dano', simple(d.dtypes, rf, () => ({ id: '', name: '', color: '#ffffff' }), (a: Solto) => col(a, 'color'))), fs('Moedas', simple(d.currencies, rf, () => ({ id: '', name: '', short: '' }), (a: Solto) => inp(a, 'short', { c: 'n', ph: 'sigla', t: 'Sigla', len: 4 })))]]]
   });
   D.F = { ajusta, h, f, inp, sel, chk, col, area, form, ff, fs, upload, delb, nameBar, iconPick, opt };
@@ -6246,7 +6266,7 @@ function vttEncontros(root: Solto) {
         !d.l.length && h("p", { class: "note" }, "Ninguém ainda.")),
       h("div", { class: "row" }, btn("Pôr personagem", () => D.pickFrom("Personagens do Elenco", originais, (c: Solto) => { d.l.push({ id: "q" + E.rid(), c: c.id, n: "1", hid: false }); rf(); }), { c: "go", i: "mais" })),
       h("small", {}, "A quantidade aceita dados, como 1d4+1. Cada um entra como cópia, com vida própria."),
-      h("div", { class: "gf" }, f("Time", sel(d, "time", [["", "o de cada um"], ...S.camp.teams.map((t: Solto) => [t.id, t.name])]))),
+      h("div", { class: "gf" }, S.camp.settings?.times !== false && f("Time", sel(d, "time", [["", "o de cada um"], ...S.camp.teams.map((t: Solto) => [t.id, t.name])]))),
       chk(d, "luta", "Entram no combate, se houver um em andamento"),
     ],
   });
@@ -8348,7 +8368,7 @@ function vttInterface(root: Solto) {
       }
       else if (x.k === 'eff') { SFX?.parte(x, fx, e); const d = E.byId(S.camp.effects, x.e); if (d) M.float(x.t, d.name, d.color) }
       else if (x.k === 'var') { SFX?.parte(x, fx, e); const v = E.byId(S.camp.vars, x.v); if (v && Math.abs(x.d) > 0) M.float(x.t, (x.d > 0 ? '+' : '−') + Math.abs(x.d) + ' ' + v.name, v.color) }
-      else if (x.k === 'down') { SFX?.parte(x, fx, e); M.shake() } else if (x.k === 'fase' && D.faseMostra) { SFX?.parte(x, fx, e); D.faseMostra(x); await sleep(700) }
+      else if (x.k === 'down') { SFX?.parte(x, fx, e); M.shake() } else if (x.k === 'revela') await root.SEGREDO?.mostra(x); else if (x.k === 'fase' && D.faseMostra) { SFX?.parte(x, fx, e); D.faseMostra(x); await sleep(700) }
     }
     await sleep(rolls ? 320 : 60)
   }
@@ -8399,9 +8419,9 @@ function vttInterface(root: Solto) {
   function bring(x: Solto) { if (S.camp.combat?.on) return U.toast('Encerre o combate antes de viajar.'); const w0 = W(), ids = new Set<Solto>(Object.values<Solto>(S.chars).filter((c: Solto) => c.kind === 'pj' && !c.tpl).map((c: Solto) => E.raiz(w0, c.id))), t = S.camp.kinds, got = Object.values<Solto>(S.chars).filter((c: Solto) => c.scene === x.id && !c.tpl && !ids.has(c.id)); for (const c of [...ids].map((i: Solto) => S.chars[i])) { const p = E.freeSpot(x, t, { ...(c as Solto), x: x.w >> 1, y: x.h >> 1 }, got); if (!p) continue; got.push({ ...(c as Solto), ...p }); root.MONTA.poe((c as Solto).id, { scene: x.id, x: p.x, y: p.y }) } U.goScene(x.id) }
 
   /* ---------- ferramentas ---------- */
-  const TOOLS = [['cursor', 'cursor', 'Mover e selecionar (V)'], ['regua', 'regua', 'Medir distância (M)'], ['desenho', 'editar', 'Desenhar no mapa (D) e notas'], ['vfx', 'vfx', 'Efeitos visuais (E)'], ['sinal', 'sinal', 'Chamar atenção no mapa (Alt + clique)']], GMT = [['parede', 'parede', 'Paredes, portas, mecanismos e objetos'], ['luz', 'luz', 'Luzes'], ['camada', 'camada', 'Camadas de imagem'], ['piso', 'piso', 'Piso, blocos e borracha'], ['grade', 'grade', 'Grade, movimento livre e forma de medir']];
+  const TOOLS = [['cursor', 'cursor', 'Mover e selecionar (V)'], ['regua', 'regua', 'Medir distância (M)'], ['desenho', 'editar', 'Desenhar no mapa (D) e notas'], ['vfx', 'vfx', 'Efeitos visuais (E)'], ['sinal', 'sinal', 'Chamar atenção no mapa (Alt + clique)']], GMT = [['parede', 'parede', 'Paredes, portas, mecanismos e objetos'], ['luz', 'luz', 'Luzes'], ['camada', 'camada', 'Camadas de imagem'], ['piso', 'piso', 'Piso, blocos, borracha e salas prontas'], ['grade', 'grade', 'Grade, movimento livre e forma de medir']];
   /* ferramentas que dividem um botão na barra: viram abas no painel, e o botão volta para a última usada */
-  const JUNTAS: Solto = { parede: ['parede', 'porta', 'mec', 'objeto'], piso: ['piso', 'bloco', 'borracha'], desenho: ['desenho', 'nota'] }, ultima: Solto = {};
+  const JUNTAS: Solto = { parede: ['parede', 'porta', 'mec', 'objeto'], piso: ['piso', 'bloco', 'borracha', 'area'], desenho: ['desenho', 'nota'] }, ultima: Solto = {};
   const abas = (l: Solto, on: Solto) => h('div', { class: 'seg abas' }, ...l.map(([k, n, fn]: Solto) => h('button', { id: 'aba-' + k, 'aria-pressed': String(k === on), onclick: fn }, n)));
   const podeDes = () => !S.readonly && (isGM() || S.camp?.settings?.playersDraw !== false); U.podeDes = podeDes;
   /* desfazer do desenho: só o que esta pessoa pôs ou apagou, nesta visita */
@@ -8426,7 +8446,7 @@ function vttInterface(root: Solto) {
       h('div', { class: 'row' }, btn('Desfazer', desVolta, { c: 'sm', i: 'desfazer' }), btn('Apagar os meus', () => desApagar('Apagar os seus desenhos?', 'Some tudo o que você desenhou nesta cena.', mine), { c: 'sm' }), gm && btn('Apagar todos', () => desApagar('Apagar todos os desenhos?', 'Some o desenho de todo mundo nesta cena.', () => M.trCena(s, true)), { c: 'sm no' }))]
   }
   function tools() { const b: Solto = ([id, i, t]: Solto) => h('button', { title: t, 'aria-label': t, 'aria-pressed': String((JUNTAS[id] || [id]).includes(U.tool)), onclick: () => setTool((JUNTAS[id] || []).includes(U.tool) ? U.tool : ultima[id] || id) }, ic(i)); $('tools').replaceChildren(...TOOLS.filter(q => q[0] === 'desenho' ? podeDes() : q[0] !== 'vfx' || V.pode()).map(b), ...(isGM() && !S.readonly ? [h('hr', {}), ...GMT.map(b), h('hr', {}), h('button', { title: 'Desfazer (Ctrl+Z)', 'aria-label': 'Desfazer', onclick: () => U.desfaz() }, ic('desfazer')), h('button', { title: 'Refazer (Ctrl+Y)', 'aria-label': 'Refazer', style: 'transform:scaleX(-1)', onclick: () => U.refaz() }, ic('desfazer'))] : [])); fly() }
-  function setTool(t: Solto) { V.larga(); U.tool = t; for (const k in JUNTAS) if (JUNTAS[k].includes(t)) ultima[k] = t; U.aim = null; M.obj.paraSeq(); M.reset(); tools(); bar(); M.kick() } U.onTool = () => fly(); U.setTool = setTool;
+  function setTool(t: Solto) { V.larga(); root.SALAS.larga(); U.tool = t; for (const k in JUNTAS) if (JUNTAS[k].includes(t)) ultima[k] = t; U.aim = null; M.obj.paraSeq(); M.reset(); tools(); bar(); M.kick() } U.onTool = () => fly(); U.setTool = setTool;
   /* controles da grade: usados na ferramenta e na aba Mestre */
   /* controles de transparência: "muda" recebe o campo e o valor novo */
   const transp = D.transp = (o: Solto, k: Solto, nome: Solto, muda: Solto) => { const v = Math.round((+o[k] || 0) * 100), out = h('output', {}, v + '%'); return h('label', { class: 'f' }, h('span', {}, nome + ': ', out), h('input', { type: 'range', id: 'tr' + k + (muda ? '' : 'e'), min: 0, max: 100, step: 5, value: v, oninput: (e: Solto) => { out.textContent = e.target.value + '%'; if (!muda) o[k] = e.target.value / 100 }, onchange: muda && ((e: Solto) => muda(k, e.target.value / 100)) })) };
@@ -8442,7 +8462,7 @@ function vttInterface(root: Solto) {
   const pisoFx = (l: Solto) => { const on = D.pisoLigado(), meu = S.camp.kinds.find((k: Solto) => k.own && k.tile === l); return [h('button', { class: 'lk', style: 'justify-self:start', onclick: () => D.meuPiso(null, (k: Solto) => { U.opt.tile = k.tile; fly() }) }, 'Criar um piso'), h('label', { class: 'ck', title: 'Vale para a campanha inteira' }, h('input', { type: 'checkbox', id: 'pisofx', checked: on, onchange: (e: Solto) => D.pisoLiga(e.target.checked) }), 'Pisos prontos têm efeito no jogo'), !meu && !'. '.includes(l) && (() => { const fg = S.camp.pisoFig || {}, poe = (v: Solto) => { const n = { ...fg }; if (v) n[l] = v; else delete n[l]; S.setCamp({ pisoFig: n }); fly() }; return h('div', { class: 'row' }, D.figBtn(fg[l] ? 'Trocar imagem' : 'Usar uma imagem', (q: Solto) => S.mini(q, 192), poe), D.ajustaBtn(fg[l], poe), fg[l] && btn('Voltar ao desenho', () => poe(null), { c: 'sm' })) })(), meu ? h('div', { class: 'col' }, h('small', {}, meu.name + ': ' + D.pisoTxt(l) + '.'), btn('Editar piso', () => D.meuPiso(meu), { c: 'sm', i: 'editar' })) : on && !'. '.includes(l) && h('div', { class: 'col' }, h('small', {}, M.TILES[l][0] + ': ' + D.pisoTxt(l) + '.'), btn('Mudar efeito', () => D.piso(l), { c: 'sm', i: 'editar' }))] };
   function fly() {
     const o = U.opt, s = M.scene();
-    const abaPorta = (q: Solto) => { o.door = q; o.parId = null; setTool('porta') }, topoP = () => h('div', { class: 'col' }, abas([['parede', 'Parede', () => setTool('parede')], ['porta', 'Porta', () => abaPorta('porta')], ['janela', 'Janela', () => abaPorta('janela')]], U.tool === 'porta' ? o.door === 'janela' ? 'janela' : o.door === 'fraca' ? 'parede' : 'porta' : U.tool), abas([['mec', 'Mecanismos', () => setTool('mec')], ['objeto', 'Objetos', () => setTool('objeto')]], U.tool)), topoC = () => abas([['piso', 'Piso', () => setTool('piso')], ['bloco', 'Blocos', () => setTool('bloco')], ['borracha', 'Borracha', () => setTool('borracha')]], U.tool);
+    const abaPorta = (q: Solto) => { o.door = q; o.parId = null; setTool('porta') }, topoP = () => h('div', { class: 'col' }, abas([['parede', 'Parede', () => setTool('parede')], ['porta', 'Porta', () => abaPorta('porta')], ['janela', 'Janela', () => abaPorta('janela')]], U.tool === 'porta' ? o.door === 'janela' ? 'janela' : o.door === 'fraca' ? 'parede' : 'porta' : U.tool), abas([['mec', 'Mecanismos', () => setTool('mec')], ['objeto', 'Objetos', () => setTool('objeto')]], U.tool)), topoC = () => abas([['piso', 'Piso', () => setTool('piso')], ['bloco', 'Blocos', () => setTool('bloco')], ['borracha', 'Borracha', () => setTool('borracha')], ['area', 'Salas', () => setTool('area')]], U.tool);
     const pincel = (sala?: Solto) => h('div', { class: 'seg' }, ...[1, 2, 3, 5].map(n => h('button', { 'aria-pressed': String(!(sala && o.rect) && o.brush === n), 'aria-label': 'Pincel de ' + n, onclick: () => { o.brush = n; if (sala) o.rect = false; fly() } }, n)), sala && h('button', { 'aria-pressed': String(o.rect), onclick: () => { o.rect = true; fly() } }, 'Sala')); const sw = (l: Solto, k: Solto, v?: Solto) => h('div', { class: 'sw' }, ...l.map(([id, n, c]: Solto) => h('button', { 'aria-pressed': String(o[k] === id), onclick: () => { o[k] = id; fly() } }, c && h('i', { style: 'background:' + c }), n))); let x = null;
     if (U.tool === 'desenho' && s && podeDes()) x = desFly(s); else if (U.tool === 'nota' && s && podeDes()) x = root.NOTAS.painel(s, abasDes('nota')); else if (U.tool === 'vfx' && s && V.pode()) x = V.painel(); else if (isGM() && s) switch (U.tool) {
       case 'parede': x = [topoP(), h('div', { class: 'seg' }, h('button', { 'aria-pressed': 'true' }, 'Traçar'), h('button', { 'aria-pressed': 'false', onclick: () => abaPorta('fraca') }, 'Que quebra')), h('p', {}, 'Clique ponto a ponto. Clique de novo no último ponto, ou aperte Esc, para terminar.'), btn('Gerar pela borda do piso', () => { const keep = (s.walls || []).filter((w: Solto) => w.t !== 'parede' || w.hpMax); let l = G.autoWalls(s.tiles); for (const w of keep) if (w.x1 === w.x2 || w.y1 === w.y2) l = M.cut(l, [Math.min(w.x1, w.x2), Math.min(w.y1, w.y2), Math.max(w.x1, w.x2), Math.max(w.y1, w.y2)]); U.pushUndo({ sid: s.id, p: { walls: s.walls || [] } }); S.patch('scene', s.id, { walls: [...l, ...keep] }) }, { c: 'sm' }), root.OBJ.muroFig(s)]; break;
@@ -8456,13 +8476,14 @@ function vttInterface(root: Solto) {
       case 'bloco': x = [topoC(), sw(S.camp.kinds.filter((k: Solto) => !k.tile).map((k: Solto) => [k.id, k.name, M.rgba(k.color, 1)]), 'kind'), h('b', {}, 'Pincel'), pincel(), h('button', { class: 'lk', style: 'justify-self:start', onclick: () => D.list('kinds') }, 'Criar outros tipos'), transpCena(s, 'blocoT', 'Transparência dos blocos'), h('small', {}, 'Os blocos continuam funcionando mesmo invisíveis. Com esta ferramenta aberta, só você ainda os vê de leve.')]; break;
       case 'sinal': x = [h('h3', {}, 'Sinal'), h('p', {}, 'Clique no mapa para chamar a atenção de todos para um ponto. Com Shift, a visão de todos também vai até lá.'), btn('Olhem aqui', olhem, { c: 'sm', i: 'olho' }), h('small', {}, 'Leva a visão de todos para o que você está vendo agora.')]; break;
       case 'grade': x = [h('h3', {}, 'Grade e movimento'), ...gridCtl(s)]; break;
+      case 'area': x = root.SALAS.painel(topoC()); break;
       case 'borracha': x = [topoC(), h('p', {}, 'Clique numa parede, porta, janela, mecanismo, luz ou bloco para apagar. O piso não se apaga: pinte outro por cima, ou Vazio.'), h('b', {}, 'Pincel'), pincel(), btn('Tirar todos os blocos', () => { U.pushUndo({ sid: s.id, p: { blocks: s.blocks || [] } }); S.patch('scene', s.id, { blocks: [] }) }, { c: 'sm' })]
     }
     const foco = $('fly').contains(document.activeElement) && (document.activeElement as Solto).id, rol = (fly as Solto).t === U.tool && $('fly').firstChild?.scrollTop || 0; (fly as Solto).t = U.tool; $('fly').replaceChildren(...(x ? [h('div', {}, ...x.filter(Boolean))] : [])); if (rol && x) $('fly').firstChild.scrollTop = rol; if (foco) document.getElementById(foco)?.focus({ preventScroll: true }); $('fly').style.top = (S.camp?.combat?.on || isGM()) ? '66px' : '8px'
   }
   /* olhem aqui: o mestre leva a visão de todos para o que ele está vendo */
   const olhem = () => { const s = M.scene(); if (!s) return; S.signal({ k: 'olhe', s: s.id, by: S.me.id, ...M.vista() }); U.toast('Todos agora veem o que você vê.') };
-  function zoom() { $('zoom').replaceChildren(...[['mais', 'Aproximar', () => M.zoom(1.25)], ['menos', 'Afastar', () => M.zoom(.8)], ['centro', 'Enquadrar o mapa', () => M.fit()], ...(isGM() ? [['olho', 'Olhem aqui: leva a visão de todos para o que você vê agora', olhem]] : [])].map(([i, t, fn]) => h('button', { title: t, 'aria-label': t, onclick: fn }, ic(i)))) }
+  function zoom() { $('zoom').replaceChildren(...[['mais', 'Aproximar', () => M.zoom(1.25)], ['menos', 'Afastar', () => M.zoom(.8)], ['centro', 'Enquadrar o mapa', () => M.fit()], ...(isGM() ? [['olho', 'Olhem aqui: leva a visão de todos para o que você vê agora', olhem]] : [])].map(([i, t, fn]) => h('button', { title: t, 'aria-label': t, onclick: fn }, ic(i))), ...(S.readonly ? [] : [root.SINAIS.botao()])) }
 
   /* ---------- iniciativa ---------- */
   function order() {
@@ -8478,8 +8499,8 @@ function vttInterface(root: Solto) {
     const st = { ids: new Set<Solto>(on ? inn : all().filter((c: Solto) => E.entra(W(), c)).map((c: Solto) => c.id)), v: {} }, tags = (c: Solto) => [c.scene !== sid && E.andarNome(S.scenes[c.scene]), E.levaQuem(W(), c.id, 'monta').length > 0 && 'age na vez de quem monta', c.hidden && 'escondido', c.down && 'caído', c.kind === 'objeto' && 'objeto', c.noTurn && c.kind !== 'objeto' && 'sem turno próprio'].filter(Boolean).join(', ');
     const m = D.open({
       float: true, key: 'fight', title: on ? 'Quem está no combate' : 'Quem entra no combate?', w: 560, draft: null, body: (_: Solto, rf: Solto) => [h('p', {}, on ? 'Marque quem deve entrar e desmarque quem sai. A vez atual não muda.' : 'Quem está escondido fica de fora até você marcar. Se entrar escondido, os jogadores não veem o nome dele na lista.'),
-      ...S.camp.teams.map((t: Solto) => {
-        const l = all().filter((c: Solto) => c.team === t.id); if (!l.length) return null; const full = l.every((c: Solto) => st.ids.has(c.id)); return h('div', {}, h('div', { class: 'row', style: 'border-bottom:2px solid var(--ink);padding-bottom:4px' }, h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }), h('b', { style: 'flex:1' }, t.name), h('button', { type: 'button', class: 'lk', onclick: () => { l.forEach((c: Solto) => full ? st.ids.delete(c.id) : st.ids.add(c.id)); rf() } }, full ? 'Tirar todos' : 'Marcar todos')),
+      ...E.porTime(W(), all()).map((t: Solto) => {
+        const l = t.l, full = l.every((c: Solto) => st.ids.has(c.id)); return h('div', {}, h('div', { class: 'row', style: 'border-bottom:2px solid var(--ink);padding-bottom:4px' }, t.color && h('i', { style: 'width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:' + M.rgba(t.color, 1) }), h('b', { style: 'flex:1' }, t.name), h('button', { type: 'button', class: 'lk', onclick: () => { l.forEach((c: Solto) => full ? st.ids.delete(c.id) : st.ids.add(c.id)); rf() } }, full ? 'Tirar todos' : 'Marcar todos')),
           ...l.map((c: Solto) => h('div', { class: 'li' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', id: 'fg' + c.id, checked: st.ids.has(c.id), onchange: (e: Solto) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id); rf() } }), disc(c), h('span', { class: 't' }, h('b', {}, c.name), h('small', {}, tags(c) || (inn.has(c.id) ? 'iniciativa ' + cb.order.find((o: Solto) => o.id === c.id).v : '')))), c.hidden && st.ids.has(c.id) && btn('Revelar', () => { S.patch('char', c.id, { hidden: false }); rf() }, { c: 'sm', i: 'vigia' }), st.ids.has(c.id) && !inn.has(c.id) && h('input', { type: 'number', id: 'fv' + c.id, style: 'width:86px', placeholder: 'rolar', 'aria-label': 'Iniciativa de ' + c.name, title: 'Iniciativa. Vazio = rola o dado', value: (st.v as Solto)[c.id] ?? '', oninput: (e: Solto) => { (st.v as Solto)[c.id] = e.target.value } }))))
       }).filter(Boolean),
       h('small', {}, 'Deixe a iniciativa vazia para rolar, ou escreva o valor que saiu nos dados de verdade.')],
@@ -8516,7 +8537,7 @@ function vttInterface(root: Solto) {
     const el = $('bar'); if (U.aim) { el.replaceChildren(aimBar()); pad(); return } const c = barChar(); if (!c || U.tool !== 'cursor' && !wide()) { el.replaceChildren(); pad(); return } const w = W(), cb = S.camp.combat, inC = cb?.on && cb.order.some((o: Solto) => o.id === c.id), acts = E.actionsOf(w, c), vs = S.camp.vars.filter((v: Solto) => E.hasVar(c, v, w));
     const y = el.querySelector('.acts')?.scrollLeft || 0; if (!acts.length && !vs.length && c.kind === 'objeto') { el.replaceChildren(); pad(); return }
     el.replaceChildren(h('div', { class: 'me' }, h('button', { class: 'id', style: 'background:' + M.rgba(M.teamColor(c), 1), title: 'Abrir a ficha em uma janela', onclick: () => { U.sel = c.id; M.kick(); openWin(c.id) } }, ic('janela'), disc(c), h('b', {}, c.name), h('small', { style: 'color:inherit;font-weight:600' }, 'CA ' + E.stat(w, c, 'ca') + (c.down ? ', caído' : '')), hpBar(c)),
-      h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(root.COMB?.linha(c) || []), ...root.MONTA.linha(c), ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v: Solto) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.deslocamento(w, c)), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', { class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => { U.para = ''; bar(); if (U.tab === 'registro') body() } }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })),
+      h('div', { class: 'rt' }, h('div', { class: 'vars' }, ...(root.COMB?.linha(c) || []), ...root.MONTA.linha(c), ...root.CHAO.linha(c), ...(inC ? sobraTipos(w, c, acts) : []), inC && h('span', { class: 'vv' }, 'Anda ' + (S.scenes[c.scene]?.free ? M.dist(Math.max(0, E.moveLeft(w, c))) : M.num(Math.max(0, E.moveLeft(w, c))) + ' casas')), !!+c.alt && !S.readonly && altCtl(c, 'vv'), ...vs.map((v: Solto) => pips(c, v)), !inC && !vs.length && h('span', { class: 'vv' }, 'Deslocamento ' + E.deslocamento(w, c)), root.C?.botaoPend(c, w), c.pending?.length > 0 && btn('Escolher habilidade', () => choose(c), { c: 'sm go' }), U.para && h('button', { class: 'vv pvb', title: 'Suas rolagens e mensagens não vão para todos. Clique para voltar a mostrar para todos.', onclick: () => { U.para = ''; bar(); if (U.tab === 'registro') body() } }, ic('cadeado'), (paraOpts().find(o => o[0] === U.para) || [0, 'Privado'])[1]), !S.readonly && btn('', () => favDlg(c), { c: 'sm ic', i: 'estrela', t: 'Escolher os favoritos da barra (atalhos de 1 a 9)' })),
         h('div', { class: 'acts' }, ...favs(c).map((k: Solto, i: Solto) => favBtn(w, c, k, i + 1, acts)).filter(Boolean), root.IMPRO?.botao(c), ...porTipo(w, c, acts.filter((a: Solto) => !favs(c).includes('a:' + a.id))), !acts.length && !favs(c).length && h('span', { class: 'note' }, 'Sem ações. Abra a ficha para criar.')))));
     const q = el.querySelector('.acts'); if (q) q.scrollLeft = y; pad()
   }
@@ -8652,18 +8673,18 @@ function vttInterface(root: Solto) {
       acoes: () => h('div', {}, ...E.actionsOf(w, c).map((a: Solto) => { const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q: Solto) => q.id === a.id); const linha = h('button', { class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', {}, [E.actionText(S.camp, a), E.acertoTexto(S.camp, a.hit), a.desc && a.steps?.length && a.steps.every((s: Solto) => s.type === 'say') ? a.desc : (a.steps || []).map((s: Solto) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. ')), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q: Solto) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; ')))); return minha ? h('div', { class: 'lie' }, linha, btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha })),
       vantagens: () => !(c.traits || []).length ? mexe && h('small', {}, 'Nenhuma ainda.') : h('div', {}, ...c.traits.map((t: Solto) => { const q = t.ref ? E.byId(S.camp.traits, t.ref) : t; return q && h('div', { class: 'li' }, ic(q.icon || (q.good === false ? 'quebra' : 'estrela')), h('span', { class: 't' }, h('b', {}, q.name), h('small', {}, q.desc)), mexe && btn('', () => editaVant(c.id, t), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name })) })),
       auras: () => (c.auras || []).length > 0 && [...c.auras.map((a: Solto, i: Solto) => h('div', { class: 'row' }, h('span', { style: 'flex:1' }, h('b', {}, a.name || 'Aura'), ' ', h('small', {}, 'até ' + a.r + ' casas: ' + (a.mods || []).map((m: Solto) => (E.statList(S.camp).find((s: Solto) => s[0] === m.s)?.[1] || '') + ' ' + (m.op === '=' ? '= ' : m.v >= 0 ? '+' : '') + m.v + (m.op === '%' ? '%' : '')).join(', '))), own && btn(a.on === false ? 'Ligar' : 'Desligar', () => S.patch('char', c.id, { auras: c.auras.map((q: Solto, j: Solto) => j === i ? { ...q, on: a.on === false } : q) }), { c: 'sm' })))],
-      bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m: Solto) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i: Solto) => h('div', { class: 'li', apaga: mexe && (() => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))) }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), h('small', {}, i.desc)), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v: Solto) => E.equip(v, c.id, i.id, !i.on), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
+      bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m: Solto) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i: Solto) => h('div', { class: 'li', apaga: mexe && (() => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))) }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), gm && !o.demo && i.seg && h('small', { class: 'segt' }, root.SEGREDO.textoItem(i)), h('small', {}, i.desc), i.mald && (gm || i.on) && h('small', { style: 'color:var(--red);font-weight:600' }, 'Amaldiçoado')), ...(own && !S.readonly && !o.demo ? root.SEGREDO.botoes(c, i) : []), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v: Solto) => E.equip(v, c.id, i.id, !i.on, { gm }), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }), own && !S.readonly && !o.demo && !c.tpl && btnMenu('Opções de ' + i.name, () => [c.scene && ['baixo', 'Largar no chão', () => root.CHAO.larga(c, i)], ['mao', 'Entregar a alguém', () => giveDlg(S.chars[c.id] || c, undefined, i.id)], ...root.SEGREDO.menuItem(i, { t: 'inv', id: c.id }), mexe && ['lixo', 'Tirar da bolsa', () => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))]]))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
       notas: () => c.notes && (edit || o.demo) && h('p', { style: 'white-space:pre-wrap' }, c.notes)
     };
-    const T: Solto = { espacos: 'Espaços de magia', vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X: Solto = { acoes: () => [mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), root.IMPRO?.mostra(c) && btn('Improvisar', () => root.IMPRO.janela(c.id), { c: 'sm', i: 'raio', t: 'Montar um ataque na hora, sem guardar na ficha' })], vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n: Solto) => mudaLista(c.id, 'traits', (l: Solto) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e: Solto) => run((v: Solto) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && [root.FAB.botao(c), btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' })] };
+    const T: Solto = { espacos: 'Espaços de magia', vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X: Solto = { acoes: () => [mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), root.IMPRO?.mostra(c) && btn('Improvisar', () => root.IMPRO.janela(c.id), { c: 'sm', i: 'raio', t: 'Montar um ataque na hora, sem guardar na ficha' })], vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n: Solto) => mudaLista(c.id, 'traits', (l: Solto) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e: Solto) => run((v: Solto) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && [root.FAB.botao(c), gm && !S.readonly && btn('Pôr item', () => poeItem(c.id), { c: 'sm', i: 'mais', t: 'Pôr um item da biblioteca na bolsa, com ou sem os jogadores saberem o que é' }), btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' })] };
     const part = (q: Solto) => { const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n) return null; const t = q.title || T[q.kind]; return h('div', { class: 'sec', inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, t, !o.demo && X[q.kind]?.()), n) };
     const md = o.model || E.sheetOf(S.camp, c), secs = md ? (md.sections.some((q: Solto) => q.kind === 'conteudo') ? md.sections : [{ kind: 'conteudo' }, ...md.sections]) : SH.STD.map((kind: Solto) => ({ kind })), tb = [...new Set<Solto>(secs.map((q: Solto) => (q.tab || '').trim()).filter(Boolean))], key = c.id + (md?.id || ''); if (tb.length && !tb.includes(U.shTab[key])) U.shTab[key] = tb[0];
     const cur = U.shTab[key], main = [...secs.filter((q: Solto) => !(q.tab || '').trim()).map(part), tb.length > 1 && h('div', { class: 'sub in', role: 'tablist' }, ...tb.map(t => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === cur), onclick: () => { U.shTab[key] = t; if (o.demo) return o.redraw?.(); body(); drawWins() } }, t))), ...secs.filter((q: Solto) => (q.tab || '').trim() === cur && cur).map(part)];
     if (o.demo) return main.filter(Boolean);
     return [!cw && h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('h2', {}, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c), c.tpl && 'modelo', c.hidden && 'escondido'].filter(Boolean).join(', '))),
-    h('div', { class: 'sec' }, h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }),
-      (mais => mais.length > 0 && btnMenu('Mais opções de ' + c.name, () => mais, 'Mais'))([own && !c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], ...(own ? root.MONTA.menu(c) : []), c.kind !== 'objeto' && ['ficha', 'Imprimir ou salvar em PDF', () => root.IMPRIME.janela(c.id)], gm && !c.tpl && [c.hidden ? 'vigia' : 'oculto', c.hidden ? 'Mostrar aos jogadores' : 'Esconder dos jogadores', () => S.patch('char', c.id, { hidden: !S.chars[c.id]?.hidden })], gm && !c.tpl && !S.readonly && c.scene && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]].filter(Boolean) as Solto[]), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && c.hidden && btn('Mostrar', () => S.patch('char', c.id, { hidden: false }), { c: 'sm go', i: 'vigia', t: 'Os jogadores não veem esta peça. Clique para mostrar' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp), ...E.mortePatch(W(), c) }), { c: 'sm' })), !c.tpl && (l => l.length > 0 && h('div', { class: 'row' }, ...l))(root.COMB?.linha(c) || []), D.faseLinha?.(c, mexe)),
-    gm && !c.tpl && grupo('ficha.dono', { i: 'escudo', t: 'Time e controle', d: [team?.name || 'Sem time', (c.controllers || []).map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e ') || 'só o mestre controla'].join(', ') }, h('div', { class: 'g2' }, f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e: Solto) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t: Solto) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s })()), f('Quem controla', (() => { const ps = Object.values<Solto>(S.players).filter((p: Solto) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e: Solto) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p: Solto) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s })()))),
+    h('div', { class: 'sec' }, full && !c.tpl && root.SEGREDO.linha(c), h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }),
+      (mais => mais.length > 0 && btnMenu('Mais opções de ' + c.name, () => mais, 'Mais'))([own && !c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], ...(own ? root.MONTA.menu(c) : []), c.kind !== 'objeto' && ['ficha', 'Imprimir ou salvar em PDF', () => root.IMPRIME.janela(c.id)], gm && !c.tpl && [c.hidden ? 'vigia' : 'oculto', c.hidden ? 'Mostrar aos jogadores' : 'Esconder dos jogadores', () => S.patch('char', c.id, { hidden: !S.chars[c.id]?.hidden })], ...(gm ? root.SEGREDO.menuCara(c) : []), gm && !c.tpl && !S.readonly && c.scene && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]].filter(Boolean) as Solto[]), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && c.hidden && btn('Mostrar', () => S.patch('char', c.id, { hidden: false }), { c: 'sm go', i: 'vigia', t: 'Os jogadores não veem esta peça. Clique para mostrar' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp), ...E.mortePatch(W(), c) }), { c: 'sm' })), !c.tpl && (l => l.length > 0 && h('div', { class: 'row' }, ...l))(root.COMB?.linha(c) || []), D.faseLinha?.(c, mexe)),
+    gm && !c.tpl && grupo('ficha.dono', { i: 'escudo', t: E.times(w) ? 'Time e controle' : 'Quem controla', d: [E.times(w) && (team?.name || 'Sem time'), (c.controllers || []).map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e ') || 'só o mestre controla'].filter(Boolean).join(', ') }, h('div', { class: 'g2' }, E.times(w) && f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e: Solto) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t: Solto) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s })()), f('Quem controla', (() => { const ps = Object.values<Solto>(S.players).filter((p: Solto) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e: Solto) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p: Solto) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s })()))),
     ...main]
   }
   U.shTab = {};
@@ -8755,7 +8776,7 @@ function vttInterface(root: Solto) {
     if (e.k === 'book') return h('div', { class: 'en' }, h('header', { class: 'n' }, h('span', {}, (e.nick || 'O mestre') + ' mostrou o livro')), h('ul', {}, h('li', {}, btn(e.x, () => S.books[e.book] ? B.got(e) : U.toast('Este livro não existe mais.'), { c: 'sm', i: 'livro' }))));
     if (e.k === 'rest') return h('div', { class: 'en' }, h('header', { class: 'n' }, h('span', {}, (e.nick || 'Alguém') + ' pede ' + e.x)), isGM() && !e.undone && h('ul', {}, h('li', {}, btn('Permitir', () => { S.patchLog(e.id, { undone: true }); restDlg(e.kind) }, { c: 'sm go' }))));
     const ls = (e.lines || []).map((l: Solto) => line(e, l)).filter(Boolean), hd = e.head || {}; if (!hd.actor && ls.length <= 2 && e.lines?.every((l: Solto) => ['turn', 'round', 'text'].includes(l.k))) return h('div', { class: 'sy' }, e.lines.map((l: Solto) => l.k === 'turn' ? (veil(l.t) ? 'Vez de alguém que vocês não veem' : 'Vez de ' + nameOf(e, l.t)) : l.k === 'round' ? 'Rodada ' + l.n : l.x).join('. '));
-    const col = E.byId(S.camp.teams, hd.team)?.color; return h('div', { class: 'en' + (e.undone ? ' un' : '') + pv }, h('header', { class: col ? '' : 'n', style: col ? 'background:' + M.rgba(col, 1) : '' }, h('span', {}, (hd.name ? hd.name + ': ' : '') + (hd.title || '') + pvTxt(e)), isGM() && e.undo && !e.undone && h('button', { title: 'Desfazer tudo que isto mudou', 'aria-label': 'Desfazer', onclick: () => D.ask('Desfazer “' + (hd.title || '') + '”?', 'Vida, efeitos, variáveis e mapa voltam a como estavam antes. Mudanças feitas depois nos mesmos campos também se perdem.', 'Desfazer', () => S.undo(e)) }, ic('desfazer'))), ls.length > 0 && h('ul', {}, ...ls))
+    const col = S.camp.settings?.times !== false && E.byId(S.camp.teams, hd.team)?.color; return h('div', { class: 'en' + (e.undone ? ' un' : '') + pv }, h('header', { class: col ? '' : 'n', style: col ? 'background:' + M.rgba(col, 1) : '' }, h('span', {}, (hd.name ? hd.name + ': ' : '') + (hd.title || '') + pvTxt(e)), isGM() && e.undo && !e.undone && h('button', { title: 'Desfazer tudo que isto mudou', 'aria-label': 'Desfazer', onclick: () => D.ask('Desfazer “' + (hd.title || '') + '”?', 'Vida, efeitos, variáveis e mapa voltam a como estavam antes. Mudanças feitas depois nos mesmos campos também se perdem.', 'Desfazer', () => S.undo(e)) }, ic('desfazer'))), ls.length > 0 && h('ul', {}, ...ls))
   }
   U.draft = '';
   /* o que esta pessoa já mandou nesta campanha: seta para cima e para baixo trazem de volta. Fica só neste navegador */
@@ -8775,7 +8796,7 @@ function vttInterface(root: Solto) {
   const asName = () => S.chars[U.as]?.name || null;
   function rollIt(fm: Solto, priv?: Solto) { const r = E.freeRoll(W(), S.chars[U.as] || barChar() || null, fm); if (r.err) return U.toast('Fórmula: ' + r.err + '.'); logPin = true; U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: asName(), ...(priv ? { priv: true } : privOf()) })) }
   U.barra = () => barChar(); U.say = (x: Solto) => say(x);
-  function say(x: Solto, priv?: Solto) { if (V.comando(x) || root.TAB?.comando(x) || root.TESTES?.comando(x) || root.FALA?.comando(x) || root.VOTO?.comando(x) || root.CARTAS?.comando(x)) return; logPin = true; const g = /^\/gr\s*(.+)$/i.exec(x); if (g) return rollIt(g[1], true); const m = /^\/(r|rolar|d)\s*(.+)$/i.exec(x); if (m) return rollIt((m[1].toLowerCase() === 'd' ? '1d' : '') + m[2], priv); if (/^\/gm\s+/i.test(x)) { x = x.replace(/^\/gm\s+/i, ''); priv = true } S.addLog({ k: 'chat', x, as: asName(), ...(priv ? { priv: true } : privOf()) }) }
+  function say(x: Solto, priv?: Solto) { if (V.comando(x) || root.TAB?.comando(x) || root.TESTES?.comando(x) || root.FALA?.comando(x) || root.VOTO?.comando(x) || root.CARTAS?.comando(x) || root.SINAIS?.comando(x)) return; logPin = true; const g = /^\/gr\s*(.+)$/i.exec(x); if (g) return rollIt(g[1], true); const m = /^\/(r|rolar|d)\s*(.+)$/i.exec(x); if (m) return rollIt((m[1].toLowerCase() === 'd' ? '1d' : '') + m[2], priv); if (/^\/gm\s+/i.test(x)) { x = x.replace(/^\/gm\s+/i, ''); priv = true } S.addLog({ k: 'chat', x, as: asName(), ...(priv ? { priv: true } : privOf()) }) }
 
   /* ---------- pastas do elenco (só o mestre vê) ----------
      camp.pastas = [{id, name, pai}], char.pasta = id. Pasta que sumiu ou volta para si mesma conta como raiz */
@@ -8820,12 +8841,12 @@ function vttInterface(root: Solto) {
   /* ---------- elenco ---------- */
   let castQ = '';
   function cast() {
-    const gm = isGM(), s = M.scene(), aqui = (c: Solto) => E.mesmoPredio(S.scenes, c.scene, s?.id), q = E.slug(castQ), all = Object.values<Solto>(S.chars).filter((c: Solto) => !(gm && c.scene && S.chars[c.copia]) && (gm || (!c.hidden && !c.tpl && (U.can(c) || (c.scene === s?.id && M.sees(c.id))))) && (!castQ || E.slug(c.name).includes(q))).sort((a: Solto, b: Solto) => a.name.localeCompare(b.name));
+    const gm = isGM(), s = M.scene(), aqui = (c: Solto) => E.mesmoPredio(S.scenes, c.scene, s?.id), q = E.slug(castQ), all = Object.values<Solto>(S.chars).filter((c: Solto) => !(gm && c.scene && S.chars[c.copia]) && (gm || (!c.hidden && !c.tpl && (U.can(c) || (c.scene === s?.id && M.sees(c.id))))) && (!castQ || E.slug(c.name + ' ' + root.SEGREDO.verdade(c)).includes(q))).sort((a: Solto, b: Solto) => a.name.localeCompare(b.name));
     const row = (c: Solto) => {
-      const w = W(), on = c.scene === s?.id && !c.tpl, nc = gm ? Object.values<Solto>(S.chars).filter((q: Solto) => q.copia === c.id && q.scene === s?.id).length : 0; const el = h('div', { class: 'li', apaga: podeApagar(c) && (() => apagaFicha(c.id)), draggable: gm && !S.readonly ? 'true' : null, ondragstart: pega('char', c.id), style: U.sel === c.id ? 'background:var(--bg2)' : '' }, disc(c), h('button', { class: 't', style: 'text-align:left', onclick: () => { U.sel = c.id; if (on || (gm && aqui(c))) M.center(c.id); bar(); openTab('ficha') } }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') + (!on && !c.tpl && aqui(c) ? ', ' + E.andarNome(S.scenes[c.scene]) : '') : E.team(w, c)?.name || '')),
+      const w = W(), on = c.scene === s?.id && !c.tpl, nc = gm ? Object.values<Solto>(S.chars).filter((q: Solto) => q.copia === c.id && q.scene === s?.id).length : 0; const el = h('div', { class: 'li', apaga: podeApagar(c) && (() => apagaFicha(c.id)), draggable: gm && !S.readonly ? 'true' : null, ondragstart: pega('char', c.id), style: U.sel === c.id ? 'background:var(--bg2)' : '' }, disc(c), h('button', { class: 't', style: 'text-align:left', onclick: () => { U.sel = c.id; if (on || (gm && aqui(c))) M.center(c.id); bar(); openTab('ficha') } }, h('b', {}, c.name), h('small', {}, gm || U.can(c) ? c.hp + '/' + E.stat(w, c, 'hpMax') + ' de vida, CA ' + E.stat(w, c, 'ca') + (c.controllers?.length ? ', com ' + c.controllers.map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e ') : '') + (nc ? ', mais ' + nc + ' nesta cena' : '') + (!on && !c.tpl && aqui(c) ? ', ' + E.andarNome(S.scenes[c.scene]) : '') : E.team(w, c)?.name || ''), (n => n && h('small', { class: 'segt' }, 'Disfarce de ' + n))(root.SEGREDO.verdade(c))),
         gm && !S.readonly && !on && btn('Pôr', () => c.tpl ? spawn(c) : place(c), { c: 'sm', t: c.tpl ? 'Colocar uma cópia no mapa' : 'Colocar no mapa' }), !gm && podeCriar() && U.can(c) && !c.scene && btn('Pôr', () => place(c), { c: 'sm', t: 'Colocar no mapa' }),
         !gm && U.can(c) && btn('', () => openWin(c.id), { c: 'sm ic', i: 'janela', t: 'Abrir a ficha de ' + c.name + ' em janela' }),
-        gm && btnMenu('Opções de ' + c.name, () => [['janela', 'Abrir ficha em janela', () => openWin(c.id)], ...(S.readonly ? [] : [!c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], ['editar', 'Editar ficha', () => openWin(c.id, 1)], on && ['mais', 'Pôr mais uma nesta cena', () => maisUma(c)], ['copiar', 'Duplicar, com ficha própria', () => { const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d: Solto) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; for (const k of ['conc', 'morte', 'porConc', 'sorteado', 'em']) delete n[k]; if (on) { const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1 }, M.onScene()); if (p) { n.x = p.x; n.y = p.y } } S.put('char', n) }], on && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]])])); return el
+        gm && btnMenu('Opções de ' + c.name, () => [['janela', 'Abrir ficha em janela', () => openWin(c.id)], ...(S.readonly ? [] : [!c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], ['editar', 'Editar ficha', () => openWin(c.id, 1)], on && ['mais', 'Pôr mais uma nesta cena', () => maisUma(c)], ['copiar', 'Duplicar, com ficha própria', () => { const n = E.clone(c); n.id = 'c' + E.rid(); n.name = / \d+$/.test(c.name) ? c.name.replace(/\d+$/, (d: Solto) => +d + 1) : c.name + ' 2'; n.controllers = []; delete n.copia; delete n.dono; for (const k of ['conc', 'morte', 'porConc', 'sorteado', 'em']) delete n[k]; if (on) { const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1 }, M.onScene()); if (p) { n.x = p.x; n.y = p.y } } S.put('char', n) }], ...root.SEGREDO.menuCara(c), on && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]])])); return el
     };
     const sec = (id: string, t: Solto, l: Solto, i: Solto) => l.length > 0 && grupo('elenco.' + id, { i, t, x: h('small', { class: 'q' }, l.length) }, h('div', {}, ...l.map(row)), { aberto: true, forca: !!castQ });
     const fech = fechadas(), cs = (id: Solto) => all.filter((c: Solto) => c.pasta === id), conta = (id: Solto) => cs(id).length + filhas(id).reduce((n: Solto, p: Solto) => n + conta(p.id), 0);
@@ -8835,7 +8856,7 @@ function vttInterface(root: Solto) {
     };
     const fora = gm ? all.filter((c: Solto) => !pastaDe(c.pasta)) : all, raiz = gm ? filhas('').map(ramo).filter(Boolean) : [];
     return [h('div', { class: 'sec' }, podeCriar() && h('div', { class: 'row' }, btnCriar(), gm && btnMenu('Mais opções do Elenco', () => [root.CRIA && ['ficha', 'Criar passo a passo', () => criaPers(true)], root.ENC && ['caveira', 'Encontros prontos', () => root.ENC.janela()], ['pasta', 'Nova pasta', () => pastaDlg(null)]], 'Mais')), h('input', { type: 'search', id: 'castq', placeholder: 'Procurar', 'aria-label': 'Procurar personagem', value: castQ, oninput: (e: Solto) => { castQ = e.target.value; body() } })),
-    areaPastas(raiz.length > 0 && h('div', { class: 'sec' }, h('div', {}, ...raiz)), ...S.camp.teams.map((t: Solto) => sec(t.id, t.name, fora.filter((c: Solto) => c.team === t.id && aqui(c) && !c.tpl), h('i', { class: 'bola', style: 'background:' + M.rgba(t.color, 1) }))), sec('_sem', 'Sem time', fora.filter((c: Solto) => !E.byId(S.camp.teams, c.team) && aqui(c) && !c.tpl), 'elenco'), sec('_fora', 'Fora deste mapa', fora.filter((c: Solto) => !aqui(c) && !c.tpl), 'porta'), gm && sec('_modelos', 'Modelos', fora.filter((c: Solto) => c.tpl), 'copiar'))]
+    areaPastas(raiz.length > 0 && h('div', { class: 'sec' }, h('div', {}, ...raiz)), ...E.porTime(W(), fora.filter((c: Solto) => aqui(c) && !c.tpl)).map((t: Solto) => sec(t.id, t.name, t.l, t.color ? h('i', { class: 'bola', style: 'background:' + M.rgba(t.color, 1) }) : 'elenco')), sec('_fora', 'Fora deste mapa', fora.filter((c: Solto) => !aqui(c) && !c.tpl), 'porta'), gm && sec('_modelos', 'Modelos', fora.filter((c: Solto) => c.tpl), 'copiar'))]
   }
   /* mais uma peça da mesma personagem nesta cena: vida e efeitos próprios, sem linha nova no Elenco */
   function maisUma(c: Solto, at?: Solto) {
@@ -8843,7 +8864,7 @@ function vttInterface(root: Solto) {
     delete n.em; Object.assign(n, { id: 'c' + E.rid(), copia: c.id, name: base + ' ' + k, scene: s.id, effects: [], tmp: 0, down: false, turn: { acts: 0, moved: 0 }, pending: [], picked: [] }); const p = E.freeSpot(s, S.camp.kinds, { ...n, x: c.x + 1, ...at }, M.onScene()); if (!p) return U.toast('Não achei espaço livre perto dela.'); n.x = p.x; n.y = p.y; n.hp = E.stat({ ...W(), chars: { ...S.chars, [n.id]: n } }, n, 'hpMax'); S.put('char', n)
   }
   /* sem lugar escolhido: o meio da tela do mestre; o jogador entra ao lado de alguém do time */
-  function place(c: Solto, at?: Solto) { const s = M.scene(), am = !isGM() && M.onScene().find((q: Solto) => q.id !== c.id && q.team === c.team && q.kind === 'pj' && !q.hidden), m = at || (am ? { x: Math.round(am.x) + 1, y: Math.round(am.y) } : M.middle()), p = E.freeSpot(s, S.camp.kinds, { ...c, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()) || m; root.MONTA.poe(c.id, { scene: s.id, x: p.x, y: p.y }) }
+  function place(c: Solto, at?: Solto) { const s = M.scene(), am = !isGM() && M.onScene().find((q: Solto) => q.id !== c.id && E.mesmoTime(W(), q, c) && q.kind === 'pj' && !q.hidden), m = at || (am ? { x: Math.round(am.x) + 1, y: Math.round(am.y) } : M.middle()), p = E.freeSpot(s, S.camp.kinds, { ...c, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()) || m; root.MONTA.poe(c.id, { scene: s.id, x: p.x, y: p.y }) }
   function spawn(t: Solto, at?: Solto) { const s = M.scene(), m = at || M.middle(), n = E.clone(t); n.id = 'c' + E.rid(); n.tpl = false; n.scene = s.id; const k = Object.values<Solto>(S.chars).filter((c: Solto) => !c.tpl && c.name.replace(/ \d+$/, '') === t.name).length; if (k) n.name = t.name + ' ' + (k + 1); const p = E.freeSpot(s, S.camp.kinds, { ...n, x: E.clamp(m.x, 0, s.w - 1), y: E.clamp(m.y, 0, s.h - 1) }, M.onScene()); if (!p) return U.toast('Não achei espaço livre no meio da tela.'); n.x = p.x; n.y = p.y; n.hp = E.stat({ ...W(), chars: { ...S.chars, [n.id]: n } }, n, 'hpMax'); S.put('char', n); U.select(n.id) }
 
   /* ---------- diário ---------- */
@@ -8869,12 +8890,12 @@ function vttInterface(root: Solto) {
         h('div', { class: 'sec' }, h('h3', {}, 'Luz', btn('Editar cena', () => D.scene(s), { c: 'sm', i: 'editar', t: 'Nome, tamanho e fundo de ' + s.name })), h('input', { type: 'range', id: 'amb', min: 0, max: 100, value: Math.round((s.ambient || 0) * 100), 'aria-label': 'Luz do ambiente', onchange: (e: Solto) => S.patch('scene', s.id, { ambient: e.target.value / 100, sky: false }) }), h('div', { class: 'row' }, ...luzes.map(([n, v]) => btn(n, () => S.patch('scene', s.id, { ambient: v, sky: false }), { c: 'sm' + (n === luz && !(s.sky && rel) ? ' go' : '') }))), rel && h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'ceu', checked: !!s.sky, onchange: (e: Solto) => { S.patch('scene', s.id, { sky: e.target.checked }); if (e.target.checked) ceuSegue() } }), 'Segue a hora do relógio')),
         root.ANDAR.secao(s), root.NOTAS.secao(s), M.clima.secao(s), h('div', { class: 'sec' }, h('h3', {}, 'Grade e movimento'), ...gridCtl(s, 'g')),
         c.settings?.memoria !== false && h('div', { class: 'sec' }, h('h3', {}, 'Memória do mapa'), h('small', {}, 'Os jogadores continuam vendo, escurecido, o que já exploraram aqui.'), h('div', { class: 'row' }, btn('Esquecer o que foi explorado', () => D.ask('Esquecer o mapa desta cena?', 'Para os jogadores, tudo que não está à vista agora volta a ficar preto. Não dá para desfazer.', 'Esquecer', () => { M.forget(s.id); U.toast('Os jogadores esqueceram este mapa.') }), { c: 'sm', i: 'oculto' })))] },
-      { id: 'cenas', i: 'piso', t: 'Cenas', d: nCenas + (nCenas === 1 ? ' cena' : ' cenas'), aberto: true, l: [it('mais', 'Criar cena', 'Um mapa novo, vazio', () => D.scene(null), 'mapa nova'), it('dado', 'Gerar masmorra', 'Salas, portas, luzes, armadilhas e inimigos sorteados', () => root.MASM.janela(), 'mapa caverna sortear dungeon'), ...Object.values<Solto>(S.scenes).map((x: Solto) => it('piso', x.name, x.id === s?.id ? 'aberta agora' : 'abrir para todos', () => x.id === s?.id ? D.scene(x) : U.goScene(x.id), 'cena mapa'))], corpo: () => [
-        h('div', { class: 'row' }, btn('Criar cena', () => D.scene(null), { c: 'sm go', i: 'mais' }), btn('Gerar masmorra', () => root.MASM.janela(), { c: 'sm', i: 'dado' })),
+      { id: 'cenas', i: 'piso', t: 'Cenas', d: nCenas + (nCenas === 1 ? ' cena' : ' cenas'), aberto: true, l: [it('mais', 'Criar cena', 'Um mapa novo, vazio', () => D.scene(null), 'mapa nova'), it('dado', 'Gerar masmorra', 'Salas, portas, luzes, armadilhas e inimigos sorteados', () => root.MASM.janela(), 'mapa caverna sortear dungeon'), it('copiar', 'Salas prontas', root.SALAS.resumo(), () => root.SALAS.janela(), 'taverna cela quarto cripta carimbo copiar colar pedaço mapa'), ...Object.values<Solto>(S.scenes).map((x: Solto) => it('piso', x.name, x.id === s?.id ? 'aberta agora' : 'abrir para todos', () => x.id === s?.id ? D.scene(x) : U.goScene(x.id), 'cena mapa'))], corpo: () => [
+        h('div', { class: 'row' }, btn('Criar cena', () => D.scene(null), { c: 'sm go', i: 'mais' }), btn('Masmorra', () => root.MASM.janela(), { c: 'sm', i: 'dado', t: 'Gerar masmorra' }), btn('Salas', () => root.SALAS.janela(), { c: 'sm', i: 'copiar', t: 'Salas prontas' })),
         h('div', {}, ...lugares().flatMap((l: Solto[]) => { const pr = l.length > 1, ab = l.some((x: Solto) => x.id === s?.id); return [pr && h('div', { class: 'li' }, ic('escada'), h('span', { class: 't' }, h('b', {}, E.predioNome(S.scenes, l[0].id)), h('small', {}, l.length + ' andares' + (ab ? ', aberta agora' : '')))), ...l.map((x: Solto) => h('div', { class: 'li' + (pr ? ' sub' : '') }, !pr && ic('piso'), h('span', { class: 't' }, h('b', {}, pr ? E.andarNome(x) : x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? pr ? ', à vista' : ', aberta agora' : ''))), x.id !== s?.id && btn(pr && ab ? 'Ver' : 'Abrir', () => U.goScene(x.id), { c: 'sm' }), btnMenu('Opções de ' + x.name, () => [(x.id !== S.camp.scene || pr) && ['elenco', pr && ab ? 'Levar os heróis para cá' : 'Abrir e levar os heróis', () => bring(x)], ['editar', 'Editar cena', () => D.scene(x)]])))] }).filter(Boolean))] },
-      { id: 'jogadores', i: 'elenco', t: 'Jogadores', d: /^Alguém/.test(liga) ? liga : Object.keys(S.players).length + ' na mesa', l: [it('elenco', 'Quem está na mesa', 'Quem controla cada personagem, e quem mais é mestre', players, 'jogadores convidar controle'), liga && it('sinal', 'Ligação dos jogadores', liga, () => root.REDE.turnJanela(), 'turn internet conexão entrar rede retransmissor'), root.CRIA && it('ficha', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config(), 'passo a passo'), it('escudo', 'Times', nomes(c.teams), D.teams, 'aliados inimigos cor'), it('cartas', 'Baralho', root.CARTAS.resumo(), () => root.CARTAS.janela(), 'cartas jogo taverna destino monte mão sorte')], pe: () => h('div', { class: 'col' }, ...[['playersCreate', 'Podem criar os próprios personagens'], ['playersEdit', 'Podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e: Solto) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n))) },
+      { id: 'jogadores', i: 'elenco', t: 'Jogadores', d: /^Alguém/.test(liga) ? liga : Object.keys(S.players).length + ' na mesa', l: [it('elenco', 'Quem está na mesa', 'Quem controla cada personagem, e quem mais é mestre', players, 'jogadores convidar controle'), liga && it('sinal', 'Ligação dos jogadores', liga, () => root.REDE.turnJanela(), 'turn internet conexão entrar rede retransmissor'), root.CRIA && it('ficha', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config(), 'passo a passo'), it('escudo', 'Times', c.settings?.times === false ? 'Desligados' : nomes(c.teams), D.teams, 'aliados inimigos cor ligar desligar'), it('cartas', 'Baralho', root.CARTAS.resumo(), () => root.CARTAS.janela(), 'cartas jogo taverna destino monte mão sorte')], pe: () => h('div', { class: 'col' }, ...[['playersCreate', 'Podem criar os próprios personagens'], ['playersEdit', 'Podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e: Solto) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n))) },
       { id: 'fichas', i: 'ficha', t: 'Fichas e poderes', d: 'Classes, habilidades, variáveis, efeitos', l: [it('estrela', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela(), 'classes raças talentos magias'), it('ficha', 'Modelos de ficha', nomes(c.sheets) || 'Monte a ficha do seu sistema', SH.list, 'perícias campos'), it('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions'), 'ações ataques magias'), it('ciclo', 'Variáveis', nomes(c.vars) || 'Crie contadores como as Cargas de fúria', () => D.list('vars'), 'contadores recursos pontos mana'), it('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects'), 'condições buff debuff'), it('coracao', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits'), 'traços')] },
-      { id: 'coisas', i: 'mochila', t: 'Itens e mapa', d: 'Itens, receitas, objetos, blocos, tabelas', l: [it('pocao', 'Itens', c.items.length + ' itens', () => D.list('items'), 'armas poções loja equipamento'), it('quebra', 'Receitas', root.FAB.resumo(c), () => root.FAB.mestre(), 'fabricar fabricação ingredientes'), it('mochila', 'Tipos de objeto', nomes(c.objetos || []) || 'Crie móveis, altares e outros objetos para o mapa', () => D.list('objetos'), 'móveis baú'), it('bloco', 'Blocos', nomes(c.kinds.filter((k: Solto) => !k.tile)), () => D.list('kinds'), 'muro gelo fogo'), root.TAB && it('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela(), 'sortear tesouro nomes')] },
+      { id: 'coisas', i: 'mochila', t: 'Itens e mapa', d: 'Itens, receitas, objetos, blocos, tabelas', l: [it('pocao', 'Itens', c.items.length + ' itens', () => D.list('items'), 'armas poções loja equipamento'), it('quebra', 'Receitas', root.FAB.resumo(c), () => root.FAB.mestre(), 'fabricar fabricação ingredientes'), it('mochila', 'Tipos de objeto', nomes(c.objetos || []) || 'Crie móveis, altares e outros objetos para o mapa', () => D.list('objetos'), 'móveis baú'), it('baixo', 'Pôr item no chão', 'Um item ou moedas num ponto do mapa, para os jogadores pegarem', () => root.CHAO.poe(), 'largar tesouro não identificado moeda'), it('bloco', 'Blocos', nomes(c.kinds.filter((k: Solto) => !k.tile)), () => D.list('kinds'), 'muro gelo fogo'), root.TAB && it('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela(), 'sortear tesouro nomes')] },
       { id: 'regras', i: 'escudo', t: 'Regras', d: 'Dados, combate, ações, medidas, descanso', l: [it('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings, 'reação visão crítico unidade'), root.COMB && it('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config(), 'morte concentração saque'), root.TURNO && it('relogio', 'Tempo por turno', root.TURNO.resumo(), () => root.TURNO.janela(), 'cronômetro relógio vez combate limite'), it('raio', 'Tipos de ação', nomes(E.actKinds(c)), D.actKinds, 'bônus reação'), root.IMPRO && it('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config(), 'pontos espaços custo'), it('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics, 'distância diagonal'), it('cama', 'Tipos de descanso', nomes(E.restList(c)), D.rests, 'curto longo'), it('livro', 'Livro de regras', nomes(Object.values<Solto>(S.books)) || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create(), 'pdf')] },
       { id: 'campanha', i: 'campanha', t: 'Campanha', d: c.name || 'Mesa', l: [it('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg, 'diário'), S.index[S.cid] && it('editar', 'Nome e capa', 'Como ela aparece na lista de campanhas', () => L.edit(S.index[S.cid]), 'imagem título'), root.REDE?.role === 'mestre' && it('ciclo', 'Cópias de segurança', root.REDE.copiasResumo(S.cid), () => root.REDE.copiasJanela(S.cid), 'backup voltar versão antiga recuperar desfazer restaurar'), it('baixar', 'Exportar', 'Guarda tudo num arquivo', exportDlg, 'salvar backup cópia json'), it('campanha', 'Trocar ou criar campanha', Object.keys(S.index).length + (Object.keys(S.index).length === 1 ? ' campanha' : ' campanhas'), () => L.leave(), 'outra nova'), it('lixo', 'Limpar conversa', 'Apaga as mensagens e rolagens para todos', () => D.ask('Limpar o registro?', 'Todas as mensagens e rolagens somem para todos.', 'Limpar', S.clearLog), 'registro chat')] }].filter(Boolean);
     for (const g of G) g.l = g.l.filter(Boolean);
@@ -8903,7 +8924,7 @@ function vttInterface(root: Solto) {
   /* ---------- diálogos de jogo ---------- */
   const restPick = (st: Solto, rf: Solto) => h('div', {}, ...E.restList(S.camp).map((r: Solto) => h('label', { class: 'li' }, h('input', { type: 'radio', name: 'rest', checked: st.kind === r.id, onchange: () => { st.kind = r.id; rf() } }), ic('cama'), h('span', { class: 't' }, h('b', {}, r.name), h('small', {}, (r.desc ? r.desc + '. ' : '') + E.restText(S.camp, r))))));
   function restDlg(kind?: Solto) {
-    const first = E.restList(S.camp)[0]?.id, st = { kind: S.camp.rest[kind] ? kind : first, ids: new Set<Solto>(M.onScene().filter((c: Solto) => c.team === (S.chars[U.sel]?.team || 'herois') && c.kind !== 'objeto').map((c: Solto) => c.id)) }; if (!st.ids.size) M.onScene().filter((c: Solto) => c.kind === 'pj').forEach((c: Solto) => st.ids.add(c.id));
+    const first = E.restList(S.camp)[0]?.id, st = { kind: S.camp.rest[kind] ? kind : first, ids: new Set<Solto>(M.onScene().filter((c: Solto) => (E.times(W()) ? c.team === (S.chars[U.sel]?.team || 'herois') : E.lado(W(), c) === (S.chars[U.sel] ? E.lado(W(), S.chars[U.sel]) : 'g')) && c.kind !== 'objeto').map((c: Solto) => c.id)) }; if (!st.ids.size) M.onScene().filter((c: Solto) => c.kind === 'pj').forEach((c: Solto) => st.ids.add(c.id));
     const m = D.open({ float: true, key: 'restdlg', title: 'Descanso', w: 480, draft: null, body: (_: Solto, rf: Solto) => { if (!S.camp.rest[st.kind]) st.kind = E.restList(S.camp)[0]?.id; return [restPick(st, rf), h('button', { type: 'button', class: 'lk', style: 'justify-self:start', onclick: () => D.restEd(null, (k: Solto) => { st.kind = k; m.refresh() }) }, 'Criar outro tipo de descanso'), fsx('Quem descansa', h('div', { class: 'row' }, ...M.onScene().filter((c: Solto) => c.kind !== 'objeto').map((c: Solto) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: st.ids.has(c.id), onchange: (e: Solto) => { e.target.checked ? st.ids.add(c.id) : st.ids.delete(c.id) } }), c.name))))] }, foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Descansar', () => { if (S.camp.combat?.on) return U.toast('Encerre o combate antes de descansar.'); if (!st.ids.size) return U.toast('Escolha quem descansa.'); m.close(); const k = st.kind; run((w: Solto) => E.rest(w, [...st.ids], k)).then(p => { if (p) restTempo(k) }) }, { c: 'go', i: 'cama' })] }); m.live = true
   }
   const fsx = D.F.fs;
@@ -8920,16 +8941,22 @@ function vttInterface(root: Solto) {
         const s = S.chars[v.id]; b = S.chars[b?.id]; if (!s || !b) return h('p', {}, 'A loja fechou.'); const r = +S.camp.settings?.shopRange || 0, far = r && !isGM() && !E.within(W(), b, s, r); const sh = (i: Solto) => E.byId(S.camp.currencies, i.cur || S.camp.currencies[0].id)?.short || '';
         const buy = (it: Solto, sell?: Solto) => run((w: Solto) => E.trade(w, { buyer: b.id, seller: s.id, item: it.id, sell }), { force: true }).then(() => rf());
         return [h('div', { class: 'row' }, h('span', {}, 'Comprando com'), h('select', { id: 'shopb', style: 'width:auto', onchange: (e: Solto) => { b = S.chars[e.target.value]; rf() } }, ...mine().map((c: Solto) => h('option', { value: c.id, selected: c.id === b.id }, c.name))), ...S.camp.currencies.map((q: Solto) => h('span', { class: 'tag' }, ic('moeda'), (+b.coins?.[q.id] || 0) + ' ' + q.name.toLowerCase()))), far && h('p', { class: 'note' }, 'Chegue a ' + r + ' casas de ' + s.name + ' para comprar.'),
-        h('div', { class: 'shop' }, h('div', {}, h('h3', {}, 'À venda'), ...(s.shop?.stock || []).map((i: Solto) => { const p = E.price(W(), b, i), can = (+b.coins?.[i.cur || S.camp.currencies[0].id] || 0) >= p; return h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name), h('small', {}, [i.desc, i.qty === '' || i.qty == null ? '' : 'Restam ' + i.qty + '.'].filter(Boolean).join(' '))), btn(p + ' ' + sh(i), () => buy(i), { c: 'sm go', off: far || !can, t: 'Comprar ' + i.name })) }), !(s.shop?.stock || []).length && h('small', {}, 'Tudo vendido.')),
+        h('div', { class: 'shop' }, h('div', {}, h('h3', {}, 'À venda'), ...(s.shop?.stock || []).map((i: Solto) => { const p = E.price(W(), b, i), can = (+b.coins?.[i.cur || S.camp.currencies[0].id] || 0) >= p; return h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name), isGM() && i.seg && h('small', { class: 'segt' }, root.SEGREDO.textoItem(i)), h('small', {}, [i.desc, i.qty === '' || i.qty == null ? '' : 'Restam ' + i.qty + '.'].filter(Boolean).join(' '))), (l => l.length > 0 && btnMenu('Opções de ' + i.name, () => l))(root.SEGREDO.menuItem(i, { t: 'stock', id: s.id })), btn(p + ' ' + sh(i), () => buy(i), { c: 'sm go', off: far || !can, t: 'Comprar ' + i.name })) }), !(s.shop?.stock || []).length && h('small', {}, 'Tudo vendido.')),
           h('div', {}, h('h3', {}, 'Vender'), ...(b.inv || []).map((i: Solto) => h('div', { class: 'li' }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : ''))), btn('+' + Math.floor((+i.price || 0) * (+s.shop?.rate || 50) / 100) + ' ' + sh(i), () => buy(i, true), { c: 'sm', off: far || i.on, t: i.on ? 'Tire o item antes de vender' : 'Vender ' + i.name }))), !(b.inv || []).length && h('small', {}, 'A bolsa está vazia.')))]
       }
     }); m.live = true
   }
-  function giveDlg(from: Solto, to?: Solto) {
-    const others = Object.values<Solto>(S.chars).filter((c: Solto) => c.id !== from.id && !c.tpl && c.scene === from.scene && (isGM() || M.sees(c.id))); if (!others.length) return U.toast('Não há ninguém por perto.'); const o = { to: to?.id || (others[0] as Solto).id, what: from.inv?.[0] ? 'i:' + from.inv[0].id : 'c:' + S.camp.currencies[0].id, n: 1 };
-    D.open({ title: 'Entregar', w: 440, draft: null, body: (_: Solto, rf: Solto) => [f('Para', sel(o, 'to', others.map((c: Solto) => [c.id, c.name]))), f('O quê', sel(o, 'what', [...S.camp.currencies.map((m: Solto) => ['c:' + m.id, m.name + ' (tem ' + (+from.coins?.[m.id] || 0) + ')']), ...(from.inv || []).map((i: Solto) => ['i:' + i.id, i.name + (i.qty > 1 ? ' ×' + i.qty : '')])])), f('Quantidade', inp(o, 'n', { num: 1, min: 1 }))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Entregar', () => run((w: Solto) => E.give(w, { from: from.id, to: o.to, ...(o.what[0] === 'c' ? { cur: o.what.slice(2), amt: o.n } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }) })).then(p => p && m.close()), { c: 'go' })] })
+  /* mestre: põe um item da biblioteca na bolsa; sem identificar, os jogadores só recebem o nome falso */
+  function poeItem(id: string) {
+    if (!S.camp.items.length) return D.item(null, () => poeItem(id)); const o = { i: S.camp.items[0].id, n: 1, seg: false }, c0 = S.chars[id];
+    const vai = (it: Solto) => { const c = S.chars[id]; if (c) D.saveChar(id, { inv: E.addItem(E.clone(c.inv || []), it) }) };
+    D.open({ title: 'Pôr item na bolsa de ' + c0.name, w: 440, draft: null, body: () => [f('Item', sel(o, 'i', S.camp.items.map((i: Solto) => [i.id, i.name]))), f('Quantidade', inp(o, 'n', { num: 1, min: 1 })), D.F.chk(o, 'seg', 'Os jogadores não sabem o que é')], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Pôr na bolsa', () => { const i = E.byId(S.camp.items, o.i); if (!i) return; const it = { ...E.clone(i), id: E.rid(), qty: Math.max(1, Math.floor(+o.n || 1)), on: false }; m.close(); o.seg ? root.SEGREDO.cobre(it, vai) : vai(it) }, { c: 'go' })] })
   }
-  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
+  function giveDlg(from: Solto, to?: Solto, item?: Solto) {
+    const others = Object.values<Solto>(S.chars).filter((c: Solto) => c.id !== from.id && !c.tpl && c.scene === from.scene && (isGM() || M.sees(c.id))); const chao = !!from.scene; if (!others.length && !chao) return U.toast('Não há ninguém por perto.'); const o = { to: to?.id || (others[0] as Solto)?.id || '@chao', what: item ? 'i:' + item : from.inv?.[0] ? 'i:' + from.inv[0].id : 'c:' + S.camp.currencies[0].id, n: 1 };
+    D.open({ title: 'Entregar', w: 440, draft: null, body: (_: Solto, rf: Solto) => [f('Para', sel(o, 'to', [...others.map((c: Solto) => [c.id, c.name]), ...(chao ? [['@chao', 'Largar no chão, aqui']] : [])])), f('O quê', sel(o, 'what', [...S.camp.currencies.map((m: Solto) => ['c:' + m.id, m.name + ' (tem ' + (+from.coins?.[m.id] || 0) + ')']), ...(from.inv || []).map((i: Solto) => ['i:' + i.id, i.name + (i.qty > 1 ? ' ×' + i.qty : '')])])), f('Quantidade', inp(o, 'n', { num: 1, min: 1 }))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Entregar', () => o.to === '@chao' ? run((w: Solto) => E.larga(w, from.id, o.what[0] === 'c' ? { cur: o.what.slice(2), n: +o.n || 0 } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }, { gm: isGM() })).then(p => { if (p) { root.SFX?.toca('poe'); m.close() } }) : run((w: Solto) => E.give(w, { gm: isGM(), from: from.id, to: o.to, ...(o.what[0] === 'c' ? { cur: o.what.slice(2), amt: o.n } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }) })).then(p => p && m.close()), { c: 'go' })] })
+  }
+  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Itens no chão', 'Na Bolsa, o menu de cada item tem Largar no chão. Quem chega a uma casa dele vê o botão Pegar na barra de baixo, ou clica no item. O mestre põe itens e moedas em Mestre, Itens e mapa, Pôr item no chão.'], ['Itens que ninguém conhece', 'O mestre pode esconder o que um item é: os jogadores veem outro nome até alguém estudar, experimentar ou equipar. Um item amaldiçoado não sai de quem equipou; só o mestre tira.'], ['Disfarces', 'No menu de um personagem, o mestre escolhe Disfarçar: os jogadores veem outro nome e outro retrato até ele clicar em Revelar.'], ['Copiar, colar e salas prontas', 'O mestre copia o que está embaixo do mouse com Ctrl + C e cola com Ctrl + V, na mesma cena ou em outra. Na ferramenta Piso, a aba Salas escolhe um pedaço do mapa para copiar, guardar ou apagar, e tem salas prontas para pôr com um clique: R gira, Esc termina.'], ['Sinais rápidos', 'O botão da mão, no canto do mapa, levanta a mão para o mestre ver ou mostra uma reação em cima da sua peça. Na conversa: /mao, /riso, /palmas.'], ['Times', 'Em Mestre, Jogadores, Times, o mestre liga ou desliga os times. Sem times, dá para mirar em qualquer um, e áreas e auras separam os personagens dos jogadores dos outros.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
   U.nick = () => nick();
   function nick(first?: Solto) { const o = { n: S.me.nick || '', c: S.me.color }; D.open({ title: first ? 'Bem-vindo à mesa' : 'Seu nome', w: 420, draft: o, body: (_: Solto, rf: Solto) => [f('Como quer ser chamado?', inp(o, 'n', { len: 24 })), U.conta && o.n.trim() !== U.conta && h('button', { type: 'button', class: 'b sm', style: 'justify-self:start', onclick: () => { o.n = U.conta; rf() } }, 'Usar o nome da conta: ' + U.conta), f('Sua cor no mapa', D.F.col(o, 'c'))].filter(Boolean), check: (x: Solto) => x.n.trim() ? '' : 'Escreva um nome.', saveText: first ? 'Entrar' : 'Salvar', save: () => { const n = o.n.trim(); S.setNick(n, o.c, !!U.conta && n === U.conta); all(); L.draw() } }) }
 
@@ -9111,7 +9138,7 @@ function vttInterface(root: Solto) {
     if (k.has('log')) { newLogs(); sessao() } if (k.has('camp')) { somSync(); sessao() }
     if (k.has('book') || k.has('page') || k.has('camp')) for (const m of D.stack.slice()) if (m.book && S.books[m.book] && (!S.books[m.book].pdf || k.has('book'))) m.refresh();
     if (k.has('camp') || k.has('scene') || k.has('player') || k.has('peers') || k.has('status') || k.has('book')) top(); if (k.has('camp') || k.has('char') || k.has('scene')) order();
-    if (k.has('camp') || k.has('char')) { const a = document.activeElement; if (!(U.aim && /^aim/.test(a?.id || ''))) bar() } if ((k.has('scene') || k.has('camp')) && ['grade', 'camada'].includes(U.tool) || k.has('camp') && U.tool === 'piso') fly(); if (k.has('camp') || k.has('char')) $('fly').style.top = (S.camp.combat?.on || isGM()) ? '66px' : '8px';
+    if (k.has('camp') || k.has('char') || k.has('scene') && root.CHAO.mudou()) { const a = document.activeElement; if (!(U.aim && /^aim/.test(a?.id || ''))) bar() } if ((k.has('scene') || k.has('camp')) && ['grade', 'camada'].includes(U.tool) || k.has('camp') && U.tool === 'piso') fly(); if (k.has('camp') || k.has('char')) $('fly').style.top = (S.camp.combat?.on || isGM()) ? '66px' : '8px';
     if (U.tab === 'registro' ? (k.has('log') || k.has('char') || k.has('camp')) : !(k.size === 1 && (k.has('log') || k.has('peers') || k.has('status') || k.has('draw')))) body(); if (k.has('log')) tabs();
     if (k.has('camp') || k.has('char') || k.has('player') || k.has('scene')) { for (const t of D.stack.slice()) if (t.live) t.refresh(); drawWins() }
     if (k.has('camp')) {
@@ -9123,7 +9150,7 @@ function vttInterface(root: Solto) {
   const doMestre = (d: Solto) => typeof d.by === 'string' && (/^mestre-/.test(d.by) || S.masterOf(S.camp, d.by));
   S.onSignal = (m: Solto) => {
     const d = m.data || {}; if (d.k === 'som') { if (typeof d.id === 'string') somEfeito(d.id); return }
-    if (d.k === 'reage' || d.k === 'reagiu') { root.REAGE?.sinal(d); return } if (d.k === 'fala') { root.FALA?.sinal(d); return } if (d.k === 'nota') { root.NOTAS?.sinal(d); return } if (d.k === 'mostra' || d.k === 'mostrafim') { if (doMestre(d)) root.MOSTRA?.sinal(d); return }
+    if (d.k === 'reage' || d.k === 'reagiu') { root.REAGE?.sinal(d); return } if (d.k === 'fala') { root.FALA?.sinal(d); return } if (d.k === 'nota') { root.NOTAS?.sinal(d); return } if (d.k === 'seg' || d.k === 'segr') { root.SEGREDO?.sinal(d); return } if (d.k === 'sinalr' || d.k === 'maobaixa') { root.SINAIS?.sinal(d, doMestre(d)); return } if (d.k === 'mostra' || d.k === 'mostrafim') { if (doMestre(d)) root.MOSTRA?.sinal(d); return }
     if (d.k === 'tempo' || d.k === 'tempopara') { root.TURNO?.sinal(d, doMestre(d)); return }
     if (d.k === 'vfx' || d.k === 'vfxfim') { V.sinal(d, doMestre(d)); return }
     const aqui = d.s === M.scene()?.id && Number.isFinite(d.x) && Number.isFinite(d.y);
@@ -12449,7 +12476,8 @@ function vttMontaria(root: Solto) {
     if (E.levaQuem(w, id, "monta").length) return "Tem alguém montado em " + c.name + ".";
     if (E.levaQuem(w, alvo, "monta").length >= E.lugares(k)) return "Não cabe mais ninguém em " + k.name + ".";
     if (!o.gm) {
-      const meu = k.controllers?.some((i: string) => c.controllers?.includes(i)), amigo = k.kind !== "pj" && !k.controllers?.length && k.team && k.team === c.team;
+      const meu = k.controllers?.some((i: string) => c.controllers?.includes(i)), luta = !!w.camp.combat?.on && w.camp.combat.order.some((q: Solto) => q.id === alvo),
+        amigo = k.kind !== "pj" && !k.controllers?.length && (E.times(w) ? E.mesmoTime(w, k, c) : !luta);
       if (!meu && !amigo) return k.name + " não deixa.";
     }
     return perto(w, c, k) ? "" : "Chegue mais perto de " + k.name + ".";
@@ -12464,7 +12492,7 @@ function vttMontaria(root: Solto) {
     if (E.sobre(w, k)) return k.name + " já está em " + E.sobre(w, k).name + ".";
     if (E.levaQuem(w, id, "colo").length) return c.name + " já está levando alguém.";
     if (E.levaQuem(w, alvo).length) return k.name + " está levando alguém.";
-    if (!o.gm && !k.down && !(k.team && k.team === c.team)) return k.name + " não deixa.";
+    if (!o.gm && !k.down && !E.mesmoTime(w, k, c)) return k.name + " não deixa.";
     return perto(w, c, k) ? "" : "Chegue mais perto de " + k.name + ".";
   };
   /* montar, desmontar e pegar alguém gastam metade do deslocamento de quem faz, no combate */
@@ -12555,7 +12583,7 @@ function vttMontaria(root: Solto) {
     const em = M.onScene().filter((q: Solto) => q.id !== c.id && (o.gm || M.sees(q.id))), serve = (q: Solto, e: (o: Solto) => string, mais: boolean) => !e({}) || (o.gm && mais && !e(o));
     for (const q of em.filter((q: Solto) => serve(q, (z) => E.podeMontar(w, c.id, q.id, z), (q.size || 1) > (c.size || 1))).slice(0, 3)) l.push(["bota", "Montar em " + q.name, faz((v) => E.monta(v, c.id, q.id, "monta", o))]);
     for (const q of em.filter((q: Solto) => serve(q, (z) => E.podeCarregar(w, c.id, q.id, z), !!q.down)).sort((a: Solto, b: Solto) => +!!b.down - +!!a.down).slice(0, 3)) l.push(["mao", "Carregar " + q.name, faz((v) => E.monta(v, c.id, q.id, "colo", o))]);
-    if (!l.length && !c.down) l.push(["bota", "Montar ou carregar…", () => U().toast("Chegue ao lado de uma montaria do seu time ou de alguém caído. As opções aparecem aqui.", 5000)]);
+    if (!l.length && !c.down) l.push(["bota", "Montar ou carregar…", () => U().toast("Chegue ao lado de uma montaria ou de alguém caído. As opções aparecem aqui.", 5000)]);
     return l;
   };
   /** Botões da barra de baixo: descer, soltar e, ao lado de um aliado caído, carregar. */
@@ -12565,7 +12593,7 @@ function vttMontaria(root: Solto) {
     if (k) l.push(b((c.em.m === "colo" ? "Nos braços de " : "Em ") + k.name + ": descer", "baixo", desce(c)));
     const q = E.levaQuem(w, c.id, "colo")[0];
     if (q) l.push(b("Leva " + q.name + ": soltar", "baixo", desce(q, c)));
-    else if (!c.down) { const z = M.onScene().find((x: Solto) => x.id !== c.id && x.down && x.team === c.team && x.kind !== "objeto" && !E.podeCarregar(w, c.id, x.id)); if (z) l.push(b("Carregar " + z.name, "mao", faz((v) => E.monta(v, c.id, z.id, "colo", { gm: gm() })))); }
+    else if (!c.down) { const z = M.onScene().find((x: Solto) => x.id !== c.id && x.down && E.mesmoTime(w, x, c) && x.kind !== "objeto" && !E.podeCarregar(w, c.id, x.id)); if (z) l.push(b("Carregar " + z.name, "mao", faz((v) => E.monta(v, c.id, z.id, "colo", { gm: gm() })))); }
     return l;
   };
 }
@@ -13010,6 +13038,710 @@ function vttNotas(root: Solto) {
   };
 }
 
+/*
+ * Segredos: itens que ninguém identificou ainda e disfarces.
+ *
+ * O item (ou a ficha) que todos recebem tem só a versão falsa. A verdadeira fica num registro à parte, em desenhos,
+ * {id, k: 'seg', priv: true, ...}, que a rede só entrega ao mestre (podeVer). Assim o segredo não chega ao navegador
+ * dos jogadores, e nada que eles gravem na própria ficha estraga o item de verdade.
+ *   item:    {t: 'item', real: o item, cd, usar: descobre ao equipar ou usar, tent: {personagem: 1}}. Na bolsa, item.seg = id daqui
+ *   disfarce: {t: 'cara', c: personagem, real: a aparência de verdade, fase, base: a aparência original, se um estágio valia}
+ * Depois de revelado o registro continua até a próxima vez que o mestre abre a campanha, para o Ctrl + Z funcionar.
+ */
+function vttSegredos(root: Solto) {
+  "use strict";
+  const { E } = root, G: Solto = (root.SEGREDO = {});
+  const CARA = ["name", "img", "art", "forma", "color"], cara = (c: Solto): Solto => Object.fromEntries(CARA.map((k) => [k, c?.[k] ?? (k === "img" ? null : "")]));
+  G.CARA = CARA;
+  const fim = (tx: Solto, c: Solto, title: string): Solto => { const out = tx.done(); out.head = { actor: c.id, name: c.name, team: c.team, title }; return out; };
+
+  /* ---------- itens ---------- */
+  /** Separa o item em dois: o que os jogadores veem (pub) e o registro do mestre (seg). o = {name, desc, icon, est, cd, usar, price} */
+  E.segCobre = (it: Solto, o: Solto): Solto => {
+    const id = o.id || "sg" + E.rid(), real = E.clone(it); for (const k of ["id", "qty", "on"]) delete real[k];
+    return {
+      pub: { id: it.id, name: String(o.name || "").trim() || "Item estranho", desc: String(o.desc || "").trim(), icon: o.icon || "estrela", kind: "tesouro", qty: it.qty, cur: it.cur, price: +o.price || 0, mods: [], triggers: [], seg: id, ...(it.equip ? { equip: true } : {}), ...(it.act ? { exp: true } : {}), ...(o.est ? { est: o.est } : {}) },
+      seg: { id, k: "seg", priv: true, t: "item", real, cd: +o.cd || 10, usar: !!o.usar || !!it.mald, tent: {} },
+    };
+  };
+  const tem = (l: Solto[], id: string): boolean => (l || []).some((q) => q.seg === id);
+  /** Troca todas as cópias do item escondido pelo de verdade. Devolve quantas achou. */
+  E.segTroca = (tx: Solto, seg: Solto): number => {
+    let n = 0;
+    const nova = (q: Solto): Solto => { if (q.seg !== seg.id) return q; n++; return { ...E.clone(seg.real), id: q.id, qty: q.qty, ...(q.on && seg.real.equip ? { on: true } : {}) }; };
+    for (const c of Object.values(tx.chars) as Solto[]) {
+      if (tem(c.shop?.stock, seg.id)) c.shop = { ...c.shop, stock: c.shop.stock.map(nova) };
+      if (!tem(c.inv, seg.id)) continue;
+      const on = c.inv.some((q: Solto) => q.seg === seg.id && q.on), cheio = c.hp >= E.stat(tx, c, "hpMax");
+      c.inv = c.inv.map(nova);
+      if (!on) continue;
+      const falta = seg.real.mald ? [] : root.C?.faltas?.(tx, c, seg.real.req) || [];
+      if (falta.length) { c.inv = c.inv.map((q: Solto) => (q.on && q.name === seg.real.name ? { ...q, on: false } : q)); tx.say("text", { t: c.id, x: "ainda não pode usar " + seg.real.name + " e tira" }); continue; }
+      const mx = E.stat(tx, c, "hpMax"); if (c.hp > mx || (cheio && !c.down)) c.hp = mx;
+      E.emit(tx, "equip", c.id, 1, { item: seg.real.name });
+    }
+    for (const id in tx.scenes) { const s = tx.scenes[id]; if (s.chao?.some((q: Solto) => q.it?.seg === seg.id)) s.chao = s.chao.map((q: Solto) => (q.it?.seg === seg.id ? { ...q, it: nova(q.it) } : q)); }
+    return n;
+  };
+  const falso = (w: Solto, seg: Solto): string => { for (const c of Object.values(w.chars) as Solto[]) for (const l of [c.inv, c.shop?.stock]) { const q = (l || []).find((z: Solto) => z.seg === seg.id); if (q) return q.name; } for (const s of Object.values(w.scenes) as Solto[]) { const q = (s.chao || []).find((z: Solto) => z.it?.seg === seg.id); if (q) return q.it.name; } return ""; };
+  /** O nome que os jogadores veem; vazio quando não sobrou nenhuma cópia escondida. */
+  E.segNome = falso;
+  /** Todos descobrem o que o item é. quem = personagem que descobriu, como = começo da frase no registro. */
+  E.segRevela = (w: Solto, seg: Solto, quem?: string | null, como?: string): Solto => {
+    const n = falso(w, seg); if (!n) return { err: "Este item não existe mais." };
+    const tx = new E.Tx(w), c = quem ? tx.chars[quem] : null;
+    tx.say("text", { ...(c ? { t: c.id } : {}), x: (como || (c ? "descobre: " : "")) + n + " é " + seg.real.name + (seg.real.mald ? ", e está amaldiçoado" : "") });
+    E.segTroca(tx, seg); E.settle(tx);
+    const out = c ? fim(tx, c, "Item revelado") : tx.done(); if (!c) out.head = { title: "Item revelado" };
+    out.achou = true; return out;
+  };
+  /** Um personagem tenta descobrir o que é, com um teste. A CD não aparece no registro. */
+  E.segEstuda = (w: Solto, seg: Solto, id: string, item: string, o: Solto = {}): Solto => {
+    const tx = new E.Tx(w), c = tx.chars[id], i = E.byId(c?.inv, item);
+    if (!i || i.seg !== seg.id) return { err: "O item não está mais com " + (c?.name || "o personagem") + "." };
+    if (c.down) return { err: c.name + " está caído." };
+    if (!i.est || !E.testavel(w.camp, i.est)) return { err: "Estudar não adianta com " + i.name + "." };
+    if (seg.tent?.[id] && !o.gm) return { err: c.name + " já tentou e não conseguiu. Outra pessoa pode tentar." };
+    const r = E.test(tx, id, i.est, null), ok = r.total >= (+seg.cd || 10);
+    tx.say("text", { t: id, x: ok ? "descobre: " + i.name + " é " + seg.real.name + (seg.real.mald ? ", e está amaldiçoado" : "") : "não descobre o que é " + i.name });
+    if (ok) E.segTroca(tx, seg);
+    E.settle(tx); const out = fim(tx, c, "Estudar: " + i.name); out.achou = ok; return out;
+  };
+  /* maldição: quem equipou não tira, não entrega e não larga */
+  const preso = (w: Solto, id: string, item: string): string => { const i = E.byId(w.chars[id]?.inv, item); return i?.on && i.mald ? i.name + " está amaldiçoado e não sai de " + w.chars[id].name + "." : ""; };
+  E.preso = preso;
+  const equip = E.equip, give = E.give, trade = E.trade;
+  E.equip = (w: Solto, id: string, item: string, on: boolean, o: Solto = {}) => { const er = !on && !o.gm ? preso(w, id, item) : ""; return er ? { err: er } : equip(w, id, item, on, o); };
+  E.give = (w: Solto, q: Solto) => { const er = q.item && !q.gm ? preso(w, q.from, q.item) : ""; return er ? { err: er } : give(w, q); };
+  E.trade = (w: Solto, q: Solto) => {
+    if (!q.sell) return trade(w, q);
+    const i = E.byId(w.chars[q.buyer]?.inv, q.item), er = preso(w, q.buyer, q.item); if (er) return { err: er };
+    return i?.seg ? { err: "Ninguém compra " + i.name + " sem saber o que é." } : trade(w, q);
+  };
+
+  /* ---------- disfarce ---------- */
+  /** O que gravar para c aparecer como outra pessoa: {muda: campos da ficha, seg: registro}. o = {name, img, art, forma, color} */
+  E.disfarca = (c: Solto, o: Solto): Solto => {
+    const novo = { name: String(o.name || "").trim() || "Alguém", img: o.img || null, art: o.art || c.art || "guerreiro", forma: o.forma || "", color: o.color || "" };
+    return {
+      muda: { ...novo, ...(c.fase0 ? { fase0: { ...c.fase0, ...novo, color: c.fase0.color } } : {}) },
+      seg: { id: o.id || "sg" + E.rid(), k: "seg", priv: true, t: "cara", c: c.id, real: cara(c), fase: c.fase || "", ...(c.fase0 ? { base: cara({ ...c, ...c.fase0 }) } : {}), to: (c.controllers || []).slice() },
+    };
+  };
+  /** O disfarce está valendo? Depois de revelado, volta a valer se alguém desfez. */
+  E.disfVale = (c: Solto, seg: Solto): boolean => !!c && seg?.t === "cara" && seg.c === c.id && (!seg.fim || (c.name === seg.fim.name && (c.img || null) === (seg.fim.img || null) && seg.fim.name + seg.fim.img !== seg.real.name + seg.real.img));
+  /** Tira o disfarce. Se um estágio começou ou acabou nesse meio-tempo, a aparência dele continua certa. */
+  E.revelaCara = (w: Solto, seg: Solto): Solto => {
+    const tx = new E.Tx(w), c = tx.chars[seg.c]; if (!c) return { err: "O personagem não existe mais." };
+    const n = c.name, base = seg.base || seg.real, mesma = (c.fase || "") === (seg.fase || "");
+    if (c.fase0) { c.fase0 = { ...c.fase0, name: base.name, img: base.img, art: base.art, forma: base.forma }; if (mesma) Object.assign(c, seg.real); else c.color = seg.real.color; }
+    else Object.assign(c, base);
+    tx.say("text", { x: "“" + n + "” era " + base.name }); tx.fx.push({ k: "revela", t: c.id });
+    const out = fim(tx, c, "Disfarce revelado"); out.head.name = base.name; return out;
+  };
+  if (!root.D) return;
+
+  /* ---------- na tela ---------- */
+  const { S, D, M, h, ic, btn } = root, { f, inp, sel, chk, area, iconPick, upload } = D.F, U = () => root.U;
+  const podeMestre = () => U().gm && !S.readonly;
+  let era: Solto = null, segs: Solto[] = [];
+  const todos = (): Solto[] => { if (era !== S.draws) { era = S.draws; segs = (Object.values(S.draws) as Solto[]).filter((d) => d.k === "seg"); } return segs; };
+  const registro = (d: Solto): Solto => ({ ...d, by: S.me.id, at: Date.now() });
+  /** O registro do item escondido. Só o navegador do mestre tem. */
+  G.doItem = (i: Solto): Solto => (i?.seg && U().gm && !U().view && todos().find((d) => d.id === i.seg && d.t === "item")) || null;
+  /** O registro do disfarce que está valendo neste personagem; o mestre e quem o controla recebem. */
+  G.daCara = (c: Solto): Solto => (c && !(U().gm && U().view) && todos().find((d) => E.disfVale(c, d))) || null;
+  G.verdade = (c: Solto): string => { const d = G.daCara(c); return d ? (d.base || d.real).name : ""; };
+  G.textoItem = (i: Solto): string => { const d = G.doItem(i); return d ? "Na verdade: " + d.real.name + (d.real.mald ? ", amaldiçoado" : "") : ""; };
+
+  /* ---------- trocar um item de lugar nenhum: onde = {t: 'inv' | 'stock' | 'chao', id: personagem ou cena} ---------- */
+  const mexe = (onde: Solto, item: string, fn: (i: Solto) => Solto) => {
+    if (onde.t === "chao") { const s = S.scenes[onde.id]; return s && S.patch("scene", s.id, { chao: (s.chao || []).map((q: Solto) => (q.it?.id === item ? { ...q, it: fn(q.it) } : q)) }); }
+    const c = S.chars[onde.id]; if (!c) return;
+    if (onde.t === "stock") return S.patch("char", c.id, { shop: { ...c.shop, stock: (c.shop?.stock || []).map((i: Solto) => (i.id === item ? fn(i) : i)) } });
+    D.saveChar(c.id, { inv: (c.inv || []).map((i: Solto) => (i.id === item ? fn(i) : i)) });
+  };
+  const PADRAO: Solto = { consumivel: "Frasco sem rótulo", arma: "Arma estranha", armadura: "Armadura estranha", acessorio: "Joia estranha", material: "Material estranho" };
+  const comoDescobre = (d: Solto, real: Solto, rf: () => void): Solto => { const t = E.testaveis(S.camp); return [
+    h("div", { class: "g2" }, f("Estudar com", sel(d, "est", [["", "não dá para estudar"], ...t.pers, ...t.attrs], rf), "Cada um tenta uma vez"), d.est && f("CD", inp(d, "cd", { num: 1, min: 1 }), "os jogadores não veem")),
+    (real.equip || real.act) && !d.mald && chk(d, "usar", real.equip ? "Quem equipar descobre o que é" : "Quem experimentar descobre o que é"), real.equip && chk(d, "mald", "Amaldiçoado: quem equipar descobre, e não consegue tirar", rf)]; };
+  const estPadrao = (): string => { const l: Solto[] = E.testaveis(S.camp).pers, a = l.find((q) => /^(arcanismo|investiga|conhecimento)/i.test(q[1])); return a?.[0] || ""; };
+  /** Pergunta o que os jogadores vão ver no lugar do item e devolve a versão falsa em poe(pub). */
+  G.cobre = (it: Solto, poe: (pub: Solto) => void) => D.open({
+    float: true, title: "Esconder o que é: " + it.name, w: 520, saveText: "Esconder",
+    draft: { name: PADRAO[it.kind] || "Objeto estranho", desc: "", icon: it.icon || "estrela", est: estPadrao(), cd: 13, usar: true, mald: !!it.mald, price: it.price || 0 },
+    body: (d: Solto, rf: () => void) => [h("p", {}, "Os jogadores veem só isto até alguém descobrir."), f("Nome que aparece", inp(d, "name", { len: 60 })), f("Descrição que aparece", inp(d, "desc", { ph: "ex.: Está morno e zumbe baixinho." })), iconPick(d, "icon", rf), ...comoDescobre(d, it, rf)],
+    check: (d: Solto) => (!String(d.name).trim() ? "Escreva um nome." : E.slug(d.name) === E.slug(it.name) ? "O nome que aparece é igual ao de verdade." : ""),
+    save: (d: Solto) => { const r = E.segCobre({ ...it, mald: !!(it.equip && d.mald) }, d); if (!r.seg.real.mald) delete r.seg.real.mald; S.junta(() => { S.put("draw", registro(r.seg)); poe(r.pub); }); },
+  });
+  const copias = (id: string, fn: (i: Solto) => Solto) => S.junta(() => {
+    const troca = (l: Solto[]) => l.map((i) => (i.seg === id ? fn(i) : i));
+    for (const c of Object.values(S.chars) as Solto[]) { if (tem(c.inv, id)) S.patch("char", c.id, { inv: troca(c.inv) }); if (tem(c.shop?.stock, id)) S.patch("char", c.id, { shop: { ...c.shop, stock: troca(c.shop.stock) } }); }
+    for (const s of Object.values(S.scenes) as Solto[]) if (s.chao?.some((q: Solto) => q.it?.seg === id)) S.patch("scene", s.id, { chao: s.chao.map((q: Solto) => (q.it?.seg === id ? { ...q, it: fn(q.it) } : q)) });
+  });
+  const edita = (i: Solto) => {
+    const g = G.doItem(i); if (!g) return;
+    D.open({
+      float: true, title: "Item escondido: " + g.real.name, w: 520, draft: { name: i.name, desc: i.desc, icon: i.icon, est: i.est || "", cd: g.cd, usar: !!g.usar, mald: !!g.real.mald, tent: false },
+      body: (d: Solto, rf: () => void) => [f("Nome que aparece", inp(d, "name", { len: 60 })), f("Descrição que aparece", inp(d, "desc")), iconPick(d, "icon", rf), ...comoDescobre(d, g.real, rf), Object.keys(g.tent || {}).length > 0 && chk(d, "tent", "Deixar tentar de novo: " + Object.keys(g.tent).map((k) => S.chars[k]?.name).filter(Boolean).join(", "))],
+      check: (d: Solto) => (!String(d.name).trim() ? "Escreva um nome." : ""),
+      save: (d: Solto) => { const real = { ...g.real }; if (real.equip && d.mald) real.mald = true; else delete real.mald; S.junta(() => { S.patch("draw", g.id, { real, cd: +d.cd || 10, usar: !!(d.usar || real.mald), ...(d.tent ? { tent: {} } : {}) }); copias(g.id, (q) => { const n = { ...q, name: String(d.name).trim(), desc: String(d.desc).trim(), icon: d.icon, est: d.est }; if (!n.est) delete n.est; return n; }); }); },
+    });
+  };
+  const revela = (g: Solto, quem?: string | null, como?: string): Promise<Solto> => U().run((w: Solto) => E.segRevela(w, g, quem, como), { force: true }).then((p: Solto) => { if (p) root.SFX?.toca(g.real.mald ? "enigma" : "item"); return p; });
+  /** O que o mestre pode fazer com o segredo deste item, para o menu da linha. */
+  G.menuItem = (i: Solto, onde: Solto): Solto[] => {
+    if (!podeMestre() || !i) return []; const g = G.doItem(i);
+    if (g) return [["olho", "Revelar o que é", () => revela(g, onde.t === "inv" ? onde.id : null)], ["editar", "Editar o que eles veem", () => edita(i)]];
+    return i.seg ? [] : [["oculto", "Esconder o que é", () => G.cobre(i, (pub: Solto) => mexe(onde, i.id, () => ({ ...pub, qty: i.qty })))], i.equip && ["caveira", i.mald ? "Tirar a maldição" : "Amaldiçoar", () => mexe(onde, i.id, (q) => { const n = { ...q, mald: true }; if (i.mald) delete (n as Solto).mald; return n; })]].filter(Boolean) as Solto[];
+  };
+
+  /* ---------- descobrir: quem rola e troca é o navegador do mestre, o único que sabe o que é ---------- */
+  const mestres = (): string[] => S.others().map((p: Solto) => p.by).filter((id: string) => id && id !== S.me.id && S.masterOf(S.camp, id));
+  /* com mais de um mestre na mesa, só um cuida disto */
+  const cuido = (): boolean => podeMestre() && (S.mode === "local" || mestres().every((id) => S.me.id <= id));
+  const responde = (d: Solto, x: string) => { if (!d.by || d.by === S.me.id) U().toast(x, 5000); else S.signal({ k: "segr", para: d.by, x }); };
+  const atende = async (d: Solto) => {
+    const c = S.chars[d.c], i = E.byId(c?.inv, d.i), g = i?.seg && S.draws[i.seg]; if (!c || !g) return;
+    if (d.by && d.by !== S.me.id && !c.controllers?.includes(d.by) && !S.masterOf(S.camp, d.by)) return;
+    let er = ""; const faz = (fn: (w: Solto) => Solto) => U().run((w: Solto) => { const r = fn(w); er = r?.err || ""; return er ? null : r; }, { force: true });
+    if (d.a === "estuda") { const p = await faz((w) => E.segEstuda(w, S.draws[g.id] || g, c.id, i.id)); if (er) return responde(d, er); if (p && !p.achou) S.calado(() => S.patch("draw", g.id, { tent: { ...(S.draws[g.id]?.tent || {}), [c.id]: 1 } })); else if (p) root.SFX?.toca("item"); return; }
+    const cb = S.camp.combat; if (c.down) return responde(d, c.name + " está caído."); if (cb?.on && cb.order.some((q: Solto) => q.id === c.id) && S.camp.settings?.turns !== false && E.turnId(S.world()) !== c.id) return responde(d, "Espere a sua vez.");
+    if (!(await revela(g, c.id, "experimenta: "))) return;
+    const w = S.world(), n = S.chars[c.id], a = E.actionsOf(w, n).find((q: Solto) => q.id === "i_" + i.id), m = a?.target?.mode;
+    if (a && E.usable(w, n, a, { gm: true }).ok && (m === "self" || (["single", "multi"].includes(m) && !E.canTarget(w, n, a, n)))) await U().run((z: Solto) => E.use(z, { actor: n.id, act: a, targets: [n.id], item: a.item }), { force: true });
+  };
+  const pede = (a: string, c: Solto, i: Solto) => {
+    const d = { k: "seg", a, c: c.id, i: i.id, by: S.me.id };
+    if (U().gm) return atende(d); if (!mestres().length) return U().toast("O mestre precisa estar na mesa para isso."); S.signal(d);
+  };
+  G.sinal = (d: Solto) => { if (d.k === "segr") { if (d.para === S.me.id && typeof d.x === "string") U().toast(d.x.slice(0, 200), 5000); return; } if (cuido() && typeof d.c === "string" && typeof d.i === "string") atende(d); };
+  /** Botões de quem está com o item escondido na bolsa. */
+  G.botoes = (c: Solto, i: Solto): Solto[] => (!i.seg || c.tpl || c.down ? [] : [i.est && E.testavel(S.camp, i.est) && btn("Estudar", () => pede("estuda", c, i), { c: "sm", t: "Tentar descobrir o que é, com um teste de " + E.testeNome(S.camp, i.est) }), i.exp && !i.equip && btn("Experimentar", () => D.ask("Experimentar " + i.name + "?", "Ninguém sabe o que isto faz.", "Experimentar", () => pede("usa", c, i)), { c: "sm" })].filter(Boolean) as Solto[]);
+  /* quem equipa descobre, se o mestre quis assim */
+  const indo = new Set<string>();
+  const confere = () => {
+    if (!cuido()) return;
+    for (const c of Object.values(S.chars) as Solto[]) for (const i of c.inv || []) {
+      if (!i.seg || !i.on || indo.has(i.seg) || c.tpl) continue; const g = S.draws[i.seg]; if (!g?.usar) continue;
+      indo.add(i.seg); setTimeout(() => revela(S.draws[i.seg] || g, c.id, "equipa e descobre: ").finally(() => indo.delete(i.seg)), 250);
+    }
+    for (const d of todos()) if (d.t === "cara" && !d.fim && S.chars[d.c] && JSON.stringify(d.to || []) !== JSON.stringify(S.chars[d.c].controllers || [])) S.calado(() => S.patch("draw", d.id, { to: (S.chars[d.c].controllers || []).slice() }));
+  };
+  S.on((k: Set<string>) => { if (S.cid && (k.has("char") || k.has("draw"))) confere(); });
+  /* uma semana depois de ninguém mais usar, o registro sai: antes disso o Ctrl + Z ainda pode precisar dele */
+  const limpa = () => {
+    if (!cuido() || !Object.keys(S.chars).length || !Object.keys(S.scenes).length) return;
+    const velhos = todos().filter((d) => d.by === S.me.id && d.at && Date.now() - d.at > 7 * 864e5); if (!velhos.length) return;
+    const uso = JSON.stringify([S.chars, S.scenes, S.camp]), fora = velhos.filter((d) => (d.t === "item" ? !uso.includes('"' + d.id + '"') : !E.disfVale(S.chars[d.c], d))); S.calado(() => { for (const d of fora) S.del("draw", d.id); });
+  };
+  let cid = ""; S.on(() => { if (S.cid === cid) return; cid = S.cid; const c = cid; if (c) setTimeout(() => S.cid === c && limpa(), 30000); });
+
+  /* ---------- disfarce ---------- */
+  G.revela = async (c: Solto) => {
+    const g = G.daCara(c); if (!g) return; const fim = { name: c.name, img: c.img || null };
+    if (await U().run((w: Solto) => E.revelaCara(w, g), { force: true })) S.calado(() => S.patch("draw", g.id, { fim }));
+  };
+  G.tira = (c: Solto) => { const g = G.daCara(c); if (!g) return; const p = E.revelaCara(S.world(), g); if (p.err) return; S.junta(() => { S.patch("char", c.id, p.chars[c.id] || {}); S.del("draw", g.id); }); U().toast("Disfarce tirado, sem avisar os jogadores."); };
+  /** A cena da revelação, em todas as telas. */
+  G.mostra = async (x: Solto) => { const c = S.chars[x.t]; if (!c) return; root.SFX?.toca("transforma"); root.V?.soAqui({ i: "explosao.luz", s: 2.4, l: 0, tk: x.t }, c.scene); M.float(x.t, c.name, "#ffe28a", true); await new Promise((r) => setTimeout(r, 700)); };
+  G.janela = (id: string) => {
+    const c = S.chars[id]; if (!c || !podeMestre()) return; const g = G.daCara(c), outros = (Object.values(S.chars) as Solto[]).filter((q) => q.id !== id && q.kind !== "objeto" && !(q.scene && S.chars[q.copia])).sort((a, b) => a.name.localeCompare(b.name));
+    D.open({
+      float: true, title: g ? "Disfarce de " + G.verdade(c) : "Disfarçar " + c.name, w: 560, saveText: g ? "Salvar" : "Disfarçar",
+      draft: { name: g ? c.name : "", img: g ? c.img || null : null, art: g ? c.art : "guerreiro", forma: g ? c.forma || "" : "", color: g ? c.color || "" : "" },
+      body: (d: Solto, rf: () => void) => [h("p", {}, "Os jogadores veem este nome e este retrato no mapa, na conversa e na iniciativa. A ficha por baixo continua a mesma."), f("Nome que aparece", inp(d, "name", { len: 60, ph: "ex.: Velho mendigo" })),
+        h("div", { class: "icp" }, ...root.ART_LIST.map((n: string) => h("button", { type: "button", class: "a", title: root.ART_NAMES[n], "aria-label": root.ART_NAMES[n], "aria-pressed": String(!d.img && d.art === n), onclick: () => { d.art = n; d.img = null; rf(); } }, root.disc({ id, kind: "npc", ...d, art: n, img: null, forma: "" })))),
+        h("div", { class: "row" }, upload(d, "img", rf, 480), d.img && root.disc({ id, kind: "npc", ...d }), d.img && btn("Voltar ao desenho", () => { d.img = null; rf(); }, { c: "sm" }), outros.length > 0 && btn("Copiar de outro personagem", () => D.pickFrom("Parecer com quem?", () => outros, (q: Solto) => { Object.assign(d, { name: d.name.trim() ? d.name : q.name, img: q.img || null, art: q.art, forma: q.forma || "", color: q.color || "" }); rf(); }), { c: "sm", i: "copiar" })),
+        f("Formato no mapa", sel(d, "forma", [["", "Com círculo em volta"], ["cheia", "Imagem inteira, sem círculo"]]))],
+      check: (d: Solto) => (!String(d.name).trim() ? "Escreva o nome que aparece." : ""),
+      save: (d: Solto) => { const n = S.chars[id]; if (!n) return; const r = E.disfarca(n, d); S.junta(() => { if (!G.daCara(n)) S.put("draw", registro(r.seg)); S.patch("char", id, r.muda); }); },
+    });
+  };
+  /** Para os menus do Elenco e da ficha. */
+  G.menuCara = (c: Solto): Solto[] => (!podeMestre() || c.tpl || c.kind === "objeto" ? [] : G.daCara(c) ? [["olho", "Revelar quem é de verdade", () => G.revela(S.chars[c.id])], ["editar", "Editar o disfarce", () => G.janela(c.id)], ["menos", "Tirar o disfarce sem avisar", () => G.tira(S.chars[c.id])]] : [["oculto", "Disfarçar", () => G.janela(c.id)]]);
+  /** Aviso no alto da ficha, para o mestre e para quem controla. */
+  G.linha = (c: Solto): Solto => { const n = G.verdade(c); return n ? h("div", { class: "disf" }, ic("oculto"), h("span", { style: "flex:1" }, "Disfarce. De verdade: ", h("b", {}, n)), podeMestre() && btn("Revelar", () => G.revela(S.chars[c.id]), { c: "sm go" })) : null; };
+  /** No mapa, só para quem sabe: um anel tracejado e o nome de verdade. */
+  M.segredos = (g: Solto, label: Solto) => {
+    if (!todos().some((d) => d.t === "cara")) return;
+    for (const c of M.onScene()) { const n = G.verdade(c); if (!n || !M.sees(c.id)) continue; const o = M.at(c.id); if (!o) continue; const z = c.size || 1; g.strokeStyle = "#c79bff"; g.lineWidth = .05; g.setLineDash([.14, .1]); g.beginPath(); g.arc(o.x, o.y, z * .5, 0, 7); g.stroke(); g.setLineDash([]); label(g, n.slice(0, 24), o.x, o.y + z * .5 + 11 / M.cam.z, { s: 11, bg: "#3a2a5c" }); }
+  };
+}
+
+/*
+ * Itens no chão: scene.chao = [{id, x, y, it: item} ou {id, x, y, cur: moeda, n}], com x e y no meio da casa.
+ * hid = só o mestre vê. Quem está a até uma casa pega; no combate, só na própria vez, sem gastar nada.
+ */
+function vttChao(root: Solto) {
+  "use strict";
+  const { E } = root, H: Solto = (root.CHAO = {}), MAX = 200;
+  const r2 = (n: number): number => Math.round(n * 100) / 100;
+  H.nome = (camp: Solto, q: Solto): string => (q.it ? q.it.name + (+q.it.qty > 1 ? " ×" + q.it.qty : "") : q.n + " " + (E.byId(camp.currencies, q.cur)?.name || "moedas").toLowerCase());
+  const junto = (a: Solto, b: Solto): boolean => Math.hypot(a.x - b.x, a.y - b.y) < .3;
+  /* quem age no combate espera a vez */
+  const vez = (w: Solto, id: string, o: Solto): string => { const cb = w.camp.combat, c = w.chars[id]; return o.gm ? "" : c.down ? c.name + " está caído." : cb?.on && cb.order.some((q: Solto) => q.id === id) && w.camp.settings?.turns !== false && E.turnId(w) !== id ? "Espere a sua vez." : ""; };
+  /** Põe uma coisa no chão da cena. Coisas iguais no mesmo lugar viram uma pilha só. */
+  E.chaoPoe = (tx: Solto, sid: string, q: Solto, p: Solto): string => {
+    const s = tx.scenes[sid], l: Solto[] = s.chao || [], x = r2(E.clamp(p.x, .2, s.w - .2)), y = r2(E.clamp(p.y, .2, s.h - .2));
+    const igual = l.find((z) => junto(z, { x, y }) && !!z.hid === !!q.hid && (q.it ? z.it && !z.it.equip && !q.it.equip && z.it.name === q.it.name && (z.it.seg || "") === (q.it.seg || "") : z.cur === q.cur));
+    if (igual) { s.chao = l.map((z) => (z !== igual ? z : q.it ? { ...z, it: { ...z.it, qty: (+z.it.qty || 1) + (+q.it.qty || 1) } } : { ...z, n: z.n + q.n })); return ""; }
+    if (l.length >= MAX) return "O chão desta cena já tem " + MAX + " coisas.";
+    const { on: _on, ...it } = E.clone(q.it || {});
+    s.chao = [...l, { id: "i" + E.rid(), x, y, ...(q.it ? { it: { ...it, qty: +it.qty || 1 } } : { cur: q.cur, n: q.n }), ...(q.hid ? { hid: true } : {}) }]; return "";
+  };
+  const pe = (s: Solto, c: Solto): Solto => { const z = (c.size || 1) / 2; return s.free ? { x: c.x + z, y: c.y + z } : { x: Math.floor(c.x + z) + .5, y: Math.floor(c.y + z) + .5 }; };
+  /** Larga um item da bolsa (q = {item, qty}) ou moedas ({cur, n}) na casa onde o personagem está. */
+  E.larga = (w: Solto, id: string, q: Solto, o: Solto = {}): Solto => {
+    const tx = new E.Tx(w), c = tx.chars[id], s = tx.scenes[c?.scene]; if (!s) return { err: "O personagem precisa estar num mapa." };
+    const er = vez(w, id, o) || (q.item && !o.gm ? E.preso(w, id, q.item) : ""); if (er) return { err: er };
+    let coisa: Solto;
+    if (q.cur) { const n = Math.floor(+q.n); if (!(n > 0)) return { err: "Informe quanto largar." }; if ((+c.coins?.[q.cur] || 0) < n) return { err: "Moedas insuficientes." }; c.coins = { ...c.coins, [q.cur]: c.coins[q.cur] - n }; coisa = { cur: q.cur, n }; }
+    else {
+      const i = E.byId(c.inv, q.item); if (!i) return { err: "O item não está mais na bolsa." };
+      const tot = +i.qty || 1, n = E.clamp(Math.floor(+q.qty || 1), 1, tot); coisa = { it: { ...i, qty: n } };
+      c.inv = n >= tot ? c.inv.filter((z: Solto) => z !== i) : c.inv.map((z: Solto) => (z === i ? { ...z, qty: tot - n } : z));
+      if (i.on && n >= tot) { const mx = E.stat(tx, c, "hpMax"); if (c.hp > mx) c.hp = mx; E.emit(tx, "unequip", id, 1, { item: i.name }); }
+    }
+    const ch = E.chaoPoe(tx, c.scene, coisa, pe(s, c)); if (ch) return { err: ch };
+    tx.say("text", { t: id, x: "larga no chão: " + H.nome(tx.camp, coisa) }); E.settle(tx);
+    const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: "Larga no chão" }; return out;
+  };
+  /** O que este personagem alcança agora, do mais perto para o mais longe. */
+  E.chaoPerto = (w: Solto, id: string, o: Solto = {}): Solto[] => {
+    const c = w.chars[id], s = w.scenes[c?.scene]; if (!s || c.down || c.tpl || !c.scene) return [];
+    return (s.chao || []).filter((q: Solto) => (o.gm || !q.hid) && E.within(w, c, { x: q.x - .5, y: q.y - .5, size: 1, alt: c.alt || 0, scene: c.scene }, 1)).sort((a: Solto, b: Solto) => Math.hypot(a.x - c.x - .5, a.y - c.y - .5) - Math.hypot(b.x - c.x - .5, b.y - c.y - .5));
+  };
+  /** Pega do chão as coisas com estes ids. */
+  E.pega = (w: Solto, id: string, ids: string[], o: Solto = {}): Solto => {
+    const tx = new E.Tx(w), c = tx.chars[id]; if (!c) return { err: "Personagem não encontrado." };
+    const er = vez(w, id, o); if (er) return { err: er };
+    const l = E.chaoPerto(w, id, o).filter((q: Solto) => ids.includes(q.id)); if (!l.length) return { err: (w.scenes[c.scene]?.chao || []).some((q: Solto) => ids.includes(q.id)) ? "Chegue mais perto para pegar." : "Alguém já pegou." };
+    for (const q of l) { if (q.it) c.inv = E.addItem(c.inv, { ...E.clone(q.it), qty: +q.it.qty || 1, on: false }); else c.coins = { ...c.coins, [q.cur]: (+c.coins?.[q.cur] || 0) + q.n }; }
+    const s = tx.scenes[c.scene]; s.chao = s.chao.filter((q: Solto) => !l.some((z: Solto) => z.id === q.id));
+    tx.say("text", { t: id, x: "pega do chão: " + l.map((q: Solto) => H.nome(tx.camp, q)).join(", ") });
+    const out = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: "Pega do chão" }; return out;
+  };
+  if (!root.D) return;
+
+  /* ---------- na tela ---------- */
+  const { S, D, M, h, ic, btn, G } = root, { f, inp, chk, sel } = D.F, U = () => root.U, INK = "#0b1120";
+  M.chao = H;
+  const mestre = () => U().gm && !U().view && !S.readonly, gm = () => ({ gm: U().gm && !U().view });
+  const icone = (q: Solto): string => (q.it ? q.it.icon || "mochila" : "moeda");
+  /* coisas na mesma casa ficam em leque */
+  const lugar = (l: Solto[], q: Solto): Solto => { const g = l.filter((z) => junto(z, q)), n = g.length, i = g.indexOf(q); if (n < 2) return q; const a = -Math.PI / 2 + i * 2 * Math.PI / n, r = n > 4 ? .3 : .22; return { x: q.x + Math.cos(a) * r, y: q.y + Math.sin(a) * r }; };
+  let memo: Solto = {};
+  /* o jogador só vê o que está à vista de algum personagem dele agora */
+  const aVista = (s: Solto, q: Solto): boolean => {
+    if (U().gm && !U().view) return true; if (q.hid) return false;
+    if (memo.s !== s || memo.c !== S.chars || memo.v !== U().view) memo = { s, c: S.chars, v: U().view, m: new Map<string, boolean>(), vw: M.viewers() || [] };
+    if (!memo.m.has(q.id)) memo.m.set(q.id, memo.vw.some((c: Solto) => E.within({ ...S.world() }, c, { x: q.x - .5, y: q.y - .5, size: 1, scene: s.id }, Math.max(2, +c.vision || 12)) && G.sees(s, S.camp.kinds, c, { x: q.x - .5, y: q.y - .5, size: 1 })));
+    return memo.m.get(q.id);
+  };
+  H.daCena = (s: Solto): Solto[] => (s?.chao || []).filter((q: Solto) => aVista(s, q));
+  const figs = new Map<string, Solto>();
+  const desenho = (n: string): Solto => {
+    if (root.ehFig(n)) return M.figura(n);
+    let i = figs.get(n); if (!i) { const im = new Image(); i = { im, ok: false }; im.onload = () => { i.ok = true; M.kick(); }; const t = root.iconSvg(n).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" color="#ffe2a6" fill="#ffe2a6" '); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(t); figs.set(n, i); }
+    return i.ok ? i.im : null;
+  };
+  H.desenha = (g: Solto, s: Solto, d: Solto) => {
+    const l = H.daCena(s);
+    for (const q of l) {
+      const p = d?.id === q.id && d.p ? d.p : lugar(l, q), r = .2; g.save(); if (q.hid) g.globalAlpha = .6;
+      g.beginPath(); g.ellipse(p.x, p.y + .05, r * 1.05, r, 0, 0, 7); g.fillStyle = "rgba(0,0,0,.4)"; g.fill(); g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fillStyle = q.it?.seg ? "#3a2a5c" : "#22304d"; g.fill(); g.lineWidth = .035; g.strokeStyle = q.it?.seg ? "#c79bff" : "#ffc04d"; if (q.hid) g.setLineDash([.08, .06]); g.stroke(); g.setLineDash([]);
+      const im = desenho(icone(q)); if (im) g.drawImage(im, p.x - r * .68, p.y - r * .68, r * 1.36, r * 1.36); g.restore();
+    }
+  };
+  H.em = (p: Solto): Solto => { const s = M.scene(); if (!s?.chao?.length) return null; const l = H.daCena(s); return l.map((q: Solto) => { const o = lugar(l, q); return [Math.hypot(o.x - p.x, o.y - p.y), q]; }).filter((q: Solto) => q[0] < Math.max(.24, 9 / M.cam.z)).sort((a: Solto, b: Solto) => a[0] - b[0])[0]?.[1] || null; };
+  H.nomes = (g: Solto, s: Solto, cur: Solto, label: Solto) => { const q = cur && !U().aim && ["cursor", "objeto"].includes(U().tool) && H.em(cur); if (!q) return; const o = lugar(H.daCena(s), q), v = root.SEGREDO.doItem(q.it); label(g, H.nome(S.camp, q).slice(0, 34) + (q.hid ? " (escondido)" : ""), o.x, o.y - .2 - 15 / M.cam.z, { bg: q.it?.seg ? "#3a2a5c" : "#22304d" }); if (v) label(g, v.real.name.slice(0, 30), o.x, o.y + .2 + 15 / M.cam.z, { s: 11, bg: "#3a2a5c" }); };
+  H.arrasta = (d: Solto, p: Solto) => { const s = M.scene(), q = E.byId(s?.chao, d.id); if (!q) return; const x = q.x + p.x - d.x0, y = q.y + p.y - d.y0; d.p = s.free || p.shift ? { x: r2(x), y: r2(y) } : { x: Math.floor(x) + .5, y: Math.floor(y) + .5 }; M.kick(); };
+  const grava = (sid: string, fn: (l: Solto[]) => Solto[]) => { const s = S.scenes[sid]; if (s) S.patch("scene", sid, { chao: fn(s.chao || []) }); };
+  H.solta = (d: Solto) => { const s = M.scene(); if (d.p && s) grava(s.id, (l) => l.map((q) => (q.id === d.id ? { ...q, x: E.clamp(d.p.x, .2, s.w - .2), y: E.clamp(d.p.y, .2, s.h - .2) } : q))); else if (!d.moved) H.abre(d.id); };
+  H.tira = (s: Solto, q: Solto) => grava(s.id, (l) => l.filter((z) => z.id !== q.id));
+  /* mudou algo que a barra de baixo mostra? */
+  let sinal = ""; H.mudou = (): boolean => { const k = JSON.stringify(M.scene()?.chao || []); if (k === sinal) return false; sinal = k; return true; };
+
+  /* ---------- pegar e largar ---------- */
+  const pega = (c: Solto, ids: string[]) => U().run((w: Solto) => E.pega(w, c.id, ids, gm())).then((p: Solto) => { if (p) root.SFX?.toca("item"); return p; });
+  /** Botões da barra de baixo: o que dá para pegar daqui. */
+  H.linha = (c: Solto): Solto[] => {
+    if (!c.scene || c.tpl || S.readonly || !U().can(c) || c.kind === "objeto") return [];
+    const s = S.scenes[c.scene], l = E.chaoPerto(S.world(), c.id).filter((q: Solto) => aVista(s, q)), b = (t: string, fn: () => void) => h("button", { type: "button", class: "vv mnt", onclick: fn }, ic("mao"), t);
+    return !l.length ? [] : l.length < 3 ? l.map((q: Solto) => b("Pegar " + H.nome(S.camp, q), () => pega(c, [q.id]))) : [b("Pegar do chão (" + l.length + ")", () => H.perto(c.id))];
+  };
+  /** Janela com tudo o que este personagem alcança. */
+  H.perto = (id: string) => {
+    const l = () => { const c = S.chars[id]; return c?.scene ? E.chaoPerto(S.world(), id).filter((q: Solto) => aVista(S.scenes[c.scene], q)) : []; };
+    const m = D.open({ float: true, key: "chaoperto", title: "No chão, perto de " + (S.chars[id]?.name || ""), w: 440, draft: null, body: (_: Solto, rf: () => void) => (l().length ? l().map((q: Solto) => h("div", { class: "li" }, ic(icone(q)), h("span", { class: "t" }, h("b", {}, H.nome(S.camp, q)), h("small", {}, q.it?.desc || "")), btn("Pegar", () => pega(S.chars[id], [q.id]).then(rf), { c: "sm" }))) : [h("p", { class: "note" }, "Não há mais nada ao alcance.")]), foot: (m: Solto) => [h("span", { class: "sp" }), btn("Pegar tudo", () => pega(S.chars[id], l().map((q: Solto) => q.id)).then((p: Solto) => p && m.close()), { c: "go", i: "mao", off: !l().length })] });
+    m.live = true; return m;
+  };
+  /** Larga um item da bolsa; pergunta quantos quando há mais de um. */
+  H.larga = (c: Solto, i: Solto) => {
+    const faz = (qty: number) => U().run((w: Solto) => E.larga(w, c.id, { item: i.id, qty }, gm())).then((p: Solto) => { if (p) root.SFX?.toca("poe"); return p; });
+    if (!c.scene) return U().toast("Ponha " + c.name + " num mapa antes."); if (!(+i.qty > 1)) return faz(1);
+    const o = { n: +i.qty }; D.open({ title: "Largar " + i.name, w: 360, draft: null, body: () => f("Quantos", inp(o, "n", { num: 1, min: 1, max: +i.qty })), foot: (m: Solto) => [h("span", { class: "sp" }), btn("Largar no chão", () => faz(Math.max(1, Math.floor(+o.n || 1))).then((p: Solto) => p && m.close()), { c: "go" })] });
+  };
+  H.largaMoedas = (c: Solto, cur: string, n: number) => U().run((w: Solto) => E.larga(w, c.id, { cur, n }, gm())).then((p: Solto) => { if (p) root.SFX?.toca("moeda"); return p; });
+  /** O que está no chão: ler, pegar e, para o mestre, esconder, editar e tirar. */
+  H.abre = (id: string) => {
+    const s0 = M.scene(); if (!s0) return; const acha = () => E.byId(S.scenes[s0.id]?.chao, id);
+    const m = D.open({
+      float: true, key: "chao", title: H.nome(S.camp, acha() || { n: 0, cur: "" }), w: 430, draft: null,
+      body: () => { const q = acha(); if (!q) return [h("p", { class: "note" }, "Isto não está mais aqui.")]; const v = mestre() && root.SEGREDO.textoItem(q.it); return [h("div", { class: "row nw" }, ic(icone(q)), h("p", { style: "flex:1" }, q.it ? q.it.desc || "Sem descrição." : "Moedas no chão.")), v && h("p", { class: "disf" }, ic("oculto"), v + "."), mestre() && h("small", {}, q.hid ? "Os jogadores não veem nem podem pegar." : "Os jogadores pegam quando chegam perto.")]; },
+      foot: (m: Solto) => {
+        const q = acha(); if (!q) return [h("span", { class: "sp" }), btn("Fechar", () => m.close())]; const s = S.scenes[s0.id];
+        const c = U().barra(), perto = c && c.scene === s.id && E.chaoPerto(S.world(), c.id, gm()).some((z: Solto) => z.id === id);
+        return [...(mestre() ? [btn("Tirar", () => { m.close(); H.tira(s, q); U().toast("Tirei do chão. Ctrl + Z desfaz."); }, { c: "no" }), root.btnMenu("Mais opções", () => [[q.hid ? "olho" : "oculto", q.hid ? "Mostrar aos jogadores" : "Esconder dos jogadores", () => grava(s.id, (l) => l.map((z) => { if (z.id !== id) return z; const n = { ...z, hid: true }; if (z.hid) delete (n as Solto).hid; return n; }))], ...(q.it ? root.SEGREDO.menuItem(q.it, { t: "chao", id: s.id }) : []), q.it && !q.it.seg && ["pocao", "Editar item", () => D.itemEd(q.it, (n: Solto) => grava(s.id, (l) => l.map((z) => (z.id === id ? { ...z, it: { ...n, id: q.it.id } } : z))))]])] : []),
+          h("span", { class: "sp" }), c ? btn(perto ? "Pegar com " + c.name : "Longe demais", () => pega(c, [id]).then((p: Solto) => p && m.close()), { c: "go", i: "mao", off: !perto }) : btn("Fechar", () => m.close())];
+      },
+    });
+    m.live = true; return m;
+  };
+  /** Mestre: escolhe um item da biblioteca (ou moedas) e depois clica no mapa onde pôr. */
+  H.poe = () => {
+    if (!mestre() || !M.scene()) return; const itens = S.camp.items, o: Solto = { q: itens[0] ? "i:" + itens[0].id : "c:" + S.camp.currencies[0].id, n: 1, hid: false, seg: false };
+    const vai = (q: Solto) => root.SALAS.carimba(E.recortaSolto("", { chao: [{ id: "x", x: .5, y: .5, ...q, ...(o.hid ? { hid: true } : {}) }] }, { x: 0, y: 0 }), { nome: H.nome(S.camp, q) });
+    D.open({
+      title: "Pôr item no chão", w: 440, draft: null,
+      body: (_: Solto, rf: () => void) => [f("O quê", sel(o, "q", [...itens.map((i: Solto) => ["i:" + i.id, i.name]), ...S.camp.currencies.map((m: Solto) => ["c:" + m.id, m.name])], rf)), f("Quantidade", inp(o, "n", { num: 1, min: 1 })), h("div", { class: "col" }, o.q[0] === "i" && chk(o, "seg", "Os jogadores não sabem o que é"), chk(o, "hid", "Escondido até eu mostrar")), h("button", { type: "button", class: "lk", style: "justify-self:start", onclick: () => D.item(null, (n: Solto) => { o.q = "i:" + n.id; rf(); }) }, "Criar outro item")],
+      foot: (m: Solto) => [h("span", { class: "sp" }), btn("Escolher o lugar", () => {
+        const n = Math.max(1, Math.floor(+o.n || 1)), id = o.q.slice(2); m.close(); if (o.q[0] === "c") return vai({ cur: id, n });
+        const i = E.byId(S.camp.items, id); if (!i) return; const it = { ...E.clone(i), id: E.rid(), qty: n, on: false }; if (!o.seg) return vai({ it }); root.SEGREDO.cobre(it, (pub: Solto) => setTimeout(() => vai({ it: pub }), 30));
+      }, { c: "go", i: "alfinete" })],
+    });
+  };
+}
+
+/*
+ * Copiar, colar e salas prontas.
+ *
+ * Um recorte guarda um pedaço de cena com as posições contadas a partir do canto dele:
+ *   {w, h, de: cena de onde veio, tiles, walls, blocks, lights, mecs, chao, draws, chars, camadas}
+ * Ao colar, tudo ganha id novo e as ligações entre as partes (mecanismo que abre porta) passam para as cópias.
+ * camp.salas = [{id, name, icon, d: recorte}] são as salas guardadas pelo mestre.
+ */
+function vttSalas(root: Solto) {
+  "use strict";
+  const { E } = root, K: Solto = (root.SALAS = {});
+  const r2 = (n: number): number => Math.round(n * 100) / 100, LISTAS = ["walls", "blocks", "lights", "mecs", "chao", "draws", "chars", "camadas"];
+  const reto = (q: Solto): boolean => q.x1 === q.x2 || q.y1 === q.y2, comum = (q: Solto): boolean => q.t === "parede" && !q.hpMax;
+  K.vazio = (d: Solto): boolean => !d || (!LISTAS.some((k) => d[k]?.length) && !(d.tiles || []).some((l: string) => l.trim()));
+  /** Os pontos de um desenho, nota ou efeito: [[x, y], ...]. null = preso a uma peça, não dá para copiar. */
+  const pontos = (d: Solto): number[][] | null => {
+    if (d.k === "vfx") return d.e?.tk || !Number.isFinite(d.e?.x) ? null : [[d.e.x, d.e.y], ...(Number.isFinite(d.e.x2) ? [[d.e.x2, d.e.y2]] : [])];
+    const o: number[][] = []; for (let i = 0; i + 1 < (d.p || []).length; i += 2) o.push([d.p[i], d.p[i + 1]]); return o.length ? o : null;
+  };
+  const comPontos = (d: Solto, f: (p: number[]) => number[]): Solto => (d.k === "vfx" ? { ...d, e: { ...d.e, ...(([a, b]) => ({ x: a[0], y: a[1], ...(b ? { x2: b[0], y2: b[1] } : {}) }))(pontos(d)!.map(f)) } } : { ...d, p: pontos(d)!.map(f).flat().map(r2) });
+  /* a parte de uma parede comum que fica dentro do pedaço; o resto só entra inteiro */
+  const apara = (q: Solto, x: number, y: number, X: number, Y: number): Solto | null => {
+    const dentro = (a: number, b: number) => a >= x - .01 && a <= X + .01 && b >= y - .01 && b <= Y + .01;
+    if (dentro(q.x1, q.y1) && dentro(q.x2, q.y2)) return q;
+    if (!comum(q) || !reto(q)) return null;
+    const n = { ...q, x1: E.clamp(q.x1, x, X), x2: E.clamp(q.x2, x, X), y1: E.clamp(q.y1, y, Y), y2: E.clamp(q.y2, y, Y) };
+    return (q.x1 === q.x2 ? n.x1 === q.x1 && n.y1 !== n.y2 : n.y1 === q.y1 && n.x1 !== n.x2) ? n : null;
+  };
+  /** Recorta o retângulo r = {x, y, w, h} (em casas inteiras). draws = desenhos da campanha. Não leva personagens de jogadores. */
+  E.recorta = (w: Solto, draws: Solto[], sid: string, r: Solto): Solto => {
+    const s = w.scenes[sid], x = Math.max(0, r.x), y = Math.max(0, r.y), X = Math.min(s.w, r.x + r.w), Y = Math.min(s.h, r.y + r.h), em = (q: Solto) => q.x >= x && q.x < X && q.y >= y && q.y < Y, anda = (q: Solto) => ({ ...E.clone(q), x: r2(q.x - x), y: r2(q.y - y) });
+    return {
+      w: X - x, h: Y - y, de: sid, tiles: (s.tiles || []).slice(y, Y).map((l: string) => l.slice(x, X)),
+      walls: (s.walls || []).map((q: Solto) => apara(q, x, y, X, Y)).filter(Boolean).map((q: Solto) => ({ ...E.clone(q), x1: q.x1 - x, x2: q.x2 - x, y1: q.y1 - y, y2: q.y2 - y })),
+      blocks: (s.blocks || []).filter(em).map(anda), lights: (s.lights || []).filter(em).map(anda), mecs: (s.mecs || []).filter(em).map(anda), chao: (s.chao || []).filter(em).map(anda),
+      draws: draws.filter((d) => d.scene === sid && d.k !== "seg").filter((d) => { const p = pontos(d); return p && p.every(([a, b]) => a >= x && a <= X && b >= y && b <= Y); }).map((d) => comPontos(E.clone(d), ([a, b]) => [r2(a - x), r2(b - y)])),
+      chars: (Object.values(w.chars) as Solto[]).filter((c) => c.scene === sid && !c.tpl && !doGrupo(c) && em({ x: c.x + (c.size || 1) / 2, y: c.y + (c.size || 1) / 2 })).map(anda),
+      camadas: (s.camadas || []).filter((c: Solto) => +c.w > 0 && c.x >= x - .01 && c.y >= y - .01 && +c.x + +c.w <= X + .01 && +c.y + +c.h <= Y + .01).map(anda),
+    };
+  };
+  const doGrupo = (c: Solto): boolean => c.kind === "pj" || c.controllers?.length > 0;
+  /** Recorte de coisas soltas, para Ctrl + C. l = {walls, lights, ...} com as posições da cena. ancora = ponto que fica no mouse. */
+  E.recortaSolto = (sid: string, l: Solto, a: Solto): Solto => {
+    const d: Solto = { w: 0, h: 0, de: sid, solto: true }, anda = (q: Solto) => ({ ...E.clone(q), x: r2(q.x - a.x), y: r2(q.y - a.y) });
+    for (const k of LISTAS) if (l[k]?.length) d[k] = l[k].map((q: Solto) => (k === "walls" ? { ...E.clone(q), x1: q.x1 - a.x, x2: q.x2 - a.x, y1: q.y1 - a.y, y2: q.y2 - a.y } : k === "draws" ? comPontos(E.clone(q), ([x, y]) => [r2(x - a.x), r2(y - a.y)]) : anda(q)));
+    return d;
+  };
+  /** Gira o recorte 90 graus para a direita. */
+  K.gira = (d: Solto): Solto => {
+    const H = d.h, pt = (q: Solto) => ({ ...q, x: r2(H - q.y), y: q.x }), t: string[] = d.tiles || [];
+    return {
+      ...d, w: d.h, h: d.w, ...(d.tiles ? { tiles: Array.from({ length: d.w }, (_, y) => Array.from({ length: d.h }, (_, x) => t[H - 1 - x]?.[y] ?? " ").join("")) } : {}),
+      ...(d.walls ? { walls: d.walls.map((q: Solto) => ({ ...q, x1: H - q.y1, y1: q.x1, x2: H - q.y2, y2: q.x2 })) } : {}), ...(d.blocks ? { blocks: d.blocks.map((q: Solto) => ({ ...q, x: H - 1 - q.y, y: q.x })) } : {}),
+      ...Object.fromEntries(["lights", "mecs", "chao"].filter((k) => d[k]).map((k) => [k, d[k].map(pt)])), ...(d.draws ? { draws: d.draws.map((q: Solto) => comPontos(q, ([x, y]) => [r2(H - y), x])) } : {}),
+      ...(d.chars ? { chars: d.chars.map((c: Solto) => ({ ...c, x: r2(H - c.y - (c.size || 1)), y: c.x, rot: ((+c.rot || 0) + 90) % 360 })) } : {}),
+      /* a imagem não gira: fica com o meio no lugar certo */
+      ...(d.camadas ? { camadas: d.camadas.map((c: Solto) => ({ ...c, x: r2(H - c.y - c.h / 2 - c.w / 2), y: r2(c.x + c.w / 2 - c.h / 2) })) } : {}),
+    };
+  };
+  /* tira de l o pedaço coberto por q, quando as duas estão na mesma linha */
+  const corta = (l: Solto[], q: Solto): Solto[] => l.flatMap((p) => {
+    const vt = q.x1 === q.x2; if (!reto(p) || !reto(q) || (vt ? p.x1 !== p.x2 || p.x1 !== q.x1 : p.y1 !== p.y2 || p.y1 !== q.y1)) return [p];
+    const k = vt ? "y" : "x", a = Math.min(p[k + 1], p[k + 2]), b = Math.max(p[k + 1], p[k + 2]), i = Math.min(q[k + 1], q[k + 2]), f = Math.max(q[k + 1], q[k + 2]);
+    if (f <= a || i >= b) return [p]; return [...(i > a ? [{ ...p, [k + 1]: a, [k + 2]: i }] : []), ...(f < b ? [{ ...p, [k + 1]: f, [k + 2]: b }] : [])];
+  });
+  /* zera o que só valia no original */
+  const nova = (c: Solto): Solto => { const n = E.clone(c); E.faseZera(n); for (const k of ["em", "conc", "porConc", "morte", "dono", "pasta", "until"]) delete n[k]; return { ...n, effects: [], tmp: 0, turn: { acts: 0, moved: 0 }, pending: [], picked: [], controllers: [], tpl: false }; };
+  /**
+   * Monta a colagem do recorte d na cena, com o canto em p (casas inteiras, ou ponto livre num recorte solto).
+   * Devolve {cena: campos da cena a trocar, draws, chars, fora: quantas coisas não couberam}. Nada é gravado aqui.
+   */
+  E.cola = (w: Solto, sid: string, d: Solto, p: Solto, o: Solto = {}): Solto => {
+    const s = w.scenes[sid], id: Record<string, string> = {}, out: Solto = { cena: {}, draws: [], chars: [], fora: 0 }, dx = p.x, dy = p.y;
+    const cabe = (x: number, y: number) => x >= 0 && y >= 0 && x < s.w && y < s.h, leva = (k: string, f: (q: Solto) => Solto | null): Solto[] => (d[k] || []).map(f).filter((q: Solto) => q || (out.fora++, false)), de = (q: Solto, pre = ""): string => { const n = pre + E.rid(); if (q.id) id[q.id] = n; return n; };
+    const ponto = (q: Solto) => { const x = r2(q.x + dx), y = r2(q.y + dy); return cabe(x, y) ? { ...E.clone(q), id: de(q), x, y } : null; };
+    if (d.tiles?.some((l: string) => l.trim())) {
+      const t = s.tiles.map((l: string) => [...l]); d.tiles.forEach((l: string, j: number) => [...l].forEach((c, i) => { if (c !== " " && t[j + dy]?.[i + dx] !== undefined) t[j + dy][i + dx] = c; })); out.cena.tiles = t.map((l: string[]) => l.join(""));
+    }
+    /* portas e janelas vencem: parede que já existe ou que chega não passa por cima delas */
+    let novas = leva("walls", (q) => { const n = { ...E.clone(q), ...(q.id ? { id: de(q) } : {}), x1: q.x1 + dx, x2: q.x2 + dx, y1: q.y1 + dy, y2: q.y2 + dy }; return [n.x1, n.x2].every((v) => v >= 0 && v <= s.w) && [n.y1, n.y2].every((v) => v >= 0 && v <= s.h) ? n : comum(n) ? apara(n, 0, 0, s.w, s.h) : null; });
+    if (novas.length) {
+      let ha: Solto[] = s.walls || []; const fixas = ha.filter((q) => !comum(q)), igual = (a: Solto, b: Solto) => (a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2) || (a.x1 === b.x2 && a.y1 === b.y2 && a.x2 === b.x1 && a.y2 === b.y1);
+      for (const q of fixas) novas = novas.flatMap((n) => (comum(n) ? corta([n], q) : igual(n, q) ? [] : [n]));
+      for (const q of novas) ha = [...(comum(q) ? ha.filter((z) => !comum(z)).concat(corta(ha.filter(comum), q)) : ha.filter((z) => !comum(z)).concat(corta(ha.filter(comum), q)))];
+      out.cena.walls = [...ha, ...novas];
+    }
+    const bl = leva("blocks", (q) => (cabe(q.x + dx, q.y + dy) ? { ...E.clone(q), ...(q.id ? { id: de(q) } : {}), x: q.x + dx, y: q.y + dy } : null)); if (bl.length) out.cena.blocks = [...(s.blocks || []).filter((z: Solto) => !bl.some((q) => q.x === z.x && q.y === z.y)), ...bl];
+    const lz = leva("lights", ponto), mc = leva("mecs", ponto), ch = leva("chao", ponto), cam = leva("camadas", (q) => ({ ...E.clone(q), id: de(q), x: r2(q.x + dx), y: r2(q.y + dy) }));
+    if (lz.length) out.cena.lights = [...(s.lights || []), ...lz]; if (ch.length) out.cena.chao = [...(s.chao || []), ...ch].slice(-200); if (cam.length) out.cena.camadas = [...(o.camadas || s.camadas || []), ...cam];
+    const ocupa = (Object.values(w.chars) as Solto[]).filter((c) => c.scene === sid && !c.tpl);
+    for (const c of d.chars || []) {
+      const n = nova(c), orig = w.chars[c.copia] ? c.copia : w.chars[c.id] ? c.id : null, z = n.size || 1; n.id = "c" + E.rid(); id[c.id] = n.id; n.scene = sid; if (orig) n.copia = orig; else delete n.copia;
+      const q = E.freeSpot({ ...s, ...out.cena }, w.camp.kinds, { ...n, x: E.clamp(s.free ? r2(c.x + dx) : Math.round(c.x + dx), 0, s.w - z), y: E.clamp(s.free ? r2(c.y + dy) : Math.round(c.y + dy), 0, s.h - z) }, ocupa);
+      if (!q || c.x + dx + z <= 0 || c.y + dy + z <= 0 || c.x + dx >= s.w || c.y + dy >= s.h) { out.fora++; continue; }
+      n.x = q.x; n.y = q.y; if (o.nomes !== false && n.kind !== "objeto") { const base = n.name.replace(/ \d+$/, ""), nums = ocupa.filter((k) => k.name.replace(/ \d+$/, "") === base).map((k) => +(/ (\d+)$/.exec(k.name) || [0, 1])[1]); if (nums.length) n.name = base + " " + (Math.max(...nums) + 1); }
+      n.down = false; n.hp = E.stat({ ...w, chars: { ...w.chars, [n.id]: n } }, n, "hpMax"); ocupa.push(n); out.chars.push(n);
+    }
+    if (mc.length) {
+      /* ligação para fora do recorte só continua na própria cena */
+      const liga = (i: string, ha: Solto[]): string | null => id[i] || (d.de === sid && ha.some((q) => q.id === i) ? i : null), alvo = (q: Solto): string | null => liga(q.id, q.k === "w" ? s.walls || [] : q.k === "l" ? s.lights || [] : q.k === "c" ? Object.values(w.chars) : s.mecs || []);
+      out.cena.mecs = [...(s.mecs || []), ...mc.map((m) => {
+        const n = { ...m, l: (m.l || []).map((q: Solto) => ({ ...q, id: alvo(q) })).filter((q: Solto) => q.id) }; delete n.gasto;
+        if (n.par && id[n.par]) n.par = id[n.par]; else if (n.cena && n.cena !== d.de && w.scenes[n.cena]) { /* leva a outra cena: chega no mesmo lugar */ } else { delete n.cena; n.par = ""; }
+        if (n.cena && !w.scenes[n.cena]) { delete n.cena; n.par = ""; }
+        if (n.enig) n.enig = { ...n.enig, t: 0, ...(n.k === "ordem" ? { n: 0, s: (n.enig.s || []).map((i: string) => liga(i, s.mecs || [])).filter(Boolean) } : {}) }; return n;
+      })];
+    }
+    for (const q of d.draws || []) { const z = comPontos(E.clone(q), ([x, y]) => [r2(x + dx), r2(y + dy)]); if (pontos(z)!.every(([x, y]) => x >= 0 && y >= 0 && x <= s.w && y <= s.h)) out.draws.push({ ...z, id: (q.k === "vfx" ? "v" : q.k === "nota" ? "n" : "t") + E.rid(), scene: sid, ...(q.k === "nota" ? { priv: true } : {}) }); else out.fora++; }
+    return out;
+  };
+  /** O que sai ao apagar o retângulo r: {cena: campos a trocar, draws: ids, chars: ids, n: quantas coisas}. Personagens de jogadores ficam. */
+  E.limpaArea = (w: Solto, draws: Solto[], sid: string, r: Solto): Solto => {
+    const s = w.scenes[sid], X = r.x + r.w, Y = r.y + r.h, em = (q: Solto) => q.x >= r.x && q.x < X && q.y >= r.y && q.y < Y, out: Solto = { cena: {}, draws: [], chars: [], n: 0 };
+    for (const k of ["blocks", "lights", "mecs", "chao"]) { const l: Solto[] = s[k] || [], fica = l.filter((q) => !em(q)); if (fica.length !== l.length) { out.cena[k] = fica; out.n += l.length - fica.length; } }
+    const ws: Solto[] = s.walls || [], nw = ws.flatMap((q) => { const d = apara(q, r.x, r.y, X, Y); return !d ? [q] : d === q ? [] : corta([q], d); }); if (nw.length !== ws.length || nw.some((q, i) => q !== ws[i])) { out.cena.walls = nw; out.n++; }
+    const cam: Solto[] = s.camadas || [], fc = cam.filter((c) => !(+c.w > 0 && c.x >= r.x && c.y >= r.y && +c.x + +c.w <= X && +c.y + +c.h <= Y)); if (fc.length !== cam.length) { out.cena.camadas = fc; out.n++; }
+    if (s.tiles.some((l: string, y: number) => y >= r.y && y < Y && l.slice(r.x, X).trim())) { out.cena.tiles = s.tiles.map((l: string, y: number) => (y < r.y || y >= Y ? l : l.slice(0, r.x) + " ".repeat(Math.min(X, l.length) - r.x) + l.slice(X))); out.n++; }
+    for (const d of draws) { if (d.scene !== sid || d.k === "seg") continue; const p = pontos(d); if (p && p.every(([a, b]) => a >= r.x && a <= X && b >= r.y && b <= Y)) out.draws.push(d.id); }
+    for (const c of Object.values(w.chars) as Solto[]) if (c.scene === sid && !c.tpl && !doGrupo(c) && em({ x: c.x + (c.size || 1) / 2, y: c.y + (c.size || 1) / 2 })) out.chars.push(c.id);
+    out.n += out.draws.length + out.chars.length; return out;
+  };
+  /* ---------- salas que já vêm prontas ----------
+     Cada letra é uma casa; o contorno vira parede. D = porta (embaixo ou em cima), P = piso padrão. Objetos: [modelo, x, y]; luzes: [x, y, cor]. */
+  const ob = (m: string, x: number, y: number) => ({ m, x, y }), P = (id: string, name: string, icon: string, piso: string, w: number, h: number, portas: number[][], objs: Solto[], luz: Solto[] = [], x: Solto = {}) => ({ id, name, icon, piso, w, h, portas, objs, luz, ...x });
+  K.PRONTAS = [
+    P("cela", "Cela", "cadeado", "p", 4, 4, [[2, 4, 3, 4, 1]], [ob("vaso", 0, 0), ob("caixa", 3, 0)], [], { grade: true }),
+    P("quarto", "Quarto de estalagem", "cama", "m", 5, 4, [[2, 4, 3, 4]], [ob("bau", 0, 0), ob("mesa", 3, 0)], [[.5, 3.5, "#ffd79a"]]),
+    P("taverna", "Taverna", "pocao", "m", 10, 8, [[4, 8, 5, 8], [10, 2, 10, 3]], [ob("mesa", 1, 1), ob("mesa", 1, 4), ob("mesa", 5, 4), ob("barril", 9, 0), ob("barril", 8, 0), ob("caixa", 9, 7)], [[4.5, 3.5, "#ffb45e"], [8.5, 5.5, "#ffb45e"]]),
+    P("deposito", "Depósito", "mochila", "t", 6, 5, [[0, 2, 0, 3]], [ob("caixa", 5, 0), ob("caixa", 4, 0), ob("caixa", 5, 1), ob("barril", 5, 4), ob("barril", 4, 4), ob("bau", 2, 0)], []),
+    P("cripta", "Cripta", "caveira", "p", 7, 7, [[3, 7, 4, 7]], [ob("pilar", 1, 1), ob("pilar", 5, 1), ob("pilar", 1, 5), ob("pilar", 5, 5), ob("estatua", 3, 1), ob("bau", 3, 3)], [[3.5, .5, "#a9c8ff"]]),
+    P("corredor", "Corredor", "porta", "p", 8, 2, [[0, 0, 0, 1], [8, 0, 8, 1]], [], [[4, .5, "#ffb45e"]]),
+    P("acampamento", "Acampamento", "luz", "g", 7, 6, [], [ob("braseiro", 3, 3), ob("caixa", 1, 1), ob("barril", 5, 1), ob("bau", 1, 4)], [], { aberto: true }),
+  ] as Solto[];
+  /** Transforma uma sala pronta em recorte. */
+  K.monta = (camp: Solto, q: Solto): Solto => {
+    const walls: Solto[] = []; if (!q.aberto) { walls.push({ x1: 0, y1: 0, x2: q.w, y2: 0 }, { x1: q.w, y1: 0, x2: q.w, y2: q.h }, { x1: 0, y1: q.h, x2: q.w, y2: q.h }, { x1: 0, y1: 0, x2: 0, y2: q.h }); for (const l of walls) l.t = "parede"; }
+    let l = walls; for (const [x1, y1, x2, y2] of q.portas) l = [...corta(l.filter(comum), { x1, y1, x2, y2 }), ...l.filter((z) => !comum(z)), { id: E.rid(), t: "porta", x1, y1, x2, y2, open: false, ...(q.grade ? { v: "grade" } : {}) }];
+    return {
+      w: q.w, h: q.h, de: null, tiles: Array(q.h).fill(q.piso.repeat(q.w)), walls: l, lights: q.luz.map(([x, y, color]: Solto) => ({ id: E.rid(), x, y, bright: 2, dim: 6, color, flick: true, on: true })),
+      chars: q.objs.map((z: Solto) => ({ ...root.OBJ.ficha(camp, { m: z.m, ...(root.OBJ.PRONTOS[z.m] || {}), name: "" }), x: z.x, y: z.y, scene: null })),
+    };
+  };
+  if (!root.D) return;
+
+  /* ---------- na tela ---------- */
+  const { S, D, M, h, ic, btn, G } = root, { f, inp } = D.F, U = () => root.U, MAXS = 40;
+  M.salas = K;
+  const mestre = () => U().gm && !U().view && !S.readonly, guardadas = (): Solto[] => S.camp?.salas || [];
+  const desenhos = (): Solto[] => Object.values(S.draws) as Solto[];
+  /* o que foi copiado (vale até trocar de campanha) e o carimbo que está no mouse */
+  let clip: Solto = null, car: Solto = null;
+  K.area = (): Solto => { const a = U().opt.area; return a && a.sid === M.scene()?.id ? a : null; };
+
+  /* ---------- colar ---------- */
+  const canto = (d: Solto, p: Solto): Solto => (d.solto ? (M.scene()?.free && d.fino ? { x: r2(p.x), y: r2(p.y) } : { x: Math.floor(p.x), y: Math.floor(p.y) }) : { x: Math.round(p.x - d.w / 2), y: Math.round(p.y - d.h / 2) });
+  const cola = (d: Solto, at: Solto): boolean => {
+    const s = M.scene(); if (!s || !mestre()) return false; const r = E.cola(S.world(), s.id, d, at, { camadas: M.camadas(s) }), n = Object.keys(r.cena).length;
+    if (!n && !r.draws.length && !r.chars.length) { U().toast("Não cabe aqui."); return false; }
+    S.junta(() => { if (n) S.patch("scene", s.id, { ...r.cena, ...(r.cena.camadas ? { img: null } : {}) }); for (const q of r.draws) S.put("draw", { ...q, by: S.me.id, t: Date.now() }); for (const c of r.chars) S.put("char", c); });
+    root.SFX?.toca("poe"); if (r.fora) U().toast(r.fora + (r.fora > 1 ? " coisas não couberam" : " coisa não coube") + " na cena.");
+    return true;
+  };
+  const faixa = () => {
+    let e = document.getElementById("carimbo"); if (!car) return e?.remove(); if (!e) { e = h("div", { id: "carimbo", class: "vtt", role: "status" }) as HTMLElement; document.getElementById("zoom")!.parentElement!.append(e); }
+    e.replaceChildren(h("span", {}, "Clique no mapa para pôr: ", h("b", {}, car.nome)), ...(car.d.solto ? [] : [btn("Girar", () => K.giraCarimbo(), { c: "sm", i: "girar", t: "Girar (R)" })]), btn(car.um ? "Cancelar" : "Pronto", () => K.larga(), { c: "sm go", t: "Terminar (Esc)" }));
+  };
+  /** Prende o recorte ao mouse: cada clique põe um. um = só uma vez. */
+  K.carimba = (d: Solto, o: Solto) => { U().setTool("cursor"); car = { d, nome: o.nome || "cópia", um: o.um ?? !!d.solto }; faixa(); U().fechaLado?.(); M.kick(); };
+  K.carimbo = (): Solto => car;
+  K.larga = (): boolean => { if (!car) return false; car = null; faixa(); M.kick(); return true; };
+  K.giraCarimbo = () => { if (!car || car.d.solto) return; car.d = K.gira(car.d); M.kick(); };
+  K.pousa = (p: Solto) => { if (car && cola(car.d, canto(car.d, p)) && car?.um) K.larga(); };
+
+  /* ---------- copiar com Ctrl + C ---------- */
+  const conta = (d: Solto): string => { const n = LISTAS.reduce((t, k) => t + (d[k]?.length || 0), 0); return d.nome || n + (n === 1 ? " coisa" : " coisas"); };
+  /* o que está embaixo do mouse, na mesma ordem da tecla Delete */
+  const daqui = (p: Solto): Solto => {
+    const s = M.scene(), u = U(), sel: string[] = u.tool === "cursor" ? u.selec() : [], c = M.pecaEm(p), nota = root.NOTAS.em(p);
+    const pecas = (ids: string[]): Solto => { const l = ids.map((i) => S.chars[i]).filter((q) => q && q.scene === s.id), ok = l.filter((q) => !doGrupo(q)); return ok.length ? { chars: ok, nome: ok.length > 1 ? ok.length + " peças" : ok[0].name } : l.length ? { nao: true } : null; };
+    if (nota) return { draws: [nota], nome: "nota" };
+    if (c) return pecas(sel.length > 1 && sel.includes(c.id) ? sel : [c.id]);
+    if (sel.length > 1) return pecas(sel);
+    const mec = M.obj.mecEm(s, p); if (mec) return { mecs: [mec], nome: (mec.name || root.OBJ.MECS[mec.k] || "mecanismo").toLowerCase() };
+    const ch = M.chao.em(p); if (ch) return { chao: [ch], nome: root.CHAO.nome(S.camp, ch) };
+    const luz = (s.lights || []).find((q: Solto) => Math.hypot(q.x - p.x, q.y - p.y) < .45); if (luz) return { lights: [luz], nome: "luz" };
+    const par = M.paredeEm(p); if (par) return { walls: [par], nome: root.OBJ.nomeParede(par).toLowerCase() };
+    const des = (M.trCena(s, true) as Solto[]).slice().reverse().find((q) => M.trToca(q, p.x, p.y)); if (des) return { draws: [des], nome: "desenho" };
+    const vfx = root.V.em(p); if (vfx && !vfx.e?.tk) return { draws: [vfx], nome: "efeito" };
+    const bl = (s.blocks || []).filter((b: Solto) => b.x === p.cx && b.y === p.cy).pop(); if (bl) return { blocks: [bl], nome: (E.byId(S.camp.kinds, bl.k)?.name || "bloco").toLowerCase() };
+    return sel.length ? pecas(sel) : null;
+  };
+  K.copia = (p: Solto): boolean => {
+    const s = M.scene(); if (!mestre() || !s) return false;
+    if (U().tool === "area" && K.area()) { const d = E.recorta(S.world(), desenhos(), s.id, K.area()); if (K.vazio(d)) { U().toast("Não há nada nesse pedaço."); return true; } clip = { cid: S.cid, d, nome: "pedaço do mapa" }; U().toast("Copiei " + d.w + " × " + d.h + " casas. Ctrl + V cola, em qualquer cena."); return true; }
+    const l = p && daqui(p); if (!l) return false;
+    if (l.nao) { U().toast("Personagem de jogador não se copia aqui. No Elenco, use Duplicar."); return true; }
+    const fino = !!s.free && !!l.chars, d = E.recortaSolto(s.id, l, fino ? { x: p.x, y: p.y } : { x: Math.floor(p.x), y: Math.floor(p.y) }); d.fino = fino; clip = { cid: S.cid, d, nome: l.nome };
+    U().toast("Copiei: " + conta({ ...d, nome: l.nome }) + ". Ctrl + V cola onde o mouse estiver."); return true;
+  };
+  K.cola = (p: Solto): boolean => {
+    if (!mestre() || !M.scene()) return false; if (!clip || clip.cid !== S.cid) { U().toast("Nada copiado ainda. Ponha o mouse sobre uma coisa do mapa e aperte Ctrl + C."); return true; }
+    if (clip.d.solto) { const m = M.middle(); if (cola(clip.d, canto(clip.d, p || { x: m.x + .5, y: m.y + .5 }))) U().toast("Colei: " + clip.nome + ". Ctrl + Z desfaz."); } else K.carimba(clip.d, { nome: clip.nome, um: true });
+    return true;
+  };
+
+  /* ---------- escolher um pedaço do mapa ---------- */
+  K.baixa = (p: Solto): Solto => { const s = M.scene(); return { k: "area", sid: s.id, cx: E.clamp(p.cx, 0, s.w - 1), cy: E.clamp(p.cy, 0, s.h - 1) }; };
+  K.arrasta = (d: Solto, p: Solto) => { const s = S.scenes[d.sid]; if (!s) return; const X = E.clamp(p.cx, 0, s.w - 1), Y = E.clamp(p.cy, 0, s.h - 1); d.fez = true; U().opt.area = { sid: d.sid, x: Math.min(d.cx, X), y: Math.min(d.cy, Y), w: Math.abs(X - d.cx) + 1, h: Math.abs(Y - d.cy) + 1 }; M.kick(); };
+  K.solta = (d: Solto) => { if (!d.fez) U().opt.area = null; U().onTool(); M.kick(); };
+  /** Apaga tudo o que está no pedaço escolhido, menos personagens de jogadores. Devolve false se não havia nada. */
+  K.apagaArea = (): boolean => {
+    const a = K.area(), s = M.scene(); if (!a || !mestre()) return false; const r = E.limpaArea(S.world(), desenhos(), s.id, a); if (!r.n) { U().toast("Não há nada nesse pedaço."); return true; }
+    S.junta(async () => { S.patch("scene", s.id, { ...r.cena, ...(r.cena.camadas ? { img: null } : {}) }); for (const i of r.draws) S.del("draw", i); if (r.chars.length) await U().apaga(r.chars); }); U().toast("Apaguei esse pedaço. Ctrl + Z desfaz."); return true;
+  };
+  const guarda = () => {
+    const a = K.area(); if (!a) return; if (guardadas().length >= MAXS) return U().toast("Já há " + MAXS + " salas guardadas. Apague alguma antes.");
+    const d = E.recorta(S.world(), desenhos(), a.sid, a); if (K.vazio(d)) return U().toast("Não há nada nesse pedaço."); delete d.de; if (JSON.stringify(d).length > 400000) return U().toast("Esse pedaço tem coisa demais para guardar. Escolha um menor.");
+    const seg = (d.chao || []).some((q: Solto) => q.it?.seg) || d.chars.some((c: Solto) => (c.inv || []).some((i: Solto) => i.seg));
+    D.open({ title: "Guardar como sala pronta", w: 400, draft: { name: "" }, body: (v: Solto) => [f("Nome", inp(v, "name", { len: 40, ph: "ex.: Taverna do porto" })), h("small", {}, a.w + " × " + a.h + " casas. Personagens de jogadores não entram." + (seg ? " Os itens escondidos vão junto e são revelados com os daqui." : ""))], check: (v: Solto) => (!v.name.trim() ? "Dê um nome para a sala." : ""), save: (v: Solto) => { S.setCamp({ salas: [...guardadas(), { id: "sl" + E.rid(), name: v.name.trim(), d }] }); U().onTool(); U().toast("Sala guardada. Ela aparece em Salas prontas."); } });
+  };
+  const apagaSala = (q: Solto) => D.ask("Apagar a sala “" + q.name + "”?", "As que você já pôs no mapa continuam lá.", "Apagar", () => { S.setCamp({ salas: guardadas().filter((z) => z.id !== q.id) }); U().onTool(); });
+  const muda = (q: Solto) => D.open({ title: "Nome da sala", w: 380, draft: { name: q.name }, body: (v: Solto) => f("Nome", inp(v, "name", { len: 40 })), check: (v: Solto) => (!v.name.trim() ? "Dê um nome." : ""), save: (v: Solto) => { S.setCamp({ salas: guardadas().map((z) => (z.id === q.id ? { ...z, name: v.name.trim() } : z)) }); U().onTool(); }, del: () => apagaSala(q) });
+  K.resumo = (): string => { const n = guardadas().length; return K.PRONTAS.length + " prontas" + (n ? " e " + n + (n > 1 ? " suas" : " sua") : ""); };
+  /** Painel da ferramenta Salas. */
+  K.painel = (abas: Solto): Solto[] => {
+    const a = K.area(), minhas = guardadas();
+    return [abas, h("p", {}, a ? "Pedaço escolhido: " + a.w + " × " + a.h + " casas." : "Arraste no mapa para escolher um pedaço. Depois dá para copiar, guardar ou apagar."),
+      a && h("div", { class: "row" }, btn("Copiar", () => K.copia(null), { c: "sm go", i: "copiar", t: "Copiar (Ctrl + C)" }), btn("Guardar como sala", guarda, { c: "sm" }), btn("Apagar", () => D.ask("Apagar tudo neste pedaço?", "Somem o piso, as paredes, os objetos e as peças que estão nele. Personagens de jogadores ficam. Ctrl + Z desfaz.", "Apagar", K.apagaArea), { c: "sm no" })),
+      h("b", {}, "Salas prontas"), minhas.length > 0 && h("div", { class: "nlista" }, ...minhas.map((q) => h("div", { class: "li" }, h("button", { type: "button", class: "t", style: "text-align:left", title: "Pôr no mapa", onclick: () => K.carimba(q.d, { nome: q.name }) }, h("b", {}, q.name), h("small", {}, q.d.w + " × " + q.d.h)), root.btnMenu("Opções de " + q.name, () => [["editar", "Mudar o nome", () => muda(q)], ["lixo", "Apagar", () => apagaSala(q)]])))),
+      h("div", { class: "sw" }, ...K.PRONTAS.map((q: Solto) => h("button", { type: "button", title: q.w + " × " + q.h + " casas", onclick: () => K.carimba(K.monta(S.camp, q), { nome: q.name }) }, q.name))), h("small", {}, "Escolha uma sala e clique no mapa. R gira, Esc termina.")];
+  };
+  K.janela = () => { U().setTool("area"); U().fechaLado?.(); };
+
+  /* ---------- desenho: o pedaço escolhido e a sombra do que vai ser posto ---------- */
+  K.desenha = (g: Solto, s: Solto, cur: Solto, label: Solto) => {
+    const px = 1 / M.cam.z, a = U().tool === "area" && K.area();
+    if (a) { g.fillStyle = "rgba(138,180,255,.16)"; g.fillRect(a.x, a.y, a.w, a.h); g.strokeStyle = "#8ab4ff"; g.lineWidth = 3 * px; g.setLineDash([8 * px, 6 * px]); g.strokeRect(a.x, a.y, a.w, a.h); g.setLineDash([]); label(g, a.w + " × " + a.h, a.x + a.w / 2, a.y - 12 * px, { bg: "#2563eb", fg: "#fff" }); }
+    if (!car || !cur) return;
+    const d = car.d, o = canto(d, cur), km = G.kindMap(S.camp.kinds), pisos = M.pisos(); g.save(); g.translate(o.x, o.y); g.globalAlpha = .62;
+    (d.tiles || []).forEach((l: string, y: number) => [...l].forEach((c, x) => { if (c === " ") return; g.fillStyle = pisos[c]?.[1] || "#7c756d"; g.fillRect(x, y, 1, 1); }));
+    for (const b of d.blocks || []) { g.fillStyle = M.rgba(km[b.k]?.color || "#8d8478", 1); g.fillRect(b.x + .06, b.y + .06, .88, .88); }
+    g.globalAlpha = .95; g.lineCap = "round"; for (const w of d.walls || []) { g.strokeStyle = w.t === "porta" ? "#ffc04d" : w.t === "janela" ? "#8fd6ff" : "#eef3fb"; g.lineWidth = .14; g.beginPath(); g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); g.stroke(); }
+    const bola = (x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = "#0b1120"; g.lineWidth = .05; g.stroke(); };
+    for (const l of d.lights || []) bola(l.x, l.y, .2, "#ffd257"); for (const m of d.mecs || []) bola(m.x, m.y, .22, "#8ab4ff"); for (const q of d.chao || []) bola(q.x, q.y, .2, "#ffc04d");
+    for (const c of d.chars || []) { const z = c.size || 1; bola(c.x + z / 2, c.y + z / 2, z * .42, M.rgba(M.teamColor(c), 1)); }
+    g.globalAlpha = 1; if (!d.solto) { g.strokeStyle = "#8ab4ff"; g.lineWidth = 2 * px; g.setLineDash([6 * px, 5 * px]); g.strokeRect(0, 0, d.w, d.h); g.setLineDash([]); } g.restore();
+  };
+
+  /* ---------- teclado ---------- */
+  let mx = -1, my = -1; addEventListener("pointermove", (e: Solto) => { mx = e.clientX; my = e.clientY; }, true);
+  addEventListener("keydown", (e) => {
+    if (!S.cid || D.modal() || U().digita() || e.repeat) return; const k = e.key.toLowerCase(), ct = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, cv = document.getElementById("cv");
+    if (car && !ct && !e.altKey) { if (k === "escape") { K.larga(); e.preventDefault(); e.stopImmediatePropagation(); return; } if (k === "r") { K.giraCarimbo(); e.preventDefault(); e.stopImmediatePropagation(); return; } }
+    if (!ct || (k !== "c" && k !== "v") || U().aim || M.arrasta() || !mestre()) return;
+    /* texto marcado na página: o Ctrl + C é dele */
+    if (k === "c" && String(getSelection() || "").trim()) return;
+    const em = document.elementFromPoint(mx, my) === cv, p = em ? M.ponto(mx, my) : null;
+    if (k === "c" ? K.copia(p) : K.cola(p)) e.preventDefault();
+  }, true);
+  /* trocar de ferramenta, de cena ou de campanha larga o que estava no mouse */
+  let onde = ""; S.on(() => { const k = S.cid + "|" + M.scene()?.id; if (k === onde) return; onde = k; if (U()?.opt) U().opt.area = null; if (car && !S.cid) K.larga(); });
+}
+
+/*
+ * Sinais rápidos: levantar a mão, rir, aplaudir... O sinal aparece por uns segundos em cima da peça de quem mandou.
+ * A mão levantada fica (em presence.mao) até a pessoa ou o mestre abaixar. Nada disto vai para a conversa nem é gravado.
+ */
+function vttSinais(root: Solto) {
+  "use strict";
+  if (!root.D) return;
+  const { S, M, E, h, ic, btn } = root, X: Solto = (root.SINAIS = {}), U = () => root.U;
+  X.LISTA = [["riso", "😂", "Rir"], ["palma", "👏", "Aplaudir"], ["uau", "😮", "Espanto"], ["medo", "😱", "Medo"], ["amor", "❤️", "Gostei muito"], ["sim", "👍", "Sim"], ["nao", "👎", "Não"], ["duvida", "❓", "Dúvida"]];
+  const MAO = "✋", de = (k: string): Solto => X.LISTA.find((q: Solto) => q[0] === k);
+  const nome = (d: Solto): string => String(S.players[d.by]?.nick || d.n || "Alguém").slice(0, 24);
+  let minhaMao = false, ult = 0, cid = "";
+  /* a peça que leva o sinal: a que a pessoa usa agora, se estiver neste mapa. O mestre não fala pela peça de um jogador */
+  const peca = (): string => { const s = S.chars[U().sel], c = U().gm ? s && !s.controllers?.length && s : U().barra(); return c?.scene === M.scene()?.id && c && !c.tpl ? c.id : ""; };
+  const vivos: Solto[] = [], DURA = 3200;
+  const mostra = (d: Solto) => {
+    const q = de(d.e); if (!q) return; const c = S.chars[d.c], naPeca = c && c.scene === M.scene()?.id && M.sees(c.id);
+    root.SFX?.toca("mensagem", { k: .7 });
+    if (!naPeca) return balao(q[1], nome(d));
+    for (let i = vivos.length - 1; i >= 0; i--) if (vivos[i].c === d.c) vivos.splice(i, 1); vivos.push({ c: d.c, x: q[1], t: performance.now() }); M.kick();
+  };
+  /* sem peça à vista: um balão com o nome, no canto da tela */
+  const balao = (x: string, n: string) => { let b = document.getElementById("sinais"); if (!b) { b = h("div", { id: "sinais", class: "vtt", role: "status" }) as HTMLElement; document.body.append(b); } const e = h("div", {}, h("span", { class: "emo" }, x), n) as HTMLElement; b.append(e); while (b.children.length > 5) b.firstChild!.remove(); setTimeout(() => e.remove(), DURA); };
+  X.manda = (k: string) => {
+    if (S.readonly || !de(k)) return; const agora = Date.now(); if (agora - ult < 500) return; ult = agora;
+    const d = { k: "sinalr", e: k, by: S.me.id, n: U().gm ? "Mestre" : S.me.nick || "", c: peca() }; S.signal(d); mostra(d);
+  };
+  /* ---------- mão levantada ---------- */
+  const ligaMao = (on: boolean) => { minhaMao = on; S.pres({ mao: on ? { t: Date.now(), c: peca() } : null }); desenhaMaos(); M.kick(); };
+  X.mao = () => { ligaMao(!minhaMao); U().toast(minhaMao ? "Mão levantada. O mestre foi avisado." : "Mão abaixada."); };
+  X.maoOn = (): boolean => minhaMao;
+  const maos = (): Solto[] => (S.cid ? [...(minhaMao ? [{ by: S.me.id, n: "Você", c: peca(), t: 0, eu: true }] : []), ...S.others().filter((p: Solto) => p.presence?.mao && p.by !== S.me.id).map((p: Solto) => ({ by: p.by, n: String(S.players[p.by]?.nick || p.presence.n || "Alguém").slice(0, 24), c: typeof p.presence.mao.c === "string" ? p.presence.mao.c : "", t: +p.presence.mao.t || 0 }))].sort((a, b) => a.t - b.t) : []);
+  let tinha = new Set<string>(), sinalM = "";
+  const desenhaMaos = () => {
+    const l = maos(), k = JSON.stringify([l.map((q) => [q.by, q.n]), U().gm]); if (k === sinalM) return; sinalM = k;
+    if (U().gm) for (const q of l) if (!q.eu && !tinha.has(q.by)) { root.SFX?.toca("aviso"); U().toast(q.n + " levantou a mão."); } tinha = new Set(l.map((q) => q.by));
+    let e = document.getElementById("maos"); if (!l.length) return e?.remove(); if (!e) { e = h("div", { id: "maos", class: "vtt", role: "status" }) as HTMLElement; document.getElementById("zoom")!.parentElement!.append(e); }
+    e.replaceChildren(...l.map((q) => h("div", {}, h("span", { class: "emo" }, MAO), h("span", {}, q.eu ? "Sua mão está levantada" : q.n + " quer falar"), (q.eu || U().gm) && btn("", () => (q.eu ? ligaMao(false) : S.signal({ k: "maobaixa", para: q.by, by: S.me.id })), { c: "sm ic", i: "x", t: q.eu ? "Abaixar a mão" : "Abaixar a mão de " + q.n }))));
+  };
+  S.on((k: Set<string>) => { if (S.cid !== cid) { cid = S.cid; if (minhaMao) { minhaMao = false; S.pres({ mao: null }); } } if (k.has("peers") || k.has("camp") || k.has("player")) { desenhaMaos(); M.kick(); } });
+  X.sinal = (d: Solto, doMestre: boolean) => { if (d.k === "maobaixa") { if (doMestre && d.para === S.me.id && minhaMao) { ligaMao(false); U().toast("O mestre viu a sua mão."); } return; } if (d.by !== S.me.id) mostra(d); };
+  /* ---------- no mapa ---------- */
+  /** Sinais em cima das peças. Devolve true enquanto algum ainda se mexe. */
+  M.sinais = (g: Solto, s: Solto, t: number): boolean => {
+    const em = (c: Solto) => { const p = M.at(c.id); return p && { x: p.x, y: p.y - (c.size || 1) * .5 }; }, calmo = matchMedia("(prefers-reduced-motion: reduce)").matches, tam = 30 / M.cam.z;
+    const poe = (x: string, px: number, py: number, k: number, a: number) => { g.save(); g.globalAlpha = a; g.translate(px, py); g.scale(k, k); g.beginPath(); g.arc(0, 0, tam * .78, 0, 7); g.fillStyle = "#eef3fb"; g.fill(); g.lineWidth = 2 / M.cam.z; g.strokeStyle = "#0b1120"; g.stroke(); g.font = tam + "px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#0b1120"; g.fillText(x, 0, tam * .07); g.restore(); };
+    for (const q of maos()) { const c = S.chars[q.c]; if (!c || c.scene !== s.id || !M.sees(c.id) || vivos.some((v) => v.c === c.id)) continue; const p = em(c); if (p) poe(MAO, p.x, p.y - tam * .7, 1, 1); }
+    for (let i = vivos.length - 1; i >= 0; i--) { const v = vivos[i], c = S.chars[v.c], a = t - v.t; if (!c || a > DURA || c.scene !== s.id) { vivos.splice(i, 1); continue; } const p = em(c); if (!p) continue; const e = Math.min(1, a / 180), fim = Math.min(1, (DURA - a) / 400); poe(v.x, p.x, p.y - tam * .7 - (calmo ? 0 : Math.abs(Math.sin(a / 260)) * tam * .18), calmo ? 1 : .4 + .6 * e, Math.max(0, fim)); }
+    return vivos.length > 0;
+  };
+  /* ---------- botão ---------- */
+  let aberto: HTMLElement | null = null;
+  const fecha = () => { aberto?.remove(); aberto = null; removeEventListener("pointerdown", fora, true); removeEventListener("keydown", tecla, true); };
+  const fora = (e: Solto) => { if (!aberto?.contains(e.target) && !e.target.closest?.("#sinbt")) fecha(); }, tecla = (e: Solto) => { if (e.key === "Escape") { fecha(); document.getElementById("sinbt")?.focus(); e.stopImmediatePropagation(); } };
+  X.abre = (b: HTMLElement) => {
+    if (aberto) return fecha();
+    aberto = h("div", { id: "sinmenu", class: "vtt", role: "menu", "aria-label": "Sinais rápidos" }, h("button", { type: "button", role: "menuitem", class: "mao" + (minhaMao ? " on" : ""), onclick: () => { fecha(); X.mao(); } }, h("span", { class: "emo" }, MAO), minhaMao ? "Abaixar a mão" : "Levantar a mão"), ...X.LISTA.map(([k, x, n]: Solto) => h("button", { type: "button", role: "menuitem", title: n, "aria-label": n, onclick: () => { fecha(); X.manda(k); } }, h("span", { class: "emo" }, x)))) as HTMLElement;
+    document.body.append(aberto); const r = b.getBoundingClientRect(), w = aberto.offsetWidth, a = aberto.offsetHeight; aberto.style.left = E.clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8)) + "px"; aberto.style.top = (r.top - a - 8 > 8 ? r.top - a - 8 : r.bottom + 8) + "px";
+    addEventListener("pointerdown", fora, true); addEventListener("keydown", tecla, true); (aberto.firstChild as HTMLElement).focus({ preventScroll: true });
+  };
+  X.botao = (): Solto => h("button", { type: "button", id: "sinbt", title: "Sinais rápidos: levantar a mão, rir, aplaudir", "aria-label": "Sinais rápidos", "aria-haspopup": "menu", onclick: (e: Solto) => X.abre(e.currentTarget) }, h("span", { class: "emo", "aria-hidden": "true" }, MAO));
+  X.comando = (x: string): boolean => { const m = /^\/(mao|mão|riso|palmas?|uau|medo|amor|sim|nao|não|duvida|dúvida)\s*$/i.exec(x); if (!m) return false; const k = E.slug(m[1]).replace("palmas", "palma"); k === "mao" ? X.mao() : X.manda(k); return true; };
+  void ic;
+}
+
 /** Liga tudo, na ordem. Sem página (nos testes), entram só as partes de regras. */
 /*
  * A tecla Delete apaga o que está embaixo do mouse: uma coisa do mapa, a linha de uma lista ou a janela aberta.
@@ -13058,7 +13790,7 @@ function vttApagar(root: Solto) {
   const daJanela = (el: Solto): Faz => { if (el.apaga) return el.apaga; const p = el.querySelector(".mf"), bs = p ? botoes(p) : [], x = bs.filter(lixeira); return x.length === 1 ? () => x[0].click() : doMenu(bs, false); };
 
   /* ---------- mapa ---------- */
-  const DESFAZ = ". Ctrl + Z desfaz.", DA: Solto = { nota: "nota", desenho: "desenho", vfx: "efeito", luz: "luz", parede: "parede", porta: "parede", mec: "mec", objeto: "peca", camada: "camada", bloco: "bloco", borracha: "mec" };
+  const DESFAZ = ". Ctrl + Z desfaz.", DA: Solto = { nota: "nota", desenho: "desenho", vfx: "efeito", luz: "luz", parede: "parede", porta: "parede", mec: "mec", objeto: "peca", camada: "camada", bloco: "bloco", borracha: "mec", area: "area" };
   /* tira uma coisa só: primeiro a do tipo da ferramenta aberta, depois a que está por cima. p vazio: o que está escolhido */
   const doMapa = (p: Solto): boolean => {
     const u = U(), s = M.scene(); if (!s || S.readonly) return false; const mestre = u.gm && !u.view, sel = u.multi.has(u.sel) ? u.selec() : [], so = (k: string) => () => (mestre ? M.tira[k](s, p) : "");
@@ -13068,12 +13800,13 @@ function vttApagar(root: Solto) {
       peca: () => { const c = p && M.pecaEm(p); return c ? pecas(sel.includes(c.id) ? sel : [c.id]) : ""; },
       grupo: () => (u.tool === "cursor" && sel.length > 1 ? pecas(sel) : ""),
       mec: () => { const o = u.opt, m = mestre && (p ? M.obj.mecEm(s, p) : (s.mecs || []).find((q: Solto) => q.id === o.mecId)); if (!m) return ""; if (o.mecId === m.id) { o.mecId = null; o.mecLiga = o.mecSeq = false; } M.obj.tira(s, m); return (m.name || root.OBJ.MECS[m.k] || "mecanismo").toLowerCase(); },
+      chao: () => { const q = mestre && p && M.chao.em(p); if (!q) return ""; M.chao.tira(s, q); return M.chao.nome(S.camp, q); }, area: () => (mestre && M.salas.area() ? (M.salas.apagaArea(), "-") : ""),
       luz: so("luz"), parede: so("parede"), bloco: so("bloco"), camada: () => (u.tool === "camada" ? so("camada")() : ""),
       desenho: () => (p ? M.tira.desenho(s, p) : ""),
       efeito: () => { const d = p && root.V.em(p); if (!d) return ""; root.V.desliga([d]); return "efeito"; },
       escolhidas: () => (u.tool === "cursor" ? pecas(sel) : ""),
     };
-    const ordem = p ? ["nota", "peca", "grupo", "mec", "luz", "parede", "desenho", "efeito", "bloco"] : [], da = DA[u.tool];
+    const ordem = p ? ["nota", "peca", "grupo", "chao", "mec", "luz", "parede", "desenho", "efeito", "bloco"] : [], da = DA[u.tool];
     for (const k of new Set([...(da ? [da] : []), ...ordem])) { const n = TIPOS[k](); if (n) return fim(n); }
     /* nada embaixo do mouse: o que está escolhido */
     p = null; for (const k of da ? [da, ...(da === "parede" ? ["mec"] : da === "mec" ? ["parede"] : [])] : ["escolhidas"]) { const n = TIPOS[k](); if (n) return fim(n); }
@@ -13133,6 +13866,10 @@ function vttLiga() {
   vttMontaria(window);
   vttEnigmas(window);
   vttBaralho(window);
+  vttSegredos(window);
+  vttChao(window);
+  vttSalas(window);
+  vttSinais(window);
   vttNotas(window);
   vttMissoes(window);
   vttTestes(window);

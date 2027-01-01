@@ -183,7 +183,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .fala { animation: none; } .vb::before { transition: none; } }
 /* andares: botões à direita do mapa */
-#andares { position: absolute; right: 10px; top: 178px; display: grid; gap: 4px; justify-items: end; max-height: calc(100% - 330px); overflow-y: auto; scrollbar-width: none; }
+#andares { position: absolute; right: 10px; top: 218px; display: grid; gap: 4px; justify-items: end; max-height: calc(100% - 370px); overflow-y: auto; scrollbar-width: none; }
 #andares[hidden] { display: none; }
 #andares > * { display: flex; align-items: center; gap: 7px; min-height: 34px; max-width: 170px; padding: 4px 10px; border: 1px solid var(--hair); border-radius: 8px; background: #0b1120d9; color: var(--ink); font-size: 14px; font-weight: 600; }
 #andares > * > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -243,8 +243,33 @@
 .ch.jogou .cta small { display: none; }
 .ch.jogou p { margin: 0; min-width: 0; }
 .ch:has(> p) small { display: block; }
+/* segredos: itens escondidos e disfarces */
+.segt { color: #c79bff !important; font-weight: 600; }
+.disf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; border: 1px dashed #c79bff; border-radius: 8px; color: var(--ink); }
+.disf > svg { flex: none; font-size: 20px; color: #c79bff; }
+/* carimbo: o que está preso ao mouse */
+#carimbo, #maos > div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--azul-claro); border-radius: 10px; background: #0b1120f0; color: var(--ink); }
+#carimbo { position: absolute; left: 50%; top: 62px; z-index: 6; width: max-content; max-width: calc(100% - 110px); transform: translateX(-50%); }
+#carimbo > span { min-width: 0; overflow-wrap: anywhere; }
+/* sinais rápidos */
+.emo { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+#zoom #sinbt { font-size: 18px; }
+#sinmenu { position: fixed; z-index: 90; display: grid; grid-template-columns: repeat(4, 46px); gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: 0 10px 30px #000a; }
+#sinmenu button { min-height: 44px; border: 1px solid var(--hair); border-radius: 9px; background: var(--bg2); color: var(--ink); font-size: 23px; }
+#sinmenu button:is(:hover, :focus-visible) { border-color: var(--azul-claro); background: #1b2f5e; }
+#sinmenu .mao { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 15px; font-weight: 600; }
+#sinmenu .mao .emo { font-size: 21px; }
+#sinmenu .mao.on { border-color: var(--azul-claro); background: #1b2f5e; }
+#maos { position: absolute; left: 8px; top: 64px; z-index: 5; display: grid; gap: 5px; justify-items: start; max-width: calc(100% - 70px); }
+#maos .emo { font-size: 20px; }
+#sinais { position: fixed; right: 14px; bottom: 150px; z-index: 60; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+#sinais > div { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid var(--hair); border-radius: 20px; background: #0b1120f0; color: var(--ink); font-weight: 600; }
+#sinais .emo { font-size: 25px; }
 @media (max-width: 640px) {
-    #andares { right: 8px; top: 62px; }
+    /* no celular, dos botões do mapa só fica o dos sinais */
+    body #zoom { display: grid; right: 8px; top: 62px; }
+    #zoom button:not(#sinbt) { display: none; }
+    #andares { right: 8px; top: 106px; }
     .nlista { max-height: 108px; }
     .cta { width: 78px; height: 110px; padding: 6px; }
 }
