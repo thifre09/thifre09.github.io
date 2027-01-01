@@ -2429,7 +2429,7 @@ function vttArte(root: Solto) {
   I.livro = F('M3 3C7 2 10 3 11.2 5V21C9.6 19 7 18.4 3 19ZM21 3C17 2 14 3 12.8 5V21C14.4 19 17 18.4 21 19Z'); I.esq = F('M17 3L6 12 17 21Z'); I.campanha = L('M2 4C8 7 16 7 22 4', 1.8) + F('M5 7H11V20H5ZM13 7H19V17H13Z');
   I.pontos = F('M5 9.8A2.2 2.2 0 1 0 5 14.2 2.2 2.2 0 0 0 5 9.8ZM12 9.8A2.2 2.2 0 1 0 12 14.2 2.2 2.2 0 0 0 12 9.8ZM19 9.8A2.2 2.2 0 1 0 19 14.2 2.2 2.2 0 0 0 19 9.8Z');
   I.janela = L('M4 4H20V20H4ZM4 9H20', 2) + F('M4 4H20V9H4Z'); I.grade = L('M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21', 1.8);
-  I.pasta = F('M2 5H9.4L12 7.6H22V20H2Z'); I.vfx = F('M10 2L12.2 8.8 19 11 12.2 13.2 10 20 7.8 13.2 1 11 7.8 8.8ZM19 1.5L20 4.5 23 5.5 20 6.5 19 9.5 18 6.5 15 5.5 18 4.5ZM19 15L20 18 23 19 20 20 19 23 18 20 15 19 18 18Z'); root.ICONS = I; root.ACTION_ICONS = 'espada giro ciclo coracao chifre lua totem sol folha raio fogo brasa muro bota nuvem arco chuva veneno coruja olho garra arma mao boca escudo pocao bomba estrela gota punho quebra alvo lesma corrente espiral caveira moeda'.split(' ');
+  I.pasta = F('M2 5H9.4L12 7.6H22V20H2Z'); I.vfx = F('M10 2L12.2 8.8 19 11 12.2 13.2 10 20 7.8 13.2 1 11 7.8 8.8ZM19 1.5L20 4.5 23 5.5 20 6.5 19 9.5 18 6.5 15 5.5 18 4.5ZM19 15L20 18 23 19 20 20 19 23 18 20 15 19 18 18Z'); root.ICONS = I;
   /* ícone próprio: em vez do nome de um desenho, o campo icon guarda a imagem inteira, pequena (S.mini) */
   root.ehFig = (n: Solto) => typeof n === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+(#[-\d.,]+)?$/.test(n);
   /* posição da imagem: vai no fim do próprio valor, "imagem#x,y,w,h,a", para seguir junto quando a imagem é copiada.
@@ -2443,6 +2443,435 @@ function vttArte(root: Solto) {
     const k = 480 / Math.max(p.w, p.h); figs.set(v, u = 'data:image/svg+xml;fig,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.max(1, Math.round(p.w * k)) + '" height="' + Math.max(1, Math.round(p.h * k)) + '" viewBox="' + [p.x, p.y, p.w, p.h].join(' ') + '"><image width="' + p.a + '" height="1" preserveAspectRatio="none" href="' + base + '"/></svg>')); return u
   };
   root.iconSvg = (n: Solto) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n] || I.estrela}</svg>`;
+}
+
+/** Os ícones que se pode escolher para ações, efeitos, itens e o resto: desenhos que faltavam, nomes, grupos e palavras para a busca.
+ *  O que a campanha guarda é só o nome curto (a primeira parte de cada linha de GRUPOS), então um nome curto nunca pode mudar. */
+function vttIcones(root: Solto) {
+  "use strict";
+  const I: Record<string, string> = root.ICONS;
+  /* F = preenchido, V = preenchido com furos, L = traço, G = desenho girado, E = desenho e seu espelho, O = círculo ou elipse */
+  const F = (d: string): string => `<path d="${d}" fill="currentColor"/>`, V = (d: string): string => `<path fill-rule="evenodd" d="${d}" fill="currentColor"/>`;
+  const L = (d: string, w = 2): string => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const G = (t: string, s: string): string => `<g transform="${t}">${s}</g>`, E = (s: string): string => s + G("matrix(-1 0 0 1 24 0)", s);
+  const O = (x: number, y: number, r: number, s = r): string => { const a = +(2 * r).toFixed(2); return `M${+(x - r).toFixed(2)} ${y}a${r} ${s} 0 1 0 ${a} 0a${r} ${s} 0 1 0 ${-a} 0Z`; };
+  const DENTES = "M10.0 4.4L10.2 1.2L13.8 1.2L14.0 4.4L15.9 5.2L18.3 3.1L20.9 5.7L18.8 8.0L19.6 10.0L22.8 10.2L22.8 13.8L19.6 14.0L18.8 15.9L20.9 18.3L18.3 20.9L15.9 18.8L14.0 19.6L13.8 22.8L10.2 22.8L10.0 19.6L8.0 18.8L5.7 20.9L3.1 18.3L5.2 16.0L4.4 14.0L1.2 13.8L1.2 10.2L4.4 10.0L5.2 8.0L3.1 5.7L5.7 3.1L8.0 5.2Z";
+  Object.assign(I, {
+    /* armas */
+    adaga: F('M21.4 2.6L20 9.6 12 16.4 7.6 12 14.4 4Z') + L('M5.6 11.4L12.6 18.4M8 16L3.6 20.4', 2.6),
+    espadas: E(F('M22 2L21.4 5.6 9.4 16.6 7.4 14.6 18.4 2.6Z') + L('M5 13.4L10.6 19M7.4 16.6L3.2 20.8', 2.2)),
+    katana: F('M22.4 1.6C20.6 9.6 15.4 14.6 9 17.4L7 15.2C13.4 12 18 7.6 20.6 1.4Z') + L('M5.4 13.6L10.4 19M7.2 16.8L2.6 21.4', 2.2),
+    machado: G('rotate(32 12 12)', F('M10.8 1H13.2V23H10.8ZM14.4 4.4C17 4.2 19 3.4 20.8 1.8 22.6 6 22.6 10 20.8 14.2 19 12.6 17 11.8 14.4 11.6ZM9.6 5.4V10.6L5 8Z')),
+    machadao: G('rotate(32 12 12)', F('M10.8 1H13.2V23H10.8ZM14.4 4.4C16.6 4.2 18.4 3.4 20 1.8 21.8 6 21.8 10 20 14.2 18.4 12.6 16.6 11.8 14.4 11.6ZM9.6 4.4C7.4 4.2 5.6 3.4 4 1.8 2.2 6 2.2 10 4 14.2 5.6 12.6 7.4 11.8 9.6 11.6Z')),
+    martelo: G('rotate(35 12 12)', F('M3.4 2.4H20.6V9.6H3.4ZM10.4 10.8H13.6V23H10.4Z')),
+    maca: L('M15.6 1.4V15M8.8 8.2H22.4M10.8 3.4L20.4 13M20.4 3.4L10.8 13', 2) + F(O(15.6, 8.2, 4.8)) + L('M11 12.8L3 20.8', 3),
+    mangual: L('M3.4 21.4L9.6 8', 3) + L('M9.6 8C10.6 3.4 15.6 2.6 16.8 7', 1.8) + L('M17 8.4V21M10.7 14.7H23.3M12.6 10.3L21.4 19.1M21.4 10.3L12.6 19.1', 1.7) + F(O(17, 14.7, 4.3)),
+    porrete: V('M21 3C23.6 5.6 22.6 9.6 19 12.4L6.6 21.8C4 23.4 .8 20 2.2 17.4L11.6 5C14.4 1.4 18.4 .4 21 3Z' + O(17, 7, 1.5) + O(12.6, 11, 1.2)),
+    lanca: L('M2.6 21.4L14 10', 2.2) + F('M22.4 1.6L20.6 9.4 16 12.4 11.6 8 14.6 3.4Z'),
+    tridente: L('M12 22.4V5M5 5V8.4A7 7 0 0 0 19 8.4V5', 2.3) + F('M12 .6L14.8 6H9.2ZM5 1.6L7.8 7H2.2ZM19 1.6L21.8 7H16.2Z'),
+    foice: L('M6.4 22.2L15 3', 2.4) + F('M15.8 1.6C8.6 .2 3.2 4 1.4 11.4 5.6 7 10 6.4 13.4 7.8Z'),
+    chicote: L('M3.4 21.4L7.6 15.4', 3.4) + L('M7.6 15.4C12 7.6 20.4 9.4 18.4 14 16.4 18.2 10.4 13 21.6 3', 1.9),
+    flecha: L('M4.4 19.6L18 6', 2.2) + F('M22.6 1.4L20.4 9.8 14.2 3.6Z') + L('M2 17.4H6.6V22M5.4 14H10V18.6', 1.8),
+    besta: L('M12 5V22.4', 2.8) + L('M2.4 10.4C5.4 3.6 18.6 3.6 21.6 10.4', 2.4) + L('M2.4 10.4L12 15 21.6 10.4', 1.5) + F('M12 .4L14.8 5.4H9.2Z'),
+    estrelaninja: V('M12 .8C12.4 5 13.6 7.6 15.4 8.6 17.4 9.8 20 10.4 23.2 12 19 12.4 16.4 13.6 15.4 15.4 14.2 17.4 13.6 20 12 23.2 11.6 19 10.4 16.4 8.6 15.4 6.6 14.2 4 13.6 .8 12 5 11.6 7.6 10.4 8.6 8.6 9.8 6.6 10.4 4 12 .8Z' + O(12, 12, 2)),
+    bumerangue: F('M3.2 3.4C11 2 20.8 6 21.8 19.6 21.6 22.6 18.4 22.8 17.8 20 16.6 12.4 11.6 8.6 4 8 1 7.4 .8 4 3.2 3.4Z'),
+    rifle: F('M.8 12.2L7.6 8H23.2V10.4H21V11.4H13.6L12.8 13H9.4L3.4 18H.8ZM9 4.6H16V6.6H14.4V8H10.6V6.6H9Z') + L('M9.8 13.4C10 15.6 13 15.4 13.2 12.4', 1.5),
+    canhao: G('rotate(-22 12 9)', F('M4.4 4.6L22.6 5.8V11.8L4.4 13C1.4 12.4 1.4 5.2 4.4 4.6Z')) + V(O(9.4, 17.6, 5) + O(9.4, 17.6, 1.6)) + F('M14.8 20.4H22V22.6H13.4Z'),
+    dinamite: F('M4 9.4H8.6V22.4H4ZM9.7 9.4H14.3V22.4H9.7ZM15.4 9.4H20V22.4H15.4Z') + L('M12 8C12 4.4 14.4 5.6 16 3.6', 1.8) + F('M18.4 .6L19 2.6 21 3.2 19 3.8 18.4 5.8 17.8 3.8 15.8 3.2 17.8 2.6Z'),
+    explosao: V('M12 .8L14.2 6.8 19.8 3.2 18.2 9.2 23.6 11 18.8 14 21.6 19.8 15.4 18.2 13.2 23.6 10.2 18.4 4.6 21.8 6 15.4 .4 13.4 5.6 10.4 2.4 4.6 8.8 6.8ZM12 9L10.8 11 8.6 11.4 10 13 9.8 15.4 12 14.6 14.2 15.4 14 13 15.4 11.4 13.2 11Z'),
+
+    /* magia e elementos */
+    gelo: F('M12 1L15.8 6V22.4H8.2V6ZM4.2 9L7 12.4V22.4H1.4V12.4ZM19.8 9L22.6 12.4V22.4H17V12.4Z'),
+    tornado: L('M2.6 3.6H21.4M4.6 8H18.6M8 12.4H19M10 16.8H16M11 21H13', 2.5),
+    vento: L('M1.8 9H14.4A3.2 3.2 0 1 0 11.3 5M1.8 13.4H19A3.1 3.1 0 1 1 16 17.4M1.8 17.8H9.6A2.2 2.2 0 1 1 7.6 21', 2.2),
+    onda: F('M.8 20.6C2 9.6 8.4 2.6 15.4 3.6 20.4 4.4 22.8 9 20.6 12.4 19.2 9.4 15.4 9.6 14.8 12.6 14.4 15.8 18 17.4 23.2 16.8V21.8H.8Z'),
+    agua: L('M1.8 6.6C5.2 3.2 8.4 10 12 6.6S18.8 3.2 22.2 6.6M1.8 12.4C5.2 9 8.4 15.8 12 12.4S18.8 9 22.2 12.4M1.8 18.2C5.2 14.8 8.4 21.6 12 18.2S18.8 14.8 22.2 18.2', 2.3),
+    pedra: F('M7 4.4L13.8 2.8 12.2 9.4 5 12.4 2.6 11.8ZM15.4 3.4L21.2 9 18.6 12.2 13.8 9.8ZM1.8 13.4L4.8 14 8.2 20.8H4.8ZM6.4 13.6L13 10.8 18.2 13.6 16.8 20.8H10ZM20 13.4L22 10.8 22.6 17 18.6 20.2Z'),
+    meteoro: V(O(8.4, 15.6, 6.8) + O(6.4, 14, 1.5) + O(10.4, 17.8, 1.3)) + L('M11.4 6.4L16.4 1.8M15.4 9.4L22.2 2.6M17.6 13.4L22.2 9.2', 2.3),
+    vulcao: F('M8 10H10L12 12.4 14 10H16L23 22H1Z') + L('M12 7.4V1.8M8 6.6L6 3M16 6.6L18 3', 2.3),
+    pentagrama: L(O(12, 12, 10), 1.8) + L('M12 2.6L17.5 19.6 3.1 9.1H20.9L6.5 19.6Z', 1.6),
+    runa: V('M6.4 1.4H17.6L20.4 5V19L17.6 22.6H6.4L3.6 19V5ZM9 5.4V18.6H11.2V13.6L15 17.4V14.4L11.8 11.2 15 8V5L11.2 8.8V5.4Z'),
+    portal: L('M12 1.8C16.8 1.8 20 6.2 20 12S16.8 22.2 12 22.2 4 17.8 4 12 7.2 1.8 12 1.8Z', 2.3) + L('M12.4 11.8C11 11 11.4 9 13 9.2 15.6 9.6 15.6 15.4 12.2 15.8 8 16 7.4 9.4 10.6 6.8', 2),
+    boladecristal: V(O(12, 9.4, 8.4) + 'M7 9.6A5 5 0 0 1 11.8 4.6V6.6A3 3 0 0 0 9 9.6Z') + F('M7 18.6H17L19.6 22.6H4.4Z'),
+    grimorio: V('M5 1.6H20.4V22.4H5A2.4 2.4 0 0 1 2.6 20V4A2.4 2.4 0 0 1 5 1.6ZM12 4.4L13.5 8.2 17.5 8.4 14.4 11 15.4 14.8 12 12.6 8.6 14.8 9.6 11 6.5 8.4 10.5 8.2ZM5.4 17.8V19.8H18.4V17.8Z'),
+    pergaminho: V('M6.4 1.8H19.4A3 3 0 0 1 22.4 4.8V7.6H18.4V19A3.2 3.2 0 0 1 15.2 22.2H4.6A3 3 0 0 1 1.6 19.2V16.8H3.6V4.6A2.8 2.8 0 0 1 6.4 1.8ZM7 6V7.8H15V6ZM7 9.8V11.6H15V9.8ZM7 13.6V15.4H12.4V13.6Z'),
+    varinha: L('M2.8 21.2L12.4 11.6', 3.2) + F('M16.8 1L18.3 5.5 22.8 7 18.3 8.5 16.8 13 15.3 8.5 10.8 7 15.3 5.5ZM6.4 2.4L7.2 4.8 9.6 5.6 7.2 6.4 6.4 8.8 5.6 6.4 3.2 5.6 5.6 4.8ZM19 15L19.7 17.1 21.8 17.8 19.7 18.5 19 20.6 18.3 18.5 16.2 17.8 18.3 17.1Z'),
+    cajado: L('M8.4 22.4V9C8.4 1 19 .8 19 7.6 19 12.6 12.4 12.4 12.6 8.4', 2.8) + F(O(14.6, 7.6, 1.3)) + L('M6 14.4H10.8', 1.8),
+    infinito: L('M12 12C9 6.4 2.4 6.6 2.4 12S9 17.6 12 12 21.6 6.6 21.6 12 15 17.6 12 12Z', 2.8),
+    atomo: [0, 60, 120].map((a) => G('rotate(' + a + ' 12 12)', L(O(12, 12, 4.2, 10), 1.8))).join('') + F(O(12, 12, 2)),
+    ima: F('M2.8 1.8H9.2V6H2.8ZM14.8 1.8H21.2V6H14.8ZM2.8 7.4H9.2V12.6A2.8 2.8 0 0 0 14.8 12.6V7.4H21.2V12.8A9.2 9.2 0 0 1 2.8 12.8Z'),
+    bolhas: L(O(8.4, 14.6, 6) + O(18, 7.4, 3.8), 2.1) + L('M5.4 14.4A3 3 0 0 1 8 11.6', 1.6) + F(O(18.6, 17.8, 2) + O(8.6, 4, 1.8)),
+
+    /* criaturas e corpo */
+    osso: L('M7.6 16.4L16.4 7.6', 4.6) + F(O(4.8, 15.9, 3) + O(8.1, 19.2, 3) + O(15.9, 4.8, 3) + O(19.2, 8.1, 3)),
+    cerebro: E(L('M11 4.2C9.4 1.6 5.8 2.6 5.8 5.8 2.8 6.2 1.8 9.8 3.6 11.8 1.6 14 2.6 17.8 5.8 18 6.2 21.6 10.2 22 11 19.4ZM7.4 9C8.8 9 9 10.4 8.6 11.4M6.2 14.6C7.6 14 9 15 8.6 16.6', 1.9)),
+    pata: F('M12 11.4C15.8 11.4 18.8 15.4 18.4 18.6 18 21.6 14.6 21.8 12 20.6 9.4 21.8 6 21.6 5.6 18.6 5.2 15.4 8.2 11.4 12 11.4Z' + O(4, 10.4, 2.3, 3) + O(9, 5.2, 2.4, 3.3) + O(15, 5.2, 2.4, 3.3) + O(20, 10.4, 2.3, 3)),
+    pegadas: F('M7.4 1.6C10 1.6 10.6 5.4 9.8 8.6L5 9.4C3.6 6 4.4 1.6 7.4 1.6ZM5.4 11L9.8 10.2C10.4 12.6 9.6 14.6 8 14.8S5.4 13.2 5.4 11ZM16.6 8.6C14 8.6 13.4 12.4 14.2 15.6L19 16.4C20.4 13 19.6 8.6 16.6 8.6ZM18.6 18L14.2 17.2C13.6 19.6 14.4 21.6 16 21.8S18.6 20.2 18.6 18Z'),
+    asa: F('M1.6 3.4C10 2 19.4 4 22.8 12.6 21 12.8 19.6 12.4 18.6 11.8 19.8 14 19.8 15.8 19.2 17.4 17.6 15.4 16 14.4 14.4 14 15.2 16.4 15 18.2 14.2 20 12.6 17.4 10.8 16 8.8 15.6 9.4 17.6 9.2 19.4 8.4 21 4 17.4 1.4 11.4 1.6 3.4Z'),
+    presas: E(F('M1.4 2.6H11L10.9 6C10.2 13 7.8 18.6 3 22.8 4.6 17.4 3.8 13.2 2 9.4 1 7.2 .9 4.8 1.4 2.6Z')),
+    dente: F('M7.2 2C9.4 2 10.4 3.4 12 3.4S14.6 2 16.8 2C20.4 2 21.8 5.4 20.8 9.4 19.8 13 19 14 18.8 17.4 18.6 20.6 17.8 22.4 16.2 22.4 13.6 22.4 14.6 14.6 12 14.6S10.4 22.4 7.8 22.4C6.2 22.4 5.4 20.6 5.2 17.4 5 14 4.2 13 3.2 9.4 2.2 5.4 3.6 2 7.2 2Z'),
+    lobo: V('M3.6 .8L9 6.4H15L20.4 .8 21 8.4 23 12.2 20 13 20.4 15.6 17.2 15.8 14.8 18.6 14.2 22.6H9.8L9.2 18.6 6.8 15.8 3.6 15.6 4 13 1 12.2 3 8.4ZM7 10.2L10.6 12 8.4 13.4ZM17 10.2L13.4 12 15.6 13.4ZM10.4 19.4L12 21 13.6 19.4Z'),
+    cavalo: V('M11 1.2L13 4C18.4 5.4 21 10.4 20.8 17.4L20.4 22.6H7.6C7.6 18.4 9.2 16.4 12.4 13.6 9.6 14.6 8.2 14.4 6.8 15.6L4.4 17 1.8 14.2C3.4 11 4.4 9.4 5.4 7.4 6.2 5.4 8 4.4 9.4 4Z' + O(9.4, 8, 1.1)),
+    gato: V('M2.8 1.4L8.4 5.8A10 10 0 0 1 15.6 5.8L21.2 1.4 22 13C22 18.6 17.4 22.2 12 22.2S2 18.6 2 13ZM6 11.8C7.8 10.4 9.6 11.2 10.2 13.4 8.2 14.2 6.6 13.6 6 11.8ZM18 11.8C16.2 10.4 14.4 11.2 13.8 13.4 15.8 14.2 17.4 13.6 18 11.8ZM10.4 16.2H13.6L12 18.4Z'),
+    urso: V(O(5, 5.4, 3.6) + 'M12 4.4C18 4.4 22 8 22 13.4 22 18.6 17.8 22.4 12 22.4S2 18.6 2 13.4C2 11.8 2.3 10.4 3 9.2A4.6 4.6 0 0 0 9 4.8C9.9 4.5 11 4.4 12 4.4Z' + O(19, 5.4, 3.6) + O(8, 11.8, 1.4) + O(16, 11.8, 1.4) + 'M12 14.4C14 14.4 15 15.2 14.6 16.4 14 17.8 13 18.6 12 18.6S10 17.8 9.4 16.4C9 15.2 10 14.4 12 14.4Z'),
+    passaro: V('M.8 9.4L5.6 6.8C6.6 3.2 10.4 1.8 13.2 3.6 15.4 5 15.8 7.4 15.6 9.6L23.4 19.4 16.6 18.2C12 19.8 6.4 17.2 5.6 11.6Z' + O(9.4, 6.8, 1.2)) + L('M10 18.6V22.4M13.4 18.8V22.4', 1.7),
+    peixe: V('M1 12C4.8 5.8 11.2 4.4 16.4 9.4L23 4.8C21.8 9.4 21.8 14.6 23 19.2L16.4 14.6C11.2 19.6 4.8 18.2 1 12Z' + O(6.4, 10.8, 1.3)),
+    aranha: F(O(12, 15.4, 4.6, 5.4) + O(12, 7.8, 3)) + E(L('M8.4 11.6L4.4 9 3.4 3.6M7.4 14L2.6 12.8 1.2 8.4M7.4 17L3 17.8 1.6 22M8.8 19.6L6.2 22.4', 1.7)),
+    besouro: E(F('M11.3 9.2V22.4C6.8 22.2 4.8 19 4.8 15.4 4.8 12.6 5.6 10.6 6.8 9.2Z') + L('M5.4 12L2 10.2V7M4.8 15.8H1M5.6 19L2.6 21V23', 1.7) + L('M9.6 3.4L7.4 1', 1.6)) + F('M12 2.6C15 2.6 16.8 5 17 7.8H7C7.2 5 9 2.6 12 2.6Z'),
+    cobra: L('M15.4 5.2C9.6 3 4.4 5.4 5.6 9 7 12.8 18.6 10.4 19 15.4 19.4 20.6 8.4 21.6 3 17.4', 3.4) + F(O(16.4, 5.4, 3.6, 2.7)) + L('M20 5.4L22.4 4M20 5.4L22.4 6.8', 1.3),
+    dragao: V('M1.4 13.4C3 8.6 7 6.2 11 6.2L8.6 .8 14.8 4.8 18 1 18.8 7C21.6 9.8 22.6 14 22.4 22.4H12C13.4 18.8 12 16.4 9.2 16.6L2.8 18.2 1.8 15.8 6.6 14.4ZM10.4 10.2L14.8 8.8 13.8 11.8Z'),
+    morcego: F('M12 7L13.6 4 14.6 7.4C17.4 4.4 21 4.6 23.6 7 21.6 9 21 11.6 21.4 14.2 19 13 17.2 14 16.4 16 14.6 15.2 13 16.4 12 19.6 11 16.4 9.4 15.2 7.6 16 6.8 14 5 13 2.6 14.2 3 11.6 2.4 9 .4 7 3 4.6 6.6 4.4 9.4 7.4L10.4 4Z'),
+    borboleta: E(F('M10.8 11.2C10 4.8 5 2 1.2 3.4 1 9 4.2 13 10.4 12.8ZM10.8 14.2C5.8 13.2 2.8 16 4 20 8 22.2 11 19.4 10.8 14.2Z')) + L('M12 8V20M12 8L9.4 3.8M12 8L14.6 3.8', 1.7),
+    fantasma: V('M12 1.6A8.4 8.4 0 0 1 20.4 10V22.4L17.6 19.6 14.8 22.4 12 19.6 9.2 22.4 6.4 19.6 3.6 22.4V10A8.4 8.4 0 0 1 12 1.6Z' + O(9, 9.6, 1.6, 2) + O(15, 9.6, 1.6, 2)),
+    robo: V('M4 7.4H20V21.4H4Z' + O(8.6, 12, 1.8) + O(15.4, 12, 1.8) + 'M8 16.6H16V18.6H8Z') + F('M.8 11H2.8V17H.8ZM21.2 11H23.2V17H21.2Z') + L('M12 7.4V4', 2) + F(O(12, 2.8, 1.9)),
+    polvo: V('M12 1.4C17 1.4 19.8 5 19.8 9.4 19.8 12 18.4 13.8 18.4 13.8H5.6S4.2 12 4.2 9.4C4.2 5 7 1.4 12 1.4Z' + O(9.2, 9.2, 1.5) + O(14.8, 9.2, 1.5)) + E(L('M6.8 13.6C7 17.6 5.4 19.4 1.8 18.2M10.4 13.6C10.6 18.6 9 21.4 5.4 22', 2.4)),
+    ovo: F('M4.4 11.4C5.2 6.4 8.2 1.4 12 1.4S18.8 6.4 19.6 11.4L16.6 13.2 13.6 10.4 10.4 13.2 7.6 10.6ZM3.9 13.2L7.6 12.6 10.4 15.4 13.6 12.6 16.6 15.4 20.1 13.3C20.6 18.8 16.8 22.6 12 22.6S3.4 18.8 3.9 13.2Z'),
+    pena: F('M22.4 1.6C12.4 1.2 5 6.4 4.6 15L8.6 14.6 6.4 17.2C12 18.4 16.2 16 17.8 12.2L13.8 12.4 19.2 9.4C21.4 7 22.2 4.2 22.4 1.6Z') + L('M2.2 21.8L7.4 16.4', 2),
+    pessoa: F(O(12, 6.4, 4.8) + 'M2.4 22.4C2.4 15.6 6.2 12.8 12 12.8S21.6 15.6 21.6 22.4Z'),
+    orelha: L('M6.4 9.6A5.8 5.8 0 0 1 18 9.4C18 13.8 14 14.2 13.6 17.6 13.2 21.8 8.2 22.4 7 18.8M10 9.8C10.2 7.2 14.4 7.2 14.4 10 14.4 12 11.8 12 11.8 14.4', 2.3),
+
+    /* defesa e estados */
+    cura: F('M8.6 2H15.4V8.6H22V15.4H15.4V22H8.6V15.4H2V8.6H8.6Z'),
+    vida: V('M12 21.6C4 15.6 1.6 11.4 1.6 7.6 1.6 2.6 8.6 1 12 6.2 15.4 1 22.4 2.6 22.4 7.6 22.4 11.4 20 15.6 12 21.6ZM10.8 8.2V10.6H8.4V13H10.8V15.4H13.2V13H15.6V10.6H13.2V8.2Z'),
+    partido: F('M11 5.4C7.6 1 1.6 2.6 1.6 7.6 1.6 11.4 4 15.4 10.6 20.6L9 15.2 12 11.4 8.8 9ZM13 5C16.4 1 22.4 2.8 22.4 7.6 22.4 11.4 20 15.6 12.6 21.2L11.2 15.6 14.6 11 11.4 8.6Z'),
+    elmo: F('M12 1.2C18 1.2 21 5.2 21 11V20L14 22.8V12.8H18V10.2H6V12.8H10V22.8L3 20V11C3 5.2 6 1.2 12 1.2Z'),
+    armadura: V('M6.8 1.6L9.2 4.4C10.6 5.8 13.4 5.8 14.8 4.4L17.2 1.6 22.8 4.8 20.8 11 18.6 10.4V15L17.6 22.4H6.4L5.4 15V10.4L3.2 11 1.2 4.8ZM11.2 9V19.6H12.8V9Z'),
+    capa: F('M8 1.6H16L17.4 5C20.4 9 21.6 15 22.6 21.8 19.6 20.6 16.6 21 13.6 22.4L12.6 7H11.4L10.4 22.4C7.4 21 4.4 20.6 1.4 21.8 2.4 15 3.6 9 6.6 5Z'),
+    capuz: V('M12 1C18.4 2.6 21.4 8.6 21.4 15L22.6 22.6H1.4L2.6 15C2.6 8.6 5.6 2.6 12 1ZM12 6.6C8.4 8.2 7 12 7.2 15.6L12 19.6 16.8 15.6C17 12 15.6 8.2 12 6.6Z'),
+    curativo: G('rotate(-45 12 12)', V('M4.4 7.4H7.2V16.6H4.4A4.6 4.6 0 0 1 4.4 7.4ZM19.6 7.4A4.6 4.6 0 0 1 19.6 16.6H16.8V7.4ZM8.6 7.4H15.4V16.6H8.6Z' + O(10.6, 10.4, .9) + O(13.4, 10.4, .9) + O(10.6, 13.6, .9) + O(13.4, 13.6, .9))),
+    sono: L('M2.6 9.4H10.4L2.6 19.4H10.4', 2.6) + L('M13.4 2.8H20.8L13.4 12H20.8', 2.4) + L('M15.4 16H20L15.4 21.4H20', 1.9),
+    pressa: F('M1.6 3.4L10.8 12 1.6 20.6V16L5.6 12 1.6 8ZM11.4 3.4L21.6 12 11.4 20.6V16L16 12 11.4 8Z'),
+    melhora: F('M12 1.6L21.6 11.6H16V22.4H8V11.6H2.4Z'),
+    piora: F('M12 22.4L21.6 12.4H16V1.6H8V12.4H2.4Z'),
+    alerta: V('M12 1.4L23.4 21.8H.6ZM10.7 8.4L11.1 15.2H12.9L13.3 8.4Z' + O(12, 17.8, 1.4)),
+    proibido: L(O(12, 12, 9) + 'M5.8 5.8L18.2 18.2', 2.8),
+    radiacao: [60, 180, 300].map((a) => G('rotate(' + a + ' 12 12)', F('M6.7 2.8A10.6 10.6 0 0 1 17.3 2.8L13.8 8.9A3.6 3.6 0 0 0 10.2 8.9Z'))).join('') + F(O(12, 12, 2.1)),
+    algemas: L(O(6.6, 15.4, 4.9) + O(17.4, 15.4, 4.9), 2.4) + L('M6.6 10.2V6.6H10M17.4 10.2V6.6H14M10.4 6.6H13.6', 2),
+    ampulheta: V('M4 1.2H20V4H18.6C18.6 8 16.2 10.4 13.8 12 16.2 13.6 18.6 16 18.6 20H20V22.8H4V20H5.4C5.4 16 7.8 13.6 10.2 12 7.8 10.4 5.4 8 5.4 4H4ZM7.8 4C8 5.6 8.6 6.8 9.6 7.8H14.4C15.4 6.8 16 5.6 16.2 4ZM12 13.6C9.8 15 8.4 16.6 8 18.6H9.8L12 16.6 14.2 18.6H16C15.6 16.6 14.2 15 12 13.6Z'),
+    teia: L('M2 2H22.4M2 2V22.4M2 2L19 19M2 9C4.8 9 6.8 8.2 7.2 7.2 8.2 6.8 9 4.8 9 2M2 15.4C6.8 15.4 10.4 13.8 11.8 11.8 13.8 10.4 15.4 6.8 15.4 2M2 21.6C9 21.6 14.4 19.2 16.4 16.4 19.2 14.4 21.6 9 21.6 2', 1.7),
+    peso: V('M12 1.2A4.4 4.4 0 0 1 15.8 7.8H18.6L22.6 22H1.4L5.4 7.8H8.2A4.4 4.4 0 0 1 12 1.2Z' + O(12, 5.6, 1.8)),
+    salto: L('M3 17.6C4.4 6.4 14.4 4 18.6 12.4', 2.5) + F('M21.8 9.4L20.6 17.6 13.8 13.4Z') + L('M2 21.8H22', 2.2),
+    grito: F('M1.4 8.4H7L17 2.6V21.4L7 15.6H1.4Z') + F('M4.4 17H8L9.4 22.4H5.6Z') + L('M20 9.4L22.6 8.4M20.4 12.2H23M20 15L22.6 16', 1.8),
+
+    /* itens */
+    anel: L(O(12, 15.6, 6.2), 2.6) + F('M8.2 1.2H15.8L18.6 4.8 12 10.4 5.4 4.8Z'),
+    colar: L('M3.4 1.8C3.4 9.6 7.2 13.6 12 13.6S20.6 9.6 20.6 1.8', 2.1) + F('M12 11.8L16.4 17.2 12 23 7.6 17.2Z'),
+    gema: F('M6.4 2.6H10.8L8.4 8H1.4ZM13.2 2.6H17.6L22.6 8H15.6ZM12 3.4L14.2 8H9.8ZM1.6 9.4H8.2L11 20.6ZM22.4 9.4H15.8L13 20.6ZM9.6 9.4H14.4L12 20Z'),
+    chave: G('rotate(-45 12 12)', V(O(6.2, 12, 5.4) + O(6.2, 12, 2.2)) + F('M11.4 10.6H23.6V17.4H20.8V13.4H18.4V16.4H15.6V13.4H11.4Z')),
+    bau: F('M6 3H18A4.8 4.8 0 0 1 22.8 7.8V11H14.8V9H9.2V11H1.2V7.8A4.8 4.8 0 0 1 6 3ZM1.2 12.6H9.2V15.4H14.8V12.6H22.8V21.4H1.2ZM10.8 10.6H13.2V13.8H10.8Z'),
+    saco: V('M7.4 1.2H16.6L14.4 6.2C19.4 8.8 22.2 14 21.6 18.2 21 21.8 17.2 22.8 12 22.8S3 21.8 2.4 18.2C1.8 14 4.6 8.8 9.6 6.2ZM12 10.6L8.6 15 12 19.4 15.4 15Z'),
+    moedas: F('M1.6 18.8H12.4V22.2H1.6ZM2.6 14.4H13.4V17.8H2.6ZM1.6 10H12.4V13.4H1.6ZM14 18.8H22.4V22.2H14ZM14.6 14.4H21.6V17.8H14.6Z') + V(O(16.6, 6.6, 5) + 'M16.6 3.8L14.8 6.6 16.6 9.4 18.4 6.6Z'),
+    mapa: F('M1.2 4.8L7.4 2V19.2L1.2 22ZM9 2L15 4.8V22L9 19.2ZM16.6 4.8L22.8 2V19.2L16.6 22Z'),
+    bussola: V(O(12, 12, 10.6) + O(12, 12, 8)) + V('M17.4 6.6L14 14 6.6 17.4 10 10Z' + O(12, 12, 1.2)),
+    tocha: F('M12 .8C13 4.6 17.4 6.4 17.4 10.6A5.4 5.4 0 0 1 6.6 10.6C6.6 7.8 8.4 6.8 8.8 4.4 10.2 5.2 10.8 6.4 10.8 7.6 12.2 6 12.6 3.4 12 .8ZM7 15.8H17L14 18.6V23H10V18.6Z'),
+    lampiao: L('M8 5.6C8 .6 16 .6 16 5.6', 1.9) + V('M6.4 5.6H17.6L19.4 8.6H4.6ZM5.6 10H18.4V18.4H5.6ZM12 11.2C12.8 13 14.2 13.6 14.2 15.2A2.2 2.2 0 0 1 9.8 15.2C9.8 13.6 11.2 13 12 11.2ZM4.6 19.8H19.4V22.6H4.6Z'),
+    vela: F('M12 .6C13.4 3.4 15.2 4.6 15.2 7A3.2 3.2 0 0 1 8.8 7C8.8 4.6 10.6 3.4 12 .6ZM8.2 11.6H15.8V19H8.2ZM3.6 20.2H20.4V22.8H3.6Z'),
+    corda: L('M3.6 6.4C3.6 4.2 7.4 2.8 12 2.8S20.4 4.2 20.4 6.4 16.6 10 12 10 3.6 8.6 3.6 6.4ZM3.6 11.2C3.6 13.4 7.4 14.8 12 14.8S20.4 13.4 20.4 11.2M3.6 16C3.6 18.2 7.4 19.6 12 19.6 16.4 19.6 18 18.6 21.2 21.6', 2.4),
+    barril: F('M6 1.6H18C18.8 3.2 19.3 4.8 19.6 6.4H4.4C4.7 4.8 5.2 3.2 6 1.6ZM4.1 8H19.9C20.2 10.6 20.2 13.4 19.9 16H4.1C3.8 13.4 3.8 10.6 4.1 8ZM4.4 17.6H19.6C19.3 19.2 18.8 20.8 18 22.4H6C5.2 20.8 4.7 19.2 4.4 17.6Z'),
+    caneca: V('M2.6 8.4H16.4V20A2.4 2.4 0 0 1 14 22.4H5A2.4 2.4 0 0 1 2.6 20ZM5.6 11V19.4H7.2V11ZM8.7 11V19.4H10.3V11ZM11.8 11V19.4H13.4V11Z') + L('M17 11H19.6A1.8 1.8 0 0 1 21.4 12.8V16.2A1.8 1.8 0 0 1 19.6 18H17', 2) + F('M2.6 7.2A3.4 3.4 0 0 1 5 2.6 4.6 4.6 0 0 1 12.8 2.6 3.4 3.4 0 0 1 16.4 7.2Z'),
+    calice: F('M4.6 1.4H19.4C19.8 8.6 17.4 12.4 13.4 13.4V18.6L18.4 20.4V22.6H5.6V20.4L10.6 18.6V13.4C6.6 12.4 4.2 8.6 4.6 1.4Z'),
+    garrafa: V('M9.4 1H14.6V7C14.6 9 18 9.8 18 13.4V23H6V13.4C6 9.8 9.4 9 9.4 7ZM8.2 14V19H15.8V14Z'),
+    frasco: V('M8.6 1.2H15.4V3.8H14.4V9L20.6 19.4A2.2 2.2 0 0 1 18.8 22.8H5.2A2.2 2.2 0 0 1 3.4 19.4L9.6 9V3.8H8.6ZM11.4 10.4L8.6 15.2H15.4L12.6 10.4Z'),
+    pao: V('M7 5.4H17A6 6 0 0 1 22.8 12C22.8 15.6 21.2 19.6 19.4 19.6H4.6C2.8 19.6 1.2 15.6 1.2 12A6 6 0 0 1 7 5.4ZM6 8.4L8 14H9.8L7.8 8.4ZM11.1 8.4L13.1 14H14.9L12.9 8.4ZM16.2 8.4L18.2 14H20L18 8.4Z'),
+    fruta: F('M12 7C14.2 5 21 5 21 12.2 21 17.4 17.4 22.8 14.6 22.8 13.4 22.8 13 22.2 12 22.2S10.6 22.8 9.4 22.8C6.6 22.8 3 17.4 3 12.2 3 5 9.8 5 12 7ZM12.2 5.4C12.2 2.4 14 1 17 1 17 4 15.2 5.4 12.2 5.4Z'),
+    carne: F('M12.8 2C18.4 0 23.6 5 22 10.6 20.4 15.6 14 17.4 9 15.2 6.6 10.4 7.8 3.8 12.8 2Z') + L('M8.6 15.6L5.2 19', 3.2) + F(O(3.4, 18.4, 2.1) + O(5.8, 20.8, 2.1)),
+    cogumelo: V('M12 1.4C18.4 1.4 22.8 6.4 22.8 11.8H1.2C1.2 6.4 5.6 1.4 12 1.4Z' + O(7.4, 7.6, 1.7) + O(13.4, 5.2, 1.5) + O(17, 9, 1.4)) + F('M8 13.4H16L17.2 20.4A2 2 0 0 1 15.2 22.8H8.8A2 2 0 0 1 6.8 20.4Z'),
+    sino: F('M12 1A2 2 0 0 1 14 3.2C17.8 4.2 19.4 7.4 19.4 11.4 19.4 15 20.6 16.8 22.2 18.6H1.8C3.4 16.8 4.6 15 4.6 11.4 4.6 7.4 6.2 4.2 10 3.2A2 2 0 0 1 12 1ZM9 20H15A3 3 0 0 1 9 20Z'),
+    tambor: L('M2.8 7.4C2.8 5 6.8 3.4 12 3.4S21.2 5 21.2 7.4 17.2 11.4 12 11.4 2.8 9.8 2.8 7.4ZM2.8 7.4V17C2.8 19.4 6.8 21 12 21S21.2 19.4 21.2 17V7.4M7.8 11.4L5.4 19.6M7.8 11.4L12 20.6 16.2 11.4 18.6 19.6', 1.9),
+    alaude: V('M4.4 11.2C7.2 8.2 9.6 10.4 11.2 8.6L15.4 12.8C13.6 14.4 15.8 16.8 12.8 19.6 9.6 22.8 6 23 3.4 20.6 1 18 1.2 14.4 4.4 11.2Z' + O(9, 15, 2)) + L('M13.2 10.8L20 4', 2.6) + L('M17.6 3L21 6.4M19.6 1.6L22.4 4.4', 1.7),
+    corneta: F('M22.8 1.8C23 13 16.6 21.6 6.4 22.4L4.6 18.2C11.6 17.4 15 12.2 15 4.6ZM3.4 18L5.2 22.4 2.6 22.8 1.2 18.8Z'),
+    oculos: L(O(6.2, 14.4, 4.4) + O(17.8, 14.4, 4.4) + 'M10.4 13.4C11.2 12.4 12.8 12.4 13.6 13.4M1.9 13.4L4.4 6H6.4M22.1 13.4L19.6 6H17.6', 2.1),
+    carta: F('M1.4 6.8L12 14.4 22.6 6.8V19.8H1.4ZM2 4.2H22L12 11.8Z'),
+    tenda: V('M12 2.4L23.4 21.6H.6ZM12 10.4L7.4 21.6H16.6Z'),
+    fogueira: F('M12 .8C13 4.6 17.8 6.4 17.8 11A5.8 5.8 0 0 1 6.2 11C6.2 8 8 7 8.4 4.6 10 5.6 10.6 6.6 10.6 8 12.2 6.4 12.6 3.6 12 .8Z') + L('M3.4 17.8L20.6 22M20.6 17.8L3.4 22', 2.5),
+    engrenagem: V(DENTES + O(12, 12, 3.6)),
+    ferramenta: L('M13.4 10.6L4.6 19.4', 4.4) + F('M22.6 6.6A6.4 6.4 0 1 1 17.4 1.4L14.2 4.8 15 9 19.2 9.8Z'),
+    picareta: G('rotate(38 12 12)', F('M1.2 9.4C6.4 1.8 17.6 1.8 22.8 9.4 18.6 7 15.4 6.2 13.6 6.1V23H10.4V6.1C8.6 6.2 5.4 7 1.2 9.4Z')),
+    pa: G('rotate(38 12 12)', F('M7.4 13.4H16.6V18.4C16.6 21 14.4 22.8 12 23.8 9.6 22.8 7.4 21 7.4 18.4Z') + L('M12 13V2M8.4 1.6H15.6', 2.5)),
+    anzol: L('M15 7V15.6A5.6 5.6 0 0 1 3.8 15.6V13.4', 2.5) + F('M1 14.8L4 8.4 7.2 14.6Z') + L(O(15, 4, 2.4), 2),
+    luneta: G('rotate(-28 12 12)', F('M.6 9.4H6.6V14.6H.6ZM8 8.4H14.4V15.6H8ZM15.8 6.8H23.2V17.2H15.8Z')),
+    lupa: L(O(9.8, 9.8, 6.8), 2.7) + L('M15.2 15.2L21 21', 3.6),
+    mascara: V('M1.6 4.4C8 6.8 16 6.8 22.4 4.4 23.2 12 20.4 19 12 22.6 3.6 19 .8 12 1.6 4.4ZM5 10.2C7.2 9 9.6 10 10.4 12.4 8.2 13.6 5.8 12.8 5 10.2ZM19 10.2C16.8 9 14.4 10 13.6 12.4 15.8 13.6 18.2 12.8 19 10.2ZM7.6 16C10.4 17.8 13.6 17.8 16.4 16 15.4 18.8 13.8 19.8 12 19.8S8.6 18.8 7.6 16Z'),
+    trofeu: F('M6.6 1.6H17.4C17.8 8.6 16 12.4 13.2 13.4V17.6H16.6V19.4H18V22.4H6V19.4H7.4V17.6H10.8V13.4C8 12.4 6.2 8.6 6.6 1.6Z') + L('M6.6 4H2.4C2.4 7.8 4 10 7.4 10.2M17.4 4H21.6C21.6 7.8 20 10 16.6 10.2', 1.9),
+    medalha: F('M5 1H10L13.4 8.4 9.4 9.4ZM19 1H14L12.8 3.6 15 8.4Z') + V(O(12, 15.8, 6.8) + 'M12 11.4L13.3 14.4 16.5 14.7 14.1 16.8 14.8 20 12 18.3 9.2 20 9.9 16.8 7.5 14.7 10.7 14.4Z'),
+    bandeira: F('M6.6 2.6H21.8L18 8.2 21.8 13.8H6.6Z') + L('M4.4 2V22.2', 2.5),
+
+    /* lugares e natureza */
+    casa: V('M12 1.6L23.4 12H19.8V22H4.2V12H.6ZM9.8 14.4V22H14.2V14.4Z'),
+    castelo: V('M1.6 2.4H4.4V5H6.6V2.4H9.4V9H14.6V2.4H17.4V5H19.6V2.4H22.4V22H14.6V17.2A2.6 2.6 0 0 0 9.4 17.2V22H1.6ZM4.6 9.4V13H6.4V9.4ZM17.6 9.4V13H19.4V9.4Z'),
+    torre: V('M5 1.4H8.2V4.2H10.4V1.4H13.6V4.2H15.8V1.4H19V7.8L17 9.8V19.6H19.4V22.6H4.6V19.6H7V9.8L5 7.8ZM10.7 11.2V15.6H13.3V11.2Z'),
+    templo: F('M12 1.2L22.6 7.2V9H1.4V7.2ZM3.6 10.4H6.8V18H3.6ZM10.4 10.4H13.6V18H10.4ZM17.2 10.4H20.4V18H17.2ZM1.4 19.4H22.6V22.4H1.4Z'),
+    ponte: F('M.8 10H23.2V21H19A7 7 0 0 0 5 21H.8Z') + L('M1.6 5.8H22.4M4.6 5.8V10M12 5.8V10M19.4 5.8V10', 1.9),
+    caverna: V('M1.4 22C1.4 9 5.6 2 12 2S22.6 9 22.6 22ZM7.2 22H16.8C16.8 14.4 14.8 11 12 11S7.2 14.4 7.2 22Z'),
+    lapide: V('M4.6 20.4V8.8A7.4 7.4 0 0 1 19.4 8.8V20.4ZM10.8 5.8V8.4H8.4V10.8H10.8V16.4H13.2V10.8H15.6V8.4H13.2V5.8Z') + L('M2.4 22H21.6', 2),
+    navio: F('M1 15.6H23L19.4 22.2H4.6ZM11 1.8V14H2.8ZM12.8 4L21.2 14H12.8Z'),
+    ancora: L('M12 7.6V21.4M7.4 11H16.6M2.8 13.6C3.4 18.6 7.4 21.4 12 21.4S20.6 18.6 21.2 13.6', 2.5) + L(O(12, 4.8, 2.7), 2.1),
+    roda: L(O(12, 12, 9.4), 2.5) + L('M12 3V21M3 12H21M5.6 5.6L18.4 18.4M18.4 5.6L5.6 18.4', 1.7) + F(O(12, 12, 2.8)),
+    carroca: F('M2.4 10.4C2.4 4 6.4 1.4 11.4 1.4S20.4 4 20.4 10.4ZM1.4 11.8H21.4V15H1.4Z') + L('M21 13.4H23.2', 2) + V(O(6.2, 19, 4) + O(6.2, 19, 1.4)) + V(O(16.6, 19, 4) + O(16.6, 19, 1.4)),
+    arvore: F(O(12, 6.8, 5.6) + O(6.6, 11, 5) + O(17.4, 11, 5) + 'M10.2 12H13.8L14.8 22.8H9.2Z'),
+    pinheiro: F('M12 .8L17.8 7.6H15L19.6 13.2H16.6L21.6 19H2.4L7.4 13.2H4.4L9 7.6H6.2ZM10.4 20.2H13.6V23.2H10.4Z'),
+    montanha: F('M9 2.8L12.3 8.4 10 10 8.4 8.2 6.2 9.8 5.2 9.2ZM4.4 10.8L6.4 12 8.2 10.6 9.8 12.4 13.2 10 15 13 17.4 9.4 23.8 20.8H.2Z'),
+    broto: F('M11.2 12.4C4 12.8 1.4 8.4 1.4 2.8 8 2.4 11.2 6 11.2 12.4ZM13 15.4C13 9.8 16.4 7 22.8 7.4 22.8 12.6 19.6 15.8 13 15.4Z') + L('M12 11V22', 2.4),
+    flor: F([0, 72, 144, 216, 288].map((a) => O(+(12 + 4.7 * Math.sin(a * Math.PI / 180)).toFixed(2), +(7.8 - 4.7 * Math.cos(a * Math.PI / 180)).toFixed(2), 2.9)).join('')) + L('M12 14.6V22.4M12 21C8.4 21 6.4 19 6.2 16.4M12 21C15.6 21 17.6 19 17.8 16.4', 2),
+    trevo: [0, 90, 180, 270].map((a) => G('rotate(' + a + ' 12 10.6)', F('M12.6 10C12.6 6.4 13.4 3.4 15.6 2.2 17.8 1.2 19.6 2.8 19.4 4 20.6 3.8 22.2 5.6 21.2 7.8 20 10 16.2 10 12.6 10Z'))).join('') + L('M12 11C12 16.4 13 20 16.4 22.4', 2),
+    cacto: L('M12 22V4.4M12 16.4H7.4A2.4 2.4 0 0 1 5 14V10.4M12 13.4H16.6A2.4 2.4 0 0 0 19 11V7.4', 3.8),
+
+    /* símbolos */
+    circulo: F(O(12, 12, 9.8)), triangulo: F('M12 2L23 21.4H1Z'), losango: F('M12 1.2L21.6 12 12 22.8 2.4 12Z'), quadrado: F('M3 3H21V21H3Z'),
+    exclamacao: F('M9.4 1.6H14.6L13.8 15H10.2Z' + O(12, 19.6, 2.6)),
+    equilibrio: L(O(12, 12, 9.8), 1.9) + V('M12 2.2A9.8 9.8 0 0 1 12 21.8 4.9 4.9 0 0 1 12 12 4.9 4.9 0 0 0 12 2.2Z' + O(12, 16.9, 1.6)) + F(O(12, 7.1, 1.6)),
+    balanca: L('M12 2.4V21M6.6 21.6H17.4M3.8 5.4H20.2', 2.2) + E(L('M4.4 5.4L1.4 13.4M4.4 5.4L7.4 13.4', 1.5) + F('M.4 13.4H8.4A4 4 0 0 1 .4 13.4Z')),
+    trocar: L('M3 8H18M21 16H6', 2.6) + F('M16 2.4L22.6 8 16 13.6ZM8 10.4L1.4 16 8 21.6Z'),
+  });
+
+  /* nome curto | nome na tela | outras palavras para a busca */
+  const GRUPOS: [string, string, string, string[]][] = [
+    ["armas", "Armas", "Armas", [
+      "espada|Espada|lâmina cortar corte golpe",
+      "adaga|Adaga|faca punhal lâmina furto ladino",
+      "espadas|Espadas cruzadas|combate luta duelo batalha",
+      "katana|Katana|sabre cimitarra lâmina corte",
+      "machado|Machado|machadinha corte lenha bárbaro",
+      "machadao|Machado duplo|bárbaro corte giro",
+      "martelo|Martelo|marreta pancada forja ferreiro",
+      "maca|Maça|porrete pancada clérigo estrela da manhã",
+      "mangual|Mangual|corrente pancada espinhos",
+      "porrete|Porrete|clava tacape pancada madeira",
+      "lanca|Lança|estocada arremesso perfurar haste",
+      "tridente|Tridente|garfo estocada mar",
+      "foice|Foice|morte colheita corte ceifar",
+      "chicote|Chicote|laço açoite",
+      "arco|Arco e flecha|tiro disparo arqueiro distância",
+      "flecha|Flecha|tiro disparo munição perfurar",
+      "chuva|Chuva de flechas|rajada área disparo saraivada",
+      "besta|Besta|tiro virote disparo repetição",
+      "estrelaninja|Estrela ninja|shuriken arremesso",
+      "bumerangue|Bumerangue|arremesso volta",
+      "arma|Pistola|arma tiro revólver bala pólvora",
+      "rifle|Rifle|arma espingarda mosquete tiro longo bala pólvora",
+      "canhao|Canhão|tiro pólvora navio artilharia",
+      "bomba|Bomba|explosão granada pólvora artífice fogo",
+      "dinamite|Dinamite|explosão pólvora mina",
+      "explosao|Explosão|estouro área impacto fogo",
+      "punho|Punho|soco luta monge desarmado briga",
+      "alvo|Mira|acertar pontaria foco precisão",
+      "giro|Giro|rodar redemoinho golpe em volta",
+    ]],
+    ["magia", "Magia e elementos", "Magia", [
+      "vfx|Brilho|magia encanto brilhar estrelas luz",
+      "varinha|Varinha|magia feitiço mago encanto",
+      "cajado|Cajado|magia mago druida bastão",
+      "grimorio|Grimório|livro de magias feitiço mago",
+      "pergaminho|Pergaminho|magia feitiço texto papel",
+      "pentagrama|Círculo mágico|pentagrama ritual invocar demônio pacto",
+      "runa|Runa|pedra símbolo antiga escrita",
+      "portal|Portal|teleporte passagem viagem dimensão",
+      "boladecristal|Bola de cristal|adivinhar futuro visão destino",
+      "fogo|Fogo|chama queimar incêndio calor bola de fogo",
+      "brasa|Brasas|fogo queimar chamas calor",
+      "vulcao|Vulcão|lava magma fogo erupção",
+      "meteoro|Meteoro|cometa queda fogo céu",
+      "raio|Raio|eletricidade relâmpago trovão choque energia",
+      "nuvem|Tempestade|chuva trovoada nuvem",
+      "neve|Floco de neve|gelo frio congelar inverno",
+      "gelo|Gelo|cristal frio congelar estalagmite espinho",
+      "agua|Água|mar rio ondas",
+      "onda|Onda|mar água maré tsunami",
+      "gota|Gota|água sangue líquido sangramento",
+      "bolhas|Bolhas|água ácido espuma",
+      "vento|Vento|ar sopro rajada",
+      "tornado|Tornado|furacão vento redemoinho",
+      "neblina|Neblina|névoa fumaça",
+      "nublado|Nuvem|céu fumaça",
+      "pedra|Pedra|rocha terra",
+      "folha|Folha|natureza planta druida cura",
+      "sol|Sol|luz dia sagrado divino",
+      "lua|Lua|noite sombra licantropo",
+      "atomo|Átomo|ciência energia",
+      "ima|Ímã|atrair puxar metal",
+      "infinito|Infinito|eterno sempre tempo",
+    ]],
+    ["criaturas", "Criaturas e corpo", "Criaturas", [
+      "lobo|Lobo|fera animal raposa lobisomem",
+      "cavalo|Cavalo|montaria animal égua",
+      "gato|Gato|felino animal familiar",
+      "urso|Urso|fera animal druida",
+      "pata|Pata|animal fera rastro companheiro",
+      "passaro|Pássaro|ave corvo águia animal",
+      "coruja|Coruja|ave noite sabedoria animal",
+      "morcego|Morcego|vampiro noite animal",
+      "borboleta|Borboleta|inseto fada transformação",
+      "besouro|Besouro|inseto praga escaravelho",
+      "aranha|Aranha|teia veneno inseto animal",
+      "cobra|Cobra|serpente veneno animal",
+      "peixe|Peixe|mar comida pesca animal",
+      "polvo|Polvo|kraken tentáculo mar",
+      "lesma|Lesma|lento lentidão devagar caracol",
+      "dragao|Dragão|monstro sopro wyvern",
+      "fantasma|Fantasma|espírito morto assombração alma",
+      "caveira|Caveira|morte medo morto necromante",
+      "osso|Osso|esqueleto morto necromante",
+      "robo|Robô|autômato máquina golem artífice",
+      "ovo|Ovo|ninho chocar filhote",
+      "garra|Garras|arranhar fera ataque rasgar",
+      "presas|Presas|mordida vampiro dente fera",
+      "dente|Dente|mordida osso",
+      "chifre|Chifres|demônio touro minotauro investida",
+      "asa|Asa|voar voo anjo ave",
+      "pena|Pena|leve ave escrever queda suave",
+      "pessoa|Pessoa|humano alguém alvo",
+      "elenco|Grupo|aliados pessoas time companheiros",
+      "coracao|Coração|vida amor cura encanto",
+      "cerebro|Cérebro|mente psíquico inteligência pensar",
+      "olho|Olho|ver visão percepção vigiar",
+      "orelha|Orelha|ouvir escutar audição percepção",
+      "boca|Boca|falar beijo lábios canto",
+      "mao|Mão|tocar parar pegar toque",
+      "pegadas|Pegadas|rastro seguir andar furtividade",
+    ]],
+    ["estados", "Defesa e estados", "Estados", [
+      "escudo|Escudo|defesa proteção bloquear armadura ca",
+      "quebra|Escudo quebrado|quebrar vulnerável fraqueza defesa",
+      "elmo|Elmo|capacete proteção cavaleiro paladino",
+      "armadura|Armadura|peitoral proteção couro ca vestir",
+      "cura|Cura|curar cruz médico saúde",
+      "vida|Mais vida|cura coração pv saúde regenerar",
+      "partido|Coração partido|tristeza dor desvantagem",
+      "curativo|Curativo|cura bandagem medicina ferida primeiros socorros",
+      "veneno|Veneno|envenenado tóxico morte",
+      "radiacao|Radiação|radioativo perigo energia",
+      "sono|Sono|dormir sonolento descanso",
+      "espiral|Espiral|tontura atordoado confusão hipnose",
+      "corrente|Corrente|preso prender elo agarrado",
+      "algemas|Algemas|preso prisão prender",
+      "teia|Teia|preso aranha enredado",
+      "oculto|Cego ou invisível|cegueira invisibilidade escondido furtivo",
+      "capuz|Capuz|furtivo ladino esconder sombra",
+      "mudo|Silêncio|mudo calar sem som",
+      "alerta|Alerta|atenção perigo cuidado aviso",
+      "proibido|Proibido|impedir bloquear negar imune",
+      "melhora|Melhora|aumentar subir bônus fortalecer buff",
+      "piora|Piora|diminuir baixar penalidade enfraquecer debuff",
+      "pressa|Pressa|rápido velocidade acelerado correr",
+      "salto|Salto|pular pulo avançar",
+      "peso|Peso|pesado carga força lento",
+      "ampulheta|Ampulheta|tempo espera duração",
+      "relogio|Relógio|tempo hora duração",
+      "grito|Grito|berro comando provocar fúria voz",
+      "ciclo|Ciclo|renovar repetir transformação",
+      "trocar|Trocar|troca inverter lugar mudar",
+    ]],
+    ["itens", "Itens", "Itens", [
+      "pocao|Poção|frasco beber cura alquimia",
+      "frasco|Frasco|alquimia ácido química poção",
+      "garrafa|Garrafa|bebida vinho óleo rum",
+      "caneca|Caneca|bebida cerveja taverna",
+      "calice|Cálice|taça vinho graal",
+      "pao|Pão|comida ração",
+      "fruta|Fruta|maçã comida",
+      "carne|Carne|comida coxa ração",
+      "cogumelo|Cogumelo|comida veneno fungo",
+      "moeda|Moeda|dinheiro ouro prata preço",
+      "moedas|Moedas|dinheiro ouro tesouro riqueza",
+      "barril|Barril|bebida carga taverna pólvora",
+      "saco|Saco de moedas|dinheiro ouro tesouro roubo bolsa",
+      "bau|Baú|tesouro arca guardar",
+      "gema|Gema|diamante joia cristal tesouro rubi",
+      "anel|Anel|joia aliança acessório",
+      "colar|Colar|amuleto joia pingente acessório",
+      "mestre|Coroa|rei rainha nobre tesouro",
+      "chave|Chave|abrir porta tranca",
+      "cadeado|Cadeado|trancado fechado tranca",
+      "bota|Bota|calçado andar chute deslocamento",
+      "capa|Capa|manto roupa vestir",
+      "mascara|Máscara|disfarce teatro engano enganação",
+      "oculos|Óculos|ver lente ler",
+      "mochila|Mochila|bolsa carga equipamento",
+      "corda|Corda|amarrar escalar laço",
+      "tocha|Tocha|luz fogo iluminar",
+      "lampiao|Lampião|luz lanterna iluminar",
+      "vela|Vela|luz iluminar ritual",
+      "livro|Livro|ler estudo conhecimento história",
+      "carta|Carta|mensagem envelope recado",
+      "cartas|Cartas de baralho|jogo sorte destino",
+      "dado|Dado|sorte jogo rolagem azar",
+      "mapa|Mapa|viagem caminho tesouro",
+      "bussola|Bússola|direção viagem norte",
+      "luneta|Luneta|ver longe navegação",
+      "lupa|Lupa|investigar procurar investigação pista",
+      "ferramenta|Ferramenta|chave inglesa consertar artífice",
+      "engrenagem|Engrenagem|máquina mecanismo artífice",
+      "picareta|Picareta|minerar mina cavar",
+      "pa|Pá|cavar enterrar coveiro",
+      "anzol|Anzol|pesca gancho puxar",
+      "nota|Nota musical|música bardo canção",
+      "alaude|Alaúde|música bardo violão instrumento",
+      "tambor|Tambor|música bardo instrumento guerra",
+      "corneta|Corneta|trompa chamado música guerra",
+      "sino|Sino|alarme aviso som igreja",
+      "trofeu|Troféu|prêmio vitória campeão",
+      "medalha|Medalha|prêmio honra mérito",
+    ]],
+    ["lugares", "Lugares e natureza", "Lugares", [
+      "casa|Casa|lar vila abrigo",
+      "castelo|Castelo|fortaleza reino",
+      "torre|Torre|vigia fortaleza mago",
+      "templo|Templo|igreja sagrado deus",
+      "loja|Loja|comércio mercado vender comprar",
+      "porta|Porta|entrada passagem",
+      "escada|Escada|subir descer degraus",
+      "muro|Muro|parede barreira tijolo",
+      "ponte|Ponte|travessia rio",
+      "caverna|Caverna|gruta túnel mina",
+      "lapide|Lápide|túmulo cemitério morte",
+      "cama|Cama|descanso dormir estalagem",
+      "tenda|Tenda|acampamento barraca abrigo",
+      "fogueira|Fogueira|acampamento fogo descanso",
+      "alfinete|Lugar|marcador local ponto",
+      "navio|Navio|barco viagem mar vela",
+      "ancora|Âncora|navio mar porto",
+      "roda|Roda|carroça leme",
+      "carroca|Carroça|viagem carga transporte",
+      "montanha|Montanha|pico escalar terra",
+      "arvore|Árvore|floresta natureza madeira",
+      "pinheiro|Pinheiro|floresta árvore natureza",
+      "broto|Broto|planta crescer natureza",
+      "flor|Flor|planta natureza jardim",
+      "trevo|Trevo|sorte planta",
+      "cacto|Cacto|deserto espinho planta",
+    ]],
+    ["simbolos", "Símbolos", "Símbolos", [
+      "estrela|Estrela|favorito especial inspiração",
+      "bandeira|Bandeira|território time comando",
+      "balanca|Balança|justiça lei equilíbrio",
+      "equilibrio|Equilíbrio|yin yang harmonia monge",
+      "totem|Totem|talismã espírito xamã",
+      "balao|Fala|conversa falar mensagem",
+      "exclamacao|Exclamação|aviso importante missão",
+      "ajuda|Interrogação|dúvida mistério pergunta",
+      "circulo|Círculo|forma bola",
+      "triangulo|Triângulo|forma",
+      "losango|Losango|forma",
+      "quadrado|Quadrado|forma",
+    ]],
+  ];
+  /** [{id, t: nome, c: nome curto da aba, l: [{k: nome curto, n: nome na tela, b: palavras da busca, sem acento}]}] */
+  root.ICONES = GRUPOS.map(([id, t, c, l]) => ({ id, t, c, l: l.map((x) => { const [k, n, b = ""] = x.split("|"); return { k, n, b: root.E.plain(n + " " + b).split(/\s+/) }; }) }));
+  const nomes = new Map<string, string>(root.ICONES.flatMap((g: Solto) => g.l.map((x: Solto) => [x.k, x.n])));
+  root.iconeNome = (k: string): string => nomes.get(k) || "Estrela";
+  /** Ícones que têm todas as palavras escritas. Quem tem a palavra no nome vem primeiro. */
+  root.iconesBusca = (txt: string): Solto[] => {
+    const q = root.E.plain(txt).split(/\s+/).filter(Boolean), nota = (x: Solto) => +q.every((p: string) => root.E.plain(x.n).split(" ").some((y: string) => y.startsWith(p)));
+    return root.ICONES.flatMap((g: Solto) => g.l).filter((x: Solto) => q.every((p: string) => x.b.some((y: string) => y.startsWith(p)))).sort((a: Solto, b: Solto) => nota(b) - nota(a));
+  };
+  /** Ícones que combinam com o nome da coisa: "Bola de fogo" sugere fogo, brasas e explosão. */
+  const COMUNS = new Set("nova novo acao item efeito para com sem dos das uma uns umas pelo pela usar copia nivel grande pequena pequeno maior menor de".split(" "));
+  root.iconesDe = (nome: string): Solto[] => {
+    const q = root.E.plain(nome || "").split(/[^a-z0-9]+/).filter((p: string) => p.length > 2 && !COMUNS.has(p)); if (!q.length) return [];
+    /* palavras de mesma raiz contam: garra e garras, venenosa e veneno */
+    const bate = (p: string, y: string) => p === y ? 3 : p.length > 3 && y.length > 3 && (y.startsWith(p) || p.startsWith(y) || (p.length > 5 && y.length > 5 && p.slice(0, 5) === y.slice(0, 5))) ? 2 : 0;
+    return root.ICONES.flatMap((g: Solto) => g.l).map((x: Solto) => { const n = root.E.plain(x.n).split(" "); return { x, v: q.reduce((s: number, p: string) => s + Math.max(0, ...x.b.map((y: string) => bate(p, y) + (bate(p, y) && n.includes(y) ? 1 : 0))), 0) }; }).filter((o: Solto) => o.v > 0).sort((a: Solto, b: Solto) => b.v - a.v).slice(0, 8).map((o: Solto) => o.x);
+  };
 }
 
 /* Mesa sem servidor: o navegador do mestre guarda tudo e os jogadores se ligam direto nele (WebRTC).
@@ -4239,8 +4668,28 @@ function vttEditores(root: Solto) {
   const ajusta = (o: Solto, k: Solto, rf: Solto, p?: Solto) => ajustaBtn(o[k], (v: Solto) => { o[k] = v; rf() }, p), daPeca = (x: Solto) => ({ redondo: x.forma !== 'cheia' && x.kind !== 'totem' && x.kind !== 'objeto', cabe: x.forma === 'cheia' }); D.daPeca = daPeca;
   /* imagem pequena num campo do rascunho, com a volta ao desenho */
   const mini = D.mini = (o: Solto, k: Solto, rf: Solto, max = 192) => h('div', { class: 'row figp' }, root.ehFig(o[k]) && ic(o[k]), figBtn(o[k] ? 'Trocar imagem' : 'Usar uma imagem', (q: Solto) => S.mini(q, max), (v: Solto) => { o[k] = v; rf() }), ajusta(o, k, rf), o[k] && btn('Voltar ao desenho', () => { o[k] = null; rf() }, { c: 'sm' }));
-  const iconPick = (o: Solto, k: Solto, rf: Solto, list = root.ACTION_ICONS, so?: Solto) => so ? iconL(o, k, rf, list) : h('div', { class: 'col' }, iconL(o, k, rf, list), h('div', { class: 'row figp' }, root.ehFig(o[k]) && ic(o[k]), figBtn(root.ehFig(o[k]) ? 'Trocar imagem' : 'Usar uma imagem', (q: Solto) => S.mini(q, 160), (v: Solto) => { o[k] = v; rf() }), ajusta(o, k, rf, { cabe: 1 }), root.ehFig(o[k]) && h('small', {}, 'Escolha um desenho acima para tirar a imagem.')));
-  const iconL = (o: Solto, k: Solto, rf: Solto, list: Solto) => h('div', { class: 'icp', role: 'group', 'aria-label': 'Ícone' }, ...list.map((n: Solto) => h('button', { type: 'button', title: n, 'aria-label': n, 'aria-pressed': String(o[k] === n), onclick: () => { o[k] = n; rf() } }, ic(n))));
+  /* campo de ícone: mostra só o escolhido; os outros ficam na janela D.icones. so = não oferece usar uma imagem */
+  const iconPick = (o: Solto, k: Solto, rf: Solto, so?: Solto) => {
+    const fig = root.ehFig(o[k]), nome = fig ? 'Sua imagem' : root.iconeNome(o[k]);
+    return h('div', { class: 'row icf' }, h('button', { type: 'button', id: fid(), class: 'icb', 'aria-haspopup': 'dialog', 'aria-label': 'Ícone: ' + nome + '. Escolher outro', onclick: () => D.icones(o[k], o.name, (n: Solto) => { o[k] = n; rf() }) }, ic(o[k]), h('span', { class: 't' }, h('b', {}, nome), h('small', {}, fig ? 'Trocar por um ícone' : 'Trocar ícone')), ic('baixo')), !so && figBtn(fig ? 'Trocar imagem' : 'Usar uma imagem', (q: Solto) => S.mini(q, 160), (v: Solto) => { o[k] = v; rf() }), !so && ajusta(o, k, rf, { cabe: 1 }))
+  };
+  /* janela com todos os ícones: busca, grupos nas abas e, antes de tudo, os que combinam com o nome e os usados há pouco */
+  D.icones = (atual: Solto, nome: Solto, poe: (k: string) => void) => {
+    let q = ''; const todos = new Map<string, Solto>(root.ICONES.flatMap((g: Solto) => g.l.map((x: Solto) => [x.k, x]))), grade = h('div', { class: 'icg', 'aria-live': 'polite' });
+    const escolhe = (k: string) => { S.ls.set('mesa.icones', [k, ...usados().filter((x: string) => x !== k)].slice(0, 8)); jan.close(); poe(k) }, usados = (): string[] => { const l = S.ls.get('mesa.icones'); return Array.isArray(l) ? l.filter((k: Solto) => todos.has(k)) : [] };
+    const bt = (x: Solto) => h('button', { type: 'button', class: 'ict', 'aria-pressed': String(x.k === atual), onclick: () => escolhe(x.k) }, ic(x.k), h('span', {}, x.n)), parte = (t: string, l: Solto[]) => l.length > 0 && [h('h4', {}, t), h('div', { class: 'icl' }, ...l.map(bt))];
+    const pinta = () => {
+      const aba = root.ICONES[jan.tab - 1]; let l: Solto;
+      if (q.trim()) { const r = root.iconesBusca(q); l = r.length ? parte(r.length === 1 ? '1 ícone' : r.length + ' ícones', r) : [h('p', { class: 'note' }, 'Nenhum ícone com esse nome. Tente outra palavra, como fogo, cura ou tesouro.')] }
+      else if (aba) l = [h('div', { class: 'icl' }, ...aba.l.map(bt))];
+      else { const c = root.iconesDe(nome), u = usados().filter((k) => !c.some((x: Solto) => x.k === k)).map((k) => todos.get(k)); l = [parte('Combina com “' + nome + '”', c), parte('Usados há pouco', u), ...root.ICONES.map((g: Solto) => parte(g.t, g.l))] }
+      grade.replaceChildren(...[l].flat(9).filter(Boolean))
+    };
+    let jan: Solto = null; const corpo = () => { if (jan) pinta(); return [h('div', { class: 'icq' }, h('input', { type: 'search', id: 'icq', placeholder: 'Procurar ícone', 'aria-label': 'Procurar ícone', value: q, oninput: (e: Solto) => { q = e.target.value; if (q.trim() && jan.tab) { jan.tab = 0; jan.refresh(); const i: Solto = document.getElementById('icq'); i?.focus(); i?.setSelectionRange(q.length, q.length) } else pinta() }, onkeydown: (e: Solto) => { if (e.key === 'Enter' && q.trim()) { e.preventDefault(); const r = root.iconesBusca(q)[0]; if (r) escolhe(r.k) } } })), grade] };
+    jan = D.open({ title: 'Escolher ícone', w: 700, cls: 'jic', draft: null, tabs: [['Todos', corpo], ...root.ICONES.map((g: Solto) => [g.c, corpo])] }); pinta();
+    /* no toque, o teclado da busca cobriria os ícones: só abre se a pessoa tocar nela */
+    if (matchMedia('(pointer: coarse)').matches) jan.el.querySelector('.sub button')?.focus({ preventScroll: true })
+  };
   const opt = (l: Solto) => (l || []).map((x: Solto) => [x.id, x.name]);
   /* escolher o que se testa: atributos e, se a ficha tiver, perícias */
   const testeSel = D.testeSel = (o: Solto, k: Solto, on?: Solto, p: Solto = {}) => {
@@ -5138,7 +5587,7 @@ function vttEditor(root: Solto) {
             f("Descrição", area(x, "desc")),
             f("Grupo, para organizar", h("input", { id: "ctgr", value: x.grupo || "", list: "ctgrl", maxLength: 60, placeholder: "ex.: Magias de mago, 1º círculo", oninput: (z: Solto) => { x.grupo = z.target.value; } }), "Também serve para limitar escolhas a um grupo."),
             h("datalist", { id: "ctgrl" }, ...grupos.map((q) => h("option", { value: q }))),
-            fs("Ícone", iconPick(x, "icon", rf, undefined, 1), imagem(x, rf)),
+            fs("Ícone", iconPick(x, "icon", rf, 1), imagem(x, rf)),
             chk(x, "repete", "Pode ser escolhido mais de uma vez pelo mesmo personagem"),
             ...filhas.map((q: Categoria) => fs(q.name, novo ? h("small", {}, "Salve primeiro para criar as que pertencem a este conteúdo.") : [
               h("div", { class: "row" }, ...C.lista(camp()).filter((z: Entidade) => z.pai === x.id && z.cat === q.id).map((z: Entidade) => h("button", { type: "button", class: "ctchip", onclick: () => C.editar(z, rf) }, z.name))),
@@ -5402,7 +5851,7 @@ function vttFicha(root: Solto) {
   const linhaFeat = (w: Solto, f: { f: Caracteristica; p: Posse }) => h("div", { class: "li" }, h("span", { class: "t" }, h("b", {}, f.f.name || f.p.e.name), h("small", {}, f.f.desc || C.featTxt(w.camp, f.f))), h("small", {}, C.cat(w.camp, f.p.e.cat).niveis || C.cat(w.camp, f.p.e.cat).exigePai ? "nível " + f.f.n : ""));
   const blocoPosse = (w: Solto, r: Resultado, p: Posse, aberto: boolean) => {
     const fs0 = r.feats.filter((f) => f.p === p), cat = C.cat(w.camp, p.e.cat), bl = r.bloq.filter((f) => f.p === p);
-    return h("details", { open: aberto, class: "ctpos" }, h("summary", {}, C.face(p.e, cat.icon), h("b", {}, p.e.name + (cat.niveis ? " " + p.n : "")), h("small", {}, [cat.um, p.via && "por " + p.via].filter(Boolean).join(", "))),
+    return h("details", { open: aberto, class: "ctpos" }, h("summary", {}, C.face(p.e, cat.icon), h("span", { class: "t" }, h("b", {}, p.e.name + (cat.niveis ? " " + p.n : "")), h("small", {}, [cat.um, p.via && p.via !== p.e.name && "por " + p.via].filter(Boolean).join(", ")))),
       p.e.desc && h("p", {}, p.e.desc), h("div", {}, ...fs0.map((f) => linhaFeat(w, f)), ...bl.map((f) => h("div", { class: "li ctoff" }, ic("cadeado"), h("span", { class: "t" }, h("b", {}, f.f.name), h("small", {}, "Parada. Exige " + f.falta))))));
   };
   /** o.escolhe: o que fazer ao clicar numa escolha; o.previa: mostra também números e ações. */
@@ -5417,17 +5866,24 @@ function vttFicha(root: Solto) {
 
   /* ---------- parte da ficha ---------- */
   C.secao = (c: Solto, o: Solto) => {
-    const w = o.w, camp = w.camp, r: Resultado = E.concede(w, c), tem = r.posses.length > 0 || c.cont?.ents?.length > 0, gere = !o.demo && (pode(c, "jogPoe") || pode(c, "jogSobe") || pode(c, "jogEscolhe"));
+    const w = o.w, camp = w.camp, r: Resultado = E.concede(w, c), tem = r.posses.length > 0 || c.cont?.ents?.length > 0;
     if (!tem && (!C.lista(camp).length || !(pode(c, "jogPoe") && !o.demo))) return null;
-    const classes = r.posses.filter((p) => C.cat(camp, p.e.cat).niveis), outros = r.posses.filter((p) => !p.via && !C.cat(camp, p.e.cat).niveis);
     const pend = r.esc.filter((q) => q.falta > 0);
     const abre = !o.demo && pode(c, "jogEscolhe") ? (q: EscolhaAtiva) => C.escolher(w, c, q) : null;
+    if (!tem) return h("small", {}, "Nada escolhido ainda.");
     return [
-      tem ? h("div", { class: "row" }, ...classes.map((p) => h("span", { class: "tag" }, C.face(p.e, "espada"), p.e.name + " " + p.n)), ...outros.map((p) => h("span", { class: "tag" }, C.face(p.e, C.cat(camp, p.e.cat).icon), p.e.name))) : h("small", {}, "Sem classe, raça ou outros conteúdos."),
-      gere && !c.tpl && h("div", { class: "row" }, classes.length > 0 && pode(c, "jogSobe") && btn("Subir de nível", () => subir(c), { c: "sm go", i: "subir" }), pode(c, "jogSobe") && classesDe(c).some((q) => q.n > 1) && btn("Descer de nível", () => descer(c), { c: "sm ctdesce", i: "subir" }), tem ? btn("Classes e conteúdos", () => C.gerencia(c.id), { c: "sm", i: "editar" }) : btn("Escolher " + principais(), () => adicionar(c), { c: "sm go", i: "mais" }), !tem && mestre() && C.livres(camp).length > 0 && btn("Classes e conteúdos", () => C.gerencia(c.id), { c: "sm", i: "editar" })),
       pend.length > 0 && h("div", {}, ...pend.map((q) => linhaEsc(w, c, q, abre))),
       ...r.posses.map((p) => blocoPosse(w, r, p, false)),
     ];
+  };
+  /** Classe e nível numa linha, para o alto da ficha. Vazio quando não há classe. */
+  C.resumo = (c: Solto): string => classesDe(c).map((q) => q.e.name + " " + q.n).join(", ");
+  /** Botões do título dessa parte: o mais usado à vista e o resto no menu. */
+  C.botoes = (c: Solto): Solto[] => {
+    if (c.tpl || !(pode(c, "jogPoe") || pode(c, "jogSobe") || pode(c, "jogEscolhe"))) return [];
+    const tem = c.cont?.ents?.length > 0 || E.concede(mundo(), c).posses.length > 0, cl = classesDe(c), sobe = pode(c, "jogSobe");
+    const l = [sobe && cl.some((q) => q.n > 1) && ["baixo", "Descer de nível", () => descer(c)], (tem || (mestre() && C.livres(S.camp).length > 0)) && ["editar", "Classes e conteúdos", () => C.gerencia(c.id)]].filter(Boolean);
+    return [sobe && cl.length > 0 && btn("Subir de nível", () => subir(c), { c: "sm go", i: "subir" }), !tem && btn("Escolher " + principais(), () => adicionar(c), { c: "sm go", i: "mais" }), l.length > 0 && root.btnMenu("Mais opções de classe", () => l)];
   };
   /** Aviso na barra de baixo quando falta escolher algo. */
   C.botaoPend = (c: Solto, w: Solto) => {
@@ -5724,7 +6180,7 @@ function vttFases(root: Solto) {
         d.quando === "acao" && fs("Ação que muda para este estágio",
           h("small", {}, "Ela aparece sozinha na barra do personagem, junto com as outras."),
           h("div", { class: "gf" }, f("Gasta", sel(d, "tipo", E.actKinds(S.camp).map((k: Solto) => [k.id, k.name]), rf, { req: 1 })), d.tipo !== "tp_livre" && f("Quantas gasta", inp(d, "gasta", { num: 1, min: 0, max: 20 })), f("Nome da ação", inp(d, "acao", { ph: "Mudar para " + (d.name || "estágio " + (i + 2)), len: 60 })), f("Espera entre usos", inp(d, "cd", { num: 1, min: 0 }), "em rodadas"), f("Limite de usos", inp(d, "usos", { num: 1, min: 0, on: () => { const q = d.usos > 0; if (q !== comUsos) { comUsos = q; rf(); } } }), "0 = sem limite"), +d.usos > 0 && f("Usos voltam", sel(d, "reset", E.resetOpts(S.camp)))),
-          iconPick(d, "icone", rf, ["ciclo", ...root.ACTION_ICONS.filter((k: string) => k !== "ciclo")]),
+          iconPick(d, "icone", rf),
           chk(d, "livre", "Pode ser usada em qualquer estágio, e não só no anterior a este", rf),
           chk(d, "volta", "Também dá uma ação de voltar à forma inicial", rf),
           d.volta && h("div", { class: "gf" }, f("Voltar gasta", sel(d, "voltaTipo", [["", "o mesmo tipo"], ...E.actKinds(S.camp).map((k: Solto) => [k.id, k.name])])))),
@@ -7321,6 +7777,9 @@ function vttFichas(root: Solto) {
   /* atributos que a ficha deste personagem mostra */
   SH.attrsOf = (camp: Solto, c: Solto) => { const l = (E.sheetOf(camp, c)?.sections || []).filter((q: Solto) => q.kind === 'atributos'); if (!l.length || l.some((q: Solto) => !q.only)) return camp.attrs; const on = new Set<Solto>(l.flatMap((q: Solto) => q.only)), r = camp.attrs.filter((a: Solto) => on.has(a.id)); return r.length ? r : camp.attrs };
   SH.STD = ['conteudo', 'vida', 'nums', 'vars', 'efeitos', 'atributos', 'acoes', 'vantagens', 'auras', 'bolsa', 'notas'];
+  /* a ficha de quem não tem modelo: as mesmas partes, em abas */
+  const ABA: Solto = { vida: '', nums: '', atributos: 'Combate', acoes: 'Combate', vars: 'Combate', efeitos: 'Combate', auras: 'Combate', conteudo: 'Detalhes', vantagens: 'Detalhes', notas: 'Detalhes', bolsa: 'Bolsa' };
+  SH.SIMPLES = Object.keys(ABA).map((kind: string) => ({ kind, tab: ABA[kind] }));
   const TYPES = { texto: 'Texto curto', area: 'Texto longo', num: 'Número', cont: 'Contador com máximo', check: 'Marcação', lista: 'Lista de opções', calc: 'Conta automática', rolar: 'Botão de rolagem', tabela: 'Tabela', titulo: 'Texto fixo' };
   const CT = { texto: 'texto', num: 'número', check: 'marcação', atributo: 'atributo', rolar: 'rolagem' };
   const num = (v: Solto) => Number.isFinite(v) ? String(Math.round(v * 100) / 100).replace('.', ',') : '∞';
@@ -7358,7 +7817,20 @@ function vttFichas(root: Solto) {
         case 'rolar': return wrap(btn(lab || 'Rolar', () => roll(lab, x.roll || '1d20'), { i: 'dado', c: 'fb' }), h('small', {}, x.roll || '1d20'));
         case 'tabela': {
           const rows = raw(x) || x.rows || [], cs = x.cols || [], save = (r: Solto) => set(x.id, r), up = (i: Solto, k: Solto, v: Solto) => save(rows.map((r: Solto, j: Solto) => j === i ? { ...r, [k]: v } : r));
-          return h('div', { class: 'fd', style: 'grid-column:1/-1' }, lab && h('span', { class: 'flb' }, lab), h('div', { class: 'scroll' }, h('table', { class: 'tb' }, h('thead', {}, h('tr', {}, ...cs.map((q: Solto) => h('th', { class: q.type }, q.label)), !ro && h('th', {}))), h('tbody', {}, ...rows.map((r: Solto, i: Solto) => h('tr', {}, ...cs.map((q: Solto) => { const cid = id + '_' + i + '_' + q.id; return h('td', { class: q.type }, q.type === 'check' ? h('input', { id: cid, type: 'checkbox', 'aria-label': q.label, checked: !!r[q.id], disabled: ro, onchange: (e: Solto) => up(i, q.id, e.target.checked) }) : q.type === 'atributo' ? h('select', { id: cid, 'aria-label': q.label, disabled: ro, onchange: (e: Solto) => up(i, q.id, e.target.value) }, h('option', { value: '' }, '—'), ...w.camp.attrs.map((a: Solto) => h('option', { value: a.id, title: a.name, selected: r[q.id] === a.id }, a.name.slice(0, 3)))) : q.type === 'rolar' ? btn('', () => { const t = cs.find((z: Solto) => z.type === 'texto'); roll((t && r[t.id]) || lab, q.f || '1d20', SH.rowExtra(c, cs, r)) }, { c: 'sm ic', i: 'dado', t: 'Rolar ' + q.label + ': ' + q.f }) : h('input', { id: cid, type: q.type === 'num' ? 'number' : 'text', step: 'any', 'aria-label': q.label, value: r[q.id] ?? '', readOnly: ro, onchange: (e: Solto) => up(i, q.id, q.type === 'num' ? +e.target.value || 0 : e.target.value) })) }), !ro && h('td', { class: 'rm' }, btn('', () => save(rows.filter((_: Solto, j: Solto) => j !== i)), { c: 'sm ic', i: 'x', t: 'Tirar linha' }))))))), !ro && h('div', { style: 'margin-top:6px' }, btn('Linha', () => save([...rows, {}]), { c: 'sm', i: 'mais' })))
+          /* ler é o normal: nomes viram texto e sobra lugar. Marcações e números continuam à mão */
+          const ke = c.id + ':' + x.id, ed = !ro && (!rows.length || U.shEd.has(ke)), troca = (on: boolean) => { on ? U.shEd.add(ke) : U.shEd.delete(ke); U.fichas() }, tx = (v: Solto) => h('span', { class: 'tx' }, String(v ?? '').trim() || '—');
+          /* o que a linha soma ao dado, já feita a conta */
+          const soma = (q: Solto, r: Solto) => { if (!/[a-z_]{2,}/i.test(q.f || '')) return ''; try { const v = E.roll(q.f, E.getter(w, c, null, E.linhaExtra(w, c, cs, r)), { semDado: 1 }).total; return Number.isFinite(v) ? (v >= 0 ? '+' : '−') + num(Math.abs(v)) : '' } catch { return '' } };
+          const cel = (q: Solto, r: Solto, i: Solto) => {
+            const cid = id + '_' + i + '_' + q.id;
+            if (q.type === 'check') return h('input', { id: cid, type: 'checkbox', 'aria-label': q.label, checked: !!r[q.id], disabled: ro, onchange: (e: Solto) => up(i, q.id, e.target.checked) });
+            if (q.type === 'atributo') { const a = E.byId(w.camp.attrs, r[q.id]); return ed ? h('select', { id: cid, 'aria-label': q.label, onchange: (e: Solto) => up(i, q.id, e.target.value) }, h('option', { value: '' }, '—'), ...w.camp.attrs.map((a: Solto) => h('option', { value: a.id, title: a.name, selected: r[q.id] === a.id }, a.name.slice(0, 3)))) : h('span', { class: 'tx', title: a?.name }, a ? a.name.slice(0, 3) : '—') }
+            if (q.type === 'rolar') return btn(soma(q, r), () => { const t = cs.find((z: Solto) => z.type === 'texto'); roll((t && r[t.id]) || lab, q.f || '1d20', SH.rowExtra(c, cs, r)) }, { c: 'sm rl', i: 'dado', t: 'Rolar ' + q.label + ': ' + q.f });
+            if (!ed && (ro || q.type !== 'num')) return tx(r[q.id]);
+            return h('input', { id: cid, type: q.type === 'num' ? 'number' : 'text', step: 'any', 'aria-label': q.label, value: r[q.id] ?? '', onchange: (e: Solto) => up(i, q.id, q.type === 'num' ? +e.target.value || 0 : e.target.value) })
+          };
+          return h('div', { class: 'fd', style: 'grid-column:1/-1' }, lab && h('span', { class: 'flb' }, lab), rows.length > 0 && h('div', { class: 'scroll' }, h('table', { class: 'tb' + (ed ? '' : ' ler') }, h('thead', {}, h('tr', {}, ...cs.map((q: Solto) => h('th', { class: q.type }, q.label)), ed && h('th', {}))), h('tbody', {}, ...rows.map((r: Solto, i: Solto) => h('tr', { apaga: !ro && (() => save(rows.filter((_: Solto, j: Solto) => j !== i))) }, ...cs.map((q: Solto) => h('td', { class: q.type }, cel(q, r, i))), ed && h('td', { class: 'rm' }, btn('', () => save(rows.filter((_: Solto, j: Solto) => j !== i)), { c: 'sm ic', i: 'x', t: 'Tirar linha' }))))))),
+            !ro && h('div', { class: 'row', style: 'margin-top:6px' }, ed ? [btn('Linha', () => { U.shEd.add(ke); save([...rows, {}]) }, { c: 'sm', i: 'mais' }), rows.length > 0 && btn('Pronto', () => troca(false), { c: 'sm go' })] : btn('Editar linhas', () => troca(true), { c: 'sm', i: 'editar', t: 'Mudar nomes, pôr ou tirar linhas' })))
         }
       }
       return null
@@ -7376,7 +7848,7 @@ function vttFichas(root: Solto) {
       for (const q of s.sections) { if (q.kind === 'atributos') q.only = root.DND_ATTRS.map(([i]: Solto) => map[i]); for (const x of q.fields || []) for (const r of x.rows || []) if (r.atributo) r.atributo = map[r.atributo] }
       return { sections: s.sections, attrs }
     }],
-    ['Cópia da ficha simples', 'Todas as partes de sempre, para mudar a ordem, os nomes ou tirar o que não usa.', () => SH.STD.map((k: Solto) => sys(k, k === 'atributos' ? { edit: true } : null))],
+    ['Cópia da ficha simples', 'Todas as partes de sempre, para mudar a ordem, os nomes ou tirar o que não usa.', () => SH.SIMPLES.map((q: Solto) => sys(q.kind, { tab: q.tab, ...(q.kind === 'atributos' ? { edit: true } : {}) }))],
     ['Aventura com perícias', 'Identidade, pontos de mana, perícias que rolam e abas separadas para combate e história.', () => [sys('retrato'), sys('vida', { tab: 'Combate' }), sys('nums', { tab: 'Combate' }), cam('Recursos', 2, [{ id: 'mana', type: 'cont', label: 'Mana', def: 10, max: '10', color: '#8fd6ff' }, { id: 'inspiracao', type: 'check', label: 'Inspiração' }], { tab: 'Combate' }), sys('acoes', { tab: 'Combate' }), sys('efeitos', { tab: 'Combate' }), sys('vars', { tab: 'Combate' }), sys('atributos', { tab: 'Perícias', edit: true }), cam('Perícias', 1, [skills(['Acrobacia', 'Atletismo', 'Enganação', 'Furtividade', 'Intuição', 'Investigação', 'Percepção', 'Persuasão', 'Sobrevivência'], '1d20+bonus+treino*2')], { tab: 'Perícias' }), cam('Quem é', 2, [T('Raça'), T('Classe'), T('Origem'), T('Divindade'), T('Aparência', { type: 'area', w: 2 }), T('História', { type: 'area', w: 2 })], { tab: 'História' }), sys('vantagens', { tab: 'História' }), sys('bolsa', { tab: 'Bolsa' }), sys('notas', { tab: 'Bolsa' })]],
     ['Investigação e horror', 'Sanidade, pistas e perícias em porcentagem.', () => [sys('retrato'), sys('vida'), cam('Estado', 3, [{ id: 'sanidade', type: 'cont', label: 'Sanidade', def: 50, max: '99', color: '#b792e8' }, { id: 'sorte', type: 'num', label: 'Sorte', def: 50, roll: '1d100' }, { id: 'abalado', type: 'check', label: 'Abalado' }]), cam('Quem é', 2, [T('Profissão'), T('Idade', { type: 'num', def: 30 }), T('Medo', { w: 2 })]), cam('Perícias', 1, [{ id: 'pericias', type: 'tabela', label: '', cols: [{ id: 'nome', label: 'Perícia', type: 'texto' }, { id: 'chance', label: '%', type: 'num' }, { id: 'teste', label: 'Rolar', type: 'rolar', f: '1d100' }], rows: ['Biblioteca', 'Escutar', 'Furtividade', 'Medicina', 'Ocultismo', 'Psicologia'].map(n => ({ nome: n, chance: 25 })) }]), cam('Pistas', 1, [{ id: 'pistas', type: 'tabela', label: '', cols: [{ id: 'pista', label: 'O que descobri', type: 'texto' }, { id: 'onde', label: 'Onde', type: 'texto' }], rows: [] }]), sys('acoes'), sys('bolsa'), sys('notas')]],
     ['Narrativa leve', 'Poucos números: conceito, vínculos e condições.', () => [sys('retrato'), cam('Conceito', 1, [T('Quem sou'), T('O que me complica'), T('O que eu quero')]), cam('Condições', 3, ['Cansado', 'Ferido', 'Com medo', 'Com raiva', 'Inspirado', 'Perdido'].map(n => ({ id: E.slug(n), type: 'check', label: n }))), cam('Vínculos', 1, [{ id: 'vinculos', type: 'tabela', label: '', cols: [{ id: 'com', label: 'Com quem', type: 'texto' }, { id: 'forca', label: 'Força', type: 'num' }, { id: 'por', label: 'Por quê', type: 'texto' }], rows: [] }]), sys('vida'), sys('acoes'), sys('notas')]],
@@ -8652,13 +9124,21 @@ function vttInterface(root: Solto) {
   function sheet(cw: Solto, o: Solto = {}) {
     const c = cw || S.chars[U.sel] || barChar(), wn = cw ? 'w' + cw.id : ''; if (!c) return h('div', { class: 'empty' }, h('h3', {}, isGM() ? 'Escolha uma peça' : 'Sem personagem ainda'), h('p', {}, isGM() ? 'Clique numa peça do mapa para ver a ficha dela, ou abra o Elenco.' : podeCriar() ? 'Crie o seu, ou espere o mestre dar o controle de um para você.' : 'O mestre precisa dar o controle de um personagem para você.'), isGM() ? btn('Abrir elenco', () => openTab('elenco')) : podeCriar() && btnCriar());
     const w = o.world || W(), gm = isGM(), own = U.can(c), full = gm || own, edit = gm || (own && S.camp.settings?.playersEdit), team = E.team(w, c), col = M.rgba(M.teamColor(c), 1);
-    if (!full) return [h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('h2', {}, c.name), h('p', {}, team?.name || '')), h('div', { class: 'sec' }, (c.effects || []).length > 0 && effs(c, false), c.shop?.open ? btn('Ver a loja', () => shopDlg(c), { c: 'go', i: 'loja' }) : h('p', {}, c.down ? c.kind === 'objeto' ? 'Está quebrado.' : 'Está caído.' : 'Você só vê o que está à vista.'), barChar() && btn('Entregar algo', () => giveDlg(barChar(), c), { i: 'mao' }))];
+    if (!full) return [h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('div', { class: 'hdt' }, h('h2', {}, c.name), h('p', {}, team?.name || ''))), h('div', { class: 'sec' }, (c.effects || []).length > 0 && effs(c, false), c.shop?.open ? btn('Ver a loja', () => shopDlg(c), { c: 'go', i: 'loja' }) : h('p', {}, c.down ? c.kind === 'objeto' ? 'Está quebrado.' : 'Está caído.' : 'Você só vê o que está à vista.'), barChar() && btn('Entregar algo', () => giveDlg(barChar(), c), { i: 'mao' }))];
     const nm = (n: Solto, v: Solto, k: Solto) => { const why = E.modSum(w, c, k).why; return h('div', { title: why.length ? why.join('\n') : null }, h('b', {}, v), h('small', {}, n)) };
     const mexe = edit && !S.readonly && !o.demo;
+    const redes = () => o.demo ? o.redraw?.() : U.fichas();
+    /* uma ação da lista: clicar usa; texto comprido vem recolhido, com um botão para ler tudo */
+    const umaAcao = (a: Solto) => {
+      const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q: Solto) => q.id === a.id), k = c.id + ':' + a.id, ab = U.shLe.has(k);
+      const txt = [E.actionText(S.camp, a), E.acertoTexto(S.camp, a.hit), a.desc && a.steps?.length && a.steps.every((s: Solto) => s.type === 'say') ? a.desc : (a.steps || []).map((s: Solto) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. '), longo = txt.length > 130;
+      const linha = h('button', { type: 'button', class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', { class: longo && !ab ? 'curto' : null }, txt), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q: Solto) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; '))));
+      return longo || minha ? h('div', { class: 'lie' }, linha, longo && btn('', () => { ab ? U.shLe.delete(k) : U.shLe.add(k); redes() }, { c: 'sm ic', i: ab ? 'cima' : 'baixo', t: (ab ? 'Recolher o texto de ' : 'Ler tudo de ') + a.name }), minha && btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha
+    };
     /* cada parte da ficha; um modelo escolhe quais aparecem, em que ordem e com que nome */
     const P: Solto = {
-      conteudo: () => root.C?.secao(c, { w, gm, own, demo: o.demo, wn }), retrato: () => (cw || o.demo) && h('div', { class: 'row nw', style: 'gap:12px' }, h('span', { class: 'pt' }, disc(c)), h('div', {}, h('h2', { style: 'font-size:20px' }, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c)].filter(Boolean).join(', ')))),
-      vida: () => [hpBar(c), edit && !c.tpl && h('div', { class: 'row nw' }, h('input', { type: 'number', id: 'amt' + wn, min: 0, value: amt, 'aria-label': 'Quantidade de vida', oninput: (e: Solto) => { amt = e.target.value } }), btn('Dano', () => run((v: Solto) => E.adjust(v, c.id, -Math.abs(+amt || 0), false)), { c: 'sm no' }), btn('Curar', () => run((v: Solto) => E.adjust(v, c.id, Math.abs(+amt || 0), false)), { c: 'sm' }))],
+      conteudo: () => root.C?.secao(c, { w, gm, own, demo: o.demo, wn }), retrato: () => o.demo && h('div', { class: 'row nw', style: 'gap:12px' }, h('span', { class: 'pt' }, disc(c)), h('div', {}, h('h2', { style: 'font-size:20px' }, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c)].filter(Boolean).join(', ')))),
+      vida: () => h('div', { class: 'vdl' }, hpBar(c), edit && !c.tpl && h('div', { class: 'row nw' }, h('input', { type: 'number', id: 'amt' + wn, min: 0, value: amt, 'aria-label': 'Quantidade de vida', oninput: (e: Solto) => { amt = e.target.value } }), btn('Dano', () => run((v: Solto) => E.adjust(v, c.id, -Math.abs(+amt || 0), false)), { c: 'sm no' }), btn('Curar', () => run((v: Solto) => E.adjust(v, c.id, Math.abs(+amt || 0), false)), { c: 'sm' }))),
       nums: (q: Solto) => { const sg = (v: Solto) => v > 0 ? '+' + v : v, md = (k: Solto) => (m => (m.flat >= 0 ? '+' : '') + m.flat + (m.pct ? ' ' + (m.pct > 0 ? '+' : '') + m.pct + '%' : ''))(E.modSum(w, c, k)), V: Solto = { init: () => sg(E.stat(w, c, 'init')), dmg: () => md('dmg'), atk: () => md('atk'), level: () => E.nivel(w, c) }, l = (q.only || SH.NUMS.slice(0, 4).map((x: Solto) => x[0])).map((k: Solto) => SH.NUMS.find((x: Solto) => x[0] === k)).filter(Boolean); return l.length > 0 && h('div', { class: 'nums', style: 'grid-template-columns:repeat(' + (l.length === 5 || l.length === 6 || l.length === 9 ? 3 : Math.min(4, l.length)) + ',1fr)' }, ...l.map(([k, n]: Solto) => nm(q.names?.[k] || n, (V[k] || (() => E.stat(w, c, k)))(), k))) },
       vars: (q: Solto) => (l => l.length > 0 && [...l.map((v: Solto) => {
         const n = E.varVal(w, c, v.id), mx = E.varMax(w, c, v), g = E.modSum(w, c, 'gain:' + v.id); return h('div', { class: 'vrow', style: '--c:' + M.rgba(v.color, 1) }, h('b', {}, v.name), h('span', { class: 'row nw', style: 'gap:3px' }, gm && btn('', () => varAdj(c, v, -1), { c: 'sm ic', i: 'menos', t: 'Tirar 1 de ' + v.name }), h('b', { class: 'n' }, n + (mx < Infinity ? '/' + mx : '')), gm && btn('', () => varAdj(c, v, 1), { c: 'sm ic', i: 'mais', t: 'Dar 1 de ' + v.name })),
@@ -8668,26 +9148,39 @@ function vttInterface(root: Solto) {
       efeitos: () => (c.effects || []).length ? effs(c, gm && !o.demo) : h('small', {}, 'Nenhum efeito agora.'),
       atributos: (q: Solto) => {
         const all = w.camp.attrs, l = q.only ? q.only.map((i: Solto) => E.byId(all, i)).filter(Boolean) : all, fill = q.edit && !S.readonly && (o.demo || gm || (own && md?.fill !== false)), fixos: Solto = fill ? E.attrsFixos(w, c) : {}; if (!l.length) return h('small', {}, 'Nenhum atributo escolhido.');
-        return h('div', { class: 'at' + (fill ? ' ed' : '') }, ...l.map((a: Solto) => { const b = h('button', { type: 'button', title: 'Rolar teste de ' + a.name, onclick: () => testDlg(c, a) }, h('b', {}, E.attrTxt(w, c, a.id)), a.name); return fill ? h('div', {}, b, D.attrInp(c, a, fixos[a.id], { id: 'at' + c.id + wn + a.id, 'aria-label': 'Valor de ' + a.name, title: 'Valor de ' + a.name + ', sem contar efeitos e itens', ev: 'onchange' }, (m: Solto) => { const n = S.chars[c.id]; if (n && !o.demo) S.patch('char', c.id, { attrs: { ...n.attrs, ...m } }) })) : b }))
+        const nl = l.length, mai = Math.max(...l.map((a: Solto) => a.name.length)), col1 = nl < 4 ? nl : nl === 4 ? (mai > 9 ? 2 : 4) : nl % 3 === 0 || nl === 5 || mai > 13 ? 3 : 4, col2 = nl <= 6 ? nl : col1;
+        return h('div', { class: 'atw' }, h('div', { class: 'at' + (fill ? ' ed' : ''), style: '--p:' + col1 + ';--g:' + col2 }, ...l.map((a: Solto) => { const b = h('button', { type: 'button', title: 'Rolar teste de ' + a.name, onclick: () => testDlg(c, a) }, h('b', {}, E.attrTxt(w, c, a.id)), a.name); return fill ? h('div', {}, b, D.attrInp(c, a, fixos[a.id], { id: 'at' + c.id + wn + a.id, 'aria-label': 'Valor de ' + a.name, title: 'Valor de ' + a.name + ', sem contar efeitos e itens', ev: 'onchange' }, (m: Solto) => { const n = S.chars[c.id]; if (n && !o.demo) S.patch('char', c.id, { attrs: { ...n.attrs, ...m } }) })) : b })))
       },
-      acoes: () => h('div', {}, ...E.actionsOf(w, c).map((a: Solto) => { const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q: Solto) => q.id === a.id); const linha = h('button', { class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', {}, [E.actionText(S.camp, a), E.acertoTexto(S.camp, a.hit), a.desc && a.steps?.length && a.steps.every((s: Solto) => s.type === 'say') ? a.desc : (a.steps || []).map((s: Solto) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. ')), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q: Solto) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; ')))); return minha ? h('div', { class: 'lie' }, linha, btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha })),
+      acoes: () => {
+        const l: Solto[] = E.actionsOf(w, c), ks = E.actKinds(w.camp).map((k: Solto) => [k, l.filter((a: Solto) => E.kindOf(w.camp, a)?.id === k.id)]).filter((x: Solto) => x[1].length), solta = l.filter((a: Solto) => !ks.some((x: Solto) => x[1].includes(a)));
+        if (!l.length) return h('small', {}, 'Nenhuma ação.');
+        return h('div', {}, ...(ks.length > 1 && l.length > 3 ? [...ks.flatMap(([k, q]: Solto) => [h('h4', { class: 'gt' }, k.name), ...q.map(umaAcao)]), ...solta.map(umaAcao)] : l.map(umaAcao)))
+      },
       vantagens: () => !(c.traits || []).length ? mexe && h('small', {}, 'Nenhuma ainda.') : h('div', {}, ...c.traits.map((t: Solto) => { const q = t.ref ? E.byId(S.camp.traits, t.ref) : t; return q && h('div', { class: 'li' }, ic(q.icon || (q.good === false ? 'quebra' : 'estrela')), h('span', { class: 't' }, h('b', {}, q.name), h('small', {}, q.desc)), mexe && btn('', () => editaVant(c.id, t), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name })) })),
       auras: () => (c.auras || []).length > 0 && [...c.auras.map((a: Solto, i: Solto) => h('div', { class: 'row' }, h('span', { style: 'flex:1' }, h('b', {}, a.name || 'Aura'), ' ', h('small', {}, 'até ' + a.r + ' casas: ' + (a.mods || []).map((m: Solto) => (E.statList(S.camp).find((s: Solto) => s[0] === m.s)?.[1] || '') + ' ' + (m.op === '=' ? '= ' : m.v >= 0 ? '+' : '') + m.v + (m.op === '%' ? '%' : '')).join(', '))), own && btn(a.on === false ? 'Ligar' : 'Desligar', () => S.patch('char', c.id, { auras: c.auras.map((q: Solto, j: Solto) => j === i ? { ...q, on: a.on === false } : q) }), { c: 'sm' })))],
-      bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m: Solto) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i: Solto) => h('div', { class: 'li', apaga: mexe && (() => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))) }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), gm && !o.demo && i.seg && h('small', { class: 'segt' }, root.SEGREDO.textoItem(i)), h('small', {}, i.desc), i.mald && (gm || i.on) && h('small', { style: 'color:var(--red);font-weight:600' }, 'Amaldiçoado')), ...(own && !S.readonly && !o.demo ? root.SEGREDO.botoes(c, i) : []), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v: Solto) => E.equip(v, c.id, i.id, !i.on, { gm }), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }), own && !S.readonly && !o.demo && !c.tpl && btnMenu('Opções de ' + i.name, () => [c.scene && ['baixo', 'Largar no chão', () => root.CHAO.larga(c, i)], ['mao', 'Entregar a alguém', () => giveDlg(S.chars[c.id] || c, undefined, i.id)], ...root.SEGREDO.menuItem(i, { t: 'inv', id: c.id }), mexe && ['lixo', 'Tirar da bolsa', () => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))]]))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
+      bolsa: () => [h('div', { class: 'row' }, ...S.camp.currencies.map((m: Solto) => h('span', { class: 'tag' }, ic('moeda'), (+c.coins?.[m.id] || 0) + ' ' + m.name.toLowerCase()))), h('div', {}, ...(c.inv || []).map((i: Solto) => h('div', { class: 'li', apaga: mexe && (() => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))) }, ic(i.icon || 'mochila'), h('span', { class: 't' }, h('b', {}, i.name + (i.qty > 1 ? ' ×' + i.qty : '')), gm && !o.demo && i.seg && h('small', { class: 'segt' }, root.SEGREDO.textoItem(i)), h('small', {}, i.desc), i.mald && (gm || i.on) && h('small', { style: 'color:var(--red);font-weight:600' }, 'Amaldiçoado'), (l => l.length > 0 && h('div', { class: 'row' }, ...l))(own && !S.readonly && !o.demo ? root.SEGREDO.botoes(c, i) : [])), i.equip && own && btn(i.on ? 'Tirar' : 'Equipar', () => run((v: Solto) => E.equip(v, c.id, i.id, !i.on, { gm }), { move: true }), { c: 'sm' + (i.on ? ' go' : '') }), own && !S.readonly && !o.demo && !c.tpl && btnMenu('Opções de ' + i.name, () => [c.scene && ['baixo', 'Largar no chão', () => root.CHAO.larga(c, i)], ['mao', 'Entregar a alguém', () => giveDlg(S.chars[c.id] || c, undefined, i.id)], ...root.SEGREDO.menuItem(i, { t: 'inv', id: c.id }), mexe && ['lixo', 'Tirar da bolsa', () => D.ask('Tirar “' + i.name + '” da bolsa?', 'O item some da ficha de ' + c.name + '. Ctrl + Z desfaz.', 'Tirar', () => mudaLista(c.id, 'inv', (l: Solto) => l.filter((q: Solto) => q.id !== i.id)))]]))), !(c.inv || []).length && h('small', {}, 'Sem itens.'))],
       notas: () => c.notes && (edit || o.demo) && h('p', { style: 'white-space:pre-wrap' }, c.notes)
     };
-    const T: Solto = { espacos: 'Espaços de magia', vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X: Solto = { acoes: () => [mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), root.IMPRO?.mostra(c) && btn('Improvisar', () => root.IMPRO.janela(c.id), { c: 'sm', i: 'raio', t: 'Montar um ataque na hora, sem guardar na ficha' })], vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n: Solto) => mudaLista(c.id, 'traits', (l: Solto) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e: Solto) => run((v: Solto) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && [root.FAB.botao(c), gm && !S.readonly && btn('Pôr item', () => poeItem(c.id), { c: 'sm', i: 'mais', t: 'Pôr um item da biblioteca na bolsa, com ou sem os jogadores saberem o que é' }), btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' })] };
-    const part = (q: Solto) => { const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n) return null; const t = q.title || T[q.kind]; return h('div', { class: 'sec', inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, t, !o.demo && X[q.kind]?.()), n) };
-    const md = o.model || E.sheetOf(S.camp, c), secs = md ? (md.sections.some((q: Solto) => q.kind === 'conteudo') ? md.sections : [{ kind: 'conteudo' }, ...md.sections]) : SH.STD.map((kind: Solto) => ({ kind })), tb = [...new Set<Solto>(secs.map((q: Solto) => (q.tab || '').trim()).filter(Boolean))], key = c.id + (md?.id || ''); if (tb.length && !tb.includes(U.shTab[key])) U.shTab[key] = tb[0];
-    const cur = U.shTab[key], main = [...secs.filter((q: Solto) => !(q.tab || '').trim()).map(part), tb.length > 1 && h('div', { class: 'sub in', role: 'tablist' }, ...tb.map(t => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === cur), onclick: () => { U.shTab[key] = t; if (o.demo) return o.redraw?.(); body(); drawWins() } }, t))), ...secs.filter((q: Solto) => (q.tab || '').trim() === cur && cur).map(part)];
-    if (o.demo) return main.filter(Boolean);
-    return [!cw && h('div', { class: 'hd', style: 'background:' + col }, disc(c), h('h2', {}, c.name), h('p', {}, [team?.name, 'nível ' + E.nivel(w, c), c.tpl && 'modelo', c.hidden && 'escondido'].filter(Boolean).join(', '))),
-    h('div', { class: 'sec' }, full && !c.tpl && root.SEGREDO.linha(c), h('div', { class: 'row' }, !cw && btn('Abrir em janela', () => openWin(c.id), { c: 'sm', i: 'janela' }), !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }),
-      (mais => mais.length > 0 && btnMenu('Mais opções de ' + c.name, () => mais, 'Mais'))([own && !c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], ...(own ? root.MONTA.menu(c) : []), c.kind !== 'objeto' && ['ficha', 'Imprimir ou salvar em PDF', () => root.IMPRIME.janela(c.id)], gm && !c.tpl && [c.hidden ? 'vigia' : 'oculto', c.hidden ? 'Mostrar aos jogadores' : 'Esconder dos jogadores', () => S.patch('char', c.id, { hidden: !S.chars[c.id]?.hidden })], ...(gm ? root.SEGREDO.menuCara(c) : []), gm && !c.tpl && !S.readonly && c.scene && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]].filter(Boolean) as Solto[]), own && btn(c.light?.on ? 'Apagar luz' : 'Acender luz', () => S.patch('char', c.id, { light: { ...c.light, on: !c.light?.on } }), { c: 'sm', i: 'luz' }), gm && !c.tpl && c.hidden && btn('Mostrar', () => S.patch('char', c.id, { hidden: false }), { c: 'sm go', i: 'vigia', t: 'Os jogadores não veem esta peça. Clique para mostrar' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), own && !c.tpl && !S.readonly && h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp), ...E.mortePatch(W(), c) }), { c: 'sm' })), !c.tpl && (l => l.length > 0 && h('div', { class: 'row' }, ...l))(root.COMB?.linha(c) || []), D.faseLinha?.(c, mexe)),
-    gm && !c.tpl && grupo('ficha.dono', { i: 'escudo', t: E.times(w) ? 'Time e controle' : 'Quem controla', d: [E.times(w) && (team?.name || 'Sem time'), (c.controllers || []).map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e ') || 'só o mestre controla'].filter(Boolean).join(', ') }, h('div', { class: 'g2' }, E.times(w) && f('Time', (() => { const s = h('select', { id: 'sht' + wn, onchange: (e: Solto) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t: Solto) => h('option', { value: t.id, selected: t.id === c.team }, t.name))); return s })()), f('Quem controla', (() => { const ps = Object.values<Solto>(S.players).filter((p: Solto) => p.id !== S.me.id || S.mode === 'local'), s = h('select', { id: 'shc' + wn, onchange: (e: Solto) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p: Solto) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))); return s })()))),
-    ...main]
+    const T: Solto = { conteudo: 'Classe e habilidades', espacos: 'Espaços de magia', vars: 'Variáveis', efeitos: 'Efeitos', atributos: 'Atributos', acoes: 'Ações', vantagens: 'Vantagens e desvantagens', auras: 'Auras', bolsa: 'Bolsa', notas: 'Anotações' }, X: Solto = { conteudo: () => root.C?.botoes(c), acoes: () => [mexe && btn('', () => novaAcao(c), { c: 'sm ic', i: 'mais', t: 'Adicionar ação' }), root.IMPRO?.mostra(c) && btn('Improvisar', () => root.IMPRO.janela(c.id), { c: 'sm', i: 'raio', t: 'Montar um ataque na hora, sem guardar na ficha' })], vantagens: () => mexe && btn('', () => D.addTrait(c.traits || [], (n: Solto) => mudaLista(c.id, 'traits', (l: Solto) => [...l, n]), gm), { c: 'sm ic', i: 'mais', t: 'Adicionar vantagem ou desvantagem' }), efeitos: () => gm && btn('Aplicar', () => D.pickFrom('Aplicar efeito em ' + c.name, () => S.camp.effects, (e: Solto) => run((v: Solto) => { const tx = new E.Tx(v); E.giveEffect(tx, null, c.id, e.id, e.rounds, 1); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Efeito' }; return o })), { c: 'sm', i: 'mais' }), bolsa: () => !c.tpl && [root.FAB.botao(c), gm && !S.readonly && btn('Pôr item', () => poeItem(c.id), { c: 'sm', i: 'mais', t: 'Pôr um item da biblioteca na bolsa, com ou sem os jogadores saberem o que é' }), btn('Entregar', () => giveDlg(c), { c: 'sm', i: 'mao' })] };
+    const part = (q: Solto) => { const n = q.kind === 'campos' ? SH.fields(c, q, { can: !S.readonly && !o.demo && (gm || (own && md.fill !== false)), gm, pre: 'fl' + c.id + wn + '_', demo: o.demo, world: o.world }) : P[q.kind]?.(q); if (!n) return null; const t = q.title || T[q.kind]; const so = t && !Array.isArray(n) && (n as Solto).tagName === 'SMALL'; return h('div', { class: 'sec k-' + q.kind, inert: o.demo && q.kind !== 'campos' || null }, t && h('h3', {}, h('span', { class: 'sp' }, t, so && n), !o.demo && X[q.kind]?.()), !so && n) };
+    const md = o.model || E.sheetOf(S.camp, c), secs = md ? comClasse(md.sections) : SH.SIMPLES, tb = [...new Set<Solto>(secs.map((q: Solto) => (q.tab || '').trim()).filter(Boolean))], key = c.id + (md?.id || ''); if (tb.length && !tb.includes(U.shTab[key])) U.shTab[key] = tb[0];
+    const cur = U.shTab[key], topo = secs.filter((q: Solto) => !(q.tab || '').trim()).map(part).filter(Boolean), daAba = cur ? secs.filter((q: Solto) => (q.tab || '').trim() === cur).map(part).filter(Boolean) : [], resto = [tb.length > 1 && h('div', { class: 'sub in', role: 'tablist' }, ...tb.map(t => h('button', { type: 'button', role: 'tab', 'aria-selected': String(t === cur), onclick: () => { U.shTab[key] = t; redes() } }, t))), ...daAba, tb.length > 1 && !daAba.length && h('p', { class: 'note', style: 'padding:12px 14px' }, 'Nada nesta aba ainda.')];
+    if (o.demo) return [...topo, ...resto].filter(Boolean);
+    const luz = own && [c.light?.on ? 'Apagar a luz' : 'Acender a luz', () => S.patch('char', c.id, { light: { ...c.light, on: !S.chars[c.id]?.light?.on } })] as [string, () => void];
+    const mais = [own && !c.tpl && ['balao', 'Falar', () => root.FALA.janela(c.id)], luz && ['luz', ...luz], ...(own ? root.MONTA.menu(c) : []), c.kind !== 'objeto' && ['ficha', 'Imprimir ou salvar em PDF', () => root.IMPRIME.janela(c.id)], gm && !c.tpl && [c.hidden ? 'vigia' : 'oculto', c.hidden ? 'Mostrar aos jogadores' : 'Esconder dos jogadores', () => S.patch('char', c.id, { hidden: !S.chars[c.id]?.hidden })], ...(gm ? root.SEGREDO.menuCara(c) : []), gm && !c.tpl && !S.readonly && c.scene && ['menos', 'Tirar do mapa', () => root.MONTA.poe(c.id, { scene: null })]].filter(Boolean) as Solto[];
+    const cabeca = h('div', { class: 'hd' + (cw ? ' jan' : ''), style: cw ? null : 'background:' + col }, disc(c), h('div', { class: 'hdt' }, !cw && h('h2', {}, c.name), h('p', {}, [root.C?.resumo(c) || 'Nível ' + E.nivel(w, c), team?.name, c.tpl && 'modelo', c.hidden && 'escondido'].filter(Boolean).join(', '))),
+      h('div', { class: 'hdb' }, !cw && edit && btn('Editar', () => openWin(c.id, 1), { c: 'sm', i: 'editar' }), !cw && btn('Janela', () => openWin(c.id), { c: 'sm', i: 'janela', t: 'Abrir em janela' }), mais.length > 0 && btnMenu('Mais opções de ' + c.name, () => mais, 'Mais')));
+    /* o que pede atenção agora; sem nada, não ocupa lugar */
+    const agora = [gm && !c.tpl && c.hidden && btn('Mostrar', () => S.patch('char', c.id, { hidden: false }), { c: 'sm go', i: 'vigia', t: 'Os jogadores não veem esta peça. Clique para mostrar' }), c.shop?.open && btn('Loja', () => shopDlg(c), { c: 'sm', i: 'loja' }), gm && c.down && btn('Levantar', () => S.patch('char', c.id, { down: false, hp: Math.max(1, c.hp), ...E.mortePatch(W(), c) }), { c: 'sm' }), ...(c.tpl ? [] : root.COMB?.linha(c) || [])].filter(Boolean);
+    const avisos = [!c.tpl && root.SEGREDO.linha(c), agora.length > 0 && h('div', { class: 'row' }, ...agora), D.faseLinha?.(c, mexe)].filter(Boolean);
+    const quem = (c.controllers || []).map((i: Solto) => S.players[i]?.nick || 'jogador').join(' e '), noMapa = !c.tpl && !S.readonly && grupo('ficha.mapa', { i: 'alfinete', t: gm ? 'Mapa e controle' : 'No mapa', d: [gm && E.times(w) && (team?.name || 'Sem time'), gm && (quem ? 'com ' + quem : 'só o mestre controla'), c.light?.on && 'luz acesa', +c.alt && 'altura ' + altTxt(c)].filter(Boolean).join(', ') || 'Luz e altura' },
+      [gm && h('div', { class: 'g2' }, E.times(w) && f('Time', h('select', { id: 'sht' + wn, onchange: (e: Solto) => S.patch('char', c.id, { team: e.target.value }) }, ...S.camp.teams.map((t: Solto) => h('option', { value: t.id, selected: t.id === c.team }, t.name)))), f('Quem controla', (() => { const ps = Object.values<Solto>(S.players).filter((p: Solto) => p.id !== S.me.id || S.mode === 'local'); return h('select', { id: 'shc' + wn, onchange: (e: Solto) => S.patch('char', c.id, { controllers: e.target.value ? [e.target.value] : [] }) }, h('option', { value: '' }, 'só o mestre'), ...ps.map((p: Solto) => h('option', { value: p.id, selected: c.controllers?.[0] === p.id }, (p.nick || 'Jogador') + (c.controllers?.length > 1 && c.controllers[0] === p.id ? ' e mais ' + (c.controllers.length - 1) : '')))) })())),
+      h('div', { class: 'row' }, luz && btn(luz[0], luz[1], { c: 'sm', i: 'luz' }), h('span', { class: 'row nw', style: 'gap:6px' }, 'Altura', altCtl(c)))]);
+    return [cabeca, avisos.length > 0 && h('div', { class: 'sec' }, ...avisos), ...(tb.length > 1 ? [...topo, noMapa] : [noMapa, ...topo]), ...resto]
   }
-  U.shTab = {};
+  /* modelo sem a parte de classes: ela entra no fim da primeira aba ou, sem abas, logo abaixo da vida e dos números */
+  const comClasse = (l: Solto[]) => { if (l.some((q: Solto) => q.kind === 'conteudo')) return l; const tab = l.map((q: Solto) => (q.tab || '').trim()).find(Boolean); if (tab) return [...l, { kind: 'conteudo', tab }]; const n = l.reduce((m: number, q: Solto, i: number) => ['retrato', 'vida', 'nums'].includes(q.kind) ? i + 1 : m, 0); return [...l.slice(0, n), { kind: 'conteudo' }, ...l.slice(n)] };
+  U.shTab = {}; U.shLe = new Set<string>(); U.shEd = new Set<string>();
   /* corpo da ficha para a prévia do editor de modelos */
   U.sheetBody = (c: Solto, o: Solto) => { const box = h('div', {}), dr = () => box.replaceChildren(...sheet(c, { ...o, redraw: dr }).flat(9).filter(Boolean)); dr(); return box };
   const varAdj = (c: Solto, v: Solto, d: Solto) => run((w: Solto) => { const tx = new E.Tx(w); E.addVar(tx, c.id, v.id, d, 'mestre'); const o = tx.done(); o.head = { actor: c.id, name: c.name, team: c.team, title: 'Ajuste de ' + v.name }; return o });
@@ -8730,6 +9223,7 @@ function vttInterface(root: Solto) {
   }
   U.openWin = openWin; U.sheet = (c: Solto) => sheet(c);
   const body2 = () => body();
+  U.fichas = () => { body(); drawWins() };
   const drawWins = () => { for (const w of [...wins.values()]) { if (!S.chars[w.id]) { w.close(); continue } const ch = w.pull(); w.top(); if (!w.min && (!w.tab || ch)) w.draw() } };
 
   /* ---------- registro e conversa ---------- */
@@ -8956,7 +9450,7 @@ function vttInterface(root: Solto) {
     const others = Object.values<Solto>(S.chars).filter((c: Solto) => c.id !== from.id && !c.tpl && c.scene === from.scene && (isGM() || M.sees(c.id))); const chao = !!from.scene; if (!others.length && !chao) return U.toast('Não há ninguém por perto.'); const o = { to: to?.id || (others[0] as Solto)?.id || '@chao', what: item ? 'i:' + item : from.inv?.[0] ? 'i:' + from.inv[0].id : 'c:' + S.camp.currencies[0].id, n: 1 };
     D.open({ title: 'Entregar', w: 440, draft: null, body: (_: Solto, rf: Solto) => [f('Para', sel(o, 'to', [...others.map((c: Solto) => [c.id, c.name]), ...(chao ? [['@chao', 'Largar no chão, aqui']] : [])])), f('O quê', sel(o, 'what', [...S.camp.currencies.map((m: Solto) => ['c:' + m.id, m.name + ' (tem ' + (+from.coins?.[m.id] || 0) + ')']), ...(from.inv || []).map((i: Solto) => ['i:' + i.id, i.name + (i.qty > 1 ? ' ×' + i.qty : '')])])), f('Quantidade', inp(o, 'n', { num: 1, min: 1 }))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Entregar', () => o.to === '@chao' ? run((w: Solto) => E.larga(w, from.id, o.what[0] === 'c' ? { cur: o.what.slice(2), n: +o.n || 0 } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }, { gm: isGM() })).then(p => { if (p) { root.SFX?.toca('poe'); m.close() } }) : run((w: Solto) => E.give(w, { gm: isGM(), from: from.id, to: o.to, ...(o.what[0] === 'c' ? { cur: o.what.slice(2), amt: o.n } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }) })).then(p => p && m.close()), { c: 'go' })] })
   }
-  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Itens no chão', 'Na Bolsa, o menu de cada item tem Largar no chão. Quem chega a uma casa dele vê o botão Pegar na barra de baixo, ou clica no item. O mestre põe itens e moedas em Mestre, Itens e mapa, Pôr item no chão.'], ['Itens que ninguém conhece', 'O mestre pode esconder o que um item é: os jogadores veem outro nome até alguém estudar, experimentar ou equipar. Um item amaldiçoado não sai de quem equipou; só o mestre tira.'], ['Disfarces', 'No menu de um personagem, o mestre escolhe Disfarçar: os jogadores veem outro nome e outro retrato até ele clicar em Revelar.'], ['Copiar, colar e salas prontas', 'O mestre copia o que está embaixo do mouse com Ctrl + C e cola com Ctrl + V, na mesma cena ou em outra. Na ferramenta Piso, a aba Salas escolhe um pedaço do mapa para copiar, guardar ou apagar, e tem salas prontas para pôr com um clique: R gira, Esc termina.'], ['Sinais rápidos', 'O botão da mão, no canto do mapa, levanta a mão para o mestre ver ou mostra uma reação em cima da sua peça. Na conversa: /mao, /riso, /palmas.'], ['Times', 'Em Mestre, Jogadores, Times, o mestre liga ou desliga os times. Sem times, dá para mirar em qualquer um, e áreas e auras separam os personagens dos jogadores dos outros.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
+  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Ícones', 'Em ações, efeitos, itens e vantagens, clique no ícone para abrir todos. A janela sugere os que combinam com o nome, separa o resto em grupos e tem uma busca que entende palavras parecidas, como “curar” ou “tesouro”. Também dá para usar uma imagem sua.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Itens no chão', 'Na Bolsa, o menu de cada item tem Largar no chão. Quem chega a uma casa dele vê o botão Pegar na barra de baixo, ou clica no item. O mestre põe itens e moedas em Mestre, Itens e mapa, Pôr item no chão.'], ['Itens que ninguém conhece', 'O mestre pode esconder o que um item é: os jogadores veem outro nome até alguém estudar, experimentar ou equipar. Um item amaldiçoado não sai de quem equipou; só o mestre tira.'], ['Disfarces', 'No menu de um personagem, o mestre escolhe Disfarçar: os jogadores veem outro nome e outro retrato até ele clicar em Revelar.'], ['Copiar, colar e salas prontas', 'O mestre copia o que está embaixo do mouse com Ctrl + C e cola com Ctrl + V, na mesma cena ou em outra. Na ferramenta Piso, a aba Salas escolhe um pedaço do mapa para copiar, guardar ou apagar, e tem salas prontas para pôr com um clique: R gira, Esc termina.'], ['Sinais rápidos', 'O botão da mão, no canto do mapa, levanta a mão para o mestre ver ou mostra uma reação em cima da sua peça. Na conversa: /mao, /riso, /palmas.'], ['Times', 'Em Mestre, Jogadores, Times, o mestre liga ou desliga os times. Sem times, dá para mirar em qualquer um, e áreas e auras separam os personagens dos jogadores dos outros.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, abra No mapa (ou Mapa e controle): as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
   U.nick = () => nick();
   function nick(first?: Solto) { const o = { n: S.me.nick || '', c: S.me.color }; D.open({ title: first ? 'Bem-vindo à mesa' : 'Seu nome', w: 420, draft: o, body: (_: Solto, rf: Solto) => [f('Como quer ser chamado?', inp(o, 'n', { len: 24 })), U.conta && o.n.trim() !== U.conta && h('button', { type: 'button', class: 'b sm', style: 'justify-self:start', onclick: () => { o.n = U.conta; rf() } }, 'Usar o nome da conta: ' + U.conta), f('Sua cor no mapa', D.F.col(o, 'c'))].filter(Boolean), check: (x: Solto) => x.n.trim() ? '' : 'Escreva um nome.', saveText: first ? 'Entrar' : 'Salvar', save: () => { const n = o.n.trim(); S.setNick(n, o.c, !!U.conta && n === U.conta); all(); L.draw() } }) }
 
@@ -13843,6 +14337,7 @@ function vttLiga() {
   vttExemplo(window);
   if (tela) {
     vttArte(window);
+    vttIcones(window);
     vttRede(window);
     vttEstado(window);
     vttMapa(window);

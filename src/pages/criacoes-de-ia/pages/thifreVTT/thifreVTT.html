@@ -1144,30 +1144,55 @@
 
       .hd {
          color: var(--escuro);
-         padding: 13px 14px;
+         padding: 10px 14px;
          display: grid;
-         grid-template-columns: auto 1fr;
-         gap: 4px 13px;
+         grid-template-columns: auto minmax(0, 1fr);
+         gap: 7px 12px;
          align-items: center;
-         border-bottom: 1px solid var(--line)
+         border-bottom: 1px solid var(--line);
+         flex: none
       }
 
       .hd .disc {
-         width: 92px;
-         height: 92px;
+         width: 74px;
+         height: 74px;
          grid-row: span 2;
          border-width: 3px
       }
 
       .hd h2 {
-         font-size: 22px;
-         overflow-wrap: anywhere;
-         align-self: end
+         font-size: 20px;
+         line-height: 1.15;
+         overflow-wrap: anywhere
       }
 
       .hd p {
          font-weight: 600;
-         align-self: start
+         font-size: 14px;
+         line-height: 1.3;
+         overflow-wrap: anywhere
+      }
+
+      .hdt {
+         align-self: end
+      }
+
+      .hdt:last-child {
+         grid-row: span 2;
+         align-self: center
+      }
+
+      .hdb {
+         display: flex;
+         flex-wrap: wrap;
+         gap: 6px;
+         align-self: start;
+         color: var(--ink)
+      }
+
+      /* na janela o nome já está na barra do alto */
+      .hd.jan {
+         color: var(--ink)
       }
 
       .hd small {
@@ -1415,25 +1440,48 @@
          line-height: 1.2
       }
 
+      /* --p colunas no painel, --g numa janela larga; quem manda é a largura da ficha, não a da tela */
+      .atw {
+         container-type: inline-size
+      }
+
       .at {
          display: grid;
-         grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
-         gap: 5px
+         grid-template-columns: repeat(var(--p, 3), minmax(0, 1fr));
+         gap: 6px
       }
 
       .at button {
          border: 1px solid var(--line);
          border-radius: 7px;
          background: var(--bg2);
-         padding: 5px 2px;
+         padding: 6px 3px;
          display: grid;
-         justify-items: center;
+         grid-template-columns: minmax(0, 1fr);
+         align-content: center;
+         gap: 2px;
+         text-align: center;
          font-size: 13px;
-         line-height: 1.2
+         line-height: 1.2;
+         overflow-wrap: anywhere;
+         min-width: 0
       }
 
       .at button b {
-         font: 700 18px/1.1 var(--titulo)
+         font: 700 18px/1.1 var(--titulo);
+         white-space: nowrap
+      }
+
+      @container (min-width: 560px) {
+         .at {
+            grid-template-columns: repeat(var(--g, 6), minmax(0, 1fr))
+         }
+      }
+
+      @container (max-width: 250px) {
+         .at {
+            grid-template-columns: repeat(2, minmax(0, 1fr))
+         }
       }
 
       .at button:hover {
@@ -3365,12 +3413,9 @@
          visibility: hidden
       }
 
-      .at.ed {
-         grid-template-columns: repeat(auto-fit, minmax(92px, 1fr))
-      }
-
       .at.ed>div {
-         display: grid
+         display: grid;
+         grid-template-columns: minmax(0, 1fr)
       }
 
       .at.ed button {
