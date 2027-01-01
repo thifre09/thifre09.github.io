@@ -129,3 +129,56 @@
 .capa .fol { flex: none; width: 112px; padding: 9px; }
 .capa .fol b { font-size: 12.5px; }
 .capa .col { flex: 1 1 200px; }
+/* fala de personagem: retrato grande e o texto embaixo, como em jogo de história */
+.fala { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 9350; width: min(760px, calc(100vw - 20px)); display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: end; cursor: pointer; animation: falaentra .22s ease-out; }
+.fala.dir { grid-template-columns: minmax(0, 1fr) 150px; }
+.fala.dir .fret { order: 2; }
+.fala .fret { display: grid; place-items: center; width: 150px; height: 178px; border: 2px solid var(--azul-claro); border-radius: 14px; overflow: hidden; box-shadow: 0 14px 40px #000a; z-index: 1; }
+.fala .fret img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.fala .fret.int img { object-fit: contain; padding: 6px; }
+.fala .fret svg { font-size: 76px; color: var(--soft); }
+.fala.anon .fret { background: #0b1120; }
+/* disco sem retrato (quem fala ou rola escondido): o ícone fica no meio */
+.disc:has(> svg) { display: inline-grid; place-items: center; }
+.fala .fcx { position: relative; background: #0b1120f2; color: var(--ink); border: 1px solid var(--azul); border-radius: 14px; padding: 12px 46px 14px 30px; margin-left: -14px; min-height: 104px; display: grid; align-content: start; gap: 5px; box-shadow: 0 14px 40px #000a; }
+.fala.dir .fcx { margin: 0 -14px 0 0; padding: 12px 30px 14px 46px; }
+.fala .fnm { font: 700 20px/1.2 var(--titulo); color: var(--azul-claro); overflow-wrap: anywhere; }
+.fala .ftx { margin: 0; font-size: 18px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 34vh; overflow-y: auto; }
+.fala .fso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fala .fx { position: absolute; right: 8px; top: 8px; padding: 7px; border-radius: 8px; color: var(--soft); }
+.fala.dir .fx { right: auto; left: 8px; }
+@keyframes falaentra { from { opacity: 0; transform: translate(-50%, 14px); } }
+.ch.falou { display: flex; gap: 9px; align-items: flex-start; }
+.ch.falou .disc { width: 34px; height: 34px; flex: none; }
+.ch.falou p { margin: 0; display: grid; min-width: 0; }
+/* votação */
+.vops { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.vops .b { justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+.vot { display: grid; gap: 5px; }
+.vb { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; isolation: isolate; overflow-wrap: anywhere; }
+.vb::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--azul); opacity: .32; transform: scaleX(var(--v)); transform-origin: left; transition: transform .3s; }
+.vb small { grid-column: 1 / -1; color: var(--soft); }
+.vb.on { border-color: var(--azul-claro); }
+.vb.on::before { opacity: .6; }
+.reac.voto { max-height: calc(100vh - 150px); overflow-y: auto; }
+/* tempo da vez */
+.ttempo { position: relative; flex: none; display: flex; gap: 5px; align-items: center; padding: 5px 9px 7px; border-radius: 8px; background: var(--bg2); color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; overflow: hidden; }
+.ttempo:disabled { opacity: 1; cursor: default; }
+.ttempo::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--azul-claro); transform: scaleX(var(--p)); transform-origin: left; }
+.ttempo.para { color: var(--soft); }
+.ttempo.para::after { opacity: .4; }
+.ttempo.pouco { background: #6b1a22; color: #fff; }
+.ttempo.pouco::after { background: #ff8a75; }
+@media (max-width: 640px) {
+    .fala { bottom: 84px; grid-template-columns: 92px minmax(0, 1fr); }
+    .fala.dir { grid-template-columns: minmax(0, 1fr) 92px; }
+    .fala .fret { width: 92px; height: 112px; }
+    .fala .fret svg { font-size: 48px; }
+    .fala .fcx { padding: 9px 40px 11px 22px; min-height: 92px; }
+    .fala.dir .fcx { padding: 9px 22px 11px 40px; }
+    .fala .ftx { font-size: 16px; }
+    .fala .fnm { font-size: 17px; }
+    .fala .fx { top: 4px; right: 4px; padding: 9px; }
+    .fala.dir .fx { left: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .fala { animation: none; } .vb::before { transition: none; } }

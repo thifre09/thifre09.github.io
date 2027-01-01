@@ -449,7 +449,7 @@
          padding-left: 7px
       }
 
-      .soc {
+      .sec.soc {
          display: none
       }
 
@@ -1187,6 +1187,213 @@
          gap: 8px;
          align-items: center;
          justify-content: space-between
+      }
+
+      /* grupos que abrem e fecham, nas abas do painel */
+      .gru {
+         border-bottom: 1px solid var(--hair)
+      }
+
+      .gru>summary {
+         display: flex;
+         gap: 11px;
+         align-items: center;
+         padding: 8px 14px;
+         min-height: 50px;
+         cursor: pointer;
+         list-style: none
+      }
+
+      .gru>summary::-webkit-details-marker {
+         display: none
+      }
+
+      .gru>summary:hover {
+         background: var(--bg2)
+      }
+
+      .gru>summary>svg:first-child {
+         font-size: 21px;
+         flex: none;
+         color: #8ab4ff
+      }
+
+      .gru>summary>svg:last-child {
+         font-size: 12px;
+         flex: none;
+         color: var(--soft);
+         transition: transform .15s
+      }
+
+      .gru[open]>summary>svg:last-child {
+         transform: rotate(90deg)
+      }
+
+      .gru>summary>.t {
+         flex: 1;
+         min-width: 0;
+         display: grid
+      }
+
+      .gru>summary b {
+         font: 700 16px/1.25 var(--titulo);
+         overflow-wrap: anywhere
+      }
+
+      .gru>summary .t small {
+         line-height: 1.35;
+         white-space: nowrap;
+         overflow: hidden;
+         text-overflow: ellipsis
+      }
+
+      .gru>summary .q {
+         font-weight: 600
+      }
+
+      .gru .bola {
+         width: 18px;
+         height: 18px;
+         border-radius: 50%;
+         border: 2px solid var(--ink);
+         flex: none
+      }
+
+      .gruc {
+         padding: 2px 14px 13px;
+         display: grid;
+         gap: 11px
+      }
+
+      .gruc .sec {
+         padding: 0;
+         border: 0
+      }
+
+      .gruc .sec+.sec {
+         border-top: 1px solid var(--hair);
+         padding-top: 11px
+      }
+
+      .gruc .sec>h3 {
+         font-size: 14.5px
+      }
+
+      .gru[data-g^=mestre] button.li small,
+      .achou button.li small {
+         white-space: nowrap;
+         overflow: hidden;
+         text-overflow: ellipsis
+      }
+
+      .gru[data-g^=mestre] .li .t,
+      .achou .li .t {
+         min-width: 0
+      }
+
+      .gru button.li>svg:last-child,
+      .achou button.li>svg:last-child {
+         font-size: 12px;
+         color: var(--soft)
+      }
+
+      .achou {
+         padding: 0;
+         gap: 0
+      }
+
+      .gruc .gru>summary {
+         padding: 6px 0;
+         min-height: 44px
+      }
+
+      .gruc .gru>summary b {
+         font-size: 15px
+      }
+
+      .gruc .gru:last-child {
+         border-bottom: 0
+      }
+
+      .gruc .gruc {
+         padding: 2px 0 12px
+      }
+
+      #body .sub.in button {
+         padding: 7px 8px
+      }
+
+      /* atalhos da aba Mestre */
+      .ata {
+         display: grid;
+         grid-template-columns: repeat(5, minmax(0, 1fr));
+         gap: 5px
+      }
+
+      .ata button {
+         display: grid;
+         justify-items: center;
+         gap: 5px;
+         padding: 10px 0 8px;
+         border: 1px solid var(--line);
+         border-radius: 8px;
+         background: var(--bg2);
+         font-size: 12px;
+         font-weight: 600;
+         white-space: nowrap;
+         line-height: 1.15
+      }
+
+      .ata svg {
+         font-size: 20px
+      }
+
+      .ata button:hover {
+         border-color: var(--azul)
+      }
+
+      .ata .on {
+         border-color: var(--azul);
+         box-shadow: inset 0 0 0 1px var(--azul)
+      }
+
+      /* menu de opções com nome */
+      .mnu {
+         position: fixed;
+         z-index: 9600;
+         display: grid;
+         min-width: 210px;
+         max-width: calc(100vw - 16px);
+         max-height: calc(100vh - 16px);
+         overflow: auto;
+         padding: 5px;
+         border: 1px solid var(--line);
+         border-radius: 9px;
+         background: var(--bg2);
+         color: var(--ink);
+         box-shadow: 0 10px 30px #000a
+      }
+
+      .mnu button {
+         display: flex;
+         gap: 11px;
+         align-items: center;
+         min-height: 38px;
+         padding: 6px 11px;
+         border-radius: 6px;
+         font-weight: 600;
+         text-align: left
+      }
+
+      .mnu button svg {
+         font-size: 18px;
+         flex: none
+      }
+
+      .mnu button:is(:hover, :focus-visible) {
+         background: var(--azul);
+         color: #fff;
+         outline: 0
       }
 
       .nums {
@@ -3057,8 +3264,8 @@
             max-width: 27vw
          }
 
-         .soc {
-            display: block
+         .sec.soc {
+            display: grid
          }
 
          #who i:nth-child(n+4) {
@@ -3492,6 +3699,297 @@
          }
       }
 
+      .fabr.falta .li > .ic,
+      .fabr.falta b {
+         opacity: .6
+      }
+
+      .fabi .tag.nao,
+      .fabf {
+         color: #ff9d8c
+      }
+
+      /* ficha para imprimir: papel claro, em duas colunas */
+      #folha {
+         display: none
+      }
+
+      .fpre {
+         overflow: auto;
+         max-height: 52vh;
+         border-radius: 8px;
+         background: #fff
+      }
+
+      .fpre .folha {
+         padding: 18px
+      }
+
+      .folha,
+      .folha * {
+         color: #14181f
+      }
+
+      .folha {
+         background: #fff;
+         font: 12px/1.35 Archivo, sans-serif;
+         -webkit-print-color-adjust: exact;
+         print-color-adjust: exact
+      }
+
+      .folha :is(h1, h2, h3, h4, p) {
+         margin: 0;
+         background: none
+      }
+
+      .folha header {
+         display: flex;
+         flex-wrap: wrap;
+         gap: 12px;
+         align-items: center;
+         padding-bottom: 10px;
+         border-bottom: 2px solid #14181f
+      }
+
+      .folha header img {
+         width: 68px;
+         height: 68px;
+         object-fit: cover;
+         border-radius: 50%;
+         border: 2px solid #14181f
+      }
+
+      .folha header > div:nth-child(2) {
+         flex: 1 1 200px
+      }
+
+      .folha h1 {
+         font: 700 24px/1.1 "Space Grotesk", sans-serif
+      }
+
+      .folha .fnu,
+      .folha .fat {
+         display: flex;
+         flex-wrap: wrap;
+         gap: 6px
+      }
+
+      .folha .fcx {
+         display: grid;
+         justify-items: center;
+         align-content: center;
+         min-width: 62px;
+         padding: 5px 8px;
+         border: 1.5px solid #14181f;
+         border-radius: 7px
+      }
+
+      .folha .fcx b {
+         font-size: 16px
+      }
+
+      .folha .fcx.fvi {
+         min-width: 96px;
+         justify-items: end
+      }
+
+      .folha .fcx small {
+         font-size: 10px
+      }
+
+      .folha .fat .fcx {
+         flex: 1 1 28%;
+         padding: 4px
+      }
+
+      .folha .fco {
+         columns: 2;
+         column-gap: 22px;
+         padding-top: 10px
+      }
+
+      .folha section {
+         margin-bottom: 12px
+      }
+
+      .folha h3 {
+         font: 700 14px/1.3 "Space Grotesk", sans-serif;
+         border-bottom: 1px solid #14181f;
+         margin-bottom: 5px;
+         break-after: avoid
+      }
+
+      .folha h4 {
+         font: 700 12.5px/1.4 "Space Grotesk", sans-serif;
+         margin-top: 5px;
+         break-after: avoid
+      }
+
+      .folha .fli {
+         break-inside: avoid;
+         margin-bottom: 4px
+      }
+
+      .folha .fco p {
+         font-size: 11px
+      }
+
+      .folha .fds {
+         font-style: italic
+      }
+
+      .folha .ftx {
+         white-space: pre-wrap;
+         overflow-wrap: anywhere
+      }
+
+      .folha .fck {
+         display: inline-flex;
+         align-items: center;
+         gap: 5px;
+         margin-right: 12px
+      }
+
+      .folha .fmo {
+         display: flex;
+         flex-wrap: wrap;
+         gap: 0 14px
+      }
+
+      .folha .fq i {
+         display: inline-block;
+         width: 10px;
+         height: 10px;
+         margin-right: 3px;
+         border: 1.3px solid #14181f;
+         vertical-align: -1px
+      }
+
+      .folha .flin {
+         display: inline-block;
+         min-width: 60px;
+         border-bottom: 1px solid #14181f;
+         text-align: right
+      }
+
+      .folha .fsim,
+      .folha .fnao {
+         display: inline-block;
+         width: 9px;
+         height: 9px;
+         border: 1.3px solid #14181f;
+         border-radius: 50%
+      }
+
+      .folha .fsim {
+         background: #14181f
+      }
+
+      .folha table {
+         width: 100%;
+         border-collapse: collapse;
+         font-size: 11px
+      }
+
+      .folha :is(th, td) {
+         padding: 1.5px 5px;
+         text-align: left;
+         border-bottom: 1px solid #c9ced8;
+         background: none
+      }
+
+      .folha tr {
+         break-inside: avoid
+      }
+
+      .folha hr {
+         height: 22px;
+         margin: 0;
+         border: 0;
+         border-bottom: 1px solid #8d95a5
+      }
+
+      @media (max-width: 640px) {
+         .fpre .folha .fco {
+            columns: 1
+         }
+      }
+
+      @media print {
+         @page {
+            size: A4;
+            margin: 11mm
+         }
+
+         html.imprimindo,
+         html.imprimindo body {
+            display: block !important;
+            position: static !important;
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: #fff !important;
+            color-scheme: light
+         }
+
+         html.imprimindo body > *:not(#folha) {
+            display: none !important
+         }
+
+         html.imprimindo #folha {
+            display: block
+         }
+      }
+
+      .md .ligp {
+         list-style: decimal;
+         margin: 0;
+         padding-inline-start: 22px
+      }
+
+      .md .ligp li {
+         margin-bottom: 5px
+      }
+
+      .md .ligp a {
+         color: #8ab4ff
+      }
+
+      .masm {
+         display: block;
+         max-width: 100%;
+         margin: 0 auto;
+         border: 1px solid var(--line, #24304a);
+         border-radius: 10px
+      }
+
+      .masml {
+         display: flex;
+         flex-wrap: wrap;
+         gap: 4px 14px;
+         justify-content: center;
+         font-size: 13px
+      }
+
+      .masml i {
+         display: inline-block;
+         width: 10px;
+         height: 10px;
+         border-radius: 50%;
+         margin-right: 5px
+      }
+
+      #clima {
+         position: absolute;
+         inset: 0;
+         width: 100%;
+         height: 100%;
+         pointer-events: none
+      }
+
       #dados {
          position: absolute;
          inset: 0;
@@ -3737,6 +4235,7 @@
          <nav id="tools" aria-label="Ferramentas do mapa"></nav>
          <section id="stage" aria-label="Mapa">
             <canvas id="cv" tabindex="0" aria-label="Tabuleiro"></canvas>
+            <canvas id="clima" aria-hidden="true"></canvas>
             <div id="order"></div>
             <div id="fly"></div>
             <canvas id="dados" aria-hidden="true"></canvas>
