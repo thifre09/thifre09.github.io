@@ -167,6 +167,8 @@ interface Resultado {
   effs: string[];
   auras: Solto[];
   libera: Map<string, string[]>;
+  /** Listas que cada pessoa preenche na própria ficha (vttPoderes). */
+  montas: Solto[];
   esc: EscolhaAtiva[];
   vida: { p: Posse; n: number }[];
   sumidas: string[];
@@ -245,7 +247,8 @@ function vttGeo(root: Solto) {
     return e[want] = out;
   }
   G.sightSegs = (scene: Solto, kinds: Solto) => segs(scene, kinds, 'sight');
-  G.moveSegs = (scene: Solto, kinds: Solto) => segs(scene, kinds, 'move');
+  /* c = quem anda: a barreira de um aliado pode deixar passar */
+  G.moveSegs = (scene: Solto, kinds: Solto, c?: Solto) => c?.id && scene.walls?.some((w: Solto) => w.livre?.includes(c.id)) ? segs({ ...scene, walls: scene.walls.filter((w: Solto) => !w.livre?.includes(c.id)) }, kinds, 'move') : segs(scene, kinds, 'move');
   G.clear = (ax: Solto, ay: Solto, bx: Solto, by: Solto, sg: Solto) => { for (const s of sg) if (G.cross(ax, ay, bx, by, s[0], s[1], s[2], s[3])) return false; return true };
   /* a vê b? testa o centro e quatro pontos internos */
   G.sees = (scene: Solto, kinds: Solto, a: Solto, b: Solto) => {
@@ -339,7 +342,7 @@ function vttGeo(root: Solto) {
   /* caminhos mais baratos a partir de uma peça, com a forma de medir mt.
      d0 = diagonais já andadas no turno (para regras que alternam o custo) */
   G.reach = (scene: Solto, kinds: Solto, c: Solto, others: Solto, max = 999, free = false, mt = G.PLAIN, d0 = 0) => {
-    const { W, H, solid, hard, occ } = ground(scene, kinds, others, free, c), sg = G.moveSegs(scene, kinds), s = Math.max(1, Math.round(c.size || 1)), P = mt.diag.length, sx = Math.round(c.x), sy = Math.round(c.y);
+    const { W, H, solid, hard, occ } = ground(scene, kinds, others, free, c), sg = G.moveSegs(scene, kinds, c), s = Math.max(1, Math.round(c.size || 1)), P = mt.diag.length, sx = Math.round(c.x), sy = Math.round(c.y);
     const N = W * H, cs = new Float64Array(N * P).fill(Infinity), prev = new Int32Array(N * P).fill(-1), cost = new Float64Array(N).fill(Infinity), best = new Int32Array(N).fill(-1);
     const hp: Solto = [], put = (d: Solto, i: Solto) => { let k = hp.length; hp.push([d, i]); while (k) { const q = (k - 1) >> 1; if (hp[q][0] <= d) break; hp[k] = hp[q]; k = q } hp[k] = [d, i] }, pop = () => { const t = hp[0], z = hp.pop(); if (hp.length) { let k = 0; for (; ;) { let q = 2 * k + 1; if (q >= hp.length) break; if (q + 1 < hp.length && hp[q + 1][0] < hp[q][0]) q++; if (hp[q][0] >= z[0]) break; hp[k] = hp[q]; k = q } hp[k] = z } return t };
     if (sx < 0 || sy < 0 || sx >= W || sy >= H) return { W, cost, occ, can: () => false, path: () => [] };
@@ -378,7 +381,7 @@ function vttGeo(root: Solto) {
     }
   };
   /* reta livre de paredes, de casas sólidas e de terreno lento */
-  const lineFree: Solto = (scene: Solto, kinds: Solto, gr: Solto) => { const sg = G.moveSegs(scene, kinds); return (ax: Solto, ay: Solto, bx: Solto, by: Solto, slowOk?: Solto) => { if (!G.clear(ax, ay, bx, by, sg)) return false; const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / .2)); for (let i = 1; i <= n; i++) { const u = Math.floor(ax + (bx - ax) * i / n), v = Math.floor(ay + (by - ay) * i / n); if (u < 0 || v < 0 || u >= gr.W || v >= gr.H) return false; const q = v * gr.W + u; if (gr.solid[q] || gr.occ[q] === 2 || (!slowOk && gr.hard[q])) return false } return true } };
+  const lineFree: Solto = (scene: Solto, kinds: Solto, gr: Solto, c?: Solto) => { const sg = G.moveSegs(scene, kinds, c); return (ax: Solto, ay: Solto, bx: Solto, by: Solto, slowOk?: Solto) => { if (!G.clear(ax, ay, bx, by, sg)) return false; const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / .2)); for (let i = 1; i <= n; i++) { const u = Math.floor(ax + (bx - ax) * i / n), v = Math.floor(ay + (by - ay) * i / n); if (u < 0 || v < 0 || u >= gr.W || v >= gr.H) return false; const q = v * gr.W + u; if (gr.solid[q] || gr.occ[q] === 2 || (!slowOk && gr.hard[q])) return false } return true } };
   /* custo de um caminho já escolhido: {cost, diag} */
   G.pathCost = (scene: Solto, kinds: Solto, c: Solto, path: Solto, mt = G.PLAIN, d0 = 0, free = false) => {
     const km: Solto = kindMap(kinds), fm: Solto = floorMap(kinds), slowAt = (x: Solto, y: Solto) => !(c.alt > 0) && (!!fm[scene.tiles?.[y]?.[x]]?.slow || (scene.blocks || []).some((b: Solto) => km[b.k]?.slow && b.x === x && b.y === y)); let n = 0, dg = 0, px = c.x, py = c.y;
@@ -390,7 +393,7 @@ function vttGeo(root: Solto) {
   };
   /* movimento livre: rota até um ponto qualquer, reta se der, senão contornando paredes */
   G.freeWalk = (scene: Solto, kinds: Solto, c: Solto, others: Solto, mt = G.PLAIN) => {
-    const gr = ground(scene, kinds, [], false, c), sg = G.moveSegs(scene, kinds), line = lineFree(scene, kinds, gr), h = (c.size || 1) / 2, off = Math.min(.27, h * .6), foes = others.filter((o: Solto) => o.block).map((o: Solto) => ({ ...G.center(o), r: ((o.size || 1) / 2 + h) * .8 })); let R: Solto = null;
+    const gr = ground(scene, kinds, [], false, c), sg = G.moveSegs(scene, kinds, c), line = lineFree(scene, kinds, gr, c), h = (c.size || 1) / 2, off = Math.min(.27, h * .6), foes = others.filter((o: Solto) => o.block).map((o: Solto) => ({ ...G.center(o), r: ((o.size || 1) / 2 + h) * .8 })); let R: Solto = null;
     const pd = (p: Solto, ax: Solto, ay: Solto, bx: Solto, by: Solto) => { const dx = bx - ax, dy = by - ay, q = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * q - p.x, ay + dy * q - p.y) };
     const seg = (ax: Solto, ay: Solto, bx: Solto, by: Solto) => { ax += h; ay += h; bx += h; by += h; const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * off, ny = (bx - ax) / L * off; if (!line(ax, ay, bx, by, true) || !G.clear(ax + nx, ay + ny, bx + nx, by + ny, sg) || !G.clear(ax - nx, ay - ny, bx - nx, by - ny, sg)) return false; return !foes.some((f: Solto) => pd(f, ax, ay, bx, by) < f.r && Math.hypot(ax - f.x, ay - f.y) >= pd(f, ax, ay, bx, by) + .02) };
     const free = (x: Solto, y: Solto) => !others.some((o: Solto) => { const p = G.center(o); return Math.hypot(p.x - x - h, p.y - y - h) < ((o.size || 1) / 2 + h) * .7 });
@@ -490,7 +493,7 @@ function vttRegras(root: Solto) {
   };
   /* nomes aceitos nas fórmulas */
   E.names = (camp: Solto) => [...(camp.attrs || []).map((a: Solto) => [a.id, a.name]), ...(camp.contCfg?.attrMod ? (camp.attrs || []).map((a: Solto) => ['valor_' + a.id, a.name + ', o valor inteiro']) : []), ...(camp.vars || []).map((v: Solto) => [v.id, v.name]), ...[...E.sheetIndex(camp).all].map(([id, f]) => [id, f.label || id]),
-  ['nivel', 'Nível'], ['vida', 'Vida atual'], ['vidamax', 'Vida máxima'], ['vidapct', 'Vida em %'], ['perdida', 'Vida perdida'], ['ca', 'CA'], ['desloc', 'Deslocamento'], ['rodada', 'Rodada atual'], ['alvos', 'Número de alvos'], ['dist', 'Distância até o alvo'], ['acumulos', 'Acúmulos do efeito'], ['quantia', 'Valor do gatilho'], ['dado', 'Dado rolado num passo anterior'], ['dado2', 'Segundo dado rolado'], ['dado3', 'Terceiro dado rolado'], ...E.pericias(camp).map((p: Solto) => ['per_' + p.id, 'Perícia: ' + p.name]), ...E.nomesExtra(camp)];
+  ['nivel', 'Nível'], ['vida', 'Vida atual'], ['vidamax', 'Vida máxima'], ['vidapct', 'Vida em %'], ['perdida', 'Vida perdida'], ['ca', 'CA'], ['desloc', 'Deslocamento'], ['rodada', 'Rodada atual'], ['alvos', 'Número de alvos'], ['dist', 'Distância até o alvo'], ['acumulos', 'Acúmulos do efeito'], ['quantia', 'Valor do gatilho'], ['dado', 'Dado rolado num passo anterior'], ['dado2', 'Segundo dado rolado'], ['dado3', 'Terceiro dado rolado'], ['sofrido', 'Dano sofrido desde o último turno'], ['causado', 'Dano que o ataque causou (gatilho depois do dano)'], ...E.pericias(camp).map((p: Solto) => ['per_' + p.id, 'Perícia: ' + p.name]), ...E.nomesExtra(camp)];
 
   /* ---------- estatísticas finais ---------- */
   const FIELD: Solto = { hpMax: 'hpMax', ca: 'ca', move: 'move', init: 'init', vision: 'vision' };
@@ -498,19 +501,19 @@ function vttRegras(root: Solto) {
   let depth = 0;
   /* valor de um bônus em texto; com níveis, um valor para cada: +2/+4/+6 */
   E.tabTxt = (m: Solto): string => { const p = m.op === '%' ? '%' : ''; return m.tab ? m.tab.map((x: Solto) => x == null ? '–' : (m.op !== '=' && x > 0 ? '+' : '') + x + p).join('/') : m.v + p };
-  E.statList = (camp: Solto) => [['hpMax', 'Vida máxima'], ['ca', 'CA'], ['atk', 'Acerto'], ['dmg', 'Dano causado'], ['dmgTaken', 'Dano sofrido'], ['heal', 'Cura feita'], ['healTaken', 'Cura recebida'], ['move', 'Deslocamento'], ['init', 'Iniciativa'], ['crit', 'Margem de crítico'], ['critDmg', 'Dados extras no crítico'], ['range', 'Alcance'], ['actions', 'Ações por turno'], ['actionsFirst', 'Ações extras na 1ª rodada'], ['adv', 'Vantagem nos ataques'], ['advAgainst', 'Vantagem de quem o ataca'], ['atkTot', 'Rolagem de acerto inteira (use %)'], ['contra', 'Acerto de quem o ataca'], ['certo', 'Nunca erra (1 = sim)'], ['exposto', 'Sempre é acertado (1 = sim)'], ['esquiva', 'Chance de escapar de um ataque (%)'], ['tetoDano', 'Máximo de dano por golpe'], ['verinv', 'Vê quem está invisível (1 = sim)'], ['save', 'Todos os testes'], ['vision', 'Visão'], ['price', 'Preço nas lojas'],
+  E.statList = (camp: Solto) => [['hpMax', 'Vida máxima'], ['ca', 'CA'], ['atk', 'Acerto'], ['dmg', 'Dano causado'], ['dmgTaken', 'Dano sofrido'], ['heal', 'Cura feita'], ['healTaken', 'Cura recebida'], ['move', 'Deslocamento'], ['init', 'Iniciativa'], ['crit', 'Margem de crítico'], ['critDmg', 'Dados extras no crítico'], ['range', 'Alcance'], ['actions', 'Ações por turno'], ['actionsFirst', 'Ações extras na 1ª rodada'], ['actDif', 'Ataques a mais, só em outro alvo'], ['invoc', 'Vida a mais do que ele invoca'], ['invocVoa', 'O que ele invoca voa (1 = sim)'], ['adv', 'Vantagem nos ataques'], ['advAgainst', 'Vantagem de quem o ataca'], ['atkTot', 'Rolagem de acerto inteira (use %)'], ['contra', 'Acerto de quem o ataca'], ['atkMin', 'Ganho mínimo da rolagem de acerto inteira'], ['certo', 'Nunca erra (1 = sim)'], ['exposto', 'Sempre é acertado (1 = sim)'], ['esquiva', 'Chance de escapar de um ataque (%)'], ['tetoDano', 'Máximo de dano por golpe'], ['verinv', 'Vê quem está invisível (1 = sim)'], ['demole', 'Dano em objetos, paredes e escudos (use %)'], ['escudo', 'Vida temporária que ele dá (use %)'], ['transborda', 'Cura que sobra vira vida temporária, até'], ['save', 'Todos os testes'], ['advTest', 'Vantagem nos testes'], ['vision', 'Visão'], ['price', 'Preço nas lojas'],
   ...E.actKinds(camp).filter((k: Solto) => k.id !== 'tp_acao' && k.id !== 'tp_livre').map((k: Solto) => ['ak:' + k.id, k.name + ': quantas por turno']),
   ...(camp.attrs || []).flatMap((a: Solto) => [['attr:' + a.id, a.name]]), ...(camp.attrs || []).map((a: Solto) => ['save:' + a.id, 'Teste de ' + a.name]),
   ...(camp.vars || []).flatMap((v: Solto) => [['gain:' + v.id, 'Ganho de ' + v.name], ['loss:' + v.id, 'Perda de ' + v.name], ['max:' + v.id, 'Máximo de ' + v.name]]),
   ...(camp.vars || []).map((v: Solto) => ['custovar:' + v.id, 'Custo em ' + v.name]),
-  ...E.impro(camp).niveis.map((q: Solto) => ['esp:' + q.n, 'Espaços de magia de nível ' + q.n]), ['espComb', 'Espaços de magia voltam a cada combate (1 = sim)'], ['ptsImpro', 'Pontos ao improvisar com espaço de magia'],
+  ...E.impro(camp).niveis.map((q: Solto) => ['esp:' + q.n, 'Espaços de magia de nível ' + q.n]), ['espComb', 'Espaços de magia voltam a cada combate (1 = sim)'], ['ptsImpro', 'Pontos ao improvisar com espaço de magia'], ['gratis', 'Magias até este nível não gastam espaço'], ['magiaMax', 'Nível máximo das magias que pode usar (use fixa em)'], ['alvosMag', 'Alvos das magias de um alvo só'], ['areaMag', 'Área das magias (use %)'], ['divideMag', 'Alvos para dividir a magia'], ['poupa', 'Áreas de magia não pegam aliados (1 = sim)'], ['atravessa', 'Aliados passam pelas barreiras dele (1 = sim)'], ['curaUsos', 'Usos a mais das curas criadas'], ['curaExtra', 'Pode comprar usos a mais de cura (1 = sim)'],
   ...[['cura', 'cura'], ['dado', 'dano'], ['acerto', 'acerto'], ['alcance', 'alcance'], ['area', 'área'], ['alvos', 'número de alvos'], ['efeitos', 'efeitos'], ['maior', 'a parte mais cara']].map(([k, n]) => ['custo:' + k, 'Improvisar: custo de ' + n]),
   ...(camp.dtypes || []).map((d: Solto) => ['res:' + d.id, 'Dano de ' + d.name + ' sofrido']), ...[...E.sheetIndex(camp).all].map(([id, f]) => ['f:' + id, 'Ficha: ' + (f.label || id)])];
   const byId = (l: Solto, id: Solto) => (l || []).find((x: Solto) => x.id === id); E.byId = byId;
   /** A campanha usa times? Sem o campo, sim: é o caso das campanhas antigas. */
   E.times = (w: Solto): boolean => w.camp.settings?.times !== false;
   /** Sem times, o lado sai da própria peça: 'g' é o grupo, 'm' é do mestre e 'n' não é de ninguém (objeto, loja, quem não pode ser atacado). */
-  E.lado = (w: Solto, c: Solto): string => !c || c.kind === 'objeto' ? 'n' : c.kind === 'pj' || c.controllers?.length > 0 || (c.owner && c.owner !== c.id && E.lado(w, { ...w.chars[c.owner], owner: null }) === 'g') ? 'g' : c.immortal || c.shop?.open ? 'n' : 'm';
+  E.lado = (w: Solto, c: Solto): string => c?.enc && w.chars[c.enc.by] ? E.lado(w, { ...w.chars[c.enc.by], enc: null }) : !c || c.kind === 'objeto' ? 'n' : c.kind === 'pj' || c.controllers?.length > 0 || (c.owner && c.owner !== c.id && E.lado(w, { ...w.chars[c.owner], owner: null }) === 'g') ? 'g' : c.immortal || c.shop?.open ? 'n' : 'm';
   E.team = (w: Solto, c: Solto) => E.times(w) ? byId(w.camp.teams, c?.team) : undefined;
   /** São da mesma turma? */
   E.mesmoTime = (w: Solto, a: Solto, b: Solto): boolean => !!a && !!b && (E.times(w) ? !!a.team && a.team === b.team : E.lado(w, a) !== 'n' && E.lado(w, a) === E.lado(w, b));
@@ -556,15 +559,21 @@ function vttRegras(root: Solto) {
   E.within = (w: Solto, a: Solto, b: Solto, r: Solto) => { a = corpo(w, a); b = corpo(w, b); const [dx, dy] = G.gap(a, b), free = !!w.scenes?.[a.scene || b.scene]?.free; if (Math.max(dx, dy) <= (free ? 1.35 : 1.001) && G.vgap(a, b) <= 1.001 && r >= 1) return true; return E.dist(w, a, b) <= r + (free ? .1 : 1e-6) };
   const dist = E.dist, within = E.within;
 
+  /* o bloco vale para este personagem? kind.quem compara com quem criou o bloco */
+  E.pegaBloco = (w: Solto, k: Solto, b: Solto, c: Solto): boolean => !k.quem || !b.by || !w.chars[b.by] || relOk(k.quem, E.rel(w, w.chars[b.by], c));
   /* todas as fontes de bônus de um personagem: [{src, mods, triggers, stacks}] */
   E.sources = (w: Solto, c: Solto) => {
     const o = [];
     for (const t of c.traits || []) { const d = t.ref ? byId(w.camp.traits, t.ref) : t; if (d) o.push({ src: d.name, mods: d.mods, triggers: d.triggers, key: 't' + (t.ref || t.id), stacks: 1 }) }
     const nv: Solto = {};
     for (const e of c.effects || []) {
-      const d = E.effDef(w, e); if (d.niveis && nv[e.def]) { const q = nv[e.def]; q.stacks = Math.min(+d.maxStacks || 99, q.stacks + (e.stacks || 1)); q.src = d.name + ' ' + q.stacks; continue }
+      /* com: só vale perto de pelo menos um dos parceiros */
+      if (e.com && !e.com.ids?.some((i: Solto) => alive(w.chars[i]) && w.chars[i].scene === c.scene && within(w, c, w.chars[i], +e.com.r || 1))) continue;
+      /* quando: só vale (e só se gasta) se a condição for verdadeira, como "na próxima magia de fogo" */
+      if (e.quando && !E.condsOk(w, e.quando, c, null)) continue;
+      const d = E.effDef(w, e); if (d.niveis && nv[e.def] && !e.em) { const q = nv[e.def]; q.stacks = Math.min(+d.maxStacks || 99, q.stacks + (e.stacks || 1)); q.src = d.name + ' ' + q.stacks; continue }
       const tr = e.f ? (d.triggers || []).map((t: Solto) => ({ ...t, blocks: (t.blocks || []).map((b: Solto) => b.type === 'damage' ? { ...b, f: e.f, dt: e.dt || b.dt } : b) })) : d.triggers;
-      const q = { src: d.name + (d.niveis ? ' ' + (e.stacks || 1) : ''), mods: d.mods, triggers: tr, key: 'e' + (e.def || e.id) + (e.fonte && !d.niveis ? '~' + e.fonte : ''), stacks: e.stacks || 1, by: e.by }; if (d.niveis) nv[e.def] = q; o.push(q)
+      const q = { src: d.name + (d.niveis ? ' ' + (e.stacks || 1) : ''), mods: d.mods, triggers: tr, key: 'e' + (e.def || e.id) + (e.fonte && !d.niveis ? '~' + e.fonte : ''), stacks: e.stacks || 1, by: e.by, em: e.em }; if (d.niveis && !e.em) nv[e.def] = q; o.push(q)
     }
     for (const i of c.inv || []) if (i.on || (!i.equip && i.mods?.length && i.kind !== 'consumivel')) o.push({ src: i.name, mods: i.mods, triggers: i.triggers, key: 'i' + i.id, stacks: 1 });
     o.push(...E.concede(w, c).fontes); if (c.fase) o.push(...E.faseFontes(c));
@@ -572,7 +581,11 @@ function vttRegras(root: Solto) {
     if (c.scene) for (const id in w.chars) {
       const a = w.chars[id]; if (a.scene !== c.scene || !alive(a)) continue; const au = [...(a.auras || []), ...(E.concede(w, a).auras || [])];
       for (const e of a.effects || []) { const u = e.aura || (e.def && byId(w.camp.effects, e.def)?.aura); if (u) au.push({ id: e.id, name: E.effDef(w, e).name, ...u }) }
-      for (const u of au) if (u.on !== false && relOk(u.who || 'allies', E.rel(w, a, c)) && within(w, a, c, +u.r || 1) && (!u.notSelf || a.id !== c.id)) o.push({ src: u.name || a.name, mods: u.mods, triggers: u.triggers, key: 'a' + a.id + u.id, stacks: 1, by: a.id })
+      for (const u of au) if (u.on !== false && relOk(u.who || 'allies', E.rel(w, a, c)) && within(w, a, c, +u.r || 1) && (!u.notSelf || a.id !== c.id) && (!u.dono || a.owner === c.id) && (!u.meu || c.owner === a.id) && (!u.conds || E.condsOk(w, u.conds, c, a))) o.push({ src: u.name || a.name, mods: u.mods, triggers: u.triggers, key: 'a' + a.id + u.id, stacks: 1, by: a.id, imune: u.imune, flags: u.flags, absorve: u.absorve })
+    }
+    /* blocos no chão com bônus: valem para quem está em cima, e kind.quem diz se é só para aliados ou inimigos de quem os criou */
+    const sc = c.scene && w.scenes?.[c.scene]; if (sc?.blocks?.length && (w.camp.kinds || []).some((k: Solto) => k.mods?.length || k.triggers?.length)) {
+      const km = G.kindMap(w.camp.kinds), ja = new Set<Solto>(), cs = G.cellsOf(c); for (const b of sc.blocks) { const k = km[b.k]; if (!(k?.mods?.length || k?.triggers?.length || k?.flags) || ja.has(k.id) || (c.alt > 0 && !k.air) || !cs.some(([x, y]: Solto) => x === b.x && y === b.y) || !E.pegaBloco(w, k, b, c)) continue; ja.add(k.id); const de = b.by && w.chars[b.by], lado = (l: Solto) => (l || []).filter((m: Solto) => !m.quem || !de || relOk(m.quem, E.rel(w, de, c))); o.push({ src: k.name, mods: lado(k.mods), triggers: lado(k.triggers), key: 'k' + k.id, stacks: 1, by: b.by, flags: k.flags }) }
     }
     return o
   };
@@ -583,7 +596,7 @@ function vttRegras(root: Solto) {
     try {
       for (const s of E.sources(w, c)) for (const m of s.mods || []) {
         if (m.s !== key) continue; if (m.conds?.list?.length && !E.condsOk(w, m.conds, c, null)) continue;
-        if (m.tc && (!t || !E.condsOk(w, m.tc, c, t))) continue; if (m.so === 'by' && (!t || s.by !== t.id)) continue;
+        if (m.tc && (!t || !E.condsOk(w, m.tc, c, t))) continue; if (m.so === 'by' && (!t || s.by !== t.id)) continue; if (s.em && (!t || t.id !== s.em)) continue;
         /* tab: um valor para cada nível, no lugar de multiplicar pelos acúmulos. null = este nível não mexe nisto */
         let v = m.tab ? m.tab[clamp(s.stacks, 1, m.tab.length) - 1] : typeof m.v === 'number' ? m.v : E.roll(m.v, E.getter(w, c, null, { acumulos: s.stacks }), { avg: true }).total; if (m.tab) { if (v == null || (m.op !== '=' && !v)) continue } else v *= s.stacks;
         if (m.op === '%') { if (mult) vezes *= Math.max(0, 1 + v / 100); else pct += v } else if (m.op === '=') set = v; else flat += v; why.push(s.src + ' ' + (m.op === '=' ? '=' : v >= 0 ? '+' : '') + v + (m.op === '%' ? '%' : ''))
@@ -658,7 +671,7 @@ function vttRegras(root: Solto) {
     if (!c) return 0;
     if (byId(w.camp.attrs, k)) return E.attrMod(w, c, k);
     if (E.varDef(w, k)) return E.varVal(w, c, k);
-    switch (k) { case 'nivel': return E.nivel(w, c); case 'vida': return c.hp; case 'vidamax': return E.stat(w, c, 'hpMax'); case 'vidapct': return 100 * c.hp / Math.max(1, E.stat(w, c, 'hpMax')); case 'perdida': return Math.max(0, E.stat(w, c, 'hpMax') - c.hp); case 'ca': return E.stat(w, c, 'ca'); case 'desloc': return E.stat(w, c, 'move'); case 'rodada': return w.camp.combat?.on ? w.camp.combat.round : 0 }
+    switch (k) { case 'nivel': return E.nivel(w, c); case 'vida': return c.hp; case 'vidamax': return E.stat(w, c, 'hpMax'); case 'vidapct': return 100 * c.hp / Math.max(1, E.stat(w, c, 'hpMax')); case 'perdida': return Math.max(0, E.stat(w, c, 'hpMax') - c.hp); case 'ca': return E.stat(w, c, 'ca'); case 'desloc': return E.stat(w, c, 'move'); case 'sofrido': return (+c.turn?.ant || 0) + (+c.turn?.sof || 0); case 'rodada': return w.camp.combat?.on ? w.camp.combat.round : 0 }
     if (k.startsWith('valor_') && byId(w.camp.attrs, k.slice(6))) return E.stat(w, c, 'attr:' + k.slice(6)); if (k.startsWith('per_') && (perInfo(w.camp).l.has(k.slice(4)) || perAttr(w.camp, k.slice(4)))) return E.periciaBonus(w, c, k.slice(4)); const x = E.valExtra(w, c, k); return x !== undefined ? x : E.fieldVal(w, c, k)
   };
   E.getter = (w: Solto, c: Solto, t: Solto, extra: Solto) => (k: Solto) => { if (extra && k in extra) return extra[k]; if (k === 'dist') return c && t ? dist(w, c, t) : 0; if (k.startsWith('alvo.')) return E.val(w, t, k.slice(5)); return E.val(w, c, k) };
@@ -667,14 +680,15 @@ function vttRegras(root: Solto) {
   const OPS: Solto = { '<': (a: Solto, b: Solto) => a < b, '<=': (a: Solto, b: Solto) => a <= b, '>': (a: Solto, b: Solto) => a > b, '>=': (a: Solto, b: Solto) => a >= b, '=': (a: Solto, b: Solto) => a === b, '!=': (a: Solto, b: Solto) => a !== b };
   E.OPS = [['<', 'abaixo de'], ['<=', 'até'], ['>=', 'pelo menos'], ['>', 'acima de'], ['=', 'igual a'], ['!=', 'diferente de']];
   E.CONDS = { hpPct: { n: 'Vida em %', num: 1 }, hp: { n: 'Vida', num: 1 }, var: { n: 'Variável', num: 1, key: 'var' }, attr: { n: 'Atributo', num: 1, key: 'attr' }, field: { n: 'Campo da ficha', num: 1, key: 'field' }, eff: { n: 'Tem o efeito', key: 'eff' }, noeff: { n: 'Não tem o efeito', key: 'eff' }, round: { n: 'Rodada', num: 1 }, turn: { n: 'É o turno dele' }, combat: { n: 'Está em combate' }, allies: { n: 'Aliados por perto', num: 1, r: 1 }, enemies: { n: 'Inimigos por perto', num: 1, r: 1 }, dark: { n: 'Está no escuro' }, lit: { n: 'Está na luz' }, kind: { n: 'Está sobre o bloco', key: 'kind' }, trait: { n: 'Tem a característica', key: 'trait' }, item: { n: 'Tem o item (nome)', key: 'text' }, team: { n: 'É do time', key: 'team' }, dist: { n: 'Distância até o alvo', num: 1 }, down: { n: 'Está caído' }, dado: { n: 'Dado rolado num passo anterior', num: 1, ok: (w: Solto, q: Solto) => OPS[q.op || '>=']((w.dados || {})[q.k || 'dado'] || 0, +q.v || 0) } };
-  const near = (w: Solto, c: Solto, rel: Solto, r: Solto) => { let n = 0; for (const id in w.chars) { const o = w.chars[id]; if (o.id !== c.id && o.scene === c.scene && alive(o) && o.kind !== 'objeto' && E.rel(w, c, o) === rel && within(w, c, o, +r || 1)) n++ } return n };
+  E.cmp = (q: Solto, v: Solto): boolean => OPS[q.op || '>='](+v || 0, +q.v || 0);
+  const near = (w: Solto, c: Solto, rel: Solto, r: Solto, ni?: Solto) => { let n = 0; for (const id in w.chars) { const o = w.chars[id]; if (o.id !== c.id && !(ni && o.owner) && o.scene === c.scene && alive(o) && o.kind !== 'objeto' && E.rel(w, c, o) === rel && within(w, c, o, +r || 1)) n++ } return n };
   E.condOk = (w: Solto, q: Solto, self: Solto, tgt: Solto) => {
-    const c = q.of === 'target' ? tgt : self; if (!c) return q.of !== 'target' ? false : true; if (E.CONDS[q.t]?.ok) return E.CONDS[q.t].ok(w, q, c); const n = +q.v || 0, o = OPS[q.op || '>='];
+    const c = q.of === 'target' ? tgt : self; if (!c) return q.of !== 'target' ? false : true; if (E.CONDS[q.t]?.ok) return E.CONDS[q.t].ok(w, q, c, self, tgt); const n = +q.v || 0, o = OPS[q.op || '>='];
     switch (q.t) {
       case 'hpPct': return o(E.val(w, c, 'vidapct'), n); case 'hp': return o(c.hp, n); case 'var': return o(E.varVal(w, c, q.k), n); case 'attr': return o(E.stat(w, c, 'attr:' + q.k), n); case 'field': return o(E.fieldVal(w, c, q.k), n);
       case 'eff': case 'noeff': return ((c.effects || []).some((e: Solto) => e.def === q.k) || E.concede(w, c).effs.includes(q.k)) === (q.t === 'eff');
       case 'round': return !!w.camp.combat?.on && o(w.camp.combat.round, n); case 'turn': return E.turnId(w) === c.id; case 'combat': return !!w.camp.combat?.on;
-      case 'allies': return o(near(w, c, 'ally', q.r), n); case 'enemies': return o(near(w, c, 'enemy', q.r), n);
+      case 'allies': return o(near(w, c, 'ally', q.r, q.ni), n); case 'enemies': return o(near(w, c, 'enemy', q.r, q.ni), n);
       case 'dark': case 'lit': { const s = w.scenes?.[c.scene]; if (!s) return false; const p = G.center(c), l = G.lightAt(s, w.camp.kinds, Object.values<Solto>(w.chars).filter((x: Solto) => x.scene === c.scene), p.x, p.y); return q.t === 'dark' ? l < .35 : l >= .35 }
       case 'kind': { const s = w.scenes?.[c.scene]; return !!s && G.cellsOf(c).some(([x, y]: Solto) => G.floorMap(w.camp.kinds)[s.tiles?.[y]?.[x]]?.id === q.k || (s.blocks || []).some((b: Solto) => b.x === x && b.y === y && b.k === q.k)) }
       case 'trait': return (c.traits || []).some((t: Solto) => t.ref === q.k || t.id === q.k); case 'item': return (c.inv || []).some((i: Solto) => slug(i.name) === slug(q.k || '') && i.qty > 0);
@@ -693,11 +707,11 @@ function vttRegras(root: Solto) {
 
   /* ---------- acontecimentos ---------- */
   /* [id, texto quando soma, texto quando conta vezes] */
-  E.EVENTS = [['dmgDealt', 'de dano causado', 1], ['healDone', 'de cura feita', 1], ['dmgTaken', 'de dano sofrido', 1], ['healTaken', 'de cura recebida', 1], ['move', 'casas andadas', 1], ['spent', 'moedas gastas', 1], ['hit', 'ataques acertados'], ['hitDone', 'ataques acertados, depois do dano'], ['miss', 'ataques errados'], ['crit', 'acertos críticos'], ['critTaken', 'críticos sofridos'], ['attacked', 'vezes atacado'], ['dodge', 'ataques esquivados'], ['kill', 'inimigos derrubados'], ['downed', 'vezes que cai'], ['allyDown', 'aliados caídos'], ['useAction', 'ações usadas'], ['turnStart', 'inícios de turno'], ['turnEnd', 'fins de turno'], ['roundStart', 'rodadas'], ['combatStart', 'inícios de combate'], ['testPass', 'testes vencidos'], ['testFail', 'testes falhados'], ['effGiven', 'efeitos aplicados'], ['effGot', 'efeitos recebidos'], ['varFull', 'variáveis no máximo'], ['rest', 'descansos'], ['levelUp', 'níveis ganhos'], ['entGot', 'conteúdos recebidos (classe, talento...)'], ['equip', 'itens equipados'], ['unequip', 'itens tirados do corpo'], ['fase', 'mudanças de estágio']];
+  E.EVENTS = [['dmgDealt', 'de dano causado', 1], ['healDone', 'de cura feita', 1], ['dmgTaken', 'de dano sofrido', 1], ['healTaken', 'de cura recebida', 1], ['move', 'casas andadas', 1], ['spent', 'moedas gastas', 1], ['hit', 'ataques acertados'], ['hitDone', 'ataques acertados, depois do dano'], ['miss', 'ataques errados'], ['crit', 'acertos críticos'], ['critTaken', 'críticos sofridos'], ['attacked', 'vezes atacado'], ['dodge', 'ataques esquivados'], ['kill', 'inimigos derrubados'], ['downed', 'vezes que cai'], ['allyDown', 'aliados caídos'], ['useAction', 'ações usadas'], ['turnStart', 'inícios de turno'], ['turnEnd', 'fins de turno'], ['roundStart', 'rodadas'], ['combatStart', 'inícios de combate'], ['testPass', 'testes vencidos'], ['testFail', 'testes falhados'], ['effGiven', 'efeitos aplicados'], ['effGot', 'efeitos recebidos'], ['varFull', 'variáveis no máximo'], ['roundEnd', 'fins de rodada'], ['combatEnd', 'fins de combate'], ['magia', 'magias lançadas'], ['donoFim', 'fins de turno de quem o invocou'], ['rest', 'descansos'], ['levelUp', 'níveis ganhos'], ['entGot', 'conteúdos recebidos (classe, talento...)'], ['equip', 'itens equipados'], ['unequip', 'itens tirados do corpo'], ['fase', 'mudanças de estágio']];
   E.eventText = (id: Solto) => E.EVENTS.find((e: Solto) => e[0] === id)?.[1] || id;
-  const ONE: Solto = { hit: 'por acerto', hitDone: 'depois de cada acerto', miss: 'por erro', crit: 'por crítico', critTaken: 'por crítico sofrido', attacked: 'cada vez que é atacado', dodge: 'por ataque esquivado', kill: 'por inimigo derrubado', downed: 'ao cair', allyDown: 'por aliado caído', useAction: 'por ação usada', turnStart: 'no início do turno', turnEnd: 'no fim do turno', roundStart: 'a cada rodada', combatStart: 'no início do combate', testPass: 'por teste vencido', testFail: 'por teste falhado', effGiven: 'por efeito aplicado', effGot: 'por efeito recebido', varFull: 'quando uma variável enche', rest: 'por descanso', move: 'por casa andada', levelUp: 'ao subir de nível', entGot: 'ao receber um conteúdo', equip: 'ao equipar um item', unequip: 'ao tirar um item', fase: 'ao mudar de estágio' };
+  const ONE: Solto = { hit: 'por acerto', hitDone: 'depois de cada acerto', miss: 'por erro', crit: 'por crítico', critTaken: 'por crítico sofrido', attacked: 'cada vez que é atacado', dodge: 'por ataque esquivado', kill: 'por inimigo derrubado', downed: 'ao cair', allyDown: 'por aliado caído', useAction: 'por ação usada', turnStart: 'no início do turno', turnEnd: 'no fim do turno', roundStart: 'a cada rodada', combatStart: 'no início do combate', roundEnd: 'no fim de cada rodada', combatEnd: 'no fim do combate', magia: 'por magia lançada', donoFim: 'no fim do turno de quem o invocou', testPass: 'por teste vencido', testFail: 'por teste falhado', effGiven: 'por efeito aplicado', effGot: 'por efeito recebido', varFull: 'quando uma variável enche', rest: 'por descanso', move: 'por casa andada', levelUp: 'ao subir de nível', entGot: 'ao receber um conteúdo', equip: 'ao equipar um item', unequip: 'ao tirar um item', fase: 'ao mudar de estágio' };
   /* acontecimentos que podem valer só para uma ação ou um efeito, pelo nome */
-  E.FILTRO = { useAction: ['ação', 'act'], effGot: ['efeito', 'eff'], effGiven: ['efeito', 'eff'], equip: ['item', 'item'], unequip: ['item', 'item'] };
+  E.FILTRO = { useAction: ['ação', 'act'], magia: ['ação', 'act'], effGot: ['efeito', 'eff'], effGiven: ['efeito', 'eff'], equip: ['item', 'item'], unequip: ['item', 'item'] };
   E.eventOne = (k: Solto) => ONE[k] || 'a cada 1 ' + E.eventText(k);
   E.ruleText = (r: Solto) => { const g = +r.gain || 0, p = +r.per || 1; return (g >= 0 ? '+' : '−') + Math.abs(g) + ' ' + (p === 1 && ONE[r.on] ? ONE[r.on] : 'a cada ' + p + ' ' + E.eventText(r.on)) + (r.to === 'allies' ? ' (time inteiro)' : '') };
 
@@ -717,7 +731,7 @@ function vttRegras(root: Solto) {
       const cb = (this as Solto).combat; if (cb.on) { const k = cb.order.findIndex((o: Solto) => o.id === id); if (k >= 0) { cb.order.splice(k, 1); if (k < cb.i) cb.i--; else if (k === cb.i) cb.pend = true; if (cb.i >= cb.order.length) cb.i = 0 } }
     }
     done() {
-      E.segue(this); const nm = E.guardaParedes(this), p: Solto = { nm, chars: {}, make: [], del: (this as Solto).gone, scenes: {}, undo: { chars: {}, del: (this as Solto).made.slice(), make: [], scenes: {} } };
+      E.segue(this); E.soltaControle(this); const nm = E.guardaParedes(this), p: Solto = { nm, chars: {}, make: [], del: (this as Solto).gone, scenes: {}, undo: { chars: {}, del: (this as Solto).made.slice(), make: [], scenes: {} } };
       for (const id in (this as Solto).chars) {
         const b = (this as Solto).base.chars[id], n: Solto = (this as Solto).chars[id]; if (!b) { p.make.push(n); continue }
         const d: Solto = {}, u: Solto = {}; let any = false; for (const k of new Set<Solto>([...Object.keys(b), ...Object.keys(n)])) if (JSON.stringify(b[k]) !== JSON.stringify(n[k])) { d[k] = n[k] === undefined ? null : n[k]; u[k] = b[k] === undefined ? null : clone(b[k]); any = true }
@@ -764,9 +778,9 @@ function vttRegras(root: Solto) {
         const me = tx.chars[id]; if (!me) return; const other = tx.chars[ctx.other] || null; if (!E.condsOk(tx, t.conds, me, other)) continue;
         const key = s.key + '.' + t.id; let n = 1;
         if (+t.per > 1) { const pr = (+me.prog?.[key] || 0) + amt; n = Math.min(20, Math.floor(pr / t.per)); me.prog = { ...me.prog, [key]: r6(pr - Math.floor(pr / t.per) * t.per) }; if (!n) continue }
-        if (t.once) { const cb = tx.combat, st = t.once === 'turno' ? 't' + cb.round + '.' + cb.i : 'c' + (cb.n || 0); if (me.fired?.[key] === st) continue; me.fired = { ...me.fired, [key]: st } }
+        if (t.once) { const cb = tx.combat, st = t.once === 'turno' ? 't' + cb.round + '.' + cb.i : t.once === 'rodada' ? 'r' + (cb.n || 0) + '.' + cb.round : 'c' + (cb.n || 0); if (me.fired?.[key] === st) continue; me.fired = { ...me.fired, [key]: st } }
         if (!t.blocks.every((b: Solto) => b.renova)) tx.say('trig', { t: id, n: s.src });
-        for (let i = 0; i < n; i++)runBlocks(tx, t.blocks, { src: s.by && tx.chars[s.by] && s.key[0] === 'e' ? s.by : id, self: id, tgt: ctx.other && tx.chars[ctx.other] ? ctx.other : id, extra: { acumulos: s.stacks, quantia: amt }, when: 'cast', trig: true, fonte: s.key })
+        for (let i = 0; i < n; i++)runBlocks(tx, t.blocks, { src: s.by && tx.chars[s.by] && s.key[0] === 'e' ? s.by : id, self: id, tgt: ctx.other && tx.chars[ctx.other] ? ctx.other : id, extra: { acumulos: s.stacks, quantia: amt, causado: +ctx.causado || 0 }, when: 'cast', trig: true, fonte: s.key })
       }
       /* efeitos que acabam quando isto acontece. O que chegou agora mesmo fica */
       const me = tx.chars[id], acaba = (me?.effects || []).filter((e: Solto) => !tx.novos?.has(e.id) && (e.fim || (e.def && byId(tx.camp.effects, e.def)?.fim))?.includes(evn));
@@ -780,20 +794,27 @@ function vttRegras(root: Solto) {
   E.impro = () => ({ niveis: [] }); E.espacos = () => []; E.espacosVoltam = () => { }; E.improFalta = () => ''; E.improGasta = () => { }; E.improDescansa = () => { }; E.improEfeito = () => { };
   /* objetos, paredes com vida e mecanismos (vttObjetos) */
   E.guardaParedes = () => ({}); E.paredesEm = () => []; E.paredesPerto = () => []; E.poeParedes = () => { }; E.alvoDe = (w: Solto, id: Solto) => w.chars[id]; E.pisaMec = () => { };
+  /* automações (vttAutomacao) */
+  E.PASSOS = {}; E.PASSOSPT = {}; E.lembraMagia = () => { }; E.barreiras = () => []; E.barreira = () => false; E.reflexos = () => []; E.ordemVolta = () => { }; E.marcaRodada = () => { }; E.paredesAcabam = () => { }; E.soltaControle = () => { }; E.nivelMagia = () => 0; E.comOp = (a: Solto) => a; E.opcoesDe = (a: Solto) => [a]; E.ehMagia = (a: Solto) => !!a?.magic; E.semDono = () => false; E.minhas = () => []; E.ajustaMagia = (_w: Solto, _c: Solto, a: Solto) => a;
   /* concentração e personagem caído (vttCombate) */
   E.concAntes = () => { }; E.concDepois = () => { }; E.concTag = () => ({}); E.concFim = () => { }; E.concLimpa = () => { }; E.sofreu = () => { }; E.caiu = () => { }; E.noChao = () => { }; E.turnoCaido = () => { }; E.levantou = () => { }; E.morto = () => false; E.atordoou = () => { };
 
   /* ---------- dano, cura, efeitos ---------- */
   function damage(tx: Solto, src: Solto, id: Solto, amt: Solto, dt: Solto, o: Solto = {}) {
     const c = tx.chars[id]; if (c?.down && !c.tpl && amt > 0) E.noChao(tx, id, o.crit); if (!c || c.down || c.tpl) return 0;
-    /* alguém entrou na frente: o dano vai para quem aplicou o efeito */
-    const dv = !o.desv && src !== id && (c.effects || []).find((e: Solto) => e.by && e.by !== id && e.by !== src && alive(tx.chars[e.by]) && E.effDef(tx, e).flags?.desvia); if (dv) { tx.say('text', { t: dv.by, x: 'recebe o dano no lugar de ' + c.name }); return damage(tx, src, dv.by, amt * (+dv.pct || 100) / 100, dt, { ...o, desv: true }) }
-    const de = src && src !== id ? tx.chars[src] : null;
+    const de0 = src && src !== id ? tx.chars[src] : null;
+    if (amt > 0 && de0 && E.flag(tx, de0, 'inverte')) { tx.say('text', { t: id, x: 'o dano vira cura' }); heal(tx, null, id, amt, { f: o.f, dice: o.dice }); return 0 }
+    /* alguém entrou na frente: o dano vai para quem aplicou o efeito. resto = a outra parte continua nele */
+    const dv = !o.desv && src !== id && (c.effects || []).find((e: Solto) => e.by && e.by !== id && e.by !== src && alive(tx.chars[e.by]) && E.effDef(tx, e).flags?.desvia); if (dv) { tx.say('text', { t: dv.by, x: dv.resto ? 'divide o dano com ' + c.name : 'recebe o dano no lugar de ' + c.name }); const p = amt * (+dv.pct || 100) / 100; if (!dv.resto) return damage(tx, src, dv.by, p, dt, { ...o, desv: true }); damage(tx, src, dv.by, p, dt, { ...o, desv: true }); amt -= p }
+    /* invocações que absorvem parte do dano de quem está por perto */
+    const ab = !o.desv && amt > 0 && E.sources(tx, c).find((s: Solto) => +s.absorve && s.by !== id && s.by !== src && alive(tx.chars[s.by])); if (ab) { const p = Math.floor(amt * ab.absorve / 100); if (p > 0) { tx.say('text', { t: ab.by, x: 'absorve parte do dano de ' + c.name }); damage(tx, src, ab.by, p, dt, { ...o, desv: true }); amt -= p } }
+    /* demole: dano a mais em objetos, paredes e vida temporária */
+    const de = src && src !== id ? tx.chars[src] : null, dm = de ? Math.max(0, E.modSum(tx, de, 'demole').pct) : 0; if (dm && (c.kind === 'objeto' || c.parede)) amt *= 1 + dm / 100;
     const type = byId(tx.camp.dtypes, dt), rm = E.modSum(tx, c, 'res:' + dt), res = Math.max(0, E.contRes(tx, c, dt, +(c.res?.[dt] ?? 100)) + rm.pct + rm.flat);
     const tk = E.modSum(tx, c, 'dmgTaken', de); let n = (amt + tk.flat) * (1 + tk.pct / 100) * res / 100; n = amt > 0 ? Math.max(0, Math.round(n)) : 0;
-    const abs = Math.min(+c.tmp || 0, n); if (abs) c.tmp -= abs; const before = c.hp, tt = E.modSum(tx, c, 'tetoDano').set; let left = n - abs; if (tt !== null) left = Math.min(left, Math.max(0, tt));
+    const abs = Math.min(+c.tmp || 0, Math.round(n * (1 + dm / 100))); if (abs) { c.tmp -= abs; if (!c.tmp) delete c.tmpR } const before = c.hp, tt = E.modSum(tx, c, 'tetoDano').set; let left = dm ? Math.max(0, n - Math.ceil(abs / (1 + dm / 100))) : n - abs; if (tt !== null) left = Math.min(left, Math.max(0, tt));
     if (left >= c.hp && (E.flag(tx, c, 'undying') || (de && E.flag(tx, de, 'naoletal')))) left = Math.max(0, c.hp - 1);
-    c.hp = Math.max(0, c.hp - left); const real = before - c.hp + abs;
+    c.hp = Math.max(0, c.hp - left); const real = before - c.hp + abs; if (tx.conta?.s === src && tx.conta.t === id) tx.conta.n += real; if (real > 0 && tx.combat.on) c.turn = { ...c.turn, sof: (+c.turn?.sof || 0) + real };
     tx.say('dmg', { t: id, a: real, dt, raw: amt, res: res !== 100 ? res : undefined, abs: abs || undefined, f: o.f, dice: o.dice, crit: o.crit, hp: c.hp }); tx.fx.push({ k: 'dmg', t: id, a: real, dt, hp: c.hp, f: o.f, dice: o.dice });
     if (real > 0) { if (src && src !== id) emit(tx, 'dmgDealt', src, real, { other: id }); if (tx.chars[id]) emit(tx, 'dmgTaken', id, real, { other: src }) }
     const now = tx.chars[id]; if (now && !now.down && now.fases?.length) E.faseCai(tx, id, src); if (tx.chars[id]?.hp <= 0 && !tx.chars[id].down) fall(tx, id, src); if (real > 0) E.sofreu(tx, id, real); return real
@@ -811,8 +832,12 @@ function vttRegras(root: Solto) {
     const c = tx.chars[id]; if (!c || c.tpl) return 0; if (c.down && E.morto(tx, c)) { tx.say('text', { t: id, x: 'já morreu: só o mestre pode trazer de volta' }); return 0 } const mx = E.stat(tx, c, 'hpMax'), k = E.modSum(tx, c, 'healTaken');
     const n = Math.max(0, Math.round((amt + k.flat) * (1 + k.pct / 100))), b = c.hp; c.hp = Math.min(mx, c.hp + n); const real = c.hp - b; if (c.hp > 0 && c.down) { c.down = false; E.levantou(tx, id); tx.say('up', { t: id }) }
     tx.say('heal', { t: id, a: real, f: o.f, dice: o.dice, over: n - real || undefined, hp: c.hp }); tx.fx.push({ k: 'heal', t: id, a: real, hp: c.hp, f: o.f, dice: o.dice });
+    /* a cura que sobra vira vida temporária, até o limite de quem cura */
+    const tb = src && tx.chars[src] && n > real ? E.modSum(tx, tx.chars[src], 'transborda').flat : 0; if (tb > 0 && Math.min(tb, n - real) > (+c.tmp || 0)) { c.tmp = Math.min(tb, n - real); delete c.tmpR; tx.say('text', { t: id, x: 'fica com ' + c.tmp + ' de vida temporária' }) }
     if (real > 0) { if (src) emit(tx, 'healDone', src, real, { other: id }); emit(tx, 'healTaken', id, real, { other: src }) } return real
   }
+  /** Está dentro de uma aura que não deixa ninguém se esconder? */
+  E.revelado = (w: Solto, c: Solto): boolean => E.sources(w, c).some((s: Solto) => s.flags?.revela);
   /* quem está imparável continua com o efeito ruim, mas nada o impede de andar ou agir */
   const TRAVAS = new Set<Solto>(['root', 'stun', 'silence', 'semacao']);
   E.flag = (w: Solto, c: Solto, f: Solto) => temFlag(w, c, f) && !(TRAVAS.has(f) && temFlag(w, c, 'imparavel'));
@@ -820,15 +845,16 @@ function vttRegras(root: Solto) {
   /* o: fonte = que habilidade aplicou; prox = some depois do próximo ataque (ou magia, ou ação); alterna = usar de novo desliga;
      f e dt = dano por rodada; fim = acontecimentos que encerram; exato = não ganha a rodada do próprio turno;
      acumula = até quantos níveis soma com ele mesmo; nome, desc, mods, trig, flags e aura = no lugar dos do modelo */
-  const INST = ['f', 'dt', 'nome', 'desc', 'mods', 'trig', 'flags', 'aura', 'prox', 'vezes', 'fim', 'pct'];
+  const INST = ['f', 'dt', 'nome', 'desc', 'mods', 'trig', 'flags', 'aura', 'prox', 'vezes', 'fim', 'pct', 'resto', 'com', 'em', 'depois', 'quando', 'livra'];
   function giveEffect(tx: Solto, src: Solto, id: Solto, def: Solto, rounds: Solto, stacks: Solto, o: Solto = {}): Solto {
     const c = tx.chars[id], d = byId(tx.camp.effects, def); if (!c || !d) return null;
     const sep = !!(d.niveis || d.fontes), fonte = sep ? String(o.fonte || src || '') : '', nome = o.nome || d.name;
     let cur = (c.effects || []).find((e: Solto) => e.def === def && (!sep || (e.fonte || '') === fonte));
+    if (!cur && o.limite) { const l = (c.effects || []).filter((e: Solto) => String(e.fonte || '').startsWith(o.limite.pre)); for (const e of l.slice(0, Math.max(0, l.length + 1 - o.limite.n))) { c.effects = c.effects.filter((q: Solto) => q !== e); tx.say('text', { t: id, x: 'não está mais com ' + E.effDef(tx, e).name }) } }
     if (cur && o.alterna) { c.effects = c.effects.filter((e: Solto) => e !== cur); tx.say('text', { t: id, x: 'não está mais com ' + nome }); return null }
-    if ((c.immune || []).includes(def) || E.concede(tx, c).imune.has(def) || (!d.good && E.flag(tx, c, 'imune'))) { tx.say('text', { t: id, x: 'é imune a ' + nome }); return null }
+    if ((c.immune || []).includes(def) || E.concede(tx, c).imune.has(def) || (!d.good && E.flag(tx, c, 'imune')) || E.sources(tx, c).some((s: Solto) => s.imune?.includes(def))) { tx.say('text', { t: id, x: 'é imune a ' + nome }); return null }
     const n = +stacks || 1, mx = +o.acumula || +d.maxStacks || (d.stack ? 99 : 1); let rd = rounds === '' || rounds == null ? +d.rounds || 0 : +rounds; if (rd > 0 && !o.exato && tx.camp.contCfg?.rodadaCheia && E.turnId(tx) === id) rd++;
-    if (cur) { cur.stacks = clamp(o.acumula || (d.stack && !sep) ? (cur.stacks || 1) + n : sep ? n : cur.stacks || 1, 1, mx); cur.rounds = sep && !rd ? 0 : Math.max(cur.rounds || 0, rd); if (src) cur.by = src; if (o.prox) cur.id = rid() } else { cur = { id: rid(), def, rounds: rd, stacks: clamp(n, 1, mx), by: src || null, ...(sep ? { fonte } : {}) }; c.effects = [...(c.effects || []), cur] }
+    if (cur) { cur.stacks = clamp(o.acumula || (d.stack && !sep) ? (cur.stacks || 1) + n : sep ? n : cur.stacks || 1, 1, mx); cur.rounds = sep && !rd ? 0 : Math.max(cur.rounds || 0, rd); if (src) cur.by = src; if (o.prox) cur.id = rid(); if (o.em && cur.em && cur.em !== o.em) cur.stacks = clamp(n, 1, mx) } else { cur = { id: rid(), def, rounds: rd, stacks: clamp(n, 1, mx), by: src || null, ...(sep ? { fonte } : {}) }; c.effects = [...(c.effects || []), cur] }
     for (const k of INST) if (o[k] !== undefined) cur[k] = o[k]; (tx.novos = tx.novos || new Set()).add(cur.id);
     Object.assign(cur, E.concTag(tx, src)); if (E.effDef(tx, cur).flags?.stun && E.flag(tx, c, 'stun')) E.atordoou(tx, id);
     tx.say('eff', { t: id, e: def, n: d.niveis ? nome + ' ' + cur.stacks : nome, r: cur.prox && !rd ? 0 : rd, s: d.niveis ? 1 : cur.stacks }); tx.fx.push({ k: 'eff', t: id, e: def });
@@ -846,14 +872,14 @@ function vttRegras(root: Solto) {
   /* chance de cada soma de n dados de d faces */
   const sums = new Map<Solto, Solto>(), sumP = E.sumP = (n: Solto, d: Solto) => { const k = n + 'd' + d; let a = sums.get(k); if (a) return a; a = [1]; for (let i = 0; i < n; i++) { const b = new Array(a.length + d).fill(0); let w = 0; for (let s = 1; s < b.length; s++) { w += a[s - 1] || 0; if (s - 1 - d >= 0) w -= a[s - 1 - d] || 0; b[s] = w / d } a = b } if (sums.size > 60) sums.clear(); sums.set(k, a); return a };
   function test(tx: Solto, id: Solto, attr: Solto, dc: Solto, o: Solto = {}) {
-    const c = tx.chars[id], pl = E.pool(tx.camp, 'test'), r = toss(pl, Math.sign(o.adv || 0)), b = E.testeBonus(tx, c, attr) + (+o.bonus || 0), total = r.nat + b, ok = dc == null ? null : total >= dc, x = pooled(pl, r);
+    const c = tx.chars[id], pl = E.pool(tx.camp, 'test'), r = toss(pl, Math.sign((+o.adv || 0) + E.modSum(tx, c, 'advTest').flat)), b = E.testeBonus(tx, c, attr) + (+o.bonus || 0), total = r.nat + b, ok = dc == null ? null : total >= dc, x = pooled(pl, r);
     tx.say('test', { t: id, attr, nat: r.nat, two: r.two, b, total, dc, ok, ...x }); tx.fx.push({ k: 'roll', t: id, nat: r.nat, total, vs: dc, ok, test: attr, ...x });
     if (ok !== null) emit(tx, ok ? 'testPass' : 'testFail', id, 1, { other: o.other }); return { ok, total, nat: r.nat }
   }
   E.test = test;
   /* disputa: cada lado rola o seu teste e o maior total vence; no empate, vence quem se defende (b) */
   function disputa(tx: Solto, aid: Solto, ka: Solto, bid: Solto, kb: Solto, o: Solto = {}) {
-    const pl = E.pool(tx.camp, 'test'), lado = (id: Solto, k: Solto, adv: Solto, bonus: Solto) => { const r = toss(pl, Math.sign(+adv || 0)), b = E.testeBonus(tx, tx.chars[id], k) + (+bonus || 0); return { t: id, attr: k, nat: r.nat, two: r.two, b, total: r.nat + b, ...pooled(pl, r) } };
+    const pl = E.pool(tx.camp, 'test'), lado = (id: Solto, k: Solto, adv: Solto, bonus: Solto) => { const r = toss(pl, Math.sign((+adv || 0) + E.modSum(tx, tx.chars[id], 'advTest').flat)), b = E.testeBonus(tx, tx.chars[id], k) + (+bonus || 0); return { t: id, attr: k, nat: r.nat, two: r.two, b, total: r.nat + b, ...pooled(pl, r) } };
     const a = lado(aid, ka, o.adv, o.bonus), b = lado(bid, kb, o.advB, o.bonusB), ok = a.total > b.total, dado = (q: Solto) => ({ k: 'roll', t: q.t, nat: q.nat, total: q.total, test: q.attr, ...(q.pd ? { pd: q.pd } : {}), ...(q.r ? { r: q.r } : {}) });
     tx.say('disputa', { t: aid, a, b, ok }); tx.fx.push({ ...dado(a), ok: null }, { ...dado(b), vs: a.total, ok: !ok, disp: 1 });
     emit(tx, ok ? 'testPass' : 'testFail', aid, 1, { other: bid }); if (tx.chars[bid]) emit(tx, ok ? 'testFail' : 'testPass', bid, 1, { other: aid }); return ok
@@ -863,12 +889,13 @@ function vttRegras(root: Solto) {
   /* dados do ataque: o que o jogador trocou na hora, o da ação ou o padrão da mesa */
   E.hitPool = (w: Solto, a: Solto, act: Solto, p: Solto = {}, t: Solto) => { const h = act.hit || {}, df = E.pool(w.camp, 'hit'), n0 = h.n === '' || h.n == null ? null : Math.trunc(E.roll(h.n, E.getter(w, a, t), { avg: true }).total), n = clamp(+p.dn || n0 || df.n, 1, 60), d = clamp(Math.trunc(+p.dd || +h.d || df.d), 2, 1000); return { n, d, def: n0 == null && !+h.d, over: !!((+p.dn && +p.dn !== (n0 || df.n)) || (+p.dd && +p.dd !== (+h.d || df.d))) } };
   E.hitText = (camp: Solto, h: Solto) => { const df = E.pool(camp, 'hit'), b = String(h.bonus || '0').trim(); return (h.n || df.n) + 'd' + (+h.d || df.d) + (b && b !== '0' ? (b[0] === '-' ? ' − ' + b.slice(1) : ' + ' + b) : '') };
-  E.hitInfo = (w: Solto, a: Solto, act: Solto, t: Solto, p: Solto = {}) => {
+  E.hitInfo = (w: Solto, a: Solto, act: Solto, t: Solto, p: Solto = {}) => { const ant = w.atq; w.atq = { act }; try { return hitInfo0(w, a, act, t, p) } finally { w.atq = ant } };
+  const hitInfo0 = (w: Solto, a: Solto, act: Solto, t: Solto, p: Solto): Solto => {
     const h = act.hit || { mode: 'auto' }, g = E.getter(w, a, t);
     if (h.mode === 'ca') {
       const adv = Math.sign((+h.adv || 0) + (+p.adv || 0) + E.stat(w, a, 'adv') + E.stat(w, t, 'advAgainst')), b = E.roll(h.bonus || '0', g, { avg: true }).total + (q => Math.round(q.flat * (1 + q.pct / 100)))(E.modSum(w, a, 'atk', t)) + E.modSum(w, t, 'contra', a).flat + (+p.bonus || 0), ca = E.stat(w, t, 'ca'), pl = E.hitPool(w, a, act, p, t), top = pl.n * pl.d, own = !pl.over && h.crit !== '' && h.crit != null && !(+h.crit === 20 && !isD20(pl) && pl.def), cr = w.camp.contCfg?.semCrit ? Infinity : Math.max(pl.n + 1, (own ? +h.crit : top) - E.stat(w, a, 'crit'));
       /* tot: o total de uma rolagem; passa: se ela acerta */
-      const k = 1 + E.modSum(w, a, 'atkTot', t).pct / 100, bt = Math.trunc(b), nunca = E.flag(w, t, 'intocavel'), sempre = E.stat(w, a, 'certo') > 0 || E.stat(w, t, 'exposto') > 0, tot = (n: Solto) => k === 1 ? n + bt : Math.floor((n + bt) * k), passa = (n: Solto) => !nunca && (sempre || n >= cr || (tot(n) >= ca && !(n === pl.n && w.camp.settings?.crit !== false)));
+      const k = 1 + E.modSum(w, a, 'atkTot', t).pct / 100, mn = k > 1 ? E.modSum(w, a, 'atkMin', t).flat : 0, bt = Math.trunc(b), sempre = (E.modSum(w, a, 'certo', t).flat > 0 || E.stat(w, t, 'exposto') > 0) && !E.flag(w, t, 'semcerto'), nunca = E.flag(w, t, 'intocavel') || (!sempre && E.flag(w, t, 'desviatudo')), tot = (n: Solto) => k === 1 ? n + bt : Math.max(Math.floor((n + bt) * k), mn ? n + bt + mn : -Infinity), passa = (n: Solto) => !nunca && (sempre || n >= cr || (tot(n) >= ca && !(n === pl.n && w.camp.settings?.crit !== false)));
       let p1 = 0; sumP(pl.n, pl.d).forEach((q: Solto, n: Solto) => { if (q && passa(n)) p1 += q }); const es = clamp(E.modSum(w, t, 'esquiva').flat, 0, 100); if (es) p1 *= 1 - es / 100;
       return { adv, b: bt, ca, cr, pl, tot, passa, p: adv > 0 ? 1 - (1 - p1) ** 2 : adv < 0 ? p1 * p1 : p1 }
     }
@@ -879,6 +906,7 @@ function vttRegras(root: Solto) {
   function tryHit(tx: Solto, a: Solto, act: Solto, t: Solto, p: Solto) {
     const h = act.hit || { mode: 'auto' };
     if (h.mode !== 'ca' && a.id !== t.id && E.rel(tx, a, t) === 'enemy' && E.flag(tx, t, 'intocavel')) { tx.say('text', { t: t.id, x: 'não pode ser atingido agora' }); return { ok: false } }
+    if (act.magic && a.id !== t.id && E.rel(tx, a, t) === 'enemy' && (E.flag(tx, t, 'antimagia') || E.sources(tx, t).some((q: Solto) => q.flags?.antimagia))) { tx.say('text', { t: t.id, x: 'está protegido: a magia não passa' }); return { ok: false } }
     if (h.mode === 'auto') return { ok: true };
     if (h.mode === 'test') { const dc = Math.trunc(E.roll(h.dc || '10', E.getter(tx, a, t)).total), r = test(tx, t.id, h.attr, dc, { other: a.id }); return { ok: !r.ok } }
     if (h.mode === 'disputa') return { ok: disputa(tx, a.id, h.meu, t.id, h.attr) };
@@ -887,7 +915,7 @@ function vttRegras(root: Solto) {
   }
 
   /* ---------- passos de uma ação ---------- */
-  E.TYPES = { damage: { n: 'Causar dano', d: { f: '1d8', dt: 'fisico' } }, heal: { n: 'Curar', d: { f: '1d8' } }, shield: { n: 'Dar vida temporária', d: { f: '10' } }, effect: { n: 'Aplicar efeito', d: { eff: '', rounds: 3, stacks: 1 } }, cleanse: { n: 'Remover efeitos', d: { eff: '*bad' } }, vari: { n: 'Mudar variável', d: { v: '', op: '+', f: '1' } }, campo: { n: 'Mudar campo da ficha', d: { k: '', op: '-', f: '1' } }, test: { n: 'Pedir um teste', d: { attr: 'agi', dc: '13', pass: [], fail: [] } }, blocks: { n: 'Gerar blocos', d: { kind: '', place: 'pattern', pat: ['111'], n: 4, rounds: 3 }, pt: 1 }, clear: { n: 'Destruir blocos', d: { r: 1 }, pt: 1 }, summon: { n: 'Invocar personagem', d: { tpl: '', f: '1', rounds: 0 }, pt: 1 }, push: { n: 'Empurrar ou puxar', d: { n: 2, dir: 'away' } }, teleport: { n: 'Teleportar para o ponto', d: {}, pt: 1 }, light: { n: 'Criar luz', d: { bright: 2, dim: 5, color: '#ffcf87', rounds: 5 }, pt: 1 }, coins: { n: 'Moedas', d: { f: '10', mode: 'steal' } }, extra: { n: 'Dar ação extra', d: { what: 'acts', f: '1' } }, chain: { n: 'Usar outra habilidade', d: { act: '' } }, say: { n: 'Narrar um texto', d: { x: '' } }, dado: { n: 'Rolar um dado para os próximos passos', d: { f: '1d6', k: 'dado' } }, espaco: { n: 'Recuperar espaços de magia', d: { n: 'soma', f: '1' } }, fase: { n: 'Mudar de estágio', d: { to: 'self', n: 'prox', v: 2, x: '' } } };
+  E.TYPES = { damage: { n: 'Causar dano', d: { f: '1d8', dt: 'fisico' } }, heal: { n: 'Curar', d: { f: '1d8' } }, shield: { n: 'Dar vida temporária', d: { f: '10' } }, effect: { n: 'Aplicar efeito', d: { eff: '', rounds: 3, stacks: 1 } }, cleanse: { n: 'Remover efeitos', d: { eff: '*bad' } }, vari: { n: 'Mudar variável', d: { v: '', op: '+', f: '1' } }, campo: { n: 'Mudar campo da ficha', d: { k: '', op: '-', f: '1' } }, test: { n: 'Pedir um teste', d: { attr: 'agi', dc: '13', pass: [], fail: [] } }, blocks: { n: 'Gerar blocos', d: { kind: '', place: 'pattern', pat: ['111'], n: 4, rounds: 3 }, pt: 1 }, clear: { n: 'Destruir blocos', d: { r: 1 }, pt: 1 }, summon: { n: 'Invocar personagem', d: { tpl: '', f: '1', rounds: 0 }, pt: 1 }, push: { n: 'Empurrar ou puxar', d: { n: 2, dir: 'away' } }, teleport: { n: 'Teleportar para o ponto', d: {}, pt: 1 }, light: { n: 'Criar luz', d: { bright: 2, dim: 5, color: '#ffcf87', rounds: 5 }, pt: 1 }, anula: { n: 'Cancelar a magia', d: { f: '' } }, coins: { n: 'Moedas', d: { f: '10', mode: 'steal' } }, extra: { n: 'Dar ação extra', d: { what: 'acts', f: '1' } }, chain: { n: 'Usar outra habilidade', d: { act: '' } }, say: { n: 'Narrar um texto', d: { x: '' } }, dado: { n: 'Rolar um dado para os próximos passos', d: { f: '1d6', k: 'dado' } }, espaco: { n: 'Recuperar espaços de magia', d: { n: 'soma', f: '1' } }, fase: { n: 'Mudar de estágio', d: { to: 'self', n: 'prox', v: 2, x: '' } } };
   E.WHEN = [['hit', 'Se acertar'], ['miss', 'Se errar'], ['always', 'Acertando ou não'], ['crit', 'Se for crítico'], ['kill', 'Se derrubar o alvo'], ['cast', 'Uma vez, ao usar']];
   E.TO = [['target', 'o alvo'], ['self', 'quem usa'], ['allies', 'aliados em volta de quem usa'], ['enemies', 'inimigos em volta de quem usa'], ['tallies', 'aliados em volta do alvo'], ['tenemies', 'inimigos em volta do alvo'], ['ferido', 'o aliado mais ferido em volta de quem usa'], ['perto', 'o inimigo mais perto de quem usa'], ['todos', 'todos em volta de quem usa, até objetos']];
   function whoOf(tx: Solto, b: Solto, x: Solto) {
@@ -902,6 +930,8 @@ function vttRegras(root: Solto) {
     const around = b.to[0] === 't' ? tx.chars[x.tgt] : tx.chars[me], c = tx.chars[me], rel = b.to.endsWith('allies') ? 'ally' : 'enemy'; if (!around || !c) return [];
     return Object.values<Solto>(tx.chars).filter((o: Solto) => o.scene === c.scene && alive(o) && o.kind !== 'objeto' && E.rel(tx, c, o) === rel && (!+b.r || within(tx, around, o, +b.r)) && !(b.to[0] === 't' && o.id === x.tgt)).map((o: Solto) => o.id)
   }
+  /* lim = no máximo tantos alvos, os mais perto */
+  const perto = (tx: Solto, l: Solto[], b: Solto, x: Solto): Solto[] => { const c = tx.chars[b.to?.[0] === 't' && b.to !== 'target' && b.to !== 'todos' ? x.tgt : x.self || x.src]; if (b.outros) l = l.filter((i: Solto) => i !== (x.self || x.src)); return +b.lim > 0 && c ? l.slice().sort((p: Solto, q: Solto) => (tx.chars[p] ? dist(tx, c, tx.chars[p]) : 99) - (tx.chars[q] ? dist(tx, c, tx.chars[q]) : 99)).slice(0, +b.lim) : l };
   function runBlocks(tx: Solto, blocks: Solto, x: Solto) {
     if ((x.lvl || 0) > 6) return;
     for (let b of blocks || []) {
@@ -910,7 +940,7 @@ function vttRegras(root: Solto) {
       if (+b.chance && +b.chance < 100) { const r = die(100); if (r > +b.chance) { tx.say('text', { x: (E.TYPES[b.type]?.n || '') + ': chance de ' + b.chance + '% falhou (' + r + ')' }); continue } }
       if (b.conds?.list?.length && !E.condsOk(tx, b.conds, a, tx.chars[x.tgt])) continue;
       if (E.TYPES[b.type]?.pt) { place(tx, b, x); continue }
-      for (const id of whoOf(tx, b, x)) { const t = tx.chars[id]; if (!t || (b.outros && id === (x.self || x.src))) continue; const g = E.getter(tx, a || t, t, { ...x.extra, ...tx.dados }); step(tx, b, x, a, t, g) }
+      for (const id of perto(tx, whoOf(tx, b, x), b, x)) { const t = tx.chars[id]; if (!t || (b.outros && id === (x.self || x.src))) continue; const g = E.getter(tx, a || t, t, { ...x.extra, ...tx.dados }); step(tx, b, x, a, t, g) }
     }
   }
   function step(tx: Solto, b: Solto, x: Solto, a: Solto, t: Solto, g: Solto) {
@@ -922,13 +952,18 @@ function vttRegras(root: Solto) {
         if (+b.mult) n *= b.mult / 100; const real = damage(tx, src, id, Math.max(0, Math.floor(n)), b.dt, { f: b.f, dice: r.dice, crit: x.crit });
         if (+b.drain && src && real) heal(tx, src, src, Math.floor(real * b.drain / 100)); break
       }
-      case 'heal': { const r = E.roll(b.f, g); let n = r.total; if (src) { const m = E.modSum(tx, a, 'heal'); n = (n + m.flat) * (1 + m.pct / 100) } heal(tx, src, id, n, { f: b.f, dice: r.dice }); break }
-      case 'shield': { const n = E.roll(b.f, g).total; t.tmp = Math.max(+t.tmp || 0, n); tx.say('text', { t: id, x: 'recebe ' + n + ' de vida temporária' }); tx.fx.push({ k: 'eff', t: id, e: 'tmp' }); break }
+      case 'heal': { const r = E.roll(b.f, g); let n = r.total; if (+b.mult) n *= b.mult / 100; if (src) { const m = E.modSum(tx, a, 'heal'); n = (n + m.flat) * (1 + m.pct / 100) } heal(tx, src, id, n, { f: b.f, dice: r.dice }); break }
+      case 'shield': {
+        const n = Math.round(E.roll(b.f, g).total * (1 + (src ? E.modSum(tx, a, 'escudo').pct : 0) / 100)), rd = Math.max(0, +b.rounds || 0);
+        if (n >= (+t.tmp || 0)) { t.tmp = n; if (rd) t.tmpR = rd + (tx.camp.contCfg?.rodadaCheia && E.turnId(tx) === id ? 1 : 0); else delete t.tmpR } tx.say('text', { t: id, x: 'recebe ' + n + ' de vida temporária' + (rd ? ' por ' + rd + (rd > 1 ? ' rodadas' : ' rodada') : '') }); tx.fx.push({ k: 'eff', t: id, e: 'tmp' }); break }
       case 'effect': {
         /* renova: só estica a duração do que esta fonte já deu, sem encher o registro */
         if (b.renova) { const rd = (+b.rounds || 1) + (tx.camp.contCfg?.rodadaCheia && E.turnId(tx) === id ? 1 : 0); for (const e of t.effects || []) if (String(e.fonte || '').startsWith(b.renova) && e.rounds) e.rounds = Math.max(e.rounds, rd); break }
         if (b.impro) { E.improEfeito(tx, src, id, b); break }
-        const rd = typeof b.rounds === 'string' && b.rounds && isNaN(+b.rounds) ? E.roll(b.rounds, g).total : b.rounds; giveEffect(tx, src, id, b.eff, rd, E.roll(b.stacks || 1, g).total, { ...b, fonte: b.fonte || x.fonte }); break
+        const rd = typeof b.rounds === 'string' && b.rounds && isNaN(+b.rounds) ? E.roll(b.rounds, g).total : b.rounds;
+        /* com = casas: só vale perto de quem usou ou dos outros alvos. em = só contra o alvo desta ação. conta = a fórmula vira número agora. solto = soma com o que já havia */
+        const eu = x.self || x.src, com = +b.com ? { ids: id === eu ? (x.todos || [x.tgt]).filter((i: Solto) => i && i !== eu) : [eu], r: +b.com } : undefined;
+        giveEffect(tx, src, id, b.eff, rd, E.roll(b.stacks || 1, g).total, { ...b, fonte: b.solto ? rid() : b.fonte || x.fonte, com, em: b.em ? x.tgt : undefined, ...(b.conta ? { f: String(E.roll(b.f, g).total) } : {}) }); break
       }
       case 'fase': E.faseVai(tx, id, b, src); break;
       case 'dado': { const r = E.roll(b.f, g); tx.dados = { ...tx.dados, [b.k || 'dado']: r.total }; tx.say('text', { t: id, x: 'rola ' + b.f + ' e tira ' + r.total }); break }
@@ -937,10 +972,12 @@ function vttRegras(root: Solto) {
         for (const z of E.espacos(tx, t).sort((p: Solto, r: Solto) => r.n - p.n)) { let u = z.usados; if (!soma && b.n !== 'alto' && +b.n !== z.n) continue; while (u > 0 && k >= (soma ? z.n : 1)) { u--; q++; k -= soma ? z.n : 1 } if (u !== z.usados) Object.assign(t, E.espacoMuda(tx.camp, t, z.n, { usados: u })) }
         tx.say('text', { t: id, x: q ? 'recupera ' + q + (q > 1 ? ' espaços de magia' : ' espaço de magia') : 'não tem espaço de magia gasto para recuperar' }); break
       }
-      case 'cleanse': { const l = t.effects || [], tira = new Set<Solto>(), keep = l.filter((e: Solto) => { const d = E.effDef(tx, e), fica = b.eff === '*all' ? false : b.eff === '*bad' ? d.good : b.eff === '*good' ? !d.good : e.def !== b.eff; if (fica || !+b.n) return fica; if (!tira.has(d.name) && tira.size >= +b.n) return true; tira.add(d.name); return false }); if (keep.length < l.length) { t.effects = keep; tx.say('text', { t: id, x: 'perde ' + l.filter((e: Solto) => !keep.includes(e)).map((e: Solto) => E.effDef(tx, e).name).join(', ') }) } break }
+      case 'cleanse': { const l = t.effects || [], tira = new Set<Solto>(), keep = l.filter((e: Solto) => { const d = E.effDef(tx, e), fica = (b.nome && slug(d.name) !== slug(b.nome)) || (b.meu && e.by !== (x.self || x.src)) ? true : b.eff === '*all' ? false : b.eff === '*bad' ? d.good : b.eff === '*good' ? !d.good : e.def !== b.eff; if (fica || !+b.n) return fica; if (!tira.has(d.name) && tira.size >= +b.n) return true; tira.add(d.name); return false }); if (keep.length < l.length) { t.effects = keep; tx.say('text', { t: id, x: 'perde ' + l.filter((e: Solto) => !keep.includes(e)).map((e: Solto) => E.effDef(tx, e).name).join(', ') }) } break }
       case 'vari': {
         const n = E.roll(b.f, g).total, v = E.varDef(tx, b.v); if (!v) break; if (b.op === '=') { setVar(tx, id, b.v, n); break }
-        const m = E.modSum(tx, t, (b.op === '-' ? 'loss:' : 'gain:') + b.v); addVar(tx, id, b.v, Math.round(((b.op === '-' ? -1 : 1) * n) * Math.max(0, 1 + m.pct / 100))); break
+        const m = E.modSum(tx, t, (b.op === '-' ? 'loss:' : 'gain:') + b.v), d = addVar(tx, id, b.v, Math.round(((b.op === '-' ? -1 : 1) * n) * Math.max(0, 1 + m.pct / 100)));
+        /* emprestado: some no fim do combate, se não for usado */
+        if (b.emp && d > 0 && tx.combat.on) t.emp = { ...t.emp, [b.v]: (+t.emp?.[b.v] || 0) + d }; break
       }
       case 'campo': { const d = E.fieldDef(tx.camp, t, b.k); if (!d || d.type === 'calc') break; const n = E.roll(b.f, g).total, cur = d.type === 'check' ? (t.fields?.[b.k] ? 1 : 0) : +(t.fields?.[b.k] ?? d.def ?? 0) || 0; let v = b.op === '=' ? n : b.op === '-' ? cur - n : cur + n; if (d.type === 'cont') v = clamp(v, 0, E.fieldMax(tx, t, d)); if (v === cur) break; t.fields = { ...t.fields, [b.k]: d.type === 'check' ? v > 0 : r6(v) }; tx.say('text', { t: id, x: d.type === 'check' ? (v > 0 ? 'marca ' : 'desmarca ') + d.label : d.label + ' ' + (v > cur ? '+' : '−') + Math.abs(r6(v - cur)) + ', agora ' + r6(v) }); break }
       case 'test': { const dc = Math.trunc(E.roll(b.dc, g).total), r = test(tx, id, b.attr, dc, { other: src }); runBlocks(tx, r.ok ? b.pass : b.fail, { ...x, tgt: id, lvl: (x.lvl || 0) + 1 }); break }
@@ -961,34 +998,50 @@ function vttRegras(root: Solto) {
         if (b.mode === 'steal' || b.mode === 'lose') { n = Math.min(n, have); t.coins[cur] = have - n; if (b.mode === 'steal' && a) { a.coins = { ...a.coins }; a.coins[cur] = (+a.coins[cur] || 0) + n } } else t.coins[cur] = have + n;
         tx.say('text', { t: id, x: (b.mode === 'steal' || b.mode === 'lose' ? 'perde ' : 'ganha ') + n + ' ' + (byId(tx.camp.currencies, cur)?.short || '') }); break
       }
-      case 'extra': { if (b.what === 'turno') { t.turn = { acts: 0, moved: 0 }; tx.say('text', { t: id, x: 'pode jogar o turno de novo' }); break } const n = E.roll(b.f, g).total; if (String(b.what).startsWith('k:')) { const k = byId(E.actKinds(tx.camp), b.what.slice(2)); if (k) { E.kindSpend(t, k.id, -n); tx.say('text', { t: id, x: 'ganha +' + n + ' ' + k.name.toLowerCase() }) } break } t.turn = { ...t.turn }; t.turn[b.what] = (+t.turn[b.what] || 0) - n; tx.say('text', { t: id, x: 'ganha ' + n + (b.what === 'acts' ? (n > 1 ? ' ações extras' : ' ação extra') : ' casas de movimento') }); break }
+      case 'extra': {
+        /* ja = pode atacar na hora, fora da vez dele */
+        if (b.what === 'ja') { if (!tx.combat.on) break; const n = Math.max(1, E.roll(b.f || 1, g).total); if (E.turnId(tx) === id) { E.kindSpend(t, 'tp_acao', -n); tx.say('text', { t: id, x: 'ganha mais uma ação' }) } else { t.ja = (+t.ja || 0) + n; tx.say('text', { t: id, x: 'pode atacar agora, fora da vez' }); tx.fx.push({ k: 'nota', t: id, x: 'Ataque agora!', c: '#ffe28a' }) } break }
+        if (b.what === 'turno') { t.turn = { acts: 0, moved: 0 }; tx.say('text', { t: id, x: 'pode jogar o turno de novo' }); break } const n = E.roll(b.f, g).total; if (String(b.what).startsWith('k:')) { const k = byId(E.actKinds(tx.camp), b.what.slice(2)); if (k) { E.kindSpend(t, k.id, -n); tx.say('text', { t: id, x: 'ganha +' + n + ' ' + k.name.toLowerCase() }) } break } t.turn = { ...t.turn }; t.turn[b.what] = (+t.turn[b.what] || 0) - n; tx.say('text', { t: id, x: 'ganha ' + n + (b.what === 'acts' ? (n > 1 ? ' ações extras' : ' ação extra') : ' casas de movimento') }); break }
       case 'chain': { const k = byId(tx.camp.actions, b.act); if (k && a) resolve(tx, a.id, k, [id], { ...x, pre: null, lvl: (x.lvl || 0) + 1, used: false, fonte: k.id }); break }
       case 'say': tx.say('text', { x: String(b.x || '').replace(/\{alvo\}/g, t.name).replace(/\{eu\}/g, a?.name || '') }); break
+      /* só faz efeito na reação "quando um inimigo lançar uma magia". f = dado que precisa alcançar o nível dela */
+      case 'anula': {
+        const k = x.contra; if (!k) { tx.say('text', { t: id, x: 'tenta cancelar uma magia. O mestre diz qual foi' }); break }
+        const r = String(b.f || '').trim() ? E.roll(b.f, g) : null; if (r) { tx.say('text', { t: id, x: 'rola ' + b.f + ' e tira ' + r.total + ' contra a magia de nível ' + k.nv }); if (r.total < k.nv) { tx.anulou = tx.anulou || false; break } }
+        tx.anulou = b.volta ? 'volta' : tx.anulou || 'anula'; tx.fx.push({ k: 'go', s: id, t: k.de, m: 'feixe', c: '#c9b3e3' }, { k: 'nota', t: k.de, x: 'Cancelada!', c: '#c9b3e3' }); break
+      }
+      default: E.PASSOS[b.type]?.(tx, b, x, a, t, g)
     }
   }
   /* passos que mexem no mapa */
   function place(tx: Solto, b: Solto, x: Solto) {
     const a = tx.chars[x.self || x.src], t = tx.chars[x.tgt], sid = (a || t)?.scene, s = tx.scenes[sid]; if (!s) return;
     const pt = x.when !== 'cast' && t ? { x: t.x, y: t.y } : x.point || (t && t !== a ? { x: t.x, y: t.y } : a ? { x: a.x, y: a.y } : null); if (!pt) return; const rd = tx.combat.on ? tx.combat.round : 0, until = (n: Solto) => +n > 0 ? rd + +n : null;
-    if (b.type === 'blocks') {
-      const k = byId(tx.camp.kinds, b.kind); if (!k) return; const cells = (b.place === 'free' && x.cells?.length ? x.cells : G.patCells(b.pat || ['1'], x.rot, pt)).filter(([u, v]: Solto) => u >= 0 && v >= 0 && u < s.w && v < s.h && (s.tiles?.[v]?.[u] || '.') !== ' ');
+    if (E.PASSOSPT[b.type]) E.PASSOSPT[b.type](tx, b, x, a, t, pt, until);
+    else if (b.type === 'blocks') {
+      const k = byId(tx.camp.kinds, b.kind); if (!k) return; const cells = (b.place === 'area' ? x.areaC || [] : b.place === 'free' && x.cells?.length ? x.cells : G.patCells(b.pat || ['1'], x.rot, pt)).filter(([u, v]: Solto) => u >= 0 && v >= 0 && u < s.w && v < s.h && (s.tiles?.[v]?.[u] || '.') !== ' ');
       const occ = new Set<Solto>(); if (k.solid) for (const c of Object.values<Solto>(tx.chars)) if ((c as Solto).scene === sid && !(c as Solto).down && !(c as Solto).parede) for (const [u, v] of G.cellsOf(c)) occ.add(u + ',' + v);
       const put = cells.filter(([u, v]: Solto) => !occ.has(u + ',' + v)), ks = new Set<Solto>(put.map((c: Solto) => c.join())), tag = put.length ? E.concTag(tx, a?.id) : {}; s.blocks = [...(s.blocks || []).filter((q: Solto) => !ks.has(q.x + ',' + q.y)), ...put.map(([u, v]: Solto) => ({ x: u, y: v, k: b.kind, until: until(b.rounds), by: a?.id || null, ...tag }))];
       tx.say('text', { x: 'cria ' + put.length + ' ' + (put.length === 1 ? 'bloco' : 'blocos') + ' de ' + k.name + (+b.rounds ? ' por ' + b.rounds + ' rodadas' : '') }); tx.fx.push({ k: 'cells', c: put, dt: k.color });
       if (!k.solid) for (const c of Object.values<Solto>(tx.chars)) if ((c as Solto).scene === sid && alive(c) && !(c as Solto).parede && G.cellsOf(c).some((q: Solto) => ks.has(q.join()))) enter(tx, (c as Solto).id, [[(c as Solto).x, (c as Solto).y]], b.kind)
     }
-    else if (b.type === 'clear') { const n = (s.blocks || []).length; s.blocks = (s.blocks || []).filter((q: Solto) => Math.hypot(q.x - pt.x, q.y - pt.y) > (+b.r || 0) + .1); if (n > s.blocks.length) tx.say('text', { x: 'destrói ' + (n - s.blocks.length) + ' blocos' }) }
+    else if (b.type === 'clear') { const n = (s.blocks || []).length; s.blocks = (s.blocks || []).filter((q: Solto) => (b.kind && q.k !== b.kind) || Math.hypot(q.x - pt.x, q.y - pt.y) > (+b.r || 0) + .1); if (n > s.blocks.length) tx.say('text', { x: 'destrói ' + (n - s.blocks.length) + ' blocos' }) }
     else if (b.type === 'summon') {
-      const tpl = tx.chars[b.tpl]; if (!tpl) { tx.say('text', { x: 'invocação sem modelo definido' }); return } const n = clamp(E.roll(b.f || 1, E.getter(tx, a, t, x.extra)).total, 0, 12);
+      const tpl = b.copia && a ? { ...clone(a), name: a.name + ' (cópia)', effects: [], tmp: 0, extras: [], enc: undefined, em: undefined, inv: (a.inv || []).filter((i: Solto) => i.on).map(clone), coins: {}, traits: [...clone(a.traits || []), { id: 'copia', name: 'Cópia', mods: [{ s: 'hpMax', op: '%', v: -50 }], triggers: [] }], gemeo: a.id, tpl: true } : b.novo ? E.newChar({ ...clone(b.novo), ...(b.cara && a ? { art: a.art, img: a.img, forma: a.forma, size: a.size } : {}), hp: b.novo.hpMax, tpl: true }) : tx.chars[b.tpl]; if (!tpl) { tx.say('text', { x: 'invocação sem modelo definido' }); return } const n = clamp(E.roll(b.f || 1, E.getter(tx, a, t, x.extra)).total, 0, 12);
+      /* max: quantos destes a pessoa pode ter; os mais antigos vão embora */
+      if (+b.max) { const l = Object.values<Solto>(tx.chars).filter((c: Solto) => c.owner === a?.id && c.inv0 === (b.tag || tpl.name) && !c.tpl); for (const c of l.slice(0, Math.max(0, l.length + n - b.max))) { tx.say('text', { x: c.name + ' vai embora' }); tx.drop(c.id) } }
       for (let i = 0; i < n; i++) {
-        const c = clone(tpl); c.id = 'c' + rid(); c.tpl = false; c.scene = sid; c.kind = ['totem', 'objeto'].includes(tpl.kind) ? tpl.kind : 'invocado'; c.vanish = true; c.owner = a?.id; c.team = a?.team || tpl.team; c.controllers = clone(a?.controllers || []); c.until = until(b.rounds); c.turn = { acts: 0, moved: 0 };
-        const lv = E.getter(tx, a, t, x.extra); if (tpl.hpF) c.hpMax = Math.max(1, E.roll(tpl.hpF, lv).total); c.hp = c.hpMax;
+        const c = clone(tpl); c.id = 'c' + rid(); c.tpl = false; c.scene = sid; c.kind = ['totem', 'objeto'].includes(tpl.kind) ? tpl.kind : 'invocado'; c.vanish = true; c.owner = a?.id; c.team = a?.team || tpl.team; c.controllers = clone(a?.controllers || []); c.until = until(b.rounds); c.turn = { acts: 0, moved: 0 }; if (+b.max) c.inv0 = b.tag || tpl.name;
+        const lv = E.getter(tx, a, t, x.extra); if (tpl.hpF) c.hpMax = Math.max(1, E.roll(tpl.hpF, lv).total); c.hp = c.cont ? E.stat(tx, c, 'hpMax') : c.hpMax; for (const e of c.effects || []) if (e.by === 'dono') e.by = a?.id;
+        if (b.doDono && a) { c.level = E.nivel(tx, a); if (tpl.hpF) c.hpMax = Math.max(1, E.roll(tpl.hpF, lv).total); c.hpMax += Math.max(0, E.modSum(tx, a, 'invoc').flat); c.hp = c.hpMax; if (E.modSum(tx, a, 'invocVoa').flat > 0) c.alt = 1 } if (b.cara && a) c.ca = E.stat(tx, a, 'ca');
         const o = Object.values<Solto>(tx.chars).filter((q: Solto) => q.scene === sid && !q.down && !q.parede).map((q: Solto) => ({ ...q, block: 1 })), free = freeSpot(s, tx.camp.kinds, { ...c, ...pt }, o); if (!free) { tx.say('text', { x: 'não há espaço para invocar' }); break }
         c.x = free.x; c.y = free.y; c.name = n > 1 ? tpl.name + ' ' + (i + 1) : tpl.name; const pc = E.concTag(tx, a?.id).conc; if (pc) c.porConc = pc; tx.add(c); tx.say('text', { x: 'invoca ' + c.name + (+b.rounds ? ' por ' + b.rounds + ' rodadas' : '') }); tx.fx.push({ k: 'cells', c: [[c.x, c.y]], dt: '#fff' });
         if (tx.combat.on && !c.noTurn && c.kind !== 'objeto') { const at = tx.combat.order.findIndex((q: Solto) => q.id === a?.id); tx.combat.order.splice(at < 0 ? tx.combat.order.length : at + 1 + i, 0, { id: c.id, v: tx.combat.order[at]?.v || 0 }) }
+        /* chega: o que ela faz ao aparecer */
+        if (b.chega?.length) runBlocks(tx, b.chega, { src: c.id, self: c.id, tgt: c.id, when: 'hit', block: true })
       }
     }
-    else if (b.type === 'teleport') { if (!a) return; const o = Object.values<Solto>(tx.chars).filter((q: Solto) => q.scene === sid && !q.down && !q.parede && q.id !== a.id).map((q: Solto) => ({ ...q, block: 1 })), f = freeSpot(s, tx.camp.kinds, { ...a, ...pt }, o); if (f) { a.x = f.x; a.y = f.y; tx.say('text', { t: a.id, x: 'se teleporta' }); enter(tx, a.id, [[a.x, a.y]]) } }
+    else if (b.type === 'teleport') { if (!a) return; if (E.sources(tx, a).some((q: Solto) => q.flags?.semtele)) { tx.say('text', { t: a.id, x: 'não consegue se teleportar daqui' }); return } const o = Object.values<Solto>(tx.chars).filter((q: Solto) => q.scene === sid && !q.down && !q.parede && q.id !== a.id).map((q: Solto) => ({ ...q, block: 1 })), f = freeSpot(s, tx.camp.kinds, { ...a, ...pt }, o); if (f) { a.x = f.x; a.y = f.y; tx.say('text', { t: a.id, x: 'se teleporta' }); enter(tx, a.id, [[a.x, a.y]]) } }
     else if (b.type === 'light') { s.lights = [...(s.lights || []), { id: rid(), x: pt.x + .5, y: pt.y + .5, bright: +b.bright, dim: +b.dim, color: b.color, until: until(b.rounds), magic: true, ...E.concTag(tx, a?.id) }]; tx.say('text', { x: 'cria uma luz' }) }
   }
   function freeSpot(s: Solto, kinds: Solto, c: Solto, others: Solto) {
@@ -1003,7 +1056,7 @@ function vttRegras(root: Solto) {
     const s = tx.scenes[tx.chars[id]?.scene]; if (!s) return; const fm = only ? {} : G.floorMap(tx.camp.kinds); if (!s.blocks?.length && !Object.keys(fm).length) return; const km = G.kindMap(tx.camp.kinds), til: Solto = (u: Solto, v: Solto) => s.tiles?.[v]?.[u], tinha = new Set<Solto>((de || []).map((q: Solto) => til(...q))); let last = null;
     const vale = (k: Solto, c: Solto) => k?.[field]?.length && (!(c.alt > 0) || k.air), piso = (u: Solto, v: Solto, c: Solto) => { const k = fm[til(u, v)]; return vale(k, c) && !tinha.has(k.tile) ? { k: k.id } : null };
     for (const [px, py] of path) {
-      const c = tx.chars[id]; if (!c || c.down) return; const hit = G.cellsOf({ x: px, y: py, size: c.size }).map(([u, v]: Solto) => (s.blocks || []).find((b: Solto) => b.x === u && b.y === v && (!only || b.k === only) && vale(km[b.k], c)) || piso(u, v, c)).find(Boolean);
+      const c = tx.chars[id]; if (!c || c.down) return; const hit = G.cellsOf({ x: px, y: py, size: c.size }).map(([u, v]: Solto) => (s.blocks || []).find((b: Solto) => b.x === u && b.y === v && (!only || b.k === only) && vale(km[b.k], c) && E.pegaBloco(tx, km[b.k], b, c)) || piso(u, v, c)).find(Boolean);
       if (hit && !(last && last.k === hit.k)) { tx.say('text', { t: id, x: (field === 'onEnter' ? 'entra em ' : 'começa o turno em ') + km[hit.k].name }); runBlocks(tx, km[hit.k][field], { src: hit.by && tx.chars[hit.by] ? hit.by : null, self: hit.by && tx.chars[hit.by] ? hit.by : id, tgt: id, when: 'hit', block: true }) } last = hit
     }
   }
@@ -1031,31 +1084,41 @@ function vttRegras(root: Solto) {
   };
   /* soma n ao gasto; n negativo devolve */
   E.kindSpend = (c: Solto, id: Solto, n: Solto) => { if (!n) return; const v = E.kindUsed(c, id) + n; c.turn = id === 'tp_acao' ? { ...c.turn, acts: v } : id === 'tp_reacao' ? { ...c.turn, reac: v } : { ...c.turn, k: { ...c.turn?.k, [id]: v } } };
-  E.maxActs = (w: Solto, c: Solto) => E.stat(w, c, 'actions') + (w.camp.combat?.round === 1 ? E.stat(w, c, 'actionsFirst') : 0);
+  E.maxActs = (w: Solto, c: Solto) => E.stat(w, c, 'actions') + E.stat(w, c, 'actDif') + (w.camp.combat?.round === 1 ? E.stat(w, c, 'actionsFirst') : 0);
   E.turnId = (w: Solto) => { const cb = w.camp.combat; return cb?.on ? cb.order[cb.i]?.id || null : null };
   E.moveLeft = (w: Solto, c: Solto) => r6(E.deslocamento(w, c) - (+c.turn?.moved || 0));
   /* gastos além do principal: cost.mais = outros tipos de ação; reageC = o que custa usar esta ação como reação */
   const tiposA = (act: Solto, reacao: Solto): Solto[] => [...(act.cost?.mais || []), ...(reacao && act.reageC?.k ? [{ k: act.reageC.k, n: 1 }] : [])];
   const varsA = (w: Solto, c: Solto, act: Solto, reacao: Solto): Solto[] => [...(act.cost?.vars || []), ...(reacao && act.reageC?.vars || [])].filter((v: Solto) => +v.n && E.varDef(w, v.v)).map((v: Solto) => ({ v: v.v, n: Math.max(0, Math.ceil(+v.n * (1 + E.modSum(w, c, 'custovar:' + v.v).pct / 100))) }));
+  /** A reação com reageC.deve pode gastar a ação do próximo turno, se a deste já foi usada. */
+  E.podeDever = (w: Solto, c: Solto, act: Solto, k: Solto, n: number): boolean => !!act.reageC?.deve && act.reageC.k === k.id && (+c.deve?.[k.id] || 0) + n <= E.kindMax(w, c, k);
+  /** Ganhou um ataque fora da vez (Ordem de Ataque e parecidos)? Vale para uma ação comum, e só enquanto não chega o turno dele. */
+  E.ataqueJa = (w: Solto, c: Solto, act: Solto): boolean => +c.ja > 0 && !!w.camp.combat?.on && E.turnId(w) !== c.id && E.kindOf(w.camp, act).id === 'tp_acao';
+  /** Algum efeito deixa usar esta ação sem gastar o limite dela? */
+  E.semUso = (c: Solto, act: Solto): boolean => (c.effects || []).some((e: Solto) => e.livra?.some((n: string) => slug(n) === slug(act.name)));
   E.usosDe = (act: Solto) => act.cost?.uk || act.id;
   /* conta como ataque: rola contra a CA ou, no sistema que conta assim, é da ficha e causa dano em quem não é aliado */
   E.ehAtaque = (camp: Solto, act: Solto) => act.hit?.mode === 'ca' || (!!camp.contCfg?.autoAtaque && !act.cont && act.target?.mode !== 'self' && act.target?.who !== 'allies' && (act.steps || []).some((b: Solto) => b.type === 'damage'));
   E.usable = (w: Solto, c: Solto, act: Solto, o: Solto = {}) => {
     const why = [], cs = act.cost || {}, kd = o.reacao ? byId(E.actKinds(w.camp), 'tp_reacao') : E.kindOf(w.camp, act), gasta = o.reacao ? 1 : E.kindCost(w.camp, act);
-    if (c.down) why.push('está caído'); if (E.flag(w, c, 'stun')) why.push('não pode agir agora');
+    if (c.down && !(o.reacao && act.reage === 'caiu')) why.push('está caído'); if (E.flag(w, c, 'stun')) why.push('não pode agir agora');
     if (act.magic && E.flag(w, c, 'silence')) why.push('está silenciado');
     const cb = w.camp.combat, inC = cb?.on && cb.order.some((q: Solto) => q.id === c.id);
-    if (inC && w.camp.settings?.turns !== false && !o.gm) { if (E.turnId(w) !== c.id && !act.react && !kd.fora && !o.reacao) why.push('não é o turno dele') }
-    if (inC && gasta && E.kindUsed(c, kd.id) + gasta > E.kindMax(w, c, kd)) why.push(kd.id === 'tp_reacao' ? 'já reagiu nesta rodada' : 'sem ' + kd.name.toLowerCase() + ' neste turno');
+    const ja = !o.reacao && E.ataqueJa(w, c, act);
+    if (inC && w.camp.settings?.turns !== false && !o.gm) { if (E.turnId(w) !== c.id && !act.react && !kd.fora && !o.reacao && !ja) why.push('não é o turno dele') }
+    if (c.enc && !o.gm && !o.reacao && !w.chars[c.enc.by]?.controllers?.length) why.push('está sob o controle do mestre');
+    if (act.magic || cs.impro?.n) { const mm = E.modSum(w, c, 'magiaMax').set; if (mm !== null && E.nivelMagia(w, c, act, o.nv) > mm) why.push('agora só pode usar magias de nível até ' + mm) }
+    if (inC && gasta && !ja && E.kindUsed(c, kd.id) + gasta > E.kindMax(w, c, kd)) why.push(kd.id === 'tp_reacao' ? 'já reagiu nesta rodada' : 'sem ' + kd.name.toLowerCase() + ' neste turno');
     if (kd.id === 'tp_acao' && gasta && E.flag(w, c, 'semacao')) why.push('está silenciado: não pode usar ações');
-    if (inC) for (const x of tiposA(act, o.reacao)) { const k = byId(E.actKinds(w.camp), x.k); if (k && E.kindUsed(c, k.id) + (+x.n || 1) > E.kindMax(w, c, k)) why.push('sem ' + k.name.toLowerCase() + ' neste turno') }
-    if (o.reacao && act.reageC?.cd && +c.cd?.['rg_' + act.reageC.cd] > 0) why.push('já reagiu assim nesta rodada');
+    if (inC) for (const x of tiposA(act, o.reacao)) { const k = byId(E.actKinds(w.camp), x.k); if (k && E.kindUsed(c, k.id) + (+x.n || 1) > E.kindMax(w, c, k) && !(o.reacao && E.podeDever(w, c, act, k, +x.n || 1))) why.push('sem ' + k.name.toLowerCase() + ' neste turno') }
+    if (o.reacao && act.reageC?.cd && +c.cd?.['rg_' + act.reageC.cd] > 0) why.push('já reagiu assim nesta rodada'); if (o.reacao && +act.reageC?.max && (+c.turn?.rg || 0) >= +act.reageC.max) why.push('já reagiu ' + act.reageC.max + ' vezes nesta rodada');
     for (const v of varsA(w, c, act, o.reacao)) if (E.varVal(w, c, v.v) < v.n) why.push('precisa de ' + v.n + ' de ' + E.varDef(w, v.v).name);
     if (+cs.hp && c.hp <= +cs.hp) why.push('precisa de mais de ' + cs.hp + ' de vida');
     if (+cs.coins && (+(c.coins?.[w.camp.currencies[0]?.id]) || 0) < +cs.coins) why.push('precisa de ' + cs.coins + ' moedas');
     if (+c.cd?.[act.id] > 0) why.push('volta em ' + c.cd[act.id] + (c.cd[act.id] > 1 ? ' rodadas' : ' rodada'));
-    if (cs.impro) { const x = E.improFalta(w, c, cs.impro); if (x) why.push(x) }
-    if (+cs.uses && (+c.uses?.[E.usosDe(act)] || 0) >= +cs.uses) why.push('sem usos (' + (cs.reset === 'combate' ? 'volta no próximo combate' : w.camp.rest?.[cs.reset || 'longo'] ? 'volta com ' + w.camp.rest[cs.reset || 'longo'].name.toLowerCase() : 'esgotada') + ')');
+    if (cs.impro) { const x = E.improFalta(w, c, cs.impro, o.nv); if (x) why.push(x) }
+    if (cs.tb && (+c.uses?.[cs.tb.uk] || 0) >= +cs.tb.uses) why.push('sem usos (volta com ' + (w.camp.rest?.[cs.tb.reset || 'longo']?.name || 'descanso').toLowerCase() + ')');
+    if (+cs.uses && !E.semUso(c, act) && (+c.uses?.[E.usosDe(act)] || 0) >= +cs.uses) why.push('sem usos (' + (cs.reset === 'combate' ? 'volta no próximo combate' : w.camp.rest?.[cs.reset || 'longo'] ? 'volta com ' + w.camp.rest[cs.reset || 'longo'].name.toLowerCase() : 'esgotada') + ')');
     const l = act.conds?.list || []; if (l.length) { const bad = l.filter((q: Solto) => q.of !== 'target' && !E.condOk(w, q, c, null)), selfs = l.filter((q: Solto) => q.of !== 'target'); if (act.conds.mode === 'any' ? selfs.length === l.length && bad.length === l.length : bad.length) why.push('exige ' + (act.conds.mode === 'any' ? bad.map((q: Solto) => E.condText(w.camp, q)).join(' ou ') : bad.map((q: Solto) => E.condText(w.camp, q)).join(' e '))) }
     return { ok: !why.length, why }
   };
@@ -1063,19 +1126,24 @@ function vttRegras(root: Solto) {
   /* a ação machuca? só estas acertam objetos, de qualquer time */
   const fere = (l: Solto): boolean => (l || []).some((b: Solto) => b.type === 'damage' || fere(b.pass) || fere(b.fail));
   E.fereObj = (act: Solto) => act.target?.who !== 'allies' && (act.hit?.mode === 'ca' || fere(act.steps));
+  const c0 = (w: Solto, c: Solto) => !!w.camp.combat?.on && w.camp.combat.order.some((q: Solto) => q.id === c.id);
   E.canTarget = (w: Solto, a: Solto, act: Solto, t: Solto) => {
     const g = act.target || {}; if (!t || t.tpl || t.scene !== a.scene) return 'fora da cena'; if (!!t.down !== !!g.down) return g.down ? 'só funciona em caídos' : t.kind === 'objeto' ? 'está quebrado' : 'está caído';
     const self = t.id === a.id; if (self && g.who !== 'any' && g.who !== 'allies') return 'não pode mirar em si'; if (!relOk(g.who || 'enemies', E.rel(w, a, t)) && !(t.kind === 'objeto' && ['single', 'multi'].includes(g.mode) && E.fereObj(act)) && !(!self && !E.times(w) && ['single', 'multi'].includes(g.mode))) return 'não é um alvo válido'; if (t.immortal && g.who !== 'allies') return 'não pode ser atacado';
-    if (!self && E.rel(w, a, t) === 'enemy' && E.flag(w, t, 'invisible') && !within(w, a, t, 1) && !(E.stat(w, a, 'verinv') > 0)) return 'está invisível';
-    if (['single', 'multi'].includes(g.mode) && !self && !within(w, a, t, E.rangeOf(w, a, act))) return 'fora de alcance';
-    const s = w.scenes[a.scene]; if (g.los !== false && !self && !G.sees(s, w.camp.kinds, a, t)) return 'sem linha de visão';
+    if (!self && E.rel(w, a, t) === 'enemy' && E.flag(w, t, 'invisible') && !within(w, a, t, 1) && !(E.stat(w, a, 'verinv') > 0) && !E.revelado(w, t)) return 'está invisível';
+    /* de = de onde sai: quem usa ou, na magia, um reflexo dele */
+    const s = w.scenes[a.scene], chega = (de: Solto) => ['single', 'multi'].includes(g.mode) && !self && !within(w, de, t, E.rangeOf(w, a, act)) ? 'fora de alcance' : g.los !== false && !self && !G.sees(s, w.camp.kinds, de, t) ? 'sem linha de visão' : !self && E.barreira(w, a, de, t) ? 'tem uma barreira no caminho' : '';
+    if (act.sai) { const l = E.minhas(w, a, act.sai), r = l.map(chega); return !l.length ? 'precisa ter ' + act.sai + ' em campo' : r.includes('') ? '' : r[0] }
+    const nao = chega(a); if (nao && !(act.magic && E.reflexos(w, a).some((q: Solto) => !chega(q)))) return nao;
     const ta = (a.effects || []).find((e: Solto) => E.effDef(w, e).flags?.taunt && e.by && alive(w.chars[e.by]) && w.chars[e.by].scene === a.scene); if (ta && (E.rel(w, a, t) === 'enemy' || t.kind === 'objeto') && t.id !== ta.by && g.mode === 'single') return 'está provocado: só pode mirar em ' + w.chars[ta.by].name;
+    const dif = c0(w, a) ? E.stat(w, a, 'actDif') : 0; if (dif > 0 && !self && a.turn?.av?.includes(t.id) && E.ehAtaque(w.camp, act) && E.kindOf(w.camp, act).id === 'tp_acao' && E.kindUsed(a, 'tp_acao') >= E.maxActs(w, a) - dif) return 'o ataque a mais precisa ser em outro alvo';
     const tc = (act.conds?.list || []).filter((q: Solto) => q.of === 'target'); if (tc.length && !(act.conds.mode === 'any' ? act.conds.list.some((q: Solto) => E.condOk(w, q, a, t)) : tc.every((q: Solto) => E.condOk(w, q, a, t)))) return 'exige ' + tc.map((q: Solto) => E.condText(w.camp, q)).join(' e ');
     return ''
   };
+  const ate = (a: Solto, g: Solto, pt: Solto) => g?.ate && pt ? { ...g, size: Math.max(1, Math.min(+g.size || 1, Math.round(Math.hypot(pt.x + .5 - G.center(a).x, pt.y + .5 - G.center(a).y)))) } : g;
   E.areaOf = (w: Solto, a: Solto, act: Solto, pt: Solto) => {
-    const g = act.target, s = w.scenes[a.scene]; const cells = g.mode === 'around' ? (() => { const o = [], R = +g.size || 1, z = (a.size || 1) - 1, ax = Math.round(a.x), ay = Math.round(a.y), A = { ...a, x: ax, y: ay, alt: 0 }; for (let y = ay - R; y <= ay + z + R; y++)for (let x = ax - R; x <= ax + z + R; x++)if (x >= 0 && y >= 0 && x < s.w && y < s.h && within(w, A, { x, y, size: 1 }, R)) o.push([x, y]); return o })() : G.areaCells(g.shape || 'circulo', a, pt, g.size, g.width, s.w, s.h);
-    if (g.los === false) return cells; const sg = G.sightSegs(s, w.camp.kinds), o = g.mode === 'around' || g.shape === 'cone' || g.shape === 'linha' ? G.center(a) : { x: pt.x + .5, y: pt.y + .5 }; return cells.filter(([x, y]: Solto) => G.clear(o.x, o.y, x + .5, y + .5, sg))
+    const g = ate(a, act.target, pt), s = w.scenes[a.scene]; const cells = g.mode === 'around' ? (() => { const o = [], R = +g.size || 1, z = (a.size || 1) - 1, ax = Math.round(a.x), ay = Math.round(a.y), A = { ...a, x: ax, y: ay, alt: 0 }; for (let y = ay - R; y <= ay + z + R; y++)for (let x = ax - R; x <= ax + z + R; x++)if (x >= 0 && y >= 0 && x < s.w && y < s.h && within(w, A, { x, y, size: 1 }, R)) o.push([x, y]); return o })() : G.areaCells(g.shape || 'circulo', a, pt, g.size, g.width, s.w, s.h);
+    if (g.los === false) return cells; const sg = [...G.sightSegs(s, w.camp.kinds), ...E.barreiras(w, a)], o = g.mode === 'around' || g.shape === 'cone' || g.shape === 'linha' ? G.center(a) : { x: pt.x + .5, y: pt.y + .5 }; return cells.filter(([x, y]: Solto) => G.clear(o.x, o.y, x + .5, y + .5, sg))
   };
   /* a peça c está na altura que a área alcança? pt.alt é a altura do ponto mirado. Esferas afinam para cima e para baixo;
      cones e linhas sobem ou descem de quem usa até o ponto */
@@ -1090,7 +1158,7 @@ function vttRegras(root: Solto) {
     return G.cellsOf(c).some(([x, y]: Solto) => Math.hypot(x - pt.x, y - pt.y, dz) <= R + .15)
   };
   E.targetsOf = (w: Solto, a: Solto, act: Solto, p: Solto) => {
-    const g = act.target || { mode: 'self' }, all = Object.values<Solto>(w.chars).filter((c: Solto) => c.scene === a.scene && !c.tpl);
+    const g = ate(a, act.target, p.point) || { mode: 'self' }, all = Object.values<Solto>(w.chars).filter((c: Solto) => c.scene === a.scene && !c.tpl);
     if (g.mode === 'self') return [a.id]; if (g.mode === 'single' || g.mode === 'multi') return p.targets || [];
     if (g.mode === 'allies' || g.mode === 'enemies') return all.filter(c => !E.canTarget(w, a, { ...act, target: { ...g, who: g.mode } }, c) && (!+g.range || within(w, a, c, E.rangeOf(w, a, act)))).map((c: Solto) => c.id);
     if (g.mode === 'area' || g.mode === 'around') {
@@ -1104,10 +1172,13 @@ function vttRegras(root: Solto) {
   const PT = (t: Solto) => E.TYPES[t]?.pt;
   /* efeitos de um uso só: o que já estava lá antes acaba depois do ataque; prox 'agora' acaba sempre */
   const deUso = (tx: Solto) => new Set<Solto>(Object.values<Solto>(tx.chars).flatMap((c: Solto) => (c.effects || []).filter((e: Solto) => e.prox).map((e: Solto) => e.id)));
-  const gastaUso = (tx: Solto, id: Solto, ini: Solto, ...tipos: Solto[]) => { const c = tx.chars[id]; if (!c?.effects?.some((e: Solto) => e.prox)) return; c.effects = c.effects.filter((e: Solto) => { if (!e.prox || !tipos.includes(e.prox) || (e.prox !== 'agora' && !ini.has(e.id))) return true; if (+e.vezes > 1) { e.vezes--; return true } return false }) };
+  const gastaUso = (tx: Solto, id: Solto, ini: Solto, ...tipos: Solto[]) => { const c = tx.chars[id]; if (!c?.effects?.some((e: Solto) => e.prox)) return; c.effects = c.effects.filter((e: Solto) => { if (!e.prox || !tipos.includes(e.prox) || (e.quando && !E.condsOk(tx, e.quando, c, null)) || (e.prox !== 'agora' && !ini.has(e.id)) || (e.em && tx.ultimos && !tx.ultimos.includes(e.em)) || (e.prox === 'magia' && !tx.usouGratis && e.mods?.some((m: Solto) => m.s === 'gratis')) || (e.prox === 'magia' && !tx.atq?.act?.cost?.impro?.n && e.mods?.some((m: Solto) => /^(ptsImpro|custo:)/.test(m.s)))) return true; if (+e.vezes > 1) { e.vezes--; return true } return false }) };
   function resolve(tx: Solto, aid: Solto, act: Solto, ids: Solto, x: Solto) {
-    const ini = deUso(tx), atq = E.ehAtaque(tx.camp, act); resolve0(tx, aid, act, ids, x); if (!atq) return; gastaUso(tx, aid, ini, 'ataque', 'agora'); for (const id of ids) if (id !== aid) gastaUso(tx, id, ini, 'alvo')
+    act = E.comOp(act); const ini = deUso(tx), atq = E.ehAtaque(tx.camp, act), ant = tx.atq; tx.atq = { act, ids }; resolve0(tx, aid, act, ids, { ...x, todos: ids }); tx.atq = ant; if (!atq) return;
+    const eu = tx.chars[aid]; if (eu && tx.combat.on && ids.some((i: Solto) => i !== aid)) { const k = slug(act.name); eu.ua = k; eu.turn = { ...eu.turn, arm: [...new Set<Solto>([...(eu.turn?.arm || []), k])] } }
+    tx.ultimos = ids; gastaUso(tx, aid, ini, 'ataque', 'agora'); tx.ultimos = null; for (const id of ids) if (id !== aid) gastaUso(tx, id, ini, 'alvo')
   }
+  E.resolve = resolve; E.fall = fall;
   function resolve0(tx: Solto, aid: Solto, act: Solto, ids: Solto, x: Solto) {
     const a0 = tx.chars[aid]; if (!a0) return; const base = { ...x, src: aid, self: aid, critMult: act.hit?.mult, extra: { ...x.extra, alvos: ids.length }, fonte: x.fonte || act.id };
     const cast = (act.steps || []).filter((b: Solto) => (b.when || (PT(b.type) ? 'cast' : 'hit')) === 'cast'); runBlocks(tx, cast, { ...base, when: 'cast', tgt: ids[0] || null });
@@ -1116,32 +1187,62 @@ function vttRegras(root: Solto) {
     for (const id of ids) for (let r = 0; r < reps; r++) {
       const a = tx.chars[aid], t = tx.chars[id]; if (!a || a.down && aid !== id) return; if (!t || (t.down && !act.target?.down && r > 0)) break; if (t.down && !act.target?.down) break;
       const foe = act.hit?.mode === 'ca' || E.rel(tx, a, t) === 'enemy'; if (foe && act.hit?.mode !== 'auto') tx.fx.push({ k: 'go', s: aid, t: id, m: act.anim, c: act.animCor || undefined }); else if (aid !== id || String(act.anim || '').startsWith('v:')) tx.fx.push({ k: 'go', s: aid, t: id, m: act.anim || 'aura', c: act.animCor || undefined });
-      const h = tryHit(tx, a, act, t, x), was = t.down;
+      const conta0 = tx.conta; tx.conta = { s: aid, t: id, n: 0 }; const h = tryHit(tx, a, act, t, x), was = t.down;
+      if (tx.combat.on && aid !== id && E.ehAtaque(tx.camp, act)) a.turn = { ...a.turn, at: (+a.turn?.at || 0) + 1, av: [...new Set<Solto>([...(a.turn?.av || []), id])], ...(h.ok ? { al: { ...a.turn?.al, [id]: (+a.turn?.al?.[id] || 0) + 1 } } : {}) };
       if (act.hit?.mode === 'ca' || (h.ok && aid !== id && E.ehAtaque(tx.camp, act))) { emit(tx, h.ok ? 'hit' : 'miss', aid, 1, { other: id }); if (tx.chars[id]) { emit(tx, 'attacked', id, 1, { other: aid }); if (!h.ok) emit(tx, 'dodge', id, 1, { other: aid }) } if (h.crit) { emit(tx, 'crit', aid, 1, { other: id }); if (tx.chars[id]) emit(tx, 'critTaken', id, 1, { other: aid }) } }
-      const pick = (k: Solto) => rest.filter((b: Solto) => (b.when || 'hit') === k), cx = { ...base, tgt: id, crit: h.crit, used: false, when: 'hit' };
-      for (const b of rest) { const k = b.when || 'hit'; if (k === 'always' || (k === 'hit' && h.ok) || (k === 'miss' && !h.ok) || (k === 'crit' && h.crit)) runBlocks(tx, [b], cx) }
+      const pick = (k: Solto) => rest.filter((b: Solto) => (b.when || 'hit') === k).map((b: Solto) => act.dividir && ids.length > 1 && ['damage', 'heal'].includes(b.type) ? { ...b, mult: (+b.mult || 100) / ids.length } : b), cx = { ...base, tgt: id, crit: h.crit, used: false, when: 'hit' };
+      for (const b0 of rest) { const k = b0.when || 'hit', b = act.dividir && ids.length > 1 && ['damage', 'heal'].includes(b0.type) ? { ...b0, mult: (+b0.mult || 100) / ids.length } : b0; if (k === 'always' || (k === 'hit' && h.ok) || (k === 'miss' && !h.ok) || (k === 'crit' && h.crit)) runBlocks(tx, [b], cx) }
       if (!was && (!tx.chars[id] || tx.chars[id].down)) runBlocks(tx, pick('kill'), cx);
-      if (h.ok && aid !== id && E.ehAtaque(tx.camp, act)) emit(tx, 'hitDone', aid, 1, { other: id })
+      const causado = tx.conta.n; tx.conta = conta0; if (h.ok && aid !== id && E.ehAtaque(tx.camp, act)) emit(tx, 'hitDone', aid, 1, { other: id, causado })
     }
   }
-  E.use = (w: Solto, p: Solto) => {
-    const tx: Solto = new Tx(w), a = tx.chars[p.actor], act = p.act, cs = act.cost || {}; if (!a) return null;
-    const inC = tx.combat.on && tx.combat.order.some((q: Solto) => q.id === a.id);
-    if (inC) p.reacao ? E.kindSpend(a, 'tp_reacao', 1) : E.kindSpend(a, E.kindOf(tx.camp, act).id, E.kindCost(tx.camp, act));
-    if (inC) for (const k of tiposA(act, p.reacao)) E.kindSpend(a, k.k, +k.n || 1); if (p.reacao && act.reageC?.cd) a.cd = { ...a.cd, ['rg_' + act.reageC.cd]: 1 };
-    for (const v of varsA(tx, a, act, p.reacao)) addVar(tx, a.id, v.v, -v.n, 'custo');
+  /* paga o que a ação custa. sem = a magia foi cancelada: perde o resto, mas não a ação do turno. O que foi gasto fica em tx.pago, para poder voltar */
+  const paga = (tx: Solto, a: Solto, act: Solto, p: Solto, sem = false) => {
+    const cs = act.cost || {}, inC = tx.combat.on && tx.combat.order.some((q: Solto) => q.id === a.id), pago: Solto = tx.pago = { k: [], deve: [], uses: [] };
+    const gasta = (id: Solto, n: Solto) => {
+      if (!n) return; const k = byId(E.actKinds(tx.camp), id);
+      if (p.reacao && k && E.kindUsed(a, id) + n > E.kindMax(tx, a, k) && E.podeDever(tx, a, act, k, n)) { a.deve = { ...a.deve, [id]: (+a.deve?.[id] || 0) + n }; pago.deve.push([id, n]); tx.say('text', { t: a.id, x: 'vai gastar ' + k.name.toLowerCase() + ' do próximo turno' }); return }
+      E.kindSpend(a, id, n); pago.k.push([id, n])
+    };
+    if (inC && !sem) { if (!p.reacao && E.ataqueJa(tx, a, act)) { a.ja = +a.ja - 1; if (!a.ja) delete a.ja } else p.reacao ? gasta('tp_reacao', 1) : gasta(E.kindOf(tx.camp, act).id, E.kindCost(tx.camp, act)); for (const k of tiposA(act, p.reacao)) gasta(k.k, +k.n || 1) }
+    if (p.reacao && act.reageC?.cd) a.cd = { ...a.cd, ['rg_' + act.reageC.cd]: 1 };
+    if (p.reacao && +act.reageC?.max) a.turn = { ...a.turn, rg: (+a.turn?.rg || 0) + 1 };
+    for (const v of varsA(tx, a, act, p.reacao)) { addVar(tx, a.id, v.v, -v.n, 'custo'); if (a.emp?.[v.v]) a.emp = { ...a.emp, [v.v]: Math.max(0, a.emp[v.v] - v.n) } }
     if (+cs.hp) { a.hp -= +cs.hp; tx.say('text', { t: a.id, x: 'paga ' + cs.hp + ' de vida' }); tx.fx.push({ k: 'dmg', t: a.id, a: +cs.hp, hp: a.hp }) }
     if (+cs.coins) { const k = tx.camp.currencies[0].id; a.coins = { ...a.coins, [k]: (+a.coins?.[k] || 0) - cs.coins } }
-    if (+cs.cd) a.cd = { ...a.cd, [act.id]: +cs.cd }; if (+cs.uses) { const k = E.usosDe(act); a.uses = { ...a.uses, [k]: (+a.uses?.[k] || 0) + 1 } } if (cs.impro) E.improGasta(tx, a, cs.impro); const ini = deUso(tx);
+    if (+cs.cd) a.cd = { ...a.cd, [act.id]: +cs.cd }; for (const k of [+cs.uses && !E.semUso(a, act) && E.usosDe(act), cs.tb?.uk]) if (k) { a.uses = { ...a.uses, [k]: (+a.uses?.[k] || 0) + 1 }; pago.uses.push(k) } if (cs.impro) E.improGasta(tx, a, cs.impro, p.nv);
     if (p.item) { const i = (a.inv || []).findIndex((q: Solto) => q.id === p.item); if (i >= 0) { a.inv[i].qty--; if (a.inv[i].qty <= 0) a.inv.splice(i, 1) } }
+  };
+  /* devolve as ações e os usos que foram pagos agora */
+  const devolve = (tx: Solto, a: Solto) => {
+    for (const [k, n] of tx.pago?.k || []) E.kindSpend(a, k, -n); for (const [k, n] of tx.pago?.deve || []) { a.deve = { ...a.deve, [k]: (+a.deve?.[k] || 0) - n }; if (a.deve[k] <= 0) delete a.deve[k] }
+    for (const k of tx.pago?.uses || []) a.uses = { ...a.uses, [k]: Math.max(0, (+a.uses?.[k] || 0) - 1) }; tx.pago = null
+  };
+  E.devolve = devolve;
+  /* quem vence pode devolver ao dono a magia que fere. Passos que são só para quem lançou ficam de fora */
+  const fereMagia = (camp: Solto, act: Solto): boolean => act.target?.who !== 'allies' && act.target?.mode !== 'self' && (fere(act.steps) || (act.steps || []).some((b: Solto) => b.type === 'effect' && !(byId(camp.effects, b.eff)?.good ?? b.good)));
+  /** A magia foi cancelada: quem lançou perde o espaço e os recursos, mas guarda a ação. volta = ela cai sobre quem lançou. */
+  E.anulada = (w: Solto, p: Solto) => {
+    const tx: Solto = new Tx(w), a = tx.chars[p.actor], act = p.act; if (!a) return null; paga(tx, a, act, p, true);
+    tx.say('text', { t: a.id, x: 'perde “' + act.name + '”: a magia foi cancelada' + (w.chars[p.por] ? ' por ' + w.chars[p.por].name : '') });
+    if (act.cost?.impro?.n && act.cost.impro.n !== 'contra') gastaUso(tx, a.id, deUso(tx), 'magia');
+    if (p.volta) { if (fereMagia(tx.camp, act)) { tx.say('text', { x: 'A magia volta contra ' + a.name }); resolve(tx, a.id, { ...act, target: { ...act.target, who: 'any' }, steps: (act.steps || []).filter((b: Solto) => (b.when || 'hit') !== 'cast' && (!b.to || b.to === 'target') && !PT(b.type)) }, [a.id], {}) } else tx.say('text', { x: 'Esta magia não fere ninguém: ela só some' }) }
+    settle(tx); const out: Solto = tx.done(); out.head = { actor: a.id, name: a.name, team: a.team, title: act.name + ' (cancelada)' }; return out
+  };
+  E.use = (w: Solto, p: Solto) => {
+    const tx: Solto = new Tx(w), a = tx.chars[p.actor], act = p.act, cs = act.cost || {}; if (!a) return null; paga(tx, a, act, p); tx.atq = { act }; const ini = deUso(tx);
     const area = ['area', 'around'].includes(act.target?.mode) ? E.areaOf(tx, a, act, p.point || { x: a.x, y: a.y }) : null, ids = E.targetsOf(tx, a, act, { ...p, area }); E.poeParedes(tx, ids, a);
     if (area) tx.fx.push({ k: 'cells', c: area, an: { m: act.target.mode, s: act.target.shape || 'circulo', o: { x: a.x, y: a.y, size: a.size || 1 } }, ...(tx.scenes[a.scene].free && { sh: { m: act.target.mode, s: act.target.shape || 'circulo', r: +act.target.size || 1, w: +act.target.width || 1, p: p.point || null, o: { x: a.x, y: a.y, size: a.size } } }), dt: byId(tx.camp.dtypes, (act.steps || []).find((b: Solto) => b.type === 'damage')?.dt)?.color || '#fff' });
     E.concAntes(tx, a.id, act);
-    resolve(tx, a.id, act, ids, { point: p.point, cells: p.cells, rot: p.rot, adv: p.adv, bonus: p.bonus, dn: p.dn, dd: p.dd, pre: p.pre, area: !!area });
-    E.concDepois(tx, a.id, act); if (act.target?.mode !== 'self') gastaUso(tx, a.id, ini, 'uso'); if (cs.impro?.n) gastaUso(tx, a.id, ini, 'magia');
+    resolve(tx, a.id, act, ids, { point: p.point, cells: p.cells, rot: p.rot, adv: p.adv, bonus: p.bonus, dn: p.dn, dd: p.dd, pre: p.pre, area: !!area, areaC: area, ...(p.contra ? { contra: p.contra } : {}), ...(p.conv ? { conv: p.conv } : {}), ...(p.sorte ? { sorte: p.sorte } : {}) });
+    /* o uso não conta quando a habilidade diz que falhou */
+    if (tx.devUso && tx.chars[a.id]) { for (const k of tx.pago?.uses || []) a.uses = { ...a.uses, [k]: Math.max(0, (+a.uses?.[k] || 0) - 1) }; if (+tx.devUso > 1) a.cd = { ...a.cd, [act.id]: +tx.devUso - 1 } }
+    if (p.contra && tx.anulou === false) { devolve(tx, a); tx.say('text', { t: a.id, x: 'não consegue cancelar a magia' }) }
+    E.concDepois(tx, a.id, act); if (act.target?.mode !== 'self') gastaUso(tx, a.id, ini, 'uso'); if (cs.impro?.n ? cs.impro.n !== 'contra' : E.ehMagia(act)) gastaUso(tx, a.id, ini, 'magia');
     if (!tx.lines.length) tx.say('text', { x: ids.length ? 'nada acontece' : 'não atinge ninguém' });
+    if (tx.chars[a.id] && !p.reacao && E.nivelMagia(tx, a, act)) { E.lembraMagia(tx, a, act, ids, p.point); emit(tx, 'magia', a.id, 1, { other: ids[0], act: act.name }) }
     if (tx.chars[a.id]) emit(tx, 'useAction', a.id, 1, { other: ids[0], act: act.name });
-    settle(tx); const out: Solto = tx.done(); out.head = { actor: a.id, name: a.name, team: a.team, title: (p.reacao ? 'Reação: ' : '') + act.name, desc: act.desc, targets: ids.map((i: Solto) => tx.name(i)) }; return out
+    settle(tx); const out: Solto = tx.done(); out.head = { actor: a.id, name: a.name, team: a.team, title: (p.reacao ? 'Reação: ' : '') + act.name, desc: act.desc, targets: ids.map((i: Solto) => tx.name(i)) }; if (tx.anulou) out.anulou = tx.anulou; return out
   };
   /* se quem estava no turno sumiu, passa a vez */
   function settle(tx: Solto) { const cb = tx.combat; if (!cb.on) return; if (!cb.order.length) { cb.on = false; return } if (cb.pend) { delete cb.pend; begin(tx) } }
@@ -1184,7 +1285,7 @@ function vttRegras(root: Solto) {
   /* rola (ou recebe pronta) a iniciativa e prepara o personagem para lutar */
   function enlist(tx: Solto, c: Solto, fixed: Solto) {
     let v; if (fixed !== undefined && fixed !== '' && fixed !== null && !isNaN(+fixed)) { v = +fixed; tx.say('init', { t: c.id, total: v, fixed: true }) } else { const pl = E.pool(tx.camp, 'test'), r = toss(pl).nat, b = E.stat(tx, c, 'init'); v = r + b; tx.say('init', { t: c.id, nat: r, b, total: v }) }
-    c.turn = { acts: 0, moved: 0 }; c.cd = {}; resetVars(tx, c, ['combate']); c.uses = dropUses(tx, c, ['combate']); if (E.stat(tx, c, 'espComb') > 0) E.espacosVoltam(tx, c); return v
+    c.turn = { acts: 0, moved: 0 }; c.cd = {}; delete c.deve; resetVars(tx, c, ['combate']); c.uses = dropUses(tx, c, ['combate']); if (E.stat(tx, c, 'espComb') > 0) E.espacosVoltam(tx, c); return v
   }
   const offer = (tx: Solto, id: Solto) => { const c = tx.chars[id]; if (!c) return; for (const t of c.traits || []) { const d = t.ref ? byId(tx.camp.traits, t.ref) : t; if (d?.pick?.options?.length) c.pending = [...(c.pending || []).filter((p: Solto) => p.trait !== d.id), { trait: d.id, n: Math.min(+d.pick.n || 1, d.pick.options.length), options: d.pick.options }] } };
   E.startCombat = (w: Solto, sid: Solto, ids: Solto, fixed: Solto = {}) => {
@@ -1194,7 +1295,7 @@ function vttRegras(root: Solto) {
     cb.order.sort((a: Solto, b: Solto) => b.v - a.v || (tx.chars[b.id].init || 0) - (tx.chars[a.id].init || 0));
     for (const o of cb.order.slice()) emit(tx, 'combatStart', o.id, 1, {});
     for (const o of cb.order) offer(tx, o.id);
-    begin(tx); const out: Solto = tx.done(); out.head = { title: 'Combate iniciado' }; return out
+    E.marcaRodada(tx); begin(tx); const out: Solto = tx.done(); out.head = { title: 'Combate iniciado' }; return out
   };
   /* entra ou sai com o combate já em andamento, sem mudar de quem é a vez */
   E.changeCombat = (w: Solto, join: Solto, leave: Solto, fixed: Solto = {}) => {
@@ -1203,27 +1304,31 @@ function vttRegras(root: Solto) {
     for (const id of join) { const c = tx.chars[id]; if (!c || cb.order.some((o: Solto) => o.id === id)) continue; const v = enlist(tx, c, fixed[id]); let k = cb.order.findIndex((o: Solto) => o.v < v); if (k < 0) k = cb.order.length; cb.order.splice(k, 0, { id, v }); if (k <= cb.i && cb.order.length > 1 && !cb.pend) cb.i++; emit(tx, 'combatStart', id, 1, {}); offer(tx, id) }
     settle(tx); const out: Solto = tx.done(); out.head = { title: join.length ? 'Entrada no combate' : 'Saída do combate' }; return out
   };
-  const allActs = (w: Solto, c: Solto) => E.contAcoes(w, c, [...(c.fase ? E.faseAcoes(c) : c.actions || []), ...E.faseMuda(c), ...(c.picked || []).map((i: Solto) => byId(w.camp.actions, i)).filter(Boolean), ...(c.inv || []).filter((i: Solto) => i.act && (i.on || (!i.equip && i.qty > 0))).map((i: Solto) => ({ ...i.act, id: 'i_' + i.id, name: i.act.name || i.name, icon: i.icon || i.act.icon, item: i.kind === 'consumivel' ? i.id : null, qty: i.kind === 'consumivel' ? i.qty : undefined }))]);
+  const allActs = (w: Solto, c: Solto) => E.contAcoes(w, c, [...(c.fase ? E.faseAcoes(c) : c.actions || []), ...(c.extras || []).filter((q: Solto) => !q.enq || (c.effects || []).some((e: Solto) => e.nome === q.enq)), ...E.faseMuda(c), ...(c.picked || []).map((i: Solto) => byId(w.camp.actions, i)).filter(Boolean), ...(c.inv || []).filter((i: Solto) => i.act && (i.on || (!i.equip && i.qty > 0))).map((i: Solto) => ({ ...i.act, id: 'i_' + i.id, name: i.act.name || i.name, icon: i.icon || i.act.icon, item: i.kind === 'consumivel' ? i.id : null, qty: i.kind === 'consumivel' ? i.qty : undefined }))]);
   E.actionsOf = allActs;
-  function dropUses(tx: Solto, c: Solto, when: Solto) { const u = { ...c.uses }; for (const a of [...allActs(tx, c), ...E.faseMuda(c, true)]) if (when.includes(a.cost?.reset || 'longo')) u[E.usosDe(a)] = 0; return u }
+  function dropUses(tx: Solto, c: Solto, when: Solto) { const u = { ...c.uses }; for (const a of [...allActs(tx, c), ...E.faseMuda(c, true)]) { if (when.includes(a.cost?.reset || 'longo')) u[E.usosDe(a)] = 0; if (a.cost?.tb && when.includes(a.cost.tb.reset || 'longo')) u[a.cost.tb.uk] = 0 } return u }
   E.choose = (w: Solto, id: Solto, trait: Solto, picks: Solto) => { const tx: Solto = new Tx(w), c = tx.chars[id]; c.pending = (c.pending || []).filter((p: Solto) => p.trait !== trait); c.picked = [...(c.picked || []), ...picks]; tx.say('text', { t: id, x: 'escolhe ' + picks.map((p: Solto) => byId(tx.camp.actions, p)?.name).join(', ') }); const out: Solto = tx.done(); out.head = { actor: id, name: c.name, team: c.team, title: byId(tx.camp.traits, trait)?.name || 'Escolha' }; return out };
   function begin(tx: Solto, guard = 0) {
     const cb = tx.combat, o = cb.order[cb.i]; if (!o || guard > 60) return; const c = tx.chars[o.id]; if (c?.down) E.turnoCaido(tx, c.id); if (!c || c.down) { return advance(tx, guard + 1) }
-    c.turn = { acts: 0, moved: 0 }; if (c.cd) c.cd = Object.fromEntries(Object.entries<Solto>(c.cd).map(([k, n]: Solto) => [k, Math.max(0, n - 1)])); tx.say('turn', { t: c.id });
+    const sof = +c.turn?.sof || 0; c.turn = { acts: 0, moved: 0, ...(sof ? { ant: sof } : {}) }; delete c.ja; if (c.deve) { for (const [k, n] of Object.entries<Solto>(c.deve)) E.kindSpend(c, k, +n || 0); delete c.deve } if (c.cd) c.cd = Object.fromEntries(Object.entries<Solto>(c.cd).map(([k, n]: Solto) => [k, Math.max(0, n - 1)])); tx.say('turn', { t: c.id });
     enter(tx, c.id, [[c.x, c.y]], null, 'onTurn'); if (tx.chars[c.id]) emit(tx, 'turnStart', c.id, 1, {});
     if (cb.pend) { delete cb.pend; return begin(tx, guard + 1) }
     const n = tx.chars[c.id]; if (n && n.down) return advance(tx, guard + 1);
     if (n && E.flag(tx, n, 'stun')) { tx.say('text', { t: n.id, x: 'perde o turno' }); finish(tx, n.id); if (cb.pend) { delete cb.pend; return begin(tx, guard + 1) } return advance(tx, guard + 1) }
   }
   function finish(tx: Solto, id: Solto) {
-    const c = tx.chars[id]; if (!c) return; emit(tx, 'turnEnd', id, 1, {}); const d = tx.chars[id]; if (!d) return;
-    for (const e of (d.effects || []).slice()) { const f = E.effDef(tx, e); let end = false; if (f.end?.attr) { const r = test(tx, id, f.end.attr, +f.end.dc || 12); if (r.ok) end = true } if (!end && e.rounds > 0) { e.rounds--; if (!e.rounds) end = true } if (end) { d.effects = d.effects.filter((q: Solto) => q.id !== e.id); tx.say('text', { t: id, x: 'não está mais sob ' + f.name }) } }
+    const c = tx.chars[id]; if (!c) return; emit(tx, 'turnEnd', id, 1, {}); for (const q of Object.values<Solto>(tx.chars)) if (q.owner === id && q.scene === c.scene && alive(q)) emit(tx, 'donoFim', q.id, 1, { other: id }); const d = tx.chars[id]; if (!d) return;
+    if (d.tmpR > 0) { d.tmpR--; if (!d.tmpR) { delete d.tmpR; if (d.tmp) tx.say('text', { t: id, x: 'perde o escudo' }); d.tmp = 0 } }
+    for (const e of (d.effects || []).slice()) { const f = E.effDef(tx, e); let end = false; if (f.end?.attr) { const r = test(tx, id, f.end.attr, +f.end.dc || 12); if (r.ok) end = true } let tempo = false; if (!end && e.rounds > 0) { e.rounds--; if (!e.rounds) end = tempo = true } if (end) { d.effects = d.effects.filter((q: Solto) => q.id !== e.id); tx.say('text', { t: id, x: 'não está mais sob ' + f.name }) }
+      /* depois: o que acontece quando o tempo dele acaba */
+      const dp = tempo && (e.depois || f.depois); if (dp?.length && alive(tx.chars[id])) { const de = e.by && tx.chars[e.by] ? e.by : id; runBlocks(tx, dp, { src: de, self: de, tgt: id, when: 'hit', block: true }) } }
     const mx = E.stat(tx, d, 'hpMax'); if (d.hp > mx) d.hp = mx; E.concLimpa(tx)
   }
   function advance(tx: Solto, guard = 0) {
     const cb = tx.combat; if (!cb.order.length) { cb.on = false; return } if (guard > 60 || !cb.order.some((o: Solto) => alive(tx.chars[o.id]))) return; cb.i++;
     if (cb.i >= cb.order.length) {
-      cb.i = 0; cb.round++; tx.say('round', { n: cb.round }); for (const s of Object.values<Solto>(tx.scenes)) { if (((s as Solto).blocks || []).some((b: Solto) => b.until && b.until <= cb.round)) (s as Solto).blocks = (s as Solto).blocks.filter((b: Solto) => !b.until || b.until > cb.round); if (((s as Solto).lights || []).some((b: Solto) => b.until && b.until <= cb.round)) (s as Solto).lights = (s as Solto).lights.filter((b: Solto) => !b.until || b.until > cb.round) }
+      for (const o of cb.order.slice()) if (tx.chars[o.id]) emit(tx, 'roundEnd', o.id, 1, {}); if (!cb.order.length) { cb.on = false; return }
+      E.ordemVolta(tx); cb.i = 0; cb.round++; tx.say('round', { n: cb.round }); E.marcaRodada(tx); E.paredesAcabam(tx, cb.round); for (const s of Object.values<Solto>(tx.scenes)) { if (((s as Solto).blocks || []).some((b: Solto) => b.until && b.until <= cb.round)) (s as Solto).blocks = (s as Solto).blocks.filter((b: Solto) => !b.until || b.until > cb.round); if (((s as Solto).lights || []).some((b: Solto) => b.until && b.until <= cb.round)) (s as Solto).lights = (s as Solto).lights.filter((b: Solto) => !b.until || b.until > cb.round) }
       for (const c of Object.values<Solto>(tx.chars)) if ((c as Solto).until && (c as Solto).until <= cb.round && !(c as Solto).tpl) { tx.say('text', { x: (c as Solto).name + ' desaparece' }); tx.drop((c as Solto).id) } delete cb.pend;
       for (const o of cb.order.slice()) emit(tx, 'roundStart', o.id, 1, {}); delete cb.pend; if (cb.i >= cb.order.length) cb.i = 0
     }
@@ -1231,9 +1336,11 @@ function vttRegras(root: Solto) {
   }
   E.nextTurn = (w: Solto) => { const tx: Solto = new Tx(w), cb = tx.combat; if (!cb.on) return null; const cur = cb.order[cb.i]?.id; if (cur) finish(tx, cur); if (cb.pend) { delete cb.pend; begin(tx) } else advance(tx); const out: Solto = tx.done(); out.head = { title: 'Próximo turno' }; return out };
   E.endCombat = (w: Solto) => {
-    const tx: Solto = new Tx(w), cb = tx.combat; for (const o of cb.order || []) { const c = tx.chars[o.id]; if (!c) continue; c.turn = { acts: 0, moved: 0 }; c.cd = {}; c.pending = []; c.picked = []; c.effects = (c.effects || []).filter((e: Solto) => !e.rounds && !e.prox); c.uses = dropUses(tx, c, ['combate']); resetVars(tx, c, ['combate']); if (c.until && c.vanish) tx.drop(c.id) }
+    const tx: Solto = new Tx(w), cb = tx.combat; for (const o of (cb.order || []).slice()) { const c = tx.chars[o.id]; if (!c) continue; for (const v in c.emp || {}) if (+c.emp[v]) addVar(tx, c.id, v, -c.emp[v], 'não foi usado'); delete c.emp; emit(tx, 'combatEnd', c.id, 1, {}) }
+    for (const o of cb.order || []) { const c = tx.chars[o.id]; if (!c) continue; if (c.tmpR) { c.tmp = 0; delete c.tmpR } delete c.ja; delete c.ua; delete c.r0; c.turn = { acts: 0, moved: 0 }; c.cd = {}; delete c.deve; c.pending = []; c.picked = []; c.effects = (c.effects || []).filter((e: Solto) => !e.rounds && !e.prox); c.uses = dropUses(tx, c, ['combate']); resetVars(tx, c, ['combate']); if (c.until && c.vanish) tx.drop(c.id) }
     for (const s of Object.values<Solto>(tx.scenes)) if (((s as Solto).blocks || []).some((b: Solto) => b.until) || ((s as Solto).lights || []).some((b: Solto) => b.until)) { (s as Solto).blocks = ((s as Solto).blocks || []).filter((b: Solto) => !b.until); (s as Solto).lights = ((s as Solto).lights || []).filter((b: Solto) => !b.until) }
-    E.concLimpa(tx, true); Object.assign(cb, { on: false, order: [], i: 0, round: 0 }); delete cb.pend; const out: Solto = tx.done(); out.head = { title: 'Fim do combate' }; return out
+    for (const c of Object.values<Solto>(tx.chars)) if (c.until && c.vanish && !c.tpl) tx.drop(c.id);
+    E.paredesAcabam(tx, Infinity); E.concLimpa(tx, true); Object.assign(cb, { on: false, order: [], i: 0, round: 0 }); delete cb.pend; const out: Solto = tx.done(); out.head = { title: 'Fim do combate' }; return out
   };
 
   /* ---------- descanso ---------- */
@@ -1250,7 +1357,7 @@ function vttRegras(root: Solto) {
       if (cf.item) { const i = (c.inv || []).findIndex((q: Solto) => slug(q.name) === slug(cf.item) && q.qty > 0); if (i < 0) { tx.say('text', { t: id, x: 'não tem ' + cf.item }); continue } c.inv = c.inv.slice(); c.inv[i] = { ...c.inv[i], qty: c.inv[i].qty - 1 }; if (!c.inv[i].qty) c.inv.splice(i, 1) }
       any++; if (cf.clear === 'all') c.effects = []; else if (cf.clear === 'bad') c.effects = (c.effects || []).filter((e: Solto) => E.effDef(tx, e).good);
       const mx = E.stat(tx, c, 'hpMax'), b = c.hp, x = cf.f ? Math.max(0, E.roll(cf.f, E.getter(tx, c)).total) : 0; c.hp = clamp(Math.round(c.hp + mx * (+cf.hp || 0) / 100 + x), 0, mx); if (c.hp > 0) { if (c.down) E.levantou(tx, id); c.down = false }
-      c.uses = dropUses(tx, c, [...cov, 'combate']); c.cd = {}; resetVars(tx, c, cov); E.improDescansa(tx, c, cov); if (cf.tmp ?? kind === 'longo') c.tmp = 0; c.turn = { acts: 0, moved: 0 };
+      c.uses = dropUses(tx, c, [...cov, 'combate']); c.cd = {}; if (cov.includes('longo')) { delete c.extras; delete c.ult } resetVars(tx, c, cov); E.improDescansa(tx, c, cov); if (cf.tmp ?? kind === 'longo') c.tmp = 0; c.turn = { acts: 0, moved: 0 };
       if (c.hp !== b || !cf.steps?.length) { tx.say('heal', { t: id, a: c.hp - b, hp: c.hp, f: cf.f || undefined }); tx.fx.push({ k: 'heal', t: id, a: c.hp - b, hp: c.hp }) }
       if (cf.steps?.length) runBlocks(tx, cf.steps, { src: id, self: id, tgt: id, when: 'hit', block: true }); if (tx.chars[id]) emit(tx, 'rest', id, 1, {})
     }
@@ -1289,8 +1396,8 @@ function vttRegras(root: Solto) {
   E.acaoToda = (a: Solto): Solto => { const d = E.newAction(); return { ...d, ...a, cost: { ...d.cost, ...a.cost }, target: { ...d.target, ...a.target }, hit: { ...d.hit, ...a.hit } } };
   E.newAction = (o: Solto) => ({ id: 'a' + rid(), name: 'Nova ação', icon: 'espada', desc: '', cost: { act: 1, vars: [], hp: 0, coins: 0, cd: 0, uses: 0, reset: 'longo' }, conds: { mode: 'all', list: [] }, target: { mode: 'single', who: 'enemies', range: 1, n: 3, shape: 'circulo', size: 2, width: 1, los: true }, repeat: '1', hit: { mode: 'ca', n: '', d: 0, bonus: '0', adv: 0, crit: '', mult: 2, attr: 'agi', dc: '13' }, steps: [], ...o });
   E.newStep = (type: Solto, o: Solto) => ({ id: rid(), type, when: E.TYPES[type].pt ? 'cast' : 'hit', to: 'target', r: 0, chance: 100, ...clone(E.TYPES[type].d), ...o });
-  E.stepText = (camp: Solto, b: Solto) => { const T = E.TYPES[b.type]?.n || ''; switch (b.type) { case 'damage': return b.f + ' de dano' + (byId(camp.dtypes, b.dt) ? ' (' + byId(camp.dtypes, b.dt).name.toLowerCase() + ')' : '') + (+b.mult && +b.mult !== 100 ? ' × ' + b.mult + '%' : ''); case 'heal': return 'cura ' + b.f; case 'shield': return b.f + ' de vida temporária'; case 'effect': return b.renova ? 'renova a duração' : ((d: Solto) => (b.nome || d?.name || 'efeito') + (d?.niveis ? ' ' + (b.stacks || 1) : +b.stacks > 1 ? ' ×' + b.stacks : '') + (b.f ? ' de ' + b.f : ''))(byId(camp.effects, b.eff)); case 'dado': return 'rola ' + b.f; case 'espaco': return 'recupera ' + b.f + (b.n === 'soma' ? ' níveis de espaços de magia' : b.n === 'alto' ? ' dos maiores espaços de magia' : ' espaço de magia de nível ' + b.n); case 'vari': { const n = E.varDef({ camp }, b.v)?.name || 'variável'; return b.op === '=' ? n + ' fica em ' + b.f : b.op + b.f + ' ' + n } case 'campo': return (b.op === '=' ? (E.fieldList(camp).find((q: Solto) => q.id === b.k)?.name || 'campo') + ' fica em ' + b.f : b.op + b.f + ' ' + (E.fieldList(camp).find((q: Solto) => q.id === b.k)?.name || 'campo')); case 'test': return 'teste de ' + E.testeNome(camp, b.attr) + ' CD ' + b.dc; case 'blocks': return 'blocos de ' + (byId(camp.kinds, b.kind)?.name || '?'); case 'summon': return 'invoca personagem'; case 'fase': return b.n === 'ini' ? 'volta à forma inicial' : b.n === 'ant' ? 'volta ao estágio anterior' : b.n === 'num' ? 'vai para o estágio ' + b.v : b.n === 'nome' ? 'vai para o estágio ' + (b.x || '?') : b.n === 'id' ? 'muda de estágio' : 'vai para o próximo estágio'; case 'push': return (b.dir === 'pull' ? 'puxa ' : 'empurra ') + b.n; case 'chain': return byId(camp.actions, b.act)?.name || T }return T.toLowerCase() };
-  E.actionText = (camp: Solto, a: Solto) => { const g = a.target || {}, t = ({ self: 'em si', single: '1 alvo', multi: 'até ' + g.n + ' alvos', area: (({ circulo: 'círculo', quadrado: 'quadrado', cone: 'cone', linha: 'linha' } as Solto)[g.shape] || 'área') + ' ' + g.size, around: 'em volta, ' + g.size, point: 'um ponto', allies: 'todos os aliados', enemies: 'todos os inimigos' } as Solto)[g.mode]; const o = [t]; if (['single', 'multi', 'area', 'point'].includes(g.mode)) o.push('alcance ' + (g.range || 1)); if (String(a.repeat || '1') !== '1') o.push(a.repeat + ' vezes'); const k = E.kindOf(camp, a); if (k.id !== 'tp_acao' || a.cost?.act > 1) o.unshift((a.cost?.act > 1 && k.id !== 'tp_livre' ? a.cost.act + '× ' : '') + k.name.toLowerCase()); if (a.reage && k.id !== 'tp_reacao') o.push('reação'); if (a.conc) o.push('concentração'); if (a.cost?.impro?.fixo) o.push(a.cost.impro.n === 'min' ? 'gasta o menor espaço de magia' : 'gasta espaço de nível ' + a.cost.impro.n); return o.join(', ') };
+  E.stepText = (camp: Solto, b: Solto) => { const T = E.TYPES[b.type]?.n || ''; switch (b.type) { case 'damage': return b.f + ' de dano' + (byId(camp.dtypes, b.dt) ? ' (' + byId(camp.dtypes, b.dt).name.toLowerCase() + ')' : '') + (+b.mult && +b.mult !== 100 ? ' × ' + b.mult + '%' : ''); case 'heal': return 'cura ' + b.f; case 'shield': return b.f + ' de vida temporária'; case 'effect': return b.renova ? 'renova a duração' : ((d: Solto) => (b.nome || d?.name || 'efeito') + (d?.niveis ? ' ' + (b.stacks || 1) : +b.stacks > 1 ? ' ×' + b.stacks : '') + (b.f ? ' de ' + b.f : ''))(byId(camp.effects, b.eff)); case 'dado': return 'rola ' + b.f; case 'espaco': return 'recupera ' + b.f + (b.n === 'soma' ? ' níveis de espaços de magia' : b.n === 'alto' ? ' dos maiores espaços de magia' : ' espaço de magia de nível ' + b.n); case 'vari': { const n = E.varDef({ camp }, b.v)?.name || 'variável'; return b.op === '=' ? n + ' fica em ' + b.f : b.op + b.f + ' ' + n } case 'campo': return (b.op === '=' ? (E.fieldList(camp).find((q: Solto) => q.id === b.k)?.name || 'campo') + ' fica em ' + b.f : b.op + b.f + ' ' + (E.fieldList(camp).find((q: Solto) => q.id === b.k)?.name || 'campo')); case 'test': return 'teste de ' + E.testeNome(camp, b.attr) + ' CD ' + b.dc; case 'blocks': return 'blocos de ' + (byId(camp.kinds, b.kind)?.name || '?'); case 'summon': return 'invoca personagem'; case 'fase': return b.n === 'ini' ? 'volta à forma inicial' : b.n === 'ant' ? 'volta ao estágio anterior' : b.n === 'num' ? 'vai para o estágio ' + b.v : b.n === 'nome' ? 'vai para o estágio ' + (b.x || '?') : b.n === 'id' ? 'muda de estágio' : 'vai para o próximo estágio'; case 'push': return (b.dir === 'pull' ? 'puxa ' : 'empurra ') + b.n; case 'anula': return 'cancela a magia' + (String(b.f || '').trim() ? ' se ' + b.f + ' alcançar o nível dela' : '') + (b.volta ? ' e a devolve' : ''); case 'chain': return byId(camp.actions, b.act)?.name || T }return T.toLowerCase() };
+  E.actionText = (camp: Solto, a: Solto) => { const g = a.target || {}, t = ({ self: 'em si', single: '1 alvo', multi: 'até ' + g.n + ' alvos', area: (({ circulo: 'círculo', quadrado: 'quadrado', cone: 'cone', linha: 'linha' } as Solto)[g.shape] || 'área') + ' ' + g.size, around: 'em volta, ' + g.size, point: 'um ponto', allies: 'todos os aliados', enemies: 'todos os inimigos' } as Solto)[g.mode]; const o = [t]; if (['single', 'multi', 'area', 'point'].includes(g.mode)) o.push('alcance ' + (g.range || 1)); if (String(a.repeat || '1') !== '1') o.push(a.repeat + ' vezes'); const k = E.kindOf(camp, a); if (k.id !== 'tp_acao' || a.cost?.act > 1) o.unshift((a.cost?.act > 1 && k.id !== 'tp_livre' ? a.cost.act + '× ' : '') + k.name.toLowerCase()); if (a.reage && k.id !== 'tp_reacao') o.push('reação'); if (a.conc) o.push('concentração'); if (a.cost?.impro?.fixo) o.push(a.cost.impro.n === 'min' ? 'gasta o menor espaço de magia' : a.cost.impro.n === 'contra' ? 'gasta um espaço do nível da magia − 1 ou maior' : 'gasta espaço de nível ' + a.cost.impro.n); return o.join(', ') };
   /** Como a ação acerta, em palavras curtas. */
   E.acertoTexto = (camp: Solto, h: Solto): string => h?.mode === 'ca' ? 'rola ' + E.hitText(camp, h) + ' contra CA' : h?.mode === 'test' ? 'alvo testa ' + E.testeNome(camp, h.attr) + ' CD ' + h.dc : h?.mode === 'disputa' ? E.testeNome(camp, h.meu) + ' contra ' + E.testeNome(camp, h.attr) + ' do alvo' : '';
   root.E = E;
@@ -1387,8 +1494,8 @@ function vttMotor(root: Solto) {
     ["repeat", "vezes que acontece"], ["dmg", "dano"], ["bonus", "acerto"], ["range", "alcance"], ["size", "tamanho da área"],
     ["uses", "limite de usos"], ["cd", "espera entre usos"], ["reage", "vira também uma reação"],
   ];
-  C.modTxt = (camp: Solto, m: Solto) =>
-    (E.statList(camp).find((s: Solto) => s[0] === m.s)?.[1] || "?") + " " + (m.op === "=" ? "= " : m.tab || String(m.v)[0] === "-" ? "" : "+") + E.tabTxt(m);
+  C.modTxt = (camp: Solto, m: Solto) => /\(1 = sim\)/.test(E.statList(camp).find((s: Solto) => s[0] === m.s)?.[1] || "") && +m.v === 1 && m.op !== "%" ? E.statList(camp).find((s: Solto) => s[0] === m.s)[1].replace(/ \(1 = sim\)/, "") :
+    (E.statList(camp).find((s: Solto) => s[0] === m.s)?.[1] || "?").replace(/ \((1 = sim|use %)\)/, "") + " " + (m.op === "=" ? "= " : m.tab || String(m.v)[0] === "-" ? "" : "+") + E.tabTxt(m);
   C.CONCEDE = {
     mod: {
       n: "Mudar valores (atributos, vida, CA, testes...)", d: { mods: [] },
@@ -1512,6 +1619,7 @@ function vttMotor(root: Solto) {
   const aplicaTodas = (l: Concessao[], r: Resultado, x: Solto) => {
     for (const g of l) C.CONCEDE[g.t]?.aplica(g, r, x);
   };
+  C.aplicaTodas = aplicaTodas; C.comNivel = comNivel;
 
   /* ---------- requisitos ---------- */
   /** Atributo sem efeitos passageiros: o da ficha mais o que o conteúdo dá. */
@@ -1600,7 +1708,7 @@ function vttMotor(root: Solto) {
   /* ---------- cálculo ---------- */
   const vazio = (): Resultado => ({
     ents: new Map(), posses: [], feats: [], bloq: [], fontes: [], acoes: [], melhoras: [], tira: new Set(), trocadas: new Set(),
-    vars: new Map(), imune: new Set(), resist: new Map(), effs: [], auras: [], libera: new Map(), esc: [], vida: [], sumidas: [], s: "",
+    vars: new Map(), imune: new Set(), resist: new Map(), effs: [], auras: [], libera: new Map(), montas: [], esc: [], vida: [], sumidas: [], s: "",
   });
   const VAZIO = (C.VAZIO = vazio());
 
@@ -1670,6 +1778,7 @@ function vttMotor(root: Solto) {
       const d = porId(camp.effects, id);
       if (d) r.fontes.push({ src: d.name, mods: d.mods || [], triggers: d.triggers, key: "e" + id, stacks: 1 });
     }
+    if (r.montas.length) E.poeMeus?.(w, c, r, antes);
     r.acoes = r.acoes.filter((a) => !tirada(r, a, camp));
     r.s = JSON.stringify([r.posses.map((p) => [p.k, p.n]), r.feats.map((f) => f.key), [...r.trocadas], [...r.tira], r.fontes.map((f) => f.mods)]);
     return r;
@@ -1688,7 +1797,7 @@ function vttMotor(root: Solto) {
     const meio = andando.get(c);
     if (meio) return meio;
     const m = w.camp;
-    const k = [m.conteudo, m.contCfg, m.contCats, m.actions, m.effects, m.vars, c.cont, c.attrs, c.level, c.traits, c.actions, c.vars, c.fields, c.effects, c.team, it];
+    const k = [m.conteudo, m.contCfg, m.contCats, m.actions, m.effects, m.vars, c.cont, c.attrs, c.level, c.traits, c.actions, c.vars, c.fields, c.effects, c.team, it, c.meus, m.settings?.meus];
     const h = memo.get(c);
     if (h && h.k.every((v, i) => v === k[i])) return h.r;
     let r = VAZIO;
@@ -2259,6 +2368,13 @@ function vttExemplo(root: Solto) {
           actions: [A('l4', 'Carnificina', 'garra', { desc: 'Três golpes que devolvem vida a ele.', cost: { cd: 2 }, repeat: '3', hit: rola('for+1'), target: { mode: 'single', who: 'enemies', range: 1 }, steps: [S('damage', { f: '1d8+for', dt: 'fisico', drain: 50 })] })]
         })]
       }),
+      P('bruxa', 'Bruxa do Carvão', 'cobra', {
+        team: 'viloes', x: 30, y: 15, level: 7, hpMax: 90, ca: 13, init: 2, dark: 12, attrs: { for: 8, des: 12, con: 12, int: 16, sab: 14, car: 16 }, espacos: { 1: { t: 2, u: 0 }, 2: { t: 2, u: 0 }, 3: { t: 1, u: 0 } }, coins: { pr: 40 }, notes: 'Quando alguém lança uma magia e ela vê, a mesa pergunta se ela usa a Contramagia.',
+        actions: [
+          A('bx1', 'Unha de cinza', 'mao', { desc: 'Sombra que alcança 6m.', magic: true, hit: rola('car+1'), target: { mode: 'single', who: 'enemies', range: 6 }, steps: [S('damage', { f: '2d8+car', dt: 'sombra' })] }),
+          A('bx2', 'Brasa do fundo', 'fogo', { desc: 'Gasta um espaço de nível 2. Quem passa no teste de Destreza leva metade.', magic: true, cost: { impro: { n: 2, fixo: 1 } }, hit: teste('des', '10+car'), target: { mode: 'area', who: 'enemies', range: 9, shape: 'circulo', size: 2 }, steps: [S('damage', { f: '4d6', dt: 'fogo' }), S('damage', { f: '4d6', dt: 'fogo', mult: 50, when: 'miss' })] }),
+          A('bx3', 'Contramagia', 'quebra', { desc: 'Cancela a magia de um inimigo que ela consiga ver.', reage: 'magia', reageC: { k: 'tp_acao', deve: 1 }, cost: { uses: 1, impro: { n: 'contra', fixo: 1 } }, hit: { mode: 'auto' }, target: { mode: 'self' }, steps: [S('anula', { to: 'self', when: 'cast' })] })]
+      }),
       ...[[18, 5], [21, 10], [17, 12], [25, 10]].map(([x, y], i) => P('esq' + (i + 1), 'Esqueleto ' + (i + 1), 'caveira', {
         team: 'viloes', x, y, level: 4, hpMax: 45, ca: 12, move: 6, init: 1, attrs: { for: 14, des: 14, con: 12, int: 6, sab: 8, car: 6 }, res: { veneno: 0, luz: 150 }, immune: ['veneno', 'sangramento'], coins: { pr: 18 }, actions: [
           A('q' + i + 'a', 'Espada enferrujada', 'espada', { desc: '', hit: rola('for+2'), target: { mode: 'single', who: 'enemies', range: 1 }, steps: [S('damage', { f: '2d6+for', dt: 'fisico' })] }),
@@ -2286,6 +2402,11 @@ function vttExemplo(root: Solto) {
         const t = grid(30, 20, [[0, 0, 30, 20, 'g'], [0, 10, 30, 2, 'c'], [13, 0, 2, 20, 'c'], [17, 3, 6, 5, 'm'], [4, 13, 6, 5, 'm'], [22, 14, 8, 6, 'a'], [3, 2, 5, 4, 'm']]); const box = (x: Solto, y: Solto, w: Solto, h: Solto, gap: Solto) => { const o = [[x, y, x + w, y], [x + w, y, x + w, y + h], [x, y, x, y + h]].map(q => ({ x1: q[0], y1: q[1], x2: q[2], y2: q[3], t: 'parede' })); o.push({ x1: x, y1: y + h, x2: x + gap, y2: y + h, t: 'parede' }, { x1: x + gap, y1: y + h, x2: x + gap + 1, y2: y + h, t: 'porta', open: false } as Solto, { x1: x + gap + 1, y1: y + h, x2: x + w, y2: y + h, t: 'parede' }); return o };
         return { id: 'vila', name: 'Vila de Pedra Preta', w: 30, h: 20, ambient: 1, tiles: t, img: null, walls: [...box(17, 3, 6, 5, 2), ...box(4, 13, 6, 5, 3), ...box(3, 2, 5, 4, 2)], blocks: [], lights: [] }
       })()];
+    const meus: Record<string, [string, string, string, Solto?][]> = {
+      bruxo: [['familiar', 'Coruja', 'Nix', { desc: 'Uma coruja com sete olhos. Só Morgana acha isso normal.' }], ['dadiva', 'Dádiva da percepção', 'Dádiva da percepção']], artifice: [['criacao', 'Lança-chamas', 'Cospe-Fogo'], ['criacao', 'Injetor medicinal', 'Injetor medicinal'], ['robo', 'Cão de lata', 'Parafuso', { desc: 'Late quando vê ouro.' }]],
+      druida: [['formas', 'Lobo', 'Lobo'], ['formas', 'Corvo', 'Corvo'], ['companheiro', 'Urso', 'Jatobá']], clerigo: [['canalizar', 'Mãos que curam', 'Mãos que curam'], ['canalizar', 'Luz que fere', 'Luz que fere']], paladino: [['canalizar', 'Escudo da fé', 'Escudo da fé'], ['montaria', 'Cavalo de guerra', 'Trovoada'], ['juramento', 'Voto de proteção', 'Voto de proteção']],
+    };
+    for (const c of chars) for (const [k, de, nome, o] of meus[String(c.id).slice(2)] || []) { const p = root.TR_SUG?.()[k]?.find((q: Solto) => q.name === de); if (p) { c.meus = c.meus || {}; (c.meus[k] = c.meus[k] || []).push({ ...E.clone(p), id: 'p_' + E.slug(nome), de: p.id, name: nome, ok: true, ...(o || {}) }); } }
     const w = { camp, scenes: {}, chars: Object.fromEntries(chars.map(q => [q.id, q])) };
     for (const c of chars) c.hp = E.stat(w, c, 'hpMax');
     camp.missoes = [{
@@ -2343,10 +2464,19 @@ function vttArte(root: Solto) {
     estatua: p('M22 82H78V98H22ZM30 72H70V82H30Z') + p('M50 4C41 4 37 11 37 18C37 24 40 28 43 31C32 34 29 44 31 72H69C71 44 68 34 57 31C60 28 63 24 63 18C63 11 59 4 50 4Z') + l('M43 40C40 50 40 60 41 70M57 40C60 50 60 60 59 70M44 17H48M52 17H56M28 90H72', 2),
     pilar: p('M20 4H80V16H20ZM28 16H72V82H28ZM16 82H84V96H16Z') + l('M37 20V78M46 20V78M54 20V78M63 20V78', 2.4) + l('M26 10H74M24 89H76', 1.8),
     cristal: p('M50 2L68 34L58 96H42L32 34ZM24 40L34 60L38 96H24L12 64ZM76 40L66 60L62 96H76L88 64Z') + l('M50 8V90M50 8L40 36L46 90M50 8L60 36L54 90M24 48V92M76 48V92', 1.9),
-    braseiro: p('M50 2C54 14 70 20 70 36C70 46 62 52 50 52S30 46 30 36C30 30 34 26 36 20C38 26 41 28 43 28C42 18 46 8 50 2Z') + p('M50 24C52 32 60 34 60 41C60 47 55 50 50 50S40 47 40 41C40 36 46 32 50 24Z', 'P') + p('M16 52H84C82 68 70 74 58 75V84H72V94H28V84H42V75C30 74 18 68 16 52Z') + l('M26 60H74', 2)
+    braseiro: p('M50 2C54 14 70 20 70 36C70 46 62 52 50 52S30 46 30 36C30 30 34 26 36 20C38 26 41 28 43 28C42 18 46 8 50 2Z') + p('M50 24C52 32 60 34 60 41C60 47 55 50 50 50S40 47 40 41C40 36 46 32 50 24Z', 'P') + p('M16 52H84C82 68 70 74 58 75V84H72V94H28V84H42V75C30 74 18 68 16 52Z') + l('M26 60H74', 2),
+    lobo: mir(p('M50 30L38 26L22 5C17 18 17 30 21 40C13 48 11 58 13 68L24 69L31 84L50 97Z') + p('M25 15L33 28L25 34C23 28 23 21 25 15Z', 'P') + p('M29 48L44 54L40 59C34 58 30 54 29 48Z', 'P') + c(38, 54.6, 2, 'K') + l('M17 54C19 50 22 48 26 47M18 63L27 60M29 72C33 70 38 70 42 72', 1.8)) + p('M42 74H58L50 83Z', 'P') + l('M50 36V64', 1.8),
+    corvo: p('M28 32C28 16 44 7 58 13C66 17 71 23 71 31L94 38L70 43C72 60 66 72 54 79L60 95H51L45 81L40 95H31L37 77C24 79 14 86 4 92C9 76 17 66 23 56C27 48 28 42 28 32Z') + c(57, 26, 3.8, 'P') + c(58, 26, 1.6) + l('M72 35L84 38M34 44C32 56 26 66 16 77M42 48C42 60 36 69 28 75M51 50C53 61 49 69 43 74', 1.8),
+    gato: mir(p('M50 28C44 25 38 25 34 27L19 6C15 21 16 34 20 42C13 54 17 73 30 83C36 88 44 91 50 91Z') + p('M23 17L31 29L24 36C22 30 21 23 23 17Z', 'P') + p('M28 52C33 44 44 47 45 56C38 61 31 59 28 52Z', 'P') + p('M37 48C39.4 51 39.4 56 37 59C34.6 56 34.6 51 37 48Z', 'K') + l('M7 60L25 64M6 71L25 70M10 82L27 76', 1.8, 'K')) + p('M44 67H56L50 73Z', 'P') + l('M50 73V77C48 81 44 81 42 79M50 77C52 81 56 81 58 79', 1.8),
+    morcego: mir(p('M50 36C47 34 44 30 41 20L39 33C29 23 16 21 1 26C10 32 12 42 9 55C18 48 24 50 28 59C34 54 40 58 44 71L50 82Z') + c(45, 43, 2.5, 'P') + l('M37 40C29 36 19 34 9 32M35 44C29 46 27 50 27 54M37 41C37 49 40 55 43 62', 1.8)) + p('M46 50L48 56L50 51L52 56L54 50Z', 'P'),
+    urso: mir(p('M50 22C42 22 36 24 32 27C28 14 12 17 14 32C15 38 18 41 22 43C16 58 22 79 38 89L50 93Z') + c(23, 31, 5, 'P') + c(37, 50, 3.4, 'P') + c(37.6, 50, 1.5, 'K') + l('M26 60C28 69 32 75 37 80', 1.8)) + p('M50 58C40 58 34 66 36 74C38 82 46 85 50 85S62 82 64 74C66 66 60 58 50 58Z', 'P') + p('M43 62H57L50 70Z') + l('M50 70V77M44 78C47 80 53 80 56 78', 2, 'K'),
+    cavalo: p('M60 3L57 15C71 20 82 34 92 58C94 67 87 75 79 72L71 66C64 67 58 65 54 61C56 73 62 85 72 98H17C15 70 19 44 33 26C39 18 45 13 49 11Z') + c(63, 34, 3.4, 'P') + c(64, 34, 1.5) + l('M45 20C33 32 27 50 27 73M40 31C34 43 32 57 34 76M85 62L81 60M52 26C47 34 44 42 44 52', 2),
+    automato: p('M22 24H78V66H22ZM44 9H56V24H44ZM12 36H22V54H12ZM78 36H88V54H78ZM34 70H66V78H34ZM22 82H78V98H22Z') + c(50, 7, 5) + c(37, 42, 8, 'P') + c(63, 42, 8, 'P') + c(37, 42, 3.6) + c(63, 42, 3.6) + p('M34 55H66V61H34Z', 'P') + l('M42 55V61M50 55V61M58 55V61', 1.8, 'K') + c(50, 90, 3.4, 'P') + l('M30 90H41M59 90H70', 2),
+    olho: l('M30 22L22 6M50 16V2M70 22L78 6M30 78L24 96M50 84V99M70 78L76 96', 3.6, 'K') + p('M3 50C20 26 36 18 50 18S80 26 97 50C80 74 64 82 50 82S20 74 3 50Z') + p('M13 50C26 34 38 28 50 28S74 34 87 50C74 66 62 72 50 72S26 66 13 50Z', 'P') + c(50, 50, 17) + c(44, 44, 5, 'P') + l('M20 50H29M71 50H80M26 42L32 45M74 42L68 45', 1.6, 'K'),
+    espirito: p('M52 3C54 20 78 32 78 60C78 83 64 97 50 97S22 83 22 60C22 46 30 38 33 26C38 34 41 37 44 38C41 24 44 12 52 3Z') + mir(p('M31 56C38 50 44 54 45 63C39 67 33 65 31 56Z', 'P')) + p('M40 76C46 80 54 80 60 76C57 88 43 88 40 76Z', 'P') + l('M58 24C66 34 70 44 70 56', 2)
   };
   root.ART_LIST = Object.keys(ART);
-  root.ART_NAMES = { guerreiro: 'Guerreiro', curandeira: 'Curandeira', maga: 'Maga', batedor: 'Batedor', lobisomem: 'Lobisomem', fantasma: 'Fantasma', caveira: 'Caveira', mercador: 'Mercador', rezadeira: 'Sacerdotisa', totem: 'Totem', coruja: 'Coruja', cobra: 'Cobra', bau: 'Baú', touro: 'Touro', passaro: 'Pássaro', aranha: 'Aranha', cacto: 'Cacto', sapo: 'Sapo', pessoa: 'Pessoa', barril: 'Barril', caixa: 'Caixa', vaso: 'Vaso', mesa: 'Mesa', estatua: 'Estátua', pilar: 'Pilar', cristal: 'Cristal', braseiro: 'Braseiro' };
+  root.ART_NAMES = { guerreiro: 'Guerreiro', curandeira: 'Curandeira', maga: 'Maga', batedor: 'Batedor', lobisomem: 'Lobisomem', fantasma: 'Fantasma', caveira: 'Caveira', mercador: 'Mercador', rezadeira: 'Sacerdotisa', totem: 'Totem', coruja: 'Coruja', cobra: 'Cobra', bau: 'Baú', touro: 'Touro', passaro: 'Pássaro', aranha: 'Aranha', cacto: 'Cacto', sapo: 'Sapo', pessoa: 'Pessoa', barril: 'Barril', caixa: 'Caixa', vaso: 'Vaso', mesa: 'Mesa', estatua: 'Estátua', pilar: 'Pilar', cristal: 'Cristal', braseiro: 'Braseiro', lobo: 'Lobo', corvo: 'Corvo', gato: 'Gato', morcego: 'Morcego', urso: 'Urso', cavalo: 'Cavalo', automato: 'Robô', olho: 'Olho voador', espirito: 'Espírito' };
   const INK = '#0b1120';
   /* cor padrão das peças. O rosa era a cor padrão do tema antigo: o que foi guardado com ele aparece no azul novo */
   root.COR = '#6ea8fe'; root.corTema = (x: Solto) => /^#f3a3a8$/i.test(x || '') ? root.COR : x;
@@ -3734,7 +3864,7 @@ function vttMapa(root: Solto) {
       const lit = (x: Solto, y: Solto, v: Solto) => amb > .12 || Math.hypot(x - v.x, y - v.y) <= Math.max(1.6, v.dark + .5) || lights.some((l: Solto) => Math.hypot(l.x - x, l.y - y) <= l.R && G.inPoly(l.poly, x, y));
       const at = (x: Solto, y: Solto) => vis.vw.some((v: Solto) => Math.hypot(x - v.x, y - v.y) <= v.R + 1 && G.inPoly(v.poly, x, y) && lit(x, y, v)); vis.at = at; vis.see = new Set<Solto>(); const w = S.world();
       for (const c of chars) {
-        const mine = vw.includes(c); if (mine) { vis.see.add((c as Solto).id); continue } if ((c as Solto).hidden) continue; if (E.flag(w, c, 'invisible') && vw.every((v: Solto) => E.rel(w, v, c) !== 'ally' && !E.within(w, v, c, 1))) continue;
+        const mine = vw.includes(c); if (mine) { vis.see.add((c as Solto).id); continue } if ((c as Solto).hidden) continue; if (E.flag(w, c, 'invisible') && !E.revelado(w, c) && vw.every((v: Solto) => E.rel(w, v, c) !== 'ally' && !E.within(w, v, c, 1))) continue;
         const z = (c as Solto).size || 1, h = .28; if ([[z / 2, z / 2], [h, h], [z - h, h], [h, z - h], [z - h, z - h]].some(q => at((c as Solto).x + q[0], (c as Solto).y + q[1]))) vis.see.add((c as Solto).id)
       }
       for (const i of vis.see) M.met.add(i); if (!lembra()) agora = new Uint8Array(s.w * s.h); const e = explored(s); let ch = false; for (let y = 0; y < s.h; y++)for (let x = 0; x < s.w; x++) { const i = y * s.w + x; if (!e[i] && at(x + .5, y + .5)) { e[i] = 1; ch = true } } if (ch) saveEx(s, e)
@@ -3778,6 +3908,7 @@ function vttMapa(root: Solto) {
     /* quebrada: sobram os cantos e alguns cacos */
     if (w.q) { for (const [a, b] of [[0, .13], [vl - .13, vl]]) { fio(a, b, INK, .2); fio(a, b, cor, .08) } g.fillStyle = cor; for (const [a, b] of [[.3, .12], [.48, -.1], [.62, .07], [.75, -.14]]) { const k = a * vl; g.save(); g.translate(w.x1 + ux * k - uy * b, w.y1 + uy * k + ux * b); g.rotate(a * 9); g.fillRect(-.05, -.025, .1, .05); g.restore() } return }
     if (sumida) { base({ ...w, t: 'parede', v: '', img: null, locked: false }); if (gmv) { g.setLineDash([.12, .1]); fio(.05, vl - .05, '#c79bff', .08); g.setLineDash([]) } }
+    else if (w.v === 'campo' && !fig(w)) { fio(0, vl, 'rgba(125,205,255,.3)', .36); fio(0, vl, '#aee6ff', .09); g.fillStyle = '#e6f8ff'; for (let k = .5; k < vl; k++) { g.beginPath(); g.arc(w.x1 + ux * k, w.y1 + uy * k, .06, 0, 7); g.fill() } }
     else if (w.v === 'grade' && !fig(w)) { if (w.open) { fio(0, .1, INK, .22); fio(vl - .1, vl, INK, .22); g.setLineDash([.04, .16]); fio(.12, vl - .1, 'rgba(138,147,166,.55)', .08); g.setLineDash([]) } else { fio(0, vl, INK, .07); const n = Math.max(3, Math.round(vl * 5)); for (let i = 0; i <= n; i++) { const k = i / n * vl, x = w.x1 + ux * k, y = w.y1 + uy * k; g.fillStyle = INK; g.beginPath(); g.arc(x, y, .085, 0, 7); g.fill(); g.fillStyle = w.locked ? '#b9c4d6' : '#ffc04d'; g.beginPath(); g.arc(x, y, .05, 0, 7); g.fill() } } }
     else { base(w); if (w.t === 'parede' && w.hpMax && !(w.img && fig(w))) { g.strokeStyle = '#ff9a5c'; g.lineWidth = .045; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 6; i++) { const k = (i / 6 * .7 + .15) * vl, z = i % 2 ? .08 : -.08; g[i ? 'lineTo' : 'moveTo'](w.x1 + ux * k - uy * z, w.y1 + uy * k + ux * z) } g.stroke() } }
     if (w.hpMax && w.hp < w.hpMax && !sumida && (gmv || S.camp.settings?.npcHp !== 'oculta')) { const k = E.clamp(w.hp / w.hpMax, 0, 1), fo = folha(w), x = (fo.x1 + fo.x2) / 2, y = (fo.y1 + fo.y2) / 2; g.fillStyle = INK; g.fillRect(x - .36, y - .3, .72, .15); g.fillStyle = k > .5 ? '#eef3fb' : k > .25 ? '#ffc04d' : '#ff5a45'; g.fillRect(x - .33, y - .27, .66 * k, .09) }
@@ -4113,7 +4244,7 @@ function vttMapa(root: Solto) {
         const gm = U.gm && !U.view, w0 = S.world(), raizes = new Set<Solto>(), l = ids.map((i: Solto) => S.chars[i]).filter((c: Solto) => { if (!c || E.noColo(w0, c)) return false; const r = E.raiz(w0, c.id); return !raizes.has(r) && !!raizes.add(r) }).sort((a: Solto, b: Solto) => (b.x - a.x) * dx + (b.y - a.y) * dy);
         for (const { id } of l) {
           const c = S.chars[id], s = c && S.scenes[c.scene]; if (!s) continue; const w = S.world(), a = E.andador(w, c), n = (v: Solto) => s.free ? Math.round(v * 100) / 100 : Math.round(v), x = n(c.x + dx), y = n(c.y + dy), mt = E.metricOf(w, s.id), cb = S.camp.combat, inC = cb?.on && cb.order.some((o: Solto) => o.id === id);
-          if (!gm && (E.flag(w, c, 'root') || (inC && S.camp.settings?.turns !== false && E.turnId(w) !== id))) { nao++; continue }
+          if (!gm && (E.semDono(w, c) || E.flag(w, c, 'root') || (inC && S.camp.settings?.turns !== false && E.turnId(w) !== id))) { nao++; continue }
           const o = Object.values<Solto>(S.chars).filter((q: Solto) => q.scene === s.id && !q.tpl && !E.junto(w, c, q) && !q.down && !G.vgap(a, q) && (gm || M.sees(q.id))).map((q: Solto) => ({ x: q.x, y: q.y, size: q.size, block: E.rel(w, c, q) === 'enemy' || q.kind === 'objeto' ? 1 : 0 })); let way = null;
           if (s.free) { const k = G.freeWalk(s, S.camp.kinds, a, o, mt); way = k.free(x, y) && k.route(x, y) || null } else { const R = G.reach(s, S.camp.kinds, a, o, 999, false, mt, +c.turn?.diag || 0); way = R.can(x, y) ? R.path(x, y) : null }
           if (!gm && (!way?.length || (inC && S.camp.settings?.moves !== false && E.pathCost(w, a, way).cost > E.moveLeft(w, c) + 1e-6))) { nao++; continue }
@@ -4178,8 +4309,9 @@ function vttMapa(root: Solto) {
         const al = pegaAlca(p, e.pointerType === 'touch'); if (al) { drag = al; break } const c: Solto = pick(p.x, p.y), soma = e.shiftKey || e.ctrlKey || e.metaKey, laco = { ...start, x0: p.x, y0: p.y, soma }; if (!c && !soma && gm) { const q = M.chao?.em(p); if (q) { drag = { k: 'chao', id: q.id, ...start, x0: p.x, y0: p.y }; break } }
         if (soma && c && U.can(c)) { drag = { k: 'marca', id: c.id, ...laco }; break }
         const sl = U.selec?.() || []; if (c && sl.length > 1 && sl.includes(c.id)) { drag = { k: 'grupo', id: c.id, l: sl, ...laco, dx: 0, dy: 0 }; break }
+        if (c && U.can(c) && !gm && E.semDono(S.world(), c)) U.toast(c.name + ' está sob o controle do mestre agora.');
         if (c && U.can(c) && !gm && E.noColo(S.world(), c)) U.toast(c.name + ' está sendo levado. Para andar sozinho, escolha Descer.');
-        if (c && U.can(c) && !((E.flag(S.world(), E.andador(S.world(), c), 'root') || E.noColo(S.world(), c)) && !gm)) {
+        if (c && U.can(c) && !((E.semDono(S.world(), c) || E.flag(S.world(), E.andador(S.world(), c), 'root') || E.noColo(S.world(), c)) && !gm)) {
           const w = S.world(), cb = S.camp.combat, inC = cb?.on && cb.order.some((o: Solto) => o.id === c.id), lim = inC && S.camp.settings?.moves !== false && !gm;
           const a = E.andador(w, c), others = onScene().filter((o: Solto) => !E.junto(w, c, o) && !o.down && !G.vgap(a, o) && M.sees(o.id)).map((o: Solto) => ({ x: o.x, y: o.y, size: o.size, block: E.rel(w, c, o) === 'enemy' || o.kind === 'objeto' ? 1 : 0 }));
           const my = E.turnId(w) === c.id || !inC || gm || S.camp.settings?.turns === false; drag = { k: 'token', id: c.id, ...start, ox: p.x - c.x, oy: p.y - c.y, x: c.x, y: c.y, path: [], ok: true, cost: 0, ...(s.free ? { wk: G.freeWalk(s, S.camp.kinds, a, others, E.metricOf(w, s.id)) } : { R: G.reach(s, S.camp.kinds, a, others, 999, false, E.metricOf(w, s.id), +c.turn?.diag || 0) }), max: lim ? (my ? Math.max(0, E.moveLeft(w, c)) : 0) : inC && !gm ? 999 : 999, my }; if (drag.wk && drag.max < 900) drag.fan = fan(a, drag.wk, drag.max, E.metricOf(w, s.id))
@@ -4709,7 +4841,7 @@ function vttEditores(root: Solto) {
   };
   const mods = D.mods = (o: Solto, k: Solto, rf: Solto) => { const l = o[k] || (o[k] = []); return h('div', { class: 'col' }, ...l.map((m: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, sel(m, 's', E.statList(camp()), null, { t: 'O que muda' }), sel(m, 'op', [['+', 'soma'], ['%', 'soma em %'], ['=', 'fixa em']], null, { t: 'Como' }), h('input', { class: 'n', value: m.tab ? m.tab.map((x: Solto) => x ?? '-').join('; ') : m.v, 'aria-label': 'Valor', title: 'Num efeito com níveis, separe com ponto e vírgula para dar um valor a cada nível: 25; 50; 100', id: fid(), oninput: (e: Solto) => { const v = e.target.value.trim(); if (v.includes(';')) { m.tab = v.split(';').map((x: Solto) => x.trim()).filter(Boolean).map((x: Solto) => isNaN(+x) ? null : +x); m.v = m.tab[0] ?? 0 } else { delete m.tab; m.v = v !== '' && !isNaN(v) ? +v : v } } }), delb(l, i, rf)), m.conds?.list?.length ? h('div', { class: 'col' }, h('small', {}, 'Só vale quando:'), conds(m, 'conds', rf, { target: false })) : h('div', {}, h('button', { type: 'button', class: 'lk', onclick: () => { m.conds = { mode: 'all', list: [{ t: 'hpPct', op: '<', v: 50 }] }; rf() } }, 'Só valer em certa condição')))), h('div', {}, btn('Bônus ou penalidade', () => { l.push({ s: 'dmg', op: '+', v: 1 }); rf() }, { c: 'sm', i: 'mais' }))) };
   const evOpts = () => E.EVENTS.map((e: Solto) => [e[0], e[1]]);
-  const triggers = D.triggers = (o: Solto, k: Solto, rf: Solto) => { const l = o[k] || (o[k] = []); return h('div', { class: 'col' }, ...l.map((t: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'A cada'), inp(t, 'per', { num: 1, c: 'n', min: 1, t: 'Quantidade' }), sel(t, 'on', evOpts(), () => { delete t.so; rf() }, { t: 'Acontecimento' }), E.FILTRO[t.on] && inp(t, 'so', { t: 'Só com este nome', ph: 'qualquer ' + E.FILTRO[t.on][0] }), sel(t, 'once', [['', 'sem limite'], ['turno', '1 vez por turno'], ['combate', '1 vez por combate']], null, { t: 'Limite' }), delb(l, i, rf)), conds(t, 'conds', rf), h('small', {}, 'Então (o alvo é quem estava do outro lado do acontecimento):'), steps(t, 'blocks', rf, { plain: 1 }))), h('div', {}, btn('Gatilho', () => { l.push({ id: E.rid(), on: 'turnStart', per: 1, once: '', blocks: [] }); rf() }, { c: 'sm', i: 'mais' }))) };
+  const triggers = D.triggers = (o: Solto, k: Solto, rf: Solto) => { const l = o[k] || (o[k] = []); return h('div', { class: 'col' }, ...l.map((t: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'A cada'), inp(t, 'per', { num: 1, c: 'n', min: 1, t: 'Quantidade' }), sel(t, 'on', evOpts(), () => { delete t.so; rf() }, { t: 'Acontecimento' }), E.FILTRO[t.on] && inp(t, 'so', { t: 'Só com este nome', ph: 'qualquer ' + E.FILTRO[t.on][0] }), sel(t, 'once', [['', 'sem limite'], ['turno', '1 vez por turno'], ['rodada', '1 vez por rodada'], ['combate', '1 vez por combate']], null, { t: 'Limite' }), delb(l, i, rf)), conds(t, 'conds', rf), h('small', {}, 'Então (o alvo é quem estava do outro lado do acontecimento):'), steps(t, 'blocks', rf, { plain: 1 }))), h('div', {}, btn('Gatilho', () => { l.push({ id: E.rid(), on: 'turnStart', per: 1, once: '', blocks: [] }); rf() }, { c: 'sm', i: 'mais' }))) };
 
   /* ---------- desenho de blocos ---------- */
   const PW = 9, PH = 7; const grow = (p: Solto) => { const g = Array.from({ length: PH }, () => Array(PW).fill('0')), H = p.length, W = p[0].length, ox = 4 - Math.floor(W / 2), oy = 3 - Math.floor(H / 2); p.forEach((r: Solto, j: Solto) => [...r].forEach((v, i) => { if (v === '1' && g[j + oy] && i + ox >= 0 && i + ox < PW) g[j + oy][i + ox] = '1' })); return g };
@@ -4725,25 +4857,26 @@ function vttEditores(root: Solto) {
   const params = (b: Solto, rf: Solto) => {
     const c = camp(); switch (b.type) {
       case 'damage': return [ff('Dano', b, 'f'), f('Tipo', sel(b, 'dt', opt(c.dtypes), null, { req: 1 })), f('Rouba vida (%)', inp(b, 'drain', { num: 1, min: 0 })), f('Multiplica por (%)', inp(b, 'mult', { num: 1, ph: '100' }), '50 = metade do dano')];
-      case 'heal': return ff('Cura', b, 'f'); case 'shield': return ff('Vida temporária', b, 'f');
+      case 'heal': return ff('Cura', b, 'f'); case 'shield': return [ff('Vida temporária', b, 'f'), f('Some depois de (rodadas)', inp(b, 'rounds', { num: 1, min: 0, blank: 1 }), 'vazio = fica até gastar')];
       case 'effect': { if (b.renova) return h('small', {}, 'Renova a duração do que esta habilidade já deu.'); const d = E.byId(c.effects, b.eff); return [f('Efeito', sel(b, 'eff', opt(c.effects), rf, { req: 1 })), f('Rodadas', inp(b, 'rounds', /\D/.test(String(b.rounds ?? '')) ? {} : { num: 1, blank: 1 }), '0 = até alguém tirar'), ff(d?.niveis ? 'Nível' : 'Acúmulos', b, 'stacks'), f('Também acaba', sel(b, 'prox', [['', 'só com o tempo'], ['ataque', 'depois do próximo ataque de quem tem'], ['alvo', 'depois do próximo ataque que sofrer'], ['magia', 'depois da próxima magia'], ['uso', 'depois da próxima ação']])), (b.f != null || (d?.triggers || []).some((t: Solto) => (t.blocks || []).some((q: Solto) => q.type === 'damage'))) && ff('Dano por rodada', b, 'f', 'vazio = o do efeito'), b.nome != null && f('Nome que aparece', inp(b, 'nome'))] }
       case 'cleanse': return [f('Remover', sel(b, 'eff', [['*bad', 'todos os ruins'], ['*good', 'todos os bons'], ['*all', 'todos'], ...opt(c.effects)])), f('Quantos', inp(b, 'n', { num: 1, min: 0, blank: 1 }), 'vazio = todos')];
       case 'vari': return [f('Variável', sel(b, 'v', opt(c.vars), null, { req: 1 })), f('Como', sel(b, 'op', [['+', 'aumenta'], ['-', 'diminui'], ['=', 'fica em']])), ff('Quanto', b, 'f')];
       case 'campo': return [f('Campo', sel(b, 'k', opt(E.fieldList(c)), null, { none: 'Crie campos em Modelos de ficha' })), f('Como', sel(b, 'op', [['+', 'aumenta'], ['-', 'diminui'], ['=', 'fica em']])), ff('Quanto', b, 'f')];
       case 'test': return [f('Testa', testeSel(b, 'attr')), ff('Dificuldade (CD)', b, 'dc')];
-      case 'blocks': return [f('Bloco', sel(b, 'kind', opt(c.kinds.filter((k: Solto) => !k.tile)), rf, { req: 1 })), f('Duração em rodadas', inp(b, 'rounds', { num: 1 }), '0 = fica no mapa'), f('Como o jogador coloca', sel(b, 'place', [['pattern', 'desenho pronto, que gira'], ['free', 'escolhe casa por casa']], rf)), b.place === 'free' && f('Quantas casas', inp(b, 'n', { num: 1, min: 1 }), 'O alvo da ação precisa ser “Um ponto do mapa”.')];
+      case 'blocks': return [f('Bloco', sel(b, 'kind', opt(c.kinds.filter((k: Solto) => !k.tile)), rf, { req: 1 })), f('Duração em rodadas', inp(b, 'rounds', { num: 1 }), '0 = fica no mapa'), f('Como o jogador coloca', sel(b, 'place', [['pattern', 'desenho pronto, que gira'], ['free', 'escolhe casa por casa'], ['area', 'a área inteira da ação']], rf)), b.place === 'free' && f('Quantas casas', inp(b, 'n', { num: 1, min: 1 }), 'O alvo da ação precisa ser “Um ponto do mapa”.')];
       case 'clear': return f('Raio em casas', inp(b, 'r', { num: 1 }));
       case 'summon': return [f('Personagem modelo', sel(b, 'tpl', opt(Object.values<Solto>(S.chars).filter((x: Solto) => x.tpl)), null, { none: 'Escolha um modelo' }), 'Marque uma ficha como modelo para ela aparecer aqui.'), ff('Quantos', b, 'f'), f('Duração em rodadas', inp(b, 'rounds', { num: 1 }), '0 = até ser derrubado')];
       case 'fase': return [f('Vai para', sel(b, 'n', [['prox', 'o próximo estágio'], ['ant', 'o estágio anterior'], ['ini', 'a forma inicial'], ['num', 'o estágio de número'], ['nome', 'o estágio com este nome'], ...(b.n === 'id' ? [['id', 'o estágio desta ação']] : [])], rf, { req: 1 }), 'Os estágios são criados na ficha, na aba Estágios.'), b.n === 'num' && f('Número', inp(b, 'v', { num: 1, min: 1 }), '1 = forma inicial'), b.n === 'nome' && f('Nome do estágio', inp(b, 'x', { ph: 'ex.: Urso', len: 60 })), ['num', 'nome'].includes(b.n) && chk(b, 'alterna', 'Se já estiver nele, volta à forma inicial')];
       case 'push': return [f('Direção', sel(b, 'dir', [['away', 'empurra'], ['pull', 'puxa']])), f('Casas', inp(b, 'n', { num: 1, min: 1 }))];
       case 'light': return [f('Luz forte', inp(b, 'bright', { num: 1 })), f('Luz fraca até', inp(b, 'dim', { num: 1 })), f('Cor', col(b, 'color')), f('Rodadas', inp(b, 'rounds', { num: 1 }))];
+      case 'anula': return [ff('Só se este dado alcançar o nível dela', b, 'f', 'vazio = sempre cancela'), chk(b, 'volta', 'A magia volta contra quem lançou')];
       case 'coins': return [f('O que acontece', sel(b, 'mode', [['steal', 'rouba do alvo'], ['lose', 'alvo perde'], ['gain', 'alvo ganha']])), ff('Quantia', b, 'f'), f('Moeda', sel(b, 'cur', opt(c.currencies), null, { req: 1 }))];
-      case 'extra': return [f('Dá', sel(b, 'what', [...E.actKinds(c).filter((k: Solto) => k.id !== 'tp_livre').map((k: Solto) => [k.id === 'tp_acao' ? 'acts' : 'k:' + k.id, k.name]), ['moved', 'casas de movimento'], ['turno', 'o turno inteiro de novo']])), ff('Quanto', b, 'f')];
+      case 'extra': return [f('Dá', sel(b, 'what', [...E.actKinds(c).filter((k: Solto) => k.id !== 'tp_livre').map((k: Solto) => [k.id === 'tp_acao' ? 'acts' : 'k:' + k.id, k.name]), ['moved', 'casas de movimento'], ['turno', 'o turno inteiro de novo'], ['ja', 'um ataque agora, fora da vez']])), ff('Quanto', b, 'f')];
       case 'dado': return [ff('Dado', b, 'f'), f('Nome dele', sel(b, 'k', [['dado', 'dado'], ['dado2', 'dado2'], ['dado3', 'dado3']], null, { req: 1 }), 'Use esse nome nas fórmulas e condições dos passos seguintes.')];
       case 'espaco': return [f('Quais', sel(b, 'n', [['soma', 'os maiores, até somar tantos níveis'], ['alto', 'os de nível mais alto'], ...E.impro(c).niveis.map((q: Solto) => [String(q.n), 'nível ' + q.n])])), ff('Quanto', b, 'f')];
       case 'chain': return f('Habilidade da biblioteca', sel(b, 'act', opt(c.actions)));
       case 'say': return f('Texto', inp(b, 'x', { ph: 'O chão treme sob {alvo}.' }), 'Use {eu} e {alvo}.')
-    }return null
+    }return root.AUTO?.forma?.(b, rf) || null
   };
   const steps = D.steps = (o: Solto, k: Solto, rf: Solto, p: Solto = {}) => {
     const l = o[k] || (o[k] = []); const add = { t: '' }; return h('div', { class: 'col' }, ...l.map((b: Solto, i: Solto) => {
@@ -4751,9 +4884,10 @@ function vttEditores(root: Solto) {
       const whens = E.WHEN.map(([a, n]: Solto) => [a, test ? (({ hit: 'Se falhar no teste', miss: 'Se passar no teste', always: 'Passando ou não' } as Solto)[a] || n) : p.hit === 'auto' && a === 'hit' ? 'Em cada alvo' : n]).filter((w: Solto) => !(p.hit !== 'ca' && w[0] === 'crit') && !(p.hit === 'auto' && w[0] === 'miss'));
       return h('div', { class: 'st' }, h('div', { class: 'row' }, h('b', { class: 'sp' }, T.n), i > 0 && btn('', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf() }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const c = E.clone(b); c.id = E.rid(); l.splice(i + 1, 0, c); rf() }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), delb(l, i, rf)),
         h('div', { class: 'rr' }, !p.plain && sel(b, 'when', whens, null, { t: 'Quando', req: 1 }), !T.pt && b.type !== 'say' && sel(b, 'to', E.TO.map((q: Solto) => ['self', 'target'].includes(q[0]) ? [q[0], 'afeta ' + q[1]] : [q[0], 'afeta ' + q[1]]), rf, { t: 'Quem', req: 1 }), !T.pt && /allies|enemies|ferido|perto|todos/.test(b.to || '') && h('span', {}, 'até'), !T.pt && /allies|enemies|ferido|perto|todos/.test(b.to || '') && inp(b, 'r', { num: 1, c: 'n', t: 'Casas, 0 = todos' }), !T.pt && /allies|enemies|ferido|perto|todos/.test(b.to || '') && h('span', {}, 'casas (0 = todos)')),
-        h('div', { class: 'gf' }, ...[params(b, rf)].flat().filter(Boolean)), b.type === 'blocks' && b.place !== 'free' && pattern(b, rf),
+        p.ops?.length > 0 && h('div', { class: 'rr' }, h('span', {}, 'Na opção'), h('select', { id: fid(), 'aria-label': 'Em qual opção este passo vale', onchange: (e: Solto) => { if (e.target.value === '') delete b.op; else b.op = +e.target.value } }, ...[['', 'todas'], ...p.ops.map((n: Solto, j: Solto) => [String(j), n])].map(([k, n]: Solto) => h('option', { value: k, selected: String(b.op ?? '') === k }, n)))),
+        h('div', { class: 'gf' }, ...[params(b, rf)].flat().filter(Boolean)), b.type === 'blocks' && !['free', 'area'].includes(b.place) && pattern(b, rf),
         b.type === 'test' && h('div', { class: 'col' }, h('b', {}, 'Se falhar'), steps(b, 'fail', rf, { plain: 1 }), h('b', {}, 'Se passar'), steps(b, 'pass', rf, { plain: 1 })),
-        h('details', { open: +b.chance < 100 || b.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Chance e condições deste passo'), h('div', { class: 'col', style: 'padding-top:7px' }, h('div', { class: 'rr' }, h('span', {}, 'Chance de acontecer (%)'), inp(b, 'chance', { num: 1, c: 'n', min: 1, max: 100, t: 'Chance' })), conds(b, 'conds', rf))))
+        h('details', { open: +b.chance < 100 || b.conds?.list?.length > 0 || b.type === 'effect' && (+b.com > 0 || !!b.em || b.depois?.length > 0) }, h('summary', { class: 'lk' }, 'Chance e condições deste passo'), h('div', { class: 'col', style: 'padding-top:7px' }, b.type === 'effect' && !b.renova && root.AUTO?.formaEfeito?.(b, rf), h('div', { class: 'rr' }, h('span', {}, 'Chance de acontecer (%)'), inp(b, 'chance', { num: 1, c: 'n', min: 1, max: 100, t: 'Chance' })), conds(b, 'conds', rf))))
     }),
       h('div', { class: 'rr' }, (() => { const s = sel(add, 't', [['', 'Adicionar um passo'], ...Object.entries<Solto>(E.TYPES).map(([a, b]: Solto) => [a, b.n])], () => { if (add.t) { l.push(E.newStep(add.t, { ...(p.plain ? { when: 'hit' } : {}), ...(add.t === 'test' && !E.byId(camp().attrs, 'agi') ? { attr: camp().attrs[0]?.id || '' } : {}) })); rf() } }, { t: 'Adicionar um passo' }); s.style.flex = '0 1 260px'; s.style.fontWeight = '650'; return s })()))
   };
@@ -4821,13 +4955,13 @@ function vttEditores(root: Solto) {
             h('div', { class: 'row' }, chk(g, 'los', 'Precisa de linha de visão'), ['single', 'multi', 'allies'].includes(t) && chk(g, 'down', 'Só em personagens caídos'), t === 'around' && g.who !== 'enemies' && chk(g, 'incSelf', 'Inclui quem usa'))),
           fs('Como acerta', h('div', { class: 'gf' }, f('Rolagem', sel(x.hit, 'mode', [['ca', 'Dado contra a CA do alvo'], ['test', 'O alvo faz um teste'], ['disputa', 'Disputa: quem usa contra o alvo'], ['auto', 'Acerta sempre']], rf)),
             ...(x.hit.mode === 'ca' ? [ff('Quantos dados', x.hit, 'n', 'Vazio = padrão da mesa (' + E.pool(camp(), 'hit').n + ')', { ph: String(E.pool(camp(), 'hit').n) }), f('Tipo de dado', dieSel(x.hit, rf)), ff('Bônus somado', x.hit, 'bonus', 'A soma precisa alcançar a CA'), f('Vantagem', sel(x.hit, 'adv', [[0, 'normal'], [1, 'com vantagem'], [-1, 'com desvantagem']], null, { num: 1 })), f('Crítico a partir de', inp(x.hit, 'crit', { num: 1, min: 1, blank: 1, ph: 'máximo dos dados' }), 'Soma dos dados, sem o bônus'), f('Dados no crítico', inp(x.hit, 'mult', { num: 1, min: 1 }), '2 = dobra os dados')] : x.hit.mode === 'test' ? [f('Testa', testeSel(x.hit, 'attr')), ff('Dificuldade (CD)', x.hit, 'dc')] : x.hit.mode === 'disputa' ? [f('Quem usa rola', testeSel(x.hit, 'meu')), f('O alvo rola', testeSel(x.hit, 'attr'), 'O maior total vence. No empate, o alvo escapa.')] : [])), x.hit.mode === 'ca' && hitNote(x.hit)),
-          fs('O que acontece', steps(x, 'steps', rf, { hit: x.hit.mode }), nameBar()),
+          fs('O que acontece', steps(x, 'steps', rf, { hit: x.hit.mode, ops: x.ops }), nameBar()), root.AUTO && fs('Escolha na hora de usar', root.AUTO.formaOps(x, rf)),
           t !== 'self' && fs('Efeito visual', visual(x, rf)),
           fs('Quando pode usar', conds(x, 'conds', rf)),
-          fs('Reação', f('Oferecer esta ação', sel(x, 'reage', E.REAGE || [['', 'não é reação']])), h('small', {}, 'Na hora certa, aparece um aviso para quem controla o personagem usar ou não. Quando usada assim, gasta a reação, e não o tipo escolhido acima.')),
+          fs('Reação', f('Oferecer esta ação', sel(x, 'reage', E.REAGE || [['', 'não é reação']])), h('small', {}, 'Na hora certa, aparece um aviso para quem controla o personagem usar ou não. Quando usada assim, gasta a reação, e não o tipo escolhido acima.'), x.reage === 'magia' && h('small', {}, 'Para cancelar a magia, ponha o passo “Cancelar a magia” em “O que acontece”.')),
           fs('Custo e limites', h('div', { class: 'gf' }, f('Espera entre usos', inp(x.cost, 'cd', { num: 1, min: 0 }), 'em rodadas'), f('Limite de usos', inp(x.cost, 'uses', { num: 1, min: 0 }), '0 = sem limite'), +x.cost.uses > 0 || x.cost.uses ? f('Usos voltam', sel(x.cost, 'reset', E.resetOpts(camp()))) : null, f('Custa vida', inp(x.cost, 'hp', { num: 1, min: 0 })), f('Custa moedas', inp(x.cost, 'coins', { num: 1, min: 0 })), root.IMPRO?.campo(x.cost, rf)),
             ...(x.cost.vars || []).map((v: Solto, i: Solto) => h('div', { class: 'rr' }, h('span', {}, 'Gasta'), inp(v, 'n', { num: 1, c: 'n', t: 'Quanto' }), h('span', {}, 'de'), sel(v, 'v', opt(camp().vars), null, { req: 1, t: 'Variável' }), delb(x.cost.vars, i, rf))),
-            h('div', { class: 'row' }, camp().vars.length > 0 && btn('Gastar variável', () => { (x.cost.vars = x.cost.vars || []).push({ v: camp().vars[0].id, n: 1 }); rf() }, { c: 'sm', i: 'mais' }), chk(x, 'react', 'Pode usar fora do turno'), chk(x, 'magic', 'É magia (o silêncio impede)'), E.comb(camp()).conc.on && chk(x, 'conc', 'Exige concentração')))]
+            h('div', { class: 'row' }, camp().vars.length > 0 && btn('Gastar variável', () => { (x.cost.vars = x.cost.vars || []).push({ v: camp().vars[0].id, n: 1 }); rf() }, { c: 'sm', i: 'mais' }), chk(x, 'react', 'Pode usar fora do turno'), (x.mestre || root.AUTO?.temMestre(camp())) && chk(x, 'mestre', 'É a arma de mestre'), chk(x, 'magic', 'É magia (o silêncio impede)', rf), x.magic && !x.cost.impro?.n && h('span', { class: 'rr' }, h('span', {}, 'de nível'), inp(x, 'nvMagia', { num: 1, c: 'n', min: 1, max: 11, blank: 1, ph: '1', t: 'Nível da magia, para a contramagia' })), E.comb(camp()).conc.on && chk(x, 'conc', 'Exige concentração')))]
       }
     })
   };
@@ -4840,7 +4974,7 @@ function vttEditores(root: Solto) {
     float: true, title: x ? 'Editar efeito' : 'Novo efeito', w: 760, draft: x || { name: '', icon: 'veneno', color: '#9bd84a', good: false, stack: false, maxStacks: 5, rounds: 3, mods: [], triggers: [], flags: {}, desc: '' }, save, del, check: (v: Solto) => !v.name.trim() ? 'Dê um nome para o efeito.' : D.badFormula(v), body: (v: Solto, rf: Solto) => {
       v.flags = v.flags || {}; return [h('div', { class: 'g2' }, f('Nome', inp(v, 'name')), f('Descrição', inp(v, 'desc'))), h('div', { class: 'gf' }, f('Cor', col(v, 'color')), f('Tipo', h('select', { id: fid(), onchange: (e: Solto) => { v.good = e.target.value === '1' } }, h('option', { value: '0', selected: !v.good }, 'Ruim'), h('option', { value: '1', selected: !!v.good }, 'Bom'))), f('Dura quantas rodadas', inp(v, 'rounds', { num: 1, min: 0 }), '0 = até alguém tirar'), (v.stack || v.niveis) && f(v.niveis ? 'Nível máximo' : 'Acúmulo máximo', inp(v, 'maxStacks', { num: 1, min: 1 }))),
       h('div', { class: 'row' }, chk(v, 'stack', 'Acumula com ele mesmo', rf), chk(v, 'niveis', 'Tem níveis, que se somam quando vêm de habilidades diferentes', rf), chk(v, 'fontes', 'Cada habilidade deixa o seu, com duração própria')), iconPick(v, 'icon', rf), fs('Enquanto dura, muda', mods(v, 'mods', rf)),
-      fs('Também faz', h('div', { class: 'row' }, ...[['stun', 'Perde o turno'], ['root', 'Não sai do lugar'], ['silence', 'Não usa magia'], ['taunt', 'Só ataca quem aplicou'], ['invisible', 'Fica invisível para inimigos'], ['undying', 'Não cai abaixo de 1 de vida'], ['semreac', 'Inimigos não reagem a ele'], ['imparavel', 'Nada o impede de andar ou agir'], ['semacao', 'Não pode usar Ações'], ['imune', 'Não recebe efeitos ruins'], ['intocavel', 'Não pode ser acertado'], ['naoletal', 'Não derruba ninguém: deixa com 1 de vida'], ['desvia', 'Quem aplicou recebe o dano no lugar dele'], ['dadocheio', 'O dano contra ele sai no valor máximo']].map(([k, n]) => chk(v.flags, k, n)))),
+      fs('Também faz', h('div', { class: 'row' }, ...[['stun', 'Perde o turno'], ['root', 'Não sai do lugar'], ['silence', 'Não usa magia'], ['taunt', 'Só ataca quem aplicou'], ['invisible', 'Fica invisível para inimigos'], ['undying', 'Não cai abaixo de 1 de vida'], ['semreac', 'Inimigos não reagem a ele'], ['imparavel', 'Nada o impede de andar ou agir'], ['semacao', 'Não pode usar Ações'], ['imune', 'Não recebe efeitos ruins'], ['intocavel', 'Não pode ser acertado'], ['naoletal', 'Não derruba ninguém: deixa com 1 de vida'], ['desvia', 'Quem aplicou recebe o dano no lugar dele'], ['dadocheio', 'O dano contra ele sai no valor máximo'], ['antimagia', 'Magia não causa dano nele'], ['inverte', 'O dano que causa vira cura'], ['revela', 'Não consegue ficar invisível'], ['semtele', 'Não pode se teleportar'], ['controla', 'Quem aplicou joga por ele']].map(([k, n]) => chk(v.flags, k, n)))),
       fs('Gatilhos', triggers(v, 'triggers', rf), nameBar()), fs('Fim antecipado', h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: !!v.end, onchange: (e: Solto) => { v.end = e.target.checked ? { attr: camp().attrs[0]?.id, dc: 13 } : null; rf() } }), 'Faz um teste no fim de cada turno e, se passar, o efeito acaba'), v.end && h('div', { class: 'rr' }, testeSel(v.end, 'attr'), h('span', {}, 'CD'), inp(v.end, 'dc', { num: 1, c: 'n', t: 'CD' })))]
     }
   }));
@@ -4856,7 +4990,7 @@ function vttEditores(root: Solto) {
     float: true, title: x ? 'Editar variável' : 'Nova variável', w: 760, draft: x || { name: '', color: '#6ea8fe', scope: 'all', min: 0, max: '10', start: 0, reset: 'combate', desc: '', rules: [] }, save, del, check: (v: Solto) => !v.name.trim() ? 'Dê um nome para a variável.' : v.max !== '' && E.formulaError(v.max, camp()), body: (v: Solto, rf: Solto) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Cor', col(v, 'color')), f('Quem tem', sel(v, 'scope', [['all', 'todos os personagens'], ['some', 'só quem eu escolher na ficha']])), f('Começa em', inp(v, 'start', { num: 1 })), f('Ao renovar', h('select', { id: fid(), onchange: (e: Solto) => { v.cheio = e.target.value === '1' } }, h('option', { value: '0', selected: !v.cheio }, 'volta ao valor inicial'), h('option', { value: '1', selected: !!v.cheio }, 'enche até o máximo'))), f('Mínimo', inp(v, 'min', { num: 1, blank: 1 })), ff('Máximo', v, 'max', 'Aceita fórmula, vazio = sem limite'), f('Volta ao início', sel(v, 'reset', E.resetOpts(camp())))), f('Descrição', inp(v, 'desc')),
     fs('Quando sobe e desce', ...v.rules.map((r: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, h('span', {}, 'Muda'), inp(r, 'gain', { num: 1, c: 'n', t: 'Quanto muda' }), h('span', {}, 'a cada'), inp(r, 'per', { num: 1, c: 'n', min: 1, t: 'A cada quanto' }), sel(r, 'on', evOpts(), null, { t: 'Acontecimento' }), sel(r, 'to', [['self', 'para ele mesmo'], ['allies', 'para o time todo']], null, { req: 1, t: 'Para quem' }), delb(v.rules, i, rf)), h('details', { open: r.conds?.list?.length > 0 }, h('summary', { class: 'lk' }, 'Só em certas condições'), h('div', { style: 'padding-top:7px' }, conds(r, 'conds', rf))))), h('div', {}, btn('Regra', () => { v.rules.push({ id: E.rid().slice(0, 5), on: 'dmgDealt', per: 50, gain: 1, to: 'self' }); rf() }, { c: 'sm', i: 'mais' })), h('small', {}, 'O que sobra fica guardado: 30 de dano mais 30 de dano já contam um ganho de “a cada 50”. Para acelerar ou frear o ganho, use “Ganho de ' + (v.name || 'variável') + '” em vantagens, efeitos, itens ou auras.'))]
   }));
-  D.kind = lib('kinds', (x: Solto, save: Solto, del: Solto) => D.open({ float: true, title: x ? 'Editar bloco' : 'Novo tipo de bloco', w: 720, draft: x || { name: '', color: '#8d8478', look: 'pedra', solid: true, opaque: false }, save, del, check: (v: Solto) => !v.name.trim() ? 'Dê um nome para o bloco.' : D.badFormula(v), body: (v: Solto, rf: Solto) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Aparência', sel(v, 'look', [['pedra', 'Pedra'], ['cristal', 'Cristal ou gelo'], ['chama', 'Chama'], ['espinho', 'Espinhos'], ['nevoa', 'Névoa'], ['agua', 'Água'], ['aura', 'Marca no chão']], null, { req: 1 })), f('Cor', col(v, 'color')), f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }))), h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Imagem', mini(v, 'img', rf)), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))] }));
+  D.kind = lib('kinds', (x: Solto, save: Solto, del: Solto) => D.open({ float: true, title: x ? 'Editar bloco' : 'Novo tipo de bloco', w: 720, draft: x || { name: '', color: '#8d8478', look: 'pedra', solid: true, opaque: false }, save, del, check: (v: Solto) => !v.name.trim() ? 'Dê um nome para o bloco.' : D.badFormula(v), body: (v: Solto, rf: Solto) => [h('div', { class: 'gf' }, f('Nome', inp(v, 'name')), f('Aparência', sel(v, 'look', [['pedra', 'Pedra'], ['cristal', 'Cristal ou gelo'], ['chama', 'Chama'], ['espinho', 'Espinhos'], ['nevoa', 'Névoa'], ['agua', 'Água'], ['aura', 'Marca no chão']], null, { req: 1 })), f('Cor', col(v, 'color')), f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }))), h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Imagem', mini(v, 'img', rf)), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 })), fs('Enquanto está em cima', h('div', { class: 'rr' }, h('span', {}, 'Vale para'), sel(v, 'quem', [['', 'todos'], ['allies', 'aliados de quem criou'], ['enemies', 'inimigos de quem criou']], null, { t: 'Para quem vale' })), mods(v, 'mods', rf))] }));
   /* efeito de um piso. "l" é a letra dele em M.TILES */
   const pisoRegras = (v: Solto, rf: Solto) => [h('div', { class: 'row' }, chk(v, 'solid', 'Impede a passagem'), chk(v, 'opaque', 'Tapa a visão'), chk(v, 'slow', 'Custa o dobro para andar'), chk(v, 'air', 'Também pega quem está no alto, voando')), fs('Quem entra', steps(v, 'onEnter', rf, { plain: 1 })), fs('Quem começa o turno em cima', steps(v, 'onTurn', rf, { plain: 1 }))];
   const pisoLuz = (v: Solto) => f('Ilumina até (casas)', inp(v, 'light', { num: 1, min: 0 }));
@@ -4932,7 +5066,7 @@ function vttEditores(root: Solto) {
     f(gm ? 'Anotações do mestre' : 'Anotações', area(x, 'notes'))]],
     ...(neu ? [['Ficha', (x: Solto) => { const v = { ...x, hp: E.stat(comEla(x), x, 'hpMax') }; return [h('p', { class: 'note' }, 'É assim que a ficha vai ficar. Ela abre pronta para usar depois de salvar.'), h('div', { class: 'shv' }, U.sheetBody(v, { demo: true, world: comEla(v) }))] }]] : []),
     ['Atributos', (x: Solto, rf: Solto) => { const on = root.SH.attrsOf(camp(), x), out = camp().attrs.filter((a: Solto) => !on.includes(a)), fixos = E.attrsFixos(comEla(x), x), tem = Object.values(fixos).some(Boolean), one = (a: Solto) => f(a.name, D.attrInp(x, a, fixos[a.id], { id: fid() }, (n: Solto) => { x.attrs = { ...x.attrs, ...n } }), fixos[a.id] ? 'original: ' + fixos[a.id] : null); return [h('div', { class: 'gf' }, ...on.map(one)), h('small', {}, (tem ? 'Já conta o que vem da classe, das escolhas e das vantagens. Mude o número se quiser; em branco, volta ao original. ' : '') + (camp().contCfg?.attrMod ? 'O dado soma o modificador: o valor menos 10, dividido por 2.' : 'O número é somado direto no dado.') + (gm ? ' Para mudar quais existem, edite o modelo de ficha ou as Regras da mesa.' : '')), out.length > 0 && h('details', {}, h('summary', { class: 'lk' }, 'Outros atributos da campanha'), h('div', { class: 'gf', style: 'margin-top:8px' }, ...out.map(one))), fs('Dano que recebe, em %', h('div', { class: 'gf' }, ...camp().dtypes.map((t: Solto) => f(t.name, (() => { const i = inp(x.res, t.id, { num: 1, ph: '100', blank: 1 }); i.addEventListener('input', () => { if (x.res[t.id] === '') delete x.res[t.id] }); return i })()))), h('small', {}, '100 é normal, 50 é resistência, 0 é imunidade, 150 é fraqueza.')), fs('Imune aos efeitos', h('div', { class: 'row' }, ...camp().effects.filter((e: Solto) => !e.good).map((e: Solto) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: (x.immune || []).includes(e.id), onchange: (q: Solto) => { x.immune = q.target.checked ? [...(x.immune || []), e.id] : (x.immune || []).filter((z: Solto) => z !== e.id) } }), e.name))))] }],
-    ['Ações', (x: Solto, rf: Solto) => [h('div', {}, ...x.actions.map((a: Solto, i: Solto) => h('div', { class: 'li' }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', {}, E.actionText(camp(), a) + '. ' + (a.steps || []).map((s: Solto) => E.stepText(camp(), s)).join(', '))), i > 0 && btn('', () => { x.actions.splice(i - 1, 0, x.actions.splice(i, 1)[0]); rf() }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const n = E.clone(a); n.id = 'a' + E.rid(); n.name += ' (cópia)'; x.actions.splice(i + 1, 0, n); rf() }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), btn('', () => D.action(a, (n: Solto) => { const j = x.actions.findIndex((q: Solto) => q.id === a.id); if (j < 0) x.actions.push(n); else x.actions[j] = n; rf() }, () => { x.actions = x.actions.filter((q: Solto) => q.id !== a.id); rf() }), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name }))), !x.actions.length && h('p', { class: 'note' }, 'Sem ações ainda. Crie um ataque ou copie da biblioteca.'), x.cont && E.concede(comEla(x), x).acoes.length > 0 && h('small', {}, 'As ações que vêm da classe aparecem na Ficha. Aqui ficam só as que você criar.')), h('div', { class: 'row' }, btn('Criar ação', () => D.action(null, (n: Solto) => { x.actions.push(n); rf() }), { c: 'go', i: 'mais' }), btn('Copiar da biblioteca', () => D.pickFrom('Habilidades', () => camp().actions, (a: Solto) => { const n = E.clone(a); n.id = 'a' + E.rid(); x.actions.push(n); rf() })), btn('Copiar de outra ficha', () => D.pickFrom('Ações de outras fichas', () => Object.values<Solto>(S.chars).filter((c2: Solto) => c2.id !== x.id && (gm || U.can(c2))).flatMap((c2: Solto) => (c2.actions || []).map((a: Solto) => ({ ...a, desc: 'de ' + c2.name }))), (a: Solto) => { const n = E.clone(a); n.id = 'a' + E.rid(); n.desc = ''; x.actions.push(n); rf() })))]],
+    ['Ações', (x: Solto, rf: Solto) => [h('div', {}, ...x.actions.map((a: Solto, i: Solto) => h('div', { class: 'li' }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', {}, E.actionText(camp(), a) + '. ' + E.passosTexto(camp(), a))), i > 0 && btn('', () => { x.actions.splice(i - 1, 0, x.actions.splice(i, 1)[0]); rf() }, { c: 'sm ic', i: 'subir', t: 'Subir' }), btn('', () => { const n = E.clone(a); n.id = 'a' + E.rid(); n.name += ' (cópia)'; x.actions.splice(i + 1, 0, n); rf() }, { c: 'sm ic', i: 'copiar', t: 'Duplicar' }), btn('', () => D.action(a, (n: Solto) => { const j = x.actions.findIndex((q: Solto) => q.id === a.id); if (j < 0) x.actions.push(n); else x.actions[j] = n; rf() }, () => { x.actions = x.actions.filter((q: Solto) => q.id !== a.id); rf() }), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name }))), !x.actions.length && h('p', { class: 'note' }, 'Sem ações ainda. Crie um ataque ou copie da biblioteca.'), x.cont && E.concede(comEla(x), x).acoes.length > 0 && h('small', {}, 'As ações que vêm da classe aparecem na Ficha. Aqui ficam só as que você criar.')), h('div', { class: 'row' }, btn('Criar ação', () => D.action(null, (n: Solto) => { x.actions.push(n); rf() }), { c: 'go', i: 'mais' }), btn('Copiar da biblioteca', () => D.pickFrom('Habilidades', () => camp().actions, (a: Solto) => { const n = E.clone(a); n.id = 'a' + E.rid(); x.actions.push(n); rf() })), btn('Copiar de outra ficha', () => D.pickFrom('Ações de outras fichas', () => Object.values<Solto>(S.chars).filter((c2: Solto) => c2.id !== x.id && (gm || U.can(c2))).flatMap((c2: Solto) => (c2.actions || []).map((a: Solto) => ({ ...a, desc: 'de ' + c2.name }))), (a: Solto) => { const n = E.clone(a); n.id = 'a' + E.rid(); n.desc = ''; x.actions.push(n); rf() })))]],
     ['Vantagens', (x: Solto, rf: Solto) => [h('div', {}, ...x.traits.map((t: Solto, i: Solto) => { const q = t.ref ? E.byId(camp().traits, t.ref) : t; return h('div', { class: 'li' }, ic(q?.icon || (q?.good === false ? 'quebra' : 'estrela')), h('span', { class: 't' }, h('b', {}, q?.name || 'Removida'), h('small', {}, q?.desc || '')), q && btn('', () => D.editTrait(t, (n: Solto) => { const k = x.traits.findIndex((z: Solto) => (z.ref || z.id) === (t.ref || t.id)); if (k >= 0) x.traits[k] = n; rf() }, () => { x.traits = x.traits.filter((z: Solto) => (z.ref || z.id) !== (t.ref || t.id)); rf() }), { c: 'sm ic', i: 'editar', t: 'Editar ' + q.name }), delb(x.traits, i, rf)) }), !x.traits.length && h('p', { class: 'note' }, 'Nenhuma vantagem ou desvantagem.')), btn('Adicionar', () => D.addTrait(x.traits, (t: Solto) => { x.traits.push(t); rf() }, gm), { i: 'mais' }),
     fs('Auras', h('p', {}, 'Enquanto está de pé no mapa, muda quem estiver por perto. É assim que um totem funciona.'), ...(x.auras || []).map((a: Solto, i: Solto) => h('div', { class: 'st' }, h('div', { class: 'rr' }, inp(a, 'name', { t: 'Nome da aura', ph: 'Nome da aura' }), sel(a, 'who', [['allies', 'aliados'], ['enemies', 'inimigos'], ['any', 'todos']], null, { req: 1, t: 'Quem' }), h('span', {}, 'até'), inp(a, 'r', { num: 1, c: 'n', t: 'Raio' }), h('span', {}, 'casas'), delb(x.auras, i, rf)), chk(a, 'notSelf', 'Não vale para ele mesmo'), mods(a, 'mods', rf), triggers(a, 'triggers', rf))), h('div', {}, btn('Aura', () => { (x.auras = x.auras || []).push({ id: E.rid().slice(0, 5), name: '', r: 4, who: 'allies', mods: [{ s: camp().vars[0] ? 'gain:' + camp().vars[0].id : 'dmg', op: '%', v: 50 }], triggers: [] }); rf() }, { c: 'sm', i: 'mais' })))]],
     ['Variáveis', (x: Solto, rf: Solto) => [h('p', {}, 'Marque quais variáveis este personagem acumula.'), ...camp().vars.map((v: Solto) => { const w = comEla(x); if (x.cont && !x.noVars && E.concede(w, x).vars.has(v.id)) { const o = { v: E.varVal(w, x, v.id) }; return h('div', { class: 'rr' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', checked: true, disabled: true }), h('span', {}, h('b', {}, v.name), ' ', h('small', {}, 'vem da classe'))), inp(o, 'v', { num: 1, c: 'n', t: 'Valor de ' + v.name, on: () => { x.vars = { ...x.vars, [v.id]: o.v } } })) } const has = E.hasVar(x, v); return h('div', { class: 'rr' }, h('label', { class: 'ck', style: 'flex:1' }, h('input', { type: 'checkbox', checked: has, onchange: (e: Solto) => { x.vars = { ...x.vars }; x.vars[v.id] = e.target.checked ? +v.start || 0 : null; rf() } }), h('span', {}, h('b', {}, v.name), ' ', h('small', {}, (v.rules || []).map(E.ruleText).join('; ')))), has && inp(x.vars, v.id, { num: 1, c: 'n', t: 'Valor de ' + v.name })) }), gm && h('div', {}, btn('Criar variável', () => D.variable(null, () => rf()), { c: 'sm', i: 'mais' }))]],
@@ -5371,11 +5505,12 @@ function vttEditor(root: Solto) {
   const opcoesEnt = (filtro: (e: Entidade) => boolean = () => true) =>
     C.cats(camp()).map((c: Categoria) => [c.name, C.lista(camp()).filter((e: Entidade) => e.cat === c.id && filtro(e)).map((e: Entidade) => [e.id, e.name])])
       .filter((g: Solto) => g[1].length);
+  /* o sel não conhecia as opções postas depois e deixou um "Escolha" com o valor de agora: ele sai quando a opção de verdade existe */
+  const assenta = (s: Solto, v: string): Solto => { const iguais = v ? [...s.options].filter((q: Solto) => q.value === v) : []; if (iguais.length > 1) iguais[0].remove(); s.value = v || ""; return s; };
   const escolheEnt = (o: Solto, k: string, rf: () => void, filtro?: (e: Entidade) => boolean, nada = "Escolha") => {
     const s = sel(o, k, [["", nada]], rf, { t: "Conteúdo" });
     for (const [n, l] of opcoesEnt(filtro)) s.append(h("optgroup", { label: n }, ...l.map((q: Solto) => h("option", { value: q[0] }, q[1]))));
-    s.value = o[k] || "";
-    return s;
+    return assenta(s, o[k]);
   };
   const marca = (l: string[], id: string, on: boolean) => (on ? [...l.filter((q) => q !== id), id] : l.filter((q) => q !== id));
   /** Caixas de marcar ligadas a uma lista de ids em o[k]. */
@@ -5401,8 +5536,7 @@ function vttEditor(root: Solto) {
     const hab = C.lista(camp()).filter((e: Entidade) => (gerais ? e.acao : true));
     if (camp().actions.length) s.append(h("optgroup", { label: "Ações da biblioteca" }, ...camp().actions.map((a: Solto) => h("option", { value: "a:" + a.id }, a.name))));
     if (hab.length) s.append(h("optgroup", { label: "Conteúdos" }, ...hab.map((e: Entidade) => h("option", { value: "e:" + e.id }, e.name))));
-    s.value = g[k] || "";
-    return s;
+    return assenta(s, g[k]);
   };
   const vazioTxt = (t: string) => h("small", {}, t);
   C.FORMAS = {
@@ -5474,7 +5608,7 @@ function vttEditor(root: Solto) {
   /** Lista de ações de uma característica (ou de uma opção de escolha). */
   const concessoes = (o: Solto, k: string, rf: () => void, x: Solto): Solto => {
     const l: Concessao[] = o[k] || (o[k] = []);
-    const novo = h("select", { "aria-label": "Adicionar ação", onchange: (e: Solto) => { if (e.target.value) { l.push(C.novaConc(e.target.value)); rf(); } } }, h("option", { value: "" }, "Adicionar o que ela faz"), ...Object.entries(C.CONCEDE).map(([t, q]: Solto) => h("option", { value: t }, q.n)));
+    const novo = h("select", { "aria-label": "Adicionar ação", onchange: (e: Solto) => { if (e.target.value) { l.push(C.novaConc(e.target.value)); rf(); } } }, h("option", { value: "" }, "Adicionar o que ela faz"), ...Object.entries(C.CONCEDE).filter(([t]) => !x.meu || !["ent", "esc", "libera", "monta", "tira", "prof", "acao"].includes(t)).map(([t, q]: Solto) => h("option", { value: t }, q.n)));
     return h("div", { class: "col" }, ...l.map((g, i) => h("div", { class: "st" },
       h("div", { class: "row nw" }, h("b", { style: "flex:1" }, C.CONCEDE[g.t]?.n || "?"), i > 0 && btn("", () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); rf(); }, { c: "sm ic", i: "subir", t: "Subir" }), delb(l, i, rf)),
       C.FORMAS[g.t]?.(g, rf, x))), h("div", {}, novo));
@@ -5873,6 +6007,7 @@ function vttFicha(root: Solto) {
     if (!tem) return h("small", {}, "Nada escolhido ainda.");
     return [
       pend.length > 0 && h("div", {}, ...pend.map((q) => linhaEsc(w, c, q, abre))),
+      root.MEUS?.secao(c, w, !!o.demo),
       ...r.posses.map((p) => blocoPosse(w, r, p, false)),
     ];
   };
@@ -5882,7 +6017,7 @@ function vttFicha(root: Solto) {
   C.botoes = (c: Solto): Solto[] => {
     if (c.tpl || !(pode(c, "jogPoe") || pode(c, "jogSobe") || pode(c, "jogEscolhe"))) return [];
     const tem = c.cont?.ents?.length > 0 || E.concede(mundo(), c).posses.length > 0, cl = classesDe(c), sobe = pode(c, "jogSobe");
-    const l = [sobe && cl.some((q) => q.n > 1) && ["baixo", "Descer de nível", () => descer(c)], (tem || (mestre() && C.livres(S.camp).length > 0)) && ["editar", "Classes e conteúdos", () => C.gerencia(c.id)]].filter(Boolean);
+    const l = [sobe && cl.some((q) => q.n > 1) && ["baixo", "Descer de nível", () => descer(c)], (tem || (mestre() && C.livres(S.camp).length > 0)) && ["editar", "Classes e conteúdos", () => C.gerencia(c.id)], ...cl.filter((q) => root.B?.classe(q.e.id, true)).map((q) => ["livro", "Ler sobre " + q.e.name + " no livro", () => root.B.classe(q.e.id)])].filter(Boolean);
     return [sobe && cl.length > 0 && btn("Subir de nível", () => subir(c), { c: "sm go", i: "subir" }), !tem && btn("Escolher " + principais(), () => adicionar(c), { c: "sm go", i: "mais" }), l.length > 0 && root.btnMenu("Mais opções de classe", () => l)];
   };
   /** Aviso na barra de baixo quando falta escolher algo. */
@@ -6250,7 +6385,7 @@ function vttReacoes(root: Solto) {
   const E = root.E;
 
   /* ---------- motor ---------- */
-  E.REAGE = [["", "não é reação"], ["alvo", "quando um inimigo mirar nele"], ["acerto", "quando um ataque for acertar"], ["aliado", "quando um ataque for acertar um aliado"], ["dano", "depois de sofrer dano de um inimigo"], ["errou", "quando um ataque errar nele"], ["sai", "quando um inimigo sair do alcance"]];
+  E.REAGE = [["", "não é reação"], ["alvo", "quando um inimigo mirar nele"], ["acerto", "quando um ataque for acertar"], ["aliado", "quando um ataque for acertar um aliado"], ["dano", "depois de sofrer dano de um inimigo"], ["errou", "quando um ataque errar nele"], ["sai", "quando um inimigo sair do alcance"], ["magia", "quando um inimigo lançar uma magia"], ["caiu", "quando ele ou um aliado cair"], ["aliadoDano", "depois de um aliado sofrer dano"], ["aliadoAtk", "depois de um inimigo atacar um aliado"], ["dado", "para rolar de novo um dado de ataque"]];
   const vivo = (c: Solto) => !!c && !c.down && !c.tpl;
   E.temReacao = (w: Solto, cena: string, ...quando: string[]): boolean =>
     Object.values(w.chars).some((c: Solto) => c.scene === cena && vivo(c) && E.actionsOf(w, c).some((a: Solto) => (quando.length ? quando.includes(a.reage) : !!a.reage)));
@@ -6258,37 +6393,65 @@ function vttReacoes(root: Solto) {
   E.reacaoAlvo = (w: Solto, c: Solto, act: Solto, de: Solto, em: Solto): Solto | null => {
     const g = act.target || {}, m = g.mode || "self";
     if (m === "area" || m === "point") return E.within(w, c, de, E.rangeOf(w, c, act)) ? { targets: [], point: { x: Math.round(de.x), y: Math.round(de.y) } } : null;
-    if (m !== "single" && m !== "multi") return { targets: [] };
-    const t = g.who === "allies" ? em : de;
+    if (m !== "single" && m !== "multi") return act.target?.who === "allies" && em && em.id !== c.id && act.reageC?.r && !E.within(w, c, em, +act.reageC.r) ? null : { targets: [] };
+    const t = g.who === "allies" ? em : de; if (!t) return null;
     return E.canTarget(w, c, act, t) ? null : { targets: [t.id] };
   };
-  /** Ofertas: [{c, act, alvo, quando, de, em, total}]. de = quem ataca ou anda; em = quem sofre. */
+  /** Este personagem consegue ver o outro? Conta paredes, invisibilidade e cegueira. */
+  E.enxerga = (w: Solto, c: Solto, d: Solto): boolean => {
+    const s = w.scenes[c.scene], v = E.modSum(w, c, "vision").set;
+    return c.scene === d.scene && !(v !== null && E.dist(w, c, d) > v) && !(E.flag(w, d, "invisible") && !E.within(w, c, d, 1) && !(E.stat(w, c, "verinv") > 0)) && (!s || root.G.sees(s, w.camp.kinds, c, d));
+  };
+  /** Ofertas: [{c, act, alvo, quando, de, em, total}]. de = quem ataca, anda ou lança a magia; em = quem sofre. x.nv = nível da magia. */
   E.reacoes = (w: Solto, quando: string, de: string, em: string, x: Solto = {}): Solto[] => {
     const d = w.chars[de], e = w.chars[em], o: Solto[] = [];
-    if (!vivo(d) || E.flag(w, d, "semreac")) return o;
-    const quem: Solto[] = quando === "aliado" ? Object.values(w.chars).filter((c: Solto) => c.id !== em && c.scene === d.scene && e && E.rel(w, c, e) === "ally") : e ? [e] : [];
+    const caiu = quando === "caiu";
+    if (!caiu && (!vivo(d) || E.flag(w, d, "semreac"))) return o;
+    const quem: Solto[] = caiu ? (e ? Object.values(w.chars).filter((c: Solto) => c.scene === e.scene && (c.id === em || E.rel(w, c, e) === "ally")) : []) : quando === "dado" ? Object.values(w.chars).filter((c: Solto) => c.id === em) : quando === "aliado" || quando === "aliadoDano" || quando === "aliadoAtk" ? Object.values(w.chars).filter((c: Solto) => c.id !== em && c.scene === d.scene && e && E.rel(w, c, e) === "ally") : quando === "magia" ? Object.values(w.chars).filter((c: Solto) => c.scene === d.scene && E.enxerga(w, c, d)) : e ? [e] : [];
     for (const c of quem) {
-      if (!vivo(c) || c.id === de || c.scene !== d.scene || E.rel(w, c, d) !== "enemy") continue;
-      for (const act of E.actionsOf(w, c)) {
-        if (act.reage !== quando || !E.usable(w, c, act, { reacao: true }).ok) continue;
-        const alvo = E.reacaoAlvo(w, c, act, d, e);
-        if (alvo) o.push({ c: c.id, act, alvo, quando, de, em, ...x });
+      if (caiu || quando === "dado" ? c.tpl || (c.down && !(caiu && c.id === em)) || c.immortal : !vivo(c) || c.id === de || c.scene !== d.scene || E.rel(w, c, d) !== "enemy") continue;
+      for (const a0 of E.actionsOf(w, c)) {
+        if (a0.reage !== quando || !E.usable(w, c, a0, { reacao: true, nv: x.nv }).ok) continue;
+        /* se = condições de quem reage; tc = condições sobre quem ataca; r = até que distância de quem sofre */
+        const rc = a0.reageC || {}; if (rc.outro && c.id === em) continue;
+        if ((rc.se && !E.condsOk(w, rc.se, c, d)) || (rc.tc && !(d && E.condsOk(w, rc.tc, c, d))) || (+rc.r && e && !E.within(w, c, e, +rc.r))) continue;
+        for (const act of E.opcoesDe(a0)) {
+          const alvo = E.reacaoAlvo(w, c, act, d, e);
+          if (alvo) o.push({ c: c.id, act, alvo, quando, de, em, ...x });
+        }
       }
     }
     return o;
   };
   /** Rola o acerto antes da hora, para saber quem seria atingido. Os mesmos dados valem no ataque de verdade. */
   E.preRola = (w: Solto, p: Solto, ids: string[]): { pre: Solto; vai: Solto[] } => {
-    const a = w.chars[p.actor], pre: Solto = {}, vai: Solto[] = [];
-    if (p.act.hit?.mode !== "ca") return { pre, vai };
+    const a = w.chars[p.actor], pre: Solto = {};
+    if (p.act.hit?.mode !== "ca") return { pre, vai: [] };
     const n = E.clamp(Math.trunc(+p.act.repeat || 1), 1, 30);
+    for (const id of ids) { const i = E.hitInfo(w, a, p.act, E.alvoDe(w, id, a), p); pre[id] = Array.from({ length: n }, () => E.toss(i.pl, i.adv)); }
+    return { pre, vai: E.preVai(w, p, ids, pre) };
+  };
+  /** Quem os dados já rolados vão acertar. */
+  E.preVai = (w: Solto, p: Solto, ids: string[], pre: Solto): Solto[] => ids.filter((id) => pre[id]).flatMap((id) => {
+    const a = w.chars[p.actor], i = E.hitInfo(w, a, p.act, E.alvoDe(w, id, a), p), bons = pre[id].filter((r: Solto) => i.passa(r.nat));
+    return bons.length ? [{ id, total: Math.max(...bons.map((r: Solto) => i.tot(r.nat))), ca: i.ca, crit: bons.some((r: Solto) => r.nat >= i.cr) }] : [];
+  });
+  /** Ofertas para rolar de novo o dado deste ataque: [{..., alvo2: em quem vale, lado: 'eu' (quem ataca) ou 'ele'}]. */
+  E.ofertasDado = (w: Solto, p: Solto, ids: string[], pre: Solto): Solto[] => {
+    const a = w.chars[p.actor], o: Solto[] = [];
     for (const id of ids) {
-      const i = E.hitInfo(w, a, p.act, E.alvoDe(w, id, a), p);
-      pre[id] = Array.from({ length: n }, () => E.toss(i.pl, i.adv));
-      const bons = pre[id].filter((r: Solto) => i.passa(r.nat));
-      if (bons.length) vai.push({ id, total: Math.max(...bons.map((r: Solto) => i.tot(r.nat))), ca: i.ca, crit: bons.some((r: Solto) => r.nat >= i.cr) });
+      if (!pre[id]) continue;
+      const i = E.hitInfo(w, a, p.act, E.alvoDe(w, id, a), p), r = pre[id].find((z: Solto) => i.passa(z.nat)), q = { total: i.tot((r || pre[id][0]).nat), ca: i.ca, alvo2: id };
+      if (r) { if (E.rel(w, a, w.chars[id] || a) === "enemy") o.push(...E.reacoes(w, "dado", p.actor, id, { ...q, lado: "ele" })); }
+      else if (!o.some((z) => z.lado === "eu")) o.push(...E.reacoes(w, "dado", p.actor, p.actor, { ...q, lado: "eu" }));
     }
-    return { pre, vai };
+    return o;
+  };
+  /** Rola de novo o dado que esta oferta pode mudar e guarda o melhor para quem pediu. */
+  E.rolaDeNovo = (w: Solto, p: Solto, pre: Solto, q: Solto): Solto => {
+    const a = w.chars[p.actor], i = E.hitInfo(w, a, p.act, E.alvoDe(w, q.alvo2, a), p), l = pre[q.alvo2], k = Math.max(0, l.findIndex((z: Solto) => i.passa(z.nat) === (q.lado === "ele"))), n = E.toss(i.pl, 0), fica = q.lado === "eu" ? n.nat > l[k].nat : n.nat < l[k].nat, s = { de: l[k].nat, para: n.nat, fica };
+    if (fica) l[k] = n;
+    return s;
   };
   /** Quem pode reagir porque este personagem está saindo de perto. */
   E.reacoesSaida = (w: Solto, id: string, path: number[][]): Solto[] => {
@@ -6300,8 +6463,18 @@ function vttReacoes(root: Solto) {
   };
   E.reage = (w: Solto, q: Solto) => {
     const c = w.chars[q.c];
-    if (!c || !E.usable(w, c, q.act, { reacao: true }).ok) return null;
-    return E.use(w, { actor: q.c, act: q.act, ...q.alvo, item: q.act.item, reacao: true });
+    if (!c || !E.usable(w, c, q.act, { reacao: true, nv: q.nv }).ok) return null;
+    return E.use(w, { actor: q.c, act: q.act, ...q.alvo, item: q.act.item, reacao: true, ...(q.quando === "magia" ? { nv: q.nv, contra: { de: q.de, nv: q.nv } } : {}), ...(q.sorte ? { sorte: q.sorte } : {}) });
+  };
+  /** O que esta contramagia vai gastar, em texto, para quem decide. */
+  E.contraCusto = (w: Solto, c: Solto, act: Solto, nv: number): string => {
+    const cs = act.cost || {}, kd = E.byId(E.actKinds(w.camp), act.reageC?.k), inC = w.camp.combat?.on && w.camp.combat.order.some((q: Solto) => q.id === c.id), o: string[] = [];
+    if (cs.impro) o.push("espaço de nível " + E.nivelMagia(w, c, act, nv));
+    for (const v of cs.vars || []) if (E.varDef(w, v.v)) o.push(v.n + " de " + E.varDef(w, v.v).name + ", se o dado alcançar " + nv);
+    if (kd && inC) o.push(kd.name.toLowerCase() + (E.kindUsed(c, kd.id) + 1 > E.kindMax(w, c, kd) ? " do próximo turno" : ""));
+    const t = cs.tb ? cs.tb.uses - (+c.uses?.[cs.tb.uk] || 0) : +cs.uses ? cs.uses - (+c.uses?.[E.usosDe(act)] || 0) : 0;
+    if (t) o.push(t > 1 ? "restam " + t + " usos" : "último uso");
+    return o.join(", ");
   };
   if (!root.D) return;
 
@@ -6330,6 +6503,11 @@ function vttReacoes(root: Solto) {
       case "aliado": return "O ataque de " + d + " vai acertar " + nome(q.em) + rol + ".";
       case "dano": return d + " causou dano em " + nome(q.em) + ".";
       case "errou": return "O ataque de " + d + " errou.";
+      case "caiu": return nome(q.em) + (q.em === q.c ? " chegou a 0 de vida." : " caiu.");
+      case "aliadoDano": return d + " causou dano em " + nome(q.em) + ".";
+      case "aliadoAtk": return d + " atacou " + nome(q.em) + ".";
+      case "dado": return q.lado === "eu" ? "Seu ataque em " + nome(q.alvo2) + " vai errar. Quer rolar de novo?" : "O ataque de " + d + " vai acertar. Quer que o dado seja rolado de novo?";
+      case "magia": return d + " está lançando “" + String(q.nome || "uma magia").slice(0, 60) + "”, de nível " + q.nv + ".";
       default: return d + " está saindo de perto.";
     }
   };
@@ -6342,6 +6520,7 @@ function vttReacoes(root: Solto) {
       const el: HTMLElement = h("section", { class: "reac", role: "alertdialog", "aria-label": "Reação de " + (c?.name || "") },
         h("div", { class: "row nw" }, c && disc(c), h("p", {}, h("b", {}, (c?.name || "") + " pode reagir"), h("span", { "aria-live": "assertive" }, texto(l[0])))),
         h("div", { class: "row" }, ...l.map((q, i) => btn(q.act.name, () => sai(i), { c: "go", i: q.act.icon || "escudo", t: "Reagir com " + q.act.name })), btn("Não reagir", () => sai(-1))),
+        ...(l[0].quando === "magia" && c ? l.map((q) => h("small", {}, h("b", {}, q.act.name + ": "), E.contraCusto(S.world(), c, q.act, q.nv))) : []),
         seg > 0 && h("i", { class: "tempo", style: "animation-duration:" + seg + "s" }));
       const sai = (i: number) => { clearTimeout(t); el.remove(); ok(i); };
       fecha = () => sai(-1);
@@ -6351,11 +6530,11 @@ function vttReacoes(root: Solto) {
     return { fim, fecha: () => fecha() };
   };
   /* o pedido viaja sem a ação inteira: quem recebe acha a mesma ação na ficha */
-  const leve = (q: Solto) => ({ c: q.c, a: q.act.id, quando: q.quando, de: q.de, em: q.em, total: q.total, ca: q.ca, crit: q.crit });
+  const leve = (q: Solto) => ({ c: q.c, a: q.act.id, ...(q.act.op != null ? { op: q.act.op } : {}), ...(q.lado ? { lado: q.lado, alvo2: q.alvo2 } : {}), quando: q.quando, de: q.de, em: q.em, total: q.total, ca: q.ca, crit: q.crit, ...(q.nv ? { nv: q.nv, nome: q.nome } : {}) });
   /** Pergunta a todos ao mesmo tempo e devolve as reações aceitas, uma por personagem. */
   const oferece = async (todas: Solto[]): Promise<Solto[]> => {
     const por = new Map<string, Solto[]>();
-    for (const q of todas) { const l = por.get(q.c) || []; if (!l.some((z) => z.act.id === q.act.id)) l.push(q); por.set(q.c, l); }
+    for (const q of todas) { const l = por.get(q.c) || []; if (!l.some((z) => z.act.id === q.act.id && z.act.op === q.act.op)) l.push(q); por.set(q.c, l); }
     const seg = segundos();
     const resp = await Promise.all([...por].map(async ([id, l]): Promise<Solto | null> => {
       const quem = dono(S.chars[id]);
@@ -6383,7 +6562,7 @@ function vttReacoes(root: Solto) {
     if (d.fim) { abertas.get(d.q)?.(); return; }
     if (!Array.isArray(d.l) || abertas.has(d.q)) return;
     const w = S.world(), nums: number[] = [];
-    const l = d.l.slice(0, 12).map((q: Solto, i: number) => { const c = S.chars[q?.c], act = c && U().can(c) && E.actionsOf(w, c).find((a: Solto) => a.id === q.a); if (act) nums.push(i); return act && { ...q, act }; }).filter(Boolean);
+    const l = d.l.slice(0, 12).map((q: Solto, i: number) => { const c = S.chars[q?.c], act = c && U().can(c) && E.actionsOf(w, c).flatMap((a: Solto) => (a.id === q.a ? E.opcoesDe(a) : [])).find((a: Solto) => q.op == null || a.op === q.op); if (act) nums.push(i); return act && { ...q, act }; }).filter(Boolean);
     if (!l.length) return S.signal({ k: "reagiu", q: d.q, i: -1 });
     const p = pergunta(l, Math.max(0, +d.seg || 0));
     abertas.set(d.q, p.fecha);
@@ -6399,15 +6578,55 @@ function vttReacoes(root: Solto) {
   };
   const preso = async <T>(fn: () => Promise<T>): Promise<T> => { ocupado = true; root.TURNO?.segura(true); try { return await fn(); } finally { ocupado = false; root.TURNO?.segura(false); } };
 
+  /**
+   * Alguém está lançando uma magia: oferece a contramagia e executa. A contramagia também é magia e pode ser cancelada do mesmo jeito.
+   * Devolve null se a magia segue, ou {por, volta} se foi cancelada.
+   */
+  const contra = async (de: string, act: Solto, nv: number, fundo = 0): Promise<Solto | null> => {
+    const l = fundo > 8 ? [] : E.reacoes(S.world(), "magia", de, "", { nv, nome: act.name });
+    if (!l.length) return null;
+    for (const q of await oferece(l)) {
+      const w = S.world(), c = w.chars[q.c];
+      if (!vivo(c) || !vivo(w.chars[de]) || !E.usable(w, c, q.act, { reacao: true, nv }).ok) continue;
+      const r = await contra(q.c, q.act, E.nivelMagia(w, c, q.act, nv), fundo + 1);
+      if (r) { await U().run((z: Solto) => E.anulada(z, { actor: q.c, act: q.act, reacao: true, nv, por: r.por }), { force: true }); continue; }
+      const p = await U().run((z: Solto) => E.reage(z, q), { force: true });
+      if (p?.anulou) return { por: q.c, volta: p.anulou === "volta" };
+    }
+    return null;
+  };
+
+  /* quem caiu neste resultado e continua caído */
+  const quedas = (p: Solto): string[] => [...new Set<string>((p?.fx || []).filter((x: Solto) => x.k === "down").map((x: Solto) => x.t))].filter((i) => S.chars[i]?.down);
+  /** Alguém caiu fora de um ataque (veneno, armadilha, começo do turno): oferece a quem pode socorrer. */
+  R.caidos = (p: Solto) => {
+    if (ocupado || !quedas(p).length) return;
+    const w = S.world(), l = quedas(p).flatMap((i) => E.reacoes(w, "caiu", "", i));
+    if (l.length) setTimeout(() => { if (!ocupado) preso(async () => { await Promise.race([U().animFim(), new Promise((r) => setTimeout(r, 6000))]); await rodada(l.filter((q: Solto) => S.chars[q.em]?.down)); }); }, 30);
+  };
+
   /* ---------- onde entra ---------- */
   /** A: a mira pronta. faz(extra) executa o ataque. */
   R.ataque = (A: Solto, faz: (x?: Solto) => Promise<Solto>) => {
     const w0 = S.world(), a = w0.chars[A.actor];
     if (!a || !E.temReacao(w0, a.scene) || !E.usable(w0, a, A.act, { gm: U().gm }).ok) return faz();
     return preso(async () => {
+      const nv = E.nivelMagia(w0, a, A.act);
+      if (nv) {
+        const r = await contra(a.id, A.act, nv);
+        if (r) { await U().run((w: Solto) => E.anulada(w, { actor: a.id, act: A.act, item: A.act.item, por: r.por, volta: r.volta }), { force: true }); return; }
+        if (!vivo(S.chars[a.id])) return;
+      }
       const p = { actor: A.actor, act: A.act, targets: A.targets.filter((i: string) => E.alvoDe(w0, i, a)), point: A.point, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd };
       const area = ["area", "around"].includes(A.act.target?.mode) ? E.areaOf(w0, a, A.act, A.point || { x: a.x, y: a.y }) : null;
-      const ids: string[] = E.targetsOf(w0, a, A.act, { ...p, area }), { pre, vai } = E.preRola(w0, p, ids);
+      const ids: string[] = E.targetsOf(w0, a, A.act, { ...p, area }), r0 = E.preRola(w0, p, ids), pre = r0.pre;
+      let vai = r0.vai;
+      for (const q of await oferece(E.ofertasDado(w0, p, ids, pre))) {
+        if (!pre[q.alvo2]?.length) continue;
+        const sorte = E.rolaDeNovo(w0, p, pre, q);
+        await U().run((w: Solto) => E.reage(w, { ...q, sorte }), { force: true });
+      }
+      vai = E.preVai(w0, p, ids, pre);
       const antes = [...ids.flatMap((i) => E.reacoes(w0, "alvo", a.id, i)), ...vai.flatMap((v: Solto) => [...E.reacoes(w0, "acerto", a.id, v.id, v), ...E.reacoes(w0, "aliado", a.id, v.id, v)])];
       await rodada(antes);
       const b = S.chars[a.id];
@@ -6416,7 +6635,7 @@ function vttReacoes(root: Solto) {
       if (!plano) return;
       const w = S.world(), feriu = new Set<string>(plano.fx.filter((x: Solto) => x.k === "dmg" && x.a > 0 && x.t !== a.id && w.chars[x.t]).map((x: Solto) => x.t));
       const errou = new Set<string>(plano.lines.filter((l: Solto) => l.k === "hit" && !l.ok && !feriu.has(l.t)).map((l: Solto) => l.t));
-      const depois = [...[...feriu].flatMap((i) => E.reacoes(w, "dano", a.id, i)), ...[...errou].flatMap((i) => E.reacoes(w, "errou", a.id, i))];
+      const depois = [...[...feriu].flatMap((i) => [...E.reacoes(w, "dano", a.id, i), ...E.reacoes(w, "aliadoDano", a.id, i)]), ...[...errou].flatMap((i) => E.reacoes(w, "errou", a.id, i)), ...ids.filter((i) => w.chars[i] && i !== a.id).flatMap((i) => E.reacoes(w, "aliadoAtk", a.id, i)), ...quedas(plano).flatMap((i) => E.reacoes(w, "caiu", a.id, i))];
       if (depois.length) { /* deixa a animação terminar antes de perguntar */ await Promise.race([U().animFim(), new Promise((r) => setTimeout(r, 6000))]); await rodada(depois); }
       return plano;
     });
@@ -6949,16 +7168,31 @@ function vttImproviso(root: Solto) {
     const l: Solto[] = c.fields?.espacos || x.rows || [], i = l.findIndex((z, j) => nivelDe(z, j) === n);
     return { fields: { ...c.fields, espacos: i < 0 ? [...l, { circulo: n + "º", total: 0, usados: 0, ...v }] : l.map((z, j) => (j === i ? { ...z, ...v } : z)) } };
   };
-  E.improFalta = (w: Solto, c: Solto, q: Solto): string => {
-    if (q.n === "min") { if (!E.espacos(w, c).some((z: Solto) => z.usados < z.total)) return "sem espaço de magia"; }
-    else if (q.n) { const s = E.espacos(w, c).find((z: Solto) => z.n === q.n); if (!s || s.usados >= s.total) return "sem espaço de magia de nível " + q.n; }
-    return q.cura && E.impro(w.camp).curaUma && c.uses?.impro_cura ? "já usou uma cura improvisada desde o último descanso" : "";
+  /* o menor espaço livre que serve: qualquer um ("min") ou um de nível suficiente para cancelar uma magia de nível nv ("contra") */
+  const espacoPara = (w: Solto, c: Solto, n: Solto, nv = 1): Solto => E.espacos(w, c).find((z: Solto) => z.usados < z.total && (n === "min" || z.n >= Math.max(1, nv - 1)));
+  /** Nível de uma magia: o do espaço que ela gasta ou, sem espaço, o escrito na ação. 0 = não é magia. nv = nível da magia que esta cancela. */
+  E.nivelMagia = (w: Solto, c: Solto, act: Solto, nv = 1): number => {
+    const n = act?.cost?.impro?.n;
+    if (n === "min" || n === "contra") return espacoPara(w, c, n, nv)?.n || 1;
+    if (+n) return +n;
+    return act?.reage === "magia" ? Math.max(1, nv - 1) : act?.magic ? Math.max(1, Math.trunc(+act.nvMagia) || 1) : 0;
   };
-  E.improGasta = (tx: Solto, c: Solto, q: Solto) => {
-    if (q.cura) c.uses = { ...c.uses, impro_cura: 1 };
-    const s = q.n && E.espacos(tx, c).find((z: Solto) => (q.n === "min" ? z.usados < z.total : z.n === q.n));
+  /** Esta magia sai de graça, sem gastar espaço? */
+  E.improGratis = (w: Solto, c: Solto, n: Solto): boolean => +n > 0 && E.modSum(w, c, "gratis").flat >= +n;
+  /** Quantas vezes a mesma cura criada pode ser usada por descanso. */
+  E.improCuras = (w: Solto, c: Solto, mais: Solto = 0): number => 1 + Math.max(0, E.modSum(w, c, "curaUsos").flat) + int(mais, 20);
+  E.improFalta = (w: Solto, c: Solto, q: Solto, nv = 1): string => {
+    if (q.n === "contra") { if (!espacoPara(w, c, q.n, nv)) return nv > 2 ? "sem espaço de magia de nível " + (nv - 1) + " ou maior" : "sem espaço de magia"; }
+    else if (q.n === "min") { if (!E.espacos(w, c).some((z: Solto) => z.usados < z.total)) return "sem espaço de magia"; }
+    else if (q.n) { const s = E.espacos(w, c).find((z: Solto) => z.n === q.n); if (!s || (s.usados >= s.total && !(s.total && !q.fixo && E.improGratis(w, c, q.n)))) return "sem espaço de magia de nível " + q.n; }
+    return q.cura && E.impro(w.camp).curaUma && (+c.uses?.impro_cura || 0) >= E.improCuras(w, c, q.mais) ? "já usou a cura improvisada desde o último descanso" : "";
+  };
+  E.improGasta = (tx: Solto, c: Solto, q: Solto, nv = 1) => {
+    if (q.cura) c.uses = { ...c.uses, impro_cura: (+c.uses?.impro_cura || 0) + 1 };
+    const s = q.n && (typeof q.n === "string" ? espacoPara(tx, c, q.n, nv) : E.espacos(tx, c).find((z: Solto) => z.n === q.n));
     const x = q.pts + " de " + q.max + " pontos";
     if (!s) { if (!q.fixo) tx.say("text", { t: c.id, x: "improvisa com " + x }); return; }
+    if (!q.fixo && E.improGratis(tx, c, s.n)) { tx.usouGratis = true; tx.say("text", { t: c.id, x: "improvisa com " + x + ", sem gastar espaço de magia" }); return; }
     Object.assign(c, E.espacoMuda(tx.camp, c, s.n, { usados: s.usados + 1 }));
     tx.say("text", { t: c.id, x: (q.fixo ? "gasta um espaço de magia de nível " + s.n : "improvisa com um espaço de magia de nível " + q.n + ": " + x) + ". Ainda tem " + (s.total - s.usados - 1) + " de " + s.total });
   };
@@ -6980,7 +7214,7 @@ function vttImproviso(root: Solto) {
   E.improPontos = (w: Solto, c: Solto, d: Solto): number => {
     const g = E.impro(w.camp);
     if (d.esp === "gm") return Infinity;
-    if (d.esp !== "lv") { const m = E.modSum(w, c, "ptsImpro"); return Math.max(0, Math.floor(((+g.niveis.find((q: Solto) => +q.n === +d.esp)?.p || 0) + m.flat) * (1 + m.pct / 100))); }
+    if (d.esp !== "lv") { const m = E.modSum(w, c, "ptsImpro"); if (m.set !== null) return Math.max(0, Math.floor(m.set)); return Math.max(0, Math.floor(((+g.niveis.find((q: Solto) => +q.n === +d.esp)?.p || 0) + m.flat) * (1 + m.pct / 100))); }
     const nv = E.nivel(w, c), l = g.porNivel.slice().sort((a: Solto, b: Solto) => a.n - b.n);
     return +(l.filter((q: Solto) => +q.n <= nv).pop() || l[0])?.p || 0;
   };
@@ -7010,6 +7244,7 @@ function vttImproviso(root: Solto) {
     const g = E.impro(camp), l = efeitos(g, d), eu = soEu(d, l), partes: Solto = { dado: 0, acerto: 0, alcance: 0, area: 0, alvos: 0, efeitos: 0, extra: int(d.pts) }, combinar: string[] = [];
     const poe = (k: string, v: unknown, nome: string, x = 1) => { if (semPreco(v)) combinar.push(nome); else partes[k] += Math.max(0, +(v as number) || 0) * x; };
     if (tem(d)) poe("dado", E.improDados(g.dano, d.dn, d.dd, d.db, d.da), "d" + d.dd, d.tipo === "cura" ? +g.curaX || 1 : 1);
+    const maisUsos = d.tipo === "cura" ? int(d.mais, 20) : 0;
     if (!eu) {
       if (d.certo) poe("acerto", g.acerto.certo, "impossível de errar"); else poe("acerto", E.improDados(g.acerto, d.an, d.ad, d.ab, d.aa), "d" + d.ad + " no acerto");
       if (d.area !== "inf") poe("alcance", preco(E.improAlcances(g), g.alcance.inf, d.alc), "este alcance");
@@ -7022,6 +7257,8 @@ function vttImproviso(root: Solto) {
       for (const k of ["dado", "acerto", "alcance", "area", "alvos", "efeitos"]) desc(k, k === "dado" && d.tipo === "cura" ? "cura" : k);
       desc(["acerto", "alcance", "area", "alvos", "efeitos", "dado"].reduce((a, b) => (partes[b] > partes[a] ? b : a)), "maior");
     }
+    /* cada uso a mais da cura custa metade dos pontos dela */
+    if (maisUsos) partes.usos = maisUsos * Math.floor(partes.dado / 2);
     return { partes, combinar, total: (Object.values(partes) as number[]).reduce((a, b) => a + b, 0) };
   };
   /** Por que não dá para usar este rascunho ('' = pode). */
@@ -7031,6 +7268,7 @@ function vttImproviso(root: Solto) {
     if ((d.esp === "gm" && !gm) || (d.esp === "lv" && !g.semEsp && !gm) || !d.esp) return "Escolha um espaço de magia.";
     if (tem(d) && formula(d.dn, d.dd, d.db, d.da) === "0") return d.tipo === "cura" ? "Escolha quanto cura." : "Escolha quanto dano causa.";
     if (!tem(d) && !l.length && !String(d.txt || "").trim()) return "Escolha o que o ataque faz.";
+    if (d.tipo === "cura" && int(d.mais, 20) && !gm && !(E.modSum(w, c, "curaExtra").flat > 0)) return "Só quem tem a Cura aprimorada 2 compra usos a mais.";
     if (!soEu(d, l)) {
       if (!d.certo && !int(d.an) && (int(d.ab) || d.aa)) return "O acerto precisa de pelo menos um dado.";
       if (!d.certo && !int(d.an) && precisaAcertar(d, l)) return "Compre dados de acerto: contra quem não é aliado, o ataque precisa vencer a CA.";
@@ -7060,8 +7298,8 @@ function vttImproviso(root: Solto) {
     return E.newAction({
       id: "impro", name: String(d.name || "").trim().slice(0, 60) || (d.tipo === "cura" ? "Cura improvisada" : d.tipo === "dano" ? "Ataque improvisado" : "Magia improvisada"), icon: d.tipo === "cura" ? "coracao" : d.tipo === "dano" ? "raio" : "espiral",
       desc: "Improvisado " + (d.esp === "gm" ? "pelo mestre: " + k + " pontos." : (esp ? "com um espaço de nível " + esp : "sem gastar espaço") + ": " + k + " de " + E.improPontos(w, c, d) + " pontos."),
-      cost: { act: 1, k: g.k || "tp_acao", vars: [], ...(d.esp === "gm" ? {} : { impro: { n: esp, cura: d.tipo === "cura", pts: k, max: E.improPontos(w, c, d) } }) },
-      target, steps, magic: d.esp !== "lv", conc: !!d.conc,
+      cost: { act: 1, k: g.k || "tp_acao", vars: [], ...(d.esp === "gm" ? {} : { impro: { n: esp, cura: d.tipo === "cura", pts: k, max: E.improPontos(w, c, d), ...(d.tipo === "cura" && int(d.mais, 20) ? { mais: int(d.mais, 20) } : {}) } }) },
+      target, steps, magic: d.esp !== "lv", conc: !!d.conc, ...(d.esp === "lv" ? {} : { nvMagia: esp || (g.niveis.slice().sort((p: Solto, q: Solto) => p.p - q.p).find((q: Solto) => +q.p >= k) || g.niveis[g.niveis.length - 1])?.n || 1 }),
       hit: !eu && !d.certo && int(d.an) ? { mode: "ca", n: int(d.an, 60), d: +d.ad, bonus: formula(0, 0, d.ab, d.aa), adv: 0, crit: "", mult: 2 } : { mode: "auto" },
     });
   };
@@ -7094,7 +7332,7 @@ function vttImproviso(root: Solto) {
     a.desc = "";
     delete a.cost.impro;
     if (n) a.cost.impro = { n, fixo: 1 };
-    if (d.tipo === "cura" && E.impro(w.camp).curaUma) Object.assign(a.cost, { uses: 1, reset: volta });
+    if (d.tipo === "cura" && E.impro(w.camp).curaUma) Object.assign(a.cost, { uses: E.improCuras(w, c, d.mais), reset: volta });
     return a;
   };
   if (!root.D) return;
@@ -7145,7 +7383,7 @@ function vttImproviso(root: Solto) {
           I.grimorio(id, d, rf),
           f("Nome", inp(d, "name", { len: 60, ph: "ex.: Lança de gelo" })),
           fs("De onde vêm os pontos",
-            h("div", { class: "imn" }, ...tenho.map((q: Solto) => fonte(q.n, "Nível " + q.n, q.p + " pontos, " + Math.max(0, q.total - q.usados) + " de " + q.total, q.usados >= q.total)), (g.semEsp || d.esp === "lv") && fonte("lv", "Sem espaço", E.improPontos(w, c, { esp: "lv" }) + " pontos, pelo nível " + E.nivel(w, c)), gm && fonte("gm", "Mestre", "sem limite e sem gastar")),
+            h("div", { class: "imn" }, ...tenho.map((q: Solto) => fonte(q.n, "Nível " + q.n, (E.modSum(w, c, "ptsImpro").set ?? q.p) + " pontos, " + (E.improGratis(w, c, q.n) ? "de graça" : Math.max(0, q.total - q.usados) + " de " + q.total), q.usados >= q.total && !E.improGratis(w, c, q.n))), (g.semEsp || d.esp === "lv") && fonte("lv", "Sem espaço", E.improPontos(w, c, { esp: "lv" }) + " pontos, pelo nível " + E.nivel(w, c)), gm && fonte("gm", "Mestre", "sem limite e sem gastar")),
             !tenho.length && h("small", {}, "Este personagem ainda não tem espaços de magia."),
             mudaEsp(c) && h("button", { type: "button", class: "lk", style: "justify-self:start", "aria-expanded": String(verEsp), onclick: () => { verEsp = !verEsp; rf(); } }, verEsp ? "Esconder os espaços" : "Mudar quantos espaços " + c.name + " tem"),
             mudaEsp(c) && verEsp && h("div", { class: "imn" }, ...l.map((q: Solto) => h("div", { class: "ime" }, h("b", {}, "Nível " + q.n), ...(["total", "usados"] as const).map((k) => h("label", {}, k === "total" ? "Tem" : "Usou", h("input", { type: "number", id: "ime" + id + q.n + k, min: 0, max: 99, value: q[k], "aria-label": (k === "total" ? "Quantos espaços de nível " : "Quantos já usou de nível ") + q.n, onchange: (e: Solto) => grava(q.n, { [k]: int(e.target.value, 99) }) }))))))),
@@ -7154,6 +7392,7 @@ function vttImproviso(root: Solto) {
             tem(d) && dado(g.dano, "d"),
             d.tipo === "dano" && f("Tipo de dano", sel(d, "dt", S.camp.dtypes.map((q: Solto) => [q.id, q.name]))),
             d.tipo === "cura" && h("small", {}, "Curar custa " + g.curaX + " vezes o preço" + (g.curaUma && d.esp !== "gm" ? ", e só dá para improvisar uma cura por descanso." : ".")),
+            d.tipo === "cura" && g.curaUma && (gm || E.modSum(w, c, "curaExtra").flat > 0) && f("Usos a mais por descanso", inp(d, "mais", { num: 1, min: 0, max: 20, step: 1 }), "cada um custa metade dos pontos da cura"),
             d.tipo === "cura" && chk(d, "down", "Só em personagens caídos")),
           parte("Efeitos", "efeitos",
             ...d.effs.map((q: Solto, i: number) => { const x = E.byId(g.efeitos, q.id); return h("div", { class: "rr" }, sel(q, "id", g.efeitos.map((z: Solto) => [z.id, z.name + " (" + pts(z.c, gm) + ")"]), () => { q.em = E.byId(g.efeitos, q.id)?.good && d.who === "enemies" ? "self" : "alvo"; rf(); }, { t: "Efeito" }), sel(q, "em", [["alvo", "no alvo"], ["self", "em quem usa"]], rf, { t: "Em quem" }), +x?.max === 1 ? h("small", {}, "só 1 rodada") : [inp(q, "r", { num: 1, min: 1, max: +x?.max || 99, step: 1, c: "n", t: "Quantas rodadas" }), h("span", {}, "rodadas")], D.F.delb(d.effs, i, rf)); }),
@@ -7272,8 +7511,8 @@ function vttImproviso(root: Solto) {
   };
   /** Campo do editor de ações: a ação gasta um espaço de magia. */
   I.campo = (cost: Solto, rf: () => void) => {
-    const st = { n: cost.impro?.fixo ? +cost.impro.n : 0 };
-    return f("Gasta espaço de magia", sel(st, "n", [[0, "não"], ...E.impro(S.camp).niveis.map((q: Solto) => [+q.n, "nível " + q.n])], () => { if (st.n) cost.impro = { n: st.n, fixo: 1 }; else delete cost.impro; rf(); }, { num: 1 }));
+    const st = { n: cost.impro?.fixo ? String(cost.impro.n) : "0" };
+    return f("Gasta espaço de magia", sel(st, "n", [["0", "não"], ...E.impro(S.camp).niveis.map((q: Solto) => [String(q.n), "nível " + q.n]), ["min", "o menor que tiver"], ["contra", "o nível da magia cancelada − 1"]], () => { if (st.n !== "0") cost.impro = { n: +st.n || st.n, fixo: 1 }; else delete cost.impro; rf(); }));
   };
 
   /* ---------- custos, para o mestre ---------- */
@@ -7938,6 +8177,252 @@ function vttFichas(root: Solto) {
   SH.options = (c: Solto) => [['', 'padrão' + (c.kind === 'pj' && S.camp.settings?.sheet ? ' (' + (E.byId(S.camp.sheets, S.camp.settings.sheet)?.name || 'ficha simples') + ')' : ' (ficha simples)')], ['std', 'Ficha simples'], ...S.camp.sheets.map((s: Solto) => [s.id, s.name])];
 }
 
+/*
+ * Livro de regras: capítulos tirados das regras da mesa.
+ *
+ * LIVRO.AUTO[tipo] = [nome, (camp) => blocos]. Os blocos são só dados, e por isso a busca e os testes leem o livro sem tela:
+ * {t:'h', n: 3|4, x, id, tags, icon}  título; id é onde os atalhos e a busca chegam
+ * {t:'p', x} · {t:'ul', l} · {t:'rot', x}  parágrafo, lista e rótulo pequeno (x aceita a marcação leve dos livros)
+ * {t:'tb', head, rows, c}  tabela; uma célula é texto, número ou {x, ir: id do título}
+ * {t:'grade', l: [[valor, legenda]]}  pares curtos lado a lado
+ * {t:'nv', l: [{x, sub, txt}]}  o que muda a cada nível
+ * {t:'cartoes', l: [{cap, icon, e, x, sub, tags}]}  atalhos para outros capítulos
+ * {t:'item', icon, color, x, id, lines, nv, tags}
+ * O capítulo "classes" vira uma página por classe da campanha (LIVRO.classe), sempre com o que a mesa usa de verdade.
+ */
+function vttCapitulos(root: Solto) {
+  "use strict";
+  const E = root.E, C = root.C, L: Solto = (root.LIVRO = {});
+  const num = (v: unknown) => String(v ?? "").replace(".", ","), sinal = (v: number) => (v > 0 ? "+" : "") + num(v);
+  const lista = (l: Solto[]) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " e " + l[l.length - 1]);
+  const ordem = (a: Solto, b: Solto) => String(a.name).localeCompare(String(b.name), "pt");
+  const H = (x: string, n = 3, o: Solto = {}) => ({ t: "h", n, x, id: L.ancora(x), ...o }), P = (x: string) => ({ t: "p", x });
+  L.ancora = (x: string) => "s-" + E.slug(x);
+  /** Sem acento nem maiúscula, com o mesmo tamanho: assim a busca sabe onde marcar o texto. */
+  L.norm = (x: unknown) => String(x ?? "").normalize("NFC").replace(/[^\x00-\x7f]/g, (c) => { const s = c.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return s.length === c.length ? s : c; }).toLowerCase();
+  /* 2*3 viraria itálico na marcação dos livros */
+  const conta = (x: string) => x.replace(/(\d)\s*\*\s*(\d)/g, "$1 × $2");
+  const limpa = (x: unknown) => String(x ?? "").replace(/\[\[(.+?)\]\]/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|^\s*>\s?/g, "");
+
+  /* ---------- classes ---------- */
+  const comNiveis = (camp: Solto, e: Solto) => !!C.cat(camp, e.cat).niveis;
+  /** As classes da campanha, em ordem alfabética. */
+  L.classes = (camp: Solto): Solto[] => C.lista(camp).filter((e: Solto) => comNiveis(camp, e) && C.ligada(camp, e)).sort(ordem);
+  const filhas = (camp: Solto, e: Solto): Solto[] => C.lista(camp).filter((q: Solto) => q.pai === e.id && C.ligada(camp, q));
+  const semN = (n: unknown) => String(n || "").replace(/ \(\d+\)$/, "");
+  const linhas = (camp: Solto, f: Solto): string[] => { const t = String(f.desc || "").trim(); return t ? t.split("\n").map((q) => q.trim()).filter(Boolean) : [C.featTxt(camp, { ...f, g: f.g || [] })].filter(Boolean); };
+  const soAtributos = (f: Solto) => f.g?.length > 0 && f.g.every((g: Solto) => g.t === "mod" && (g.mods || []).length && g.mods.every((m: Solto) => String(m.s).startsWith("attr:")));
+  const soPontos = (f: Solto) => !f.desc && f.g?.length > 0 && f.g.every((g: Solto) => g.t === "esc" && g.tipo === "pontos");
+  const daSub = (camp: Solto, f: Solto) => (f.g || []).some((g: Solto) => g.t === "esc" && g.tipo === "ent" && !!C.cat(camp, g.cat).pai);
+  const ordenadas = (e: Solto): Solto[] => (e.feats || []).map((f: Solto, i: number) => ({ f, i })).sort((a: Solto, b: Solto) => (+a.f.n || 1) - (+b.f.n || 1) || a.i - b.i).map((q: Solto) => q.f);
+  /* a mesma habilidade em níveis diferentes vira uma só: [{name, fs}] */
+  const grupos = (l: Solto[]): Solto[] => { const r: Solto[] = []; for (const f of l) { const name = semN(f.name) || "Sem nome", g = r.find((q) => q.name === name); if (g) g.fs.push(f); else r.push({ name, fs: [f] }); } return r; };
+  const ehNivel = /^Nível (\d+): (.*)$/, ehItem = /^[•·-] (.*)$/;
+  /* junta os textos dos vários níveis sem repetir nada, e lembra em que nível cada linha apareceu */
+  const junta = (camp: Solto, fs: Solto[]): Solto[] => {
+    const ls = fs.map((f) => linhas(camp, f)), ja = new Map<string, Solto>(), fim: Solto[] = [];
+    ls.forEach((l, i) => l.forEach((x) => { if (!ja.has(x)) ja.set(x, { x, n: +fs[i].n || 1 }); }));
+    for (let k = 1; ls.length > 1 && k < ls[0].length; k++) { const x = ls[0][ls[0].length - k]; if (ehNivel.test(x) || ehItem.test(x) || !ls.every((l) => l[l.length - k] === x)) break; fim.unshift(ja.get(x)); }
+    return [...[...ja.values()].filter((o) => !fim.includes(o)), ...fim];
+  };
+  const textoBlocos = (camp: Solto, fs: Solto[]): Solto[] => {
+    const l = junta(camp, fs), r: Solto[] = [], varios = new Set(l.filter((o) => ehItem.test(o.x)).map((o) => o.n)).size > 1; let rot = 0;
+    for (const o of l) {
+      const x = conta(o.x), a = ehNivel.exec(x), b = ehItem.exec(x), u = r[r.length - 1];
+      if (a) { const q = { x: "Nível " + a[1], sub: fs.length > 1 && fs[+a[1] - 1] ? "nível " + fs[+a[1] - 1].n + " da classe" : "", txt: a[2] }; if (u?.t === "nv") u.l.push(q); else r.push({ t: "nv", l: [q] }); }
+      else if (b) {
+        if (varios && rot !== o.n) { rot = o.n; r.push({ t: "rot", x: "No nível " + o.n }); }
+        const i = b[1].indexOf(": "), txt = i > 0 && i < 50 && !/[.!?]/.test(b[1].slice(0, i)) ? "**" + b[1].slice(0, i) + ":** " + b[1].slice(i + 2) : b[1], v = r[r.length - 1];
+        if (v?.t === "ul") v.l.push(txt); else r.push({ t: "ul", l: [txt] });
+      } else r.push(P(x));
+    }
+    return r;
+  };
+  const acoesDe = (camp: Solto, f: Solto): Solto[] => (f.g || []).filter((g: Solto) => g.t === "ent").map((g: Solto) => C.ent(camp, g.ent)).filter((e: Solto) => e?.acao);
+  const comMestre = (a: Solto) => a.steps?.length > 0 && a.steps.every((s: Solto) => s.type === "say") && /fica com o mestre/.test(a.steps[0].x || "");
+  /* o que ela gasta, tirado da ação de verdade */
+  const etiquetas = (camp: Solto, fs: Solto[]): string[] => {
+    const l = acoesDe(camp, fs[fs.length - 1]), a = l[0]?.acao, monta = fs.some((f) => listaDe(f));
+    if (!a) return monta ? ["você monta"] : [];
+    const t = [E.kindOf(camp, a).name]; if (a.reage) t[0] = E.kindOf(camp, { cost: { k: a.reageC?.k || a.cost?.k } }).name + ", fora do turno";
+    if (monta) t.push("você monta"); else if (l.every((e) => comMestre(e.acao))) t.push("o mestre decide");
+    return t;
+  };
+  /* lista que cada pessoa preenche na ficha (vttPoderes), com os poderes prontos */
+  const listaDe = (f: Solto): Solto => (f?.g || []).find((g: Solto) => g.t === "monta");
+  const prontosDe = (fs: Solto[]): Solto[] => {
+    const g = listaDe(fs[fs.length - 1]) || fs.map(listaDe).find(Boolean); if (!g) return [];
+    const l = +g.junta > 1 ? [] : E.meusProntos?.(g) || [], n0 = Math.min(...fs.map((f) => +f.n || 1));
+    return [P("**Você monta:** na ficha, abra “" + g.name + "” em Do seu jeito. " + (g.dica || "")), ...(l.length ? [{ t: "ul", l: l.map((p: Solto) => "**" + p.name + ":** " + (p.desc || "") + (p.cond ? " Condição: " + p.cond : "") + (+p.nv > n0 ? " A partir do nível " + p.nv + "." : "")) }] : [])];
+  };
+  L.habilidade = (camp: Solto, g: Solto, n: number, pre: string): Solto[] => {
+    const nv = [...new Set<number>(g.fs.map((f: Solto) => +f.n || 1))];
+    return [H(g.name, n, { id: pre + E.slug(g.name), tags: [(nv.length > 1 ? "Níveis " : "Nível ") + lista(nv), ...etiquetas(camp, g.fs)] }), ...textoBlocos(camp, g.fs), ...prontosDe(g.fs)];
+  };
+  const atributosDe = (camp: Solto, e: Solto): Solto[] => {
+    const v = new Map<string, number>(); for (const f of e.feats || []) if ((+f.n || 1) === 1 && soAtributos(f)) for (const g of f.g) for (const m of g.mods) v.set(m.s.slice(5), +m.v || 0);
+    return (camp.attrs || []).filter((a: Solto) => v.has(a.id)).map((a: Solto) => ({ id: a.id, name: a.name, v: v.get(a.id) }));
+  };
+  const modificador = (camp: Solto, v: number) => (camp.contCfg?.attrMod ? sinal(Math.floor((v - 10) / 2)) : "");
+  const nomeFormula = (camp: Solto, f: unknown) => String(f || "").replace(/\*/g, " × ").replace(/([+])/g, " $1 ").replace(/[a-z_]+/g, (k) => (E.byId(camp.attrs, k) ? "bônus de " + E.byId(camp.attrs, k).name : k === "nivel" ? "nível" : k));
+  const vidaTxt = (camp: Solto, e: Solto) => { const v = e.vida || {}, um = v.p && nomeFormula(camp, v.p), cada = [v.d, v.f && nomeFormula(camp, v.f)].filter(Boolean).join(" + "); return [um && um + " no nível 1", cada && cada + " a cada nível" + (um ? " seguinte" : "")].filter(Boolean).join(", e "); };
+  /** Uma classe inteira: números, tabela de níveis, habilidades e especializações. */
+  L.classe = (camp: Solto, e: Solto): Solto[] => {
+    const fs = ordenadas(e), subs = filhas(camp, e), habs = grupos(fs.filter((f) => !soAtributos(f) && !soPontos(f) && !(subs.length && daSub(camp, f)))), at = atributosDe(camp, e), cols: Solto[] = e.cols || [];
+    const esp = cols.filter((c) => /espaços? de n[ií]vel/i.test(c.name || "")), outras = cols.filter((c) => !esp.includes(c)), sub = subs.length ? C.cat(camp, subs[0].cat) : null;
+    const max = Math.min(40, +e.niveis || Math.max(20, ...fs.map((f) => +f.n || 1))), val = (c: Solto, n: number) => C.coluna(e, c.id, n), r: Solto[] = [];
+    if (e.desc) r.push(...String(e.desc).split("\n").filter((q) => q.trim()).map((q) => P(conta(q))));
+    if (at.length) r.push({ t: "grade", c: "at", l: at.map((a) => [a.v, a.name, modificador(camp, a.v)]) });
+    const vida = vidaTxt(camp, e); if (vida) r.push(P("**Vida:** " + vida + "."));
+    /* níveis em que toda especialização dá algo */
+    const nsub = new Set<number>(subs.length ? ordenadas(subs[0]).map((f) => +f.n || 1).filter((n) => subs.every((s) => (s.feats || []).some((f: Solto) => (+f.n || 1) === n))) : []);
+    const rows = Array.from({ length: max }, (_, i) => {
+      const n = i + 1, l: Solto[] = fs.filter((f) => (+f.n || 1) === n && !soAtributos(f)).map((f) => (soPontos(f) ? { x: f.name } : subs.length && daSub(camp, f) ? { x: f.name, ir: "s-especializacoes" } : { x: f.name, ir: "a-" + E.slug(semN(f.name)) }));
+      if (nsub.has(n) && !l.some((q) => q.ir === "s-especializacoes")) l.push({ x: "Habilidade da " + sub.um.toLowerCase(), ir: "s-especializacoes" });
+      return [n, l.length ? l : "—", ...outras.map((c) => num(val(c, n)))];
+    });
+    r.push(H("Níveis"), { t: "tb", c: "niv", head: ["Nível", "O que você ganha", ...outras.map((c) => c.name)], rows });
+    if (esp.length) {
+      const no = (c: Solto) => /\d+/.exec(c.name)?.[0] || c.name;
+      r.push(H("Espaços de magia"), P("Quantos espaços você tem de cada nível. O número no alto é o nível do espaço."), { t: "tb", c: "esp", head: ["Nível", ...esp.map((c) => no(c) + "º")], rows: Array.from({ length: max }, (_, i) => [i + 1, ...esp.map((c) => val(c, i + 1) || "·")]) });
+    }
+    if (habs.length) { r.push(H("Habilidades")); for (const g of habs) r.push(...L.habilidade(camp, g, 4, "a-")); }
+    if (subs.length) {
+      r.push(H(sub.name, 3, { id: "s-especializacoes" }), P("Você escolhe uma" + (subs.length > 1 ? " destas " + subs.length : "") + "."), { t: "cartoes", c: "esp", l: subs.map((s) => ({ ir: "e-" + s.id, e: s, icon: s.icon, x: s.name, sub: s.desc })) });
+      for (const s of subs) {
+        const l = ordenadas(s), un = l.filter((f) => !l.some((q) => q !== f && q.name === semN(f.name) && f.name !== q.name && q.desc === f.desc));
+        r.push(H(s.name, 4, { id: "e-" + s.id, esp: 1, icon: s.icon }), ...(s.desc ? [P("*" + s.desc + "*")] : []), { t: "nv", l: grupos(un).flatMap((g) => g.fs.map((f: Solto, i: number) => ({ x: "Nível " + (f.n || 1), nome: f.name, tags: i === g.fs.length - 1 ? etiquetas(camp, [f]) : [], txt: linhas(camp, f).map(conta).join("\n") }))) });
+      }
+    }
+    return r;
+  };
+  const indiceClasses = (camp: Solto): Solto[] => {
+    const l: Solto[] = L.classes(camp); if (!l.length) return [];
+    const at = l.map((e) => atributosDe(camp, e)), at0 = at.find((q) => q.length) || [], sub = l.map((e) => filhas(camp, e)).find((q) => q.length)?.[0];
+    return [
+      { t: "cartoes", l: l.map((e) => ({ cap: e.id, e, icon: e.icon, x: e.name, sub: String(e.desc || "").split(/(?<=[.!?])\s/)[0], tags: filhas(camp, e).map((s) => s.name) })) },
+      ...(at0.length ? [H("Atributos de cada classe"), P("Os valores com que cada classe começa."), { t: "tb", c: "esp", head: ["Classe", ...at0.map((a: Solto) => a.name)], rows: l.map((e, i) => [{ x: e.name, cap: e.id }, ...at0.map((a: Solto) => at[i].find((q: Solto) => q.id === a.id)?.v ?? "·")]) }] : []),
+      ...(sub ? [H(C.cat(camp, sub.cat).name), ...l.flatMap((e) => { const q = filhas(camp, e); return q.length ? [{ t: "rot", x: e.name }, { t: "ul", l: q.map((s) => "**" + s.name + ":** " + (s.desc || "")) }] : []; })] : []),
+    ];
+  };
+
+  /* ---------- textos das regras ---------- */
+  /* efeitos que só as habilidades usam: marcas de quem está com algo ligado. Os dois primeiros recebem nome na hora */
+  const SEMNOME = ["preparo", "marca"], MARCAS = ["furia", "montado", "mestre", "transformado", "colosso", "amaldicoado", "pecador", "ritmo", "desafiado", "inspirado", "metamagia", "ferido"];
+  const doThifre = (camp: Solto) => !!C.ent(camp, "tr_guerreiro") || !!C.ent(camp, "tr_mago"), ehMarca = (camp: Solto, e: Solto) => doThifre(camp) && MARCAS.includes(e.id);
+  const nomeStat = (camp: Solto, s: string) => (s === "atkTot" || (s === "atk" && doThifre(camp)) ? "CA de ataque" : (E.statList(camp).find((q: Solto) => q[0] === s)?.[1] || s).replace(/ \(.*\)$/, ""));
+  const FRASE: Record<string, string> = { certo: "impossível de errar", exposto: "impossível de desviar" };
+  const valorT = (m: Solto, v: Solto) => (m.op === "=" ? "= " + num(v) : (typeof v === "number" ? sinal(v) : (/^[+-]/.test(v) ? "" : "+") + v) + (m.op === "%" ? "%" : ""));
+  const modT = (c: Solto, m: Solto): string => (FRASE[m.s] && +m.v ? FRASE[m.s] : nomeStat(c, m.s) + " " + (m.tab ? E.tabTxt(m) : valorT(m, m.v))) + (m.quem ? (m.quem === "allies" ? " para os aliados" : " para os inimigos") : "") + (m.conds?.list?.length ? " (só quando: " + m.conds.list.map((q: Solto) => E.condText(c, q)).join(m.conds.mode === "any" ? " ou " : " e ") + ")" : "");
+  const trigT = (c: Solto, t: Solto) => (+t.per > 1 ? "A cada " + t.per + " " + E.eventText(t.on) : ((x: string) => x[0].toUpperCase() + x.slice(1))(E.eventOne(t.on))) + ": " + (t.blocks || []).map((b: Solto) => E.stepText(c, b)).join(", ") + (t.once ? " (1 vez por " + t.once + ")" : "");
+  const FL: Record<string, string> = { stun: "perde o turno", root: "não sai do lugar", silence: "não usa magia", taunt: "só ataca quem aplicou", invisible: "fica invisível para inimigos", undying: "não cai abaixo de 1 de vida", semreac: "inimigos não reagem a ele", semacao: "não pode usar ações", imune: "não recebe efeitos ruins", imparavel: "nada o impede de andar ou agir", intocavel: "não pode ser acertado", naoletal: "não derruba ninguém", desvia: "quem aplicou recebe o dano", dadocheio: "recebe o dano máximo dos dados", antimagia: "magias inimigas não o atingem", inverte: "dano vira cura e cura vira dano", revela: "não consegue ficar invisível", semtele: "não pode se teletransportar", controla: "é controlado por quem aplicou" };
+  /* os valores mais comuns ditos como gente fala */
+  const fala = (c: Solto, m: Solto, v: Solto): string => {
+    const p = m.op === "%", a = Math.abs(+v) + (p ? "%" : ""), s = nomeStat(c, m.s);
+    if (FRASE[m.s]) return FRASE[m.s];
+    if (m.s === "dmg" && m.op !== "=") return "causa " + a + (+v < 0 ? " a menos" : " a mais") + " de dano";
+    if (m.s === "move" && p) return "anda " + a + (+v < 0 ? " a menos" : " a mais");
+    if (m.s === "vision" && m.op === "=") return +v ? "não enxerga além de " + num(+v * (+c.cell || 1)) + (c.unit || "m") : "não enxerga nada";
+    return m.op !== "=" && (m.s === "ca" || s === "CA de ataque") ? valorT(m, +v) + " de " + s : s + " " + valorT(m, v);
+  };
+  const efeitoNivel = (c: Solto, e: Solto, i: number): string => (e.mods || []).filter((m: Solto) => m.tab && m.tab[i] != null).map((m: Solto) => fala(c, m, m.tab[i])).join(", ");
+  /** O que o efeito faz num nível ("" = ele não tem níveis). */
+  L.efeitoNivel = (c: Solto, e: Solto, n: number): string => (e.niveis ? efeitoNivel(c, e, Math.max(0, Math.min(+e.maxStacks || 1, n) - 1)) : "");
+  const efeito = (c: Solto, e: Solto): Solto => {
+    const nv = e.niveis ? Array.from({ length: +e.maxStacks || 1 }, (_, i) => ({ x: "Nível " + (i + 1), txt: efeitoNivel(c, e, i) })).filter((q) => q.txt).map((q) => ({ ...q, txt: q.txt[0].toUpperCase() + q.txt.slice(1) })) : [], mods = (e.mods || []).filter((m: Solto) => !(m.tab && nv.length));
+    /* quando já há um texto, só entra a conta que ele não diz */
+    const tec = [...mods.map((m: Solto) => modT(c, m)), ...(e.desc ? [] : Object.keys(e.flags || {}).filter((k) => e.flags[k] && FL[k]).map((k) => FL[k]))].join(", ");
+    return { t: "item", id: "ef-" + e.id, icon: e.icon || "veneno", color: e.color, x: e.name, nv, lines: [nv.length ? "" : e.desc, tec && tec[0].toUpperCase() + tec.slice(1) + ".", ...(e.triggers || []).map((t: Solto) => trigT(c, t) + "."), e.stack && "Acumula até " + (e.maxStacks || 5) + ".", +e.rounds > 1 && +e.rounds < 50 && "Costuma durar " + e.rounds + " rodadas.", e.end && "Acaba ao passar num teste de " + E.testeNome(c, e.end.attr) + " CD " + e.end.dc + " no fim do turno."] };
+  };
+  /** Nomes de efeitos que os textos explicam ao toque: [{e, nivel}]. */
+  L.termos = (c: Solto): Solto[] => (c.effects || []).filter((e: Solto) => e.name && !SEMNOME.includes(e.id) && !ehMarca(c, e));
+  const dist = (c: Solto, m: unknown) => num(m) + (c.unit || "m");
+  const A: Record<string, [string, (c: Solto) => Solto[]]> = {
+    classes: ["Classes", indiceClasses],
+    conteudo: ["Raças, talentos e outros", (c: Solto) => {
+      const nomes = new Set(L.classes(c).map((e: Solto) => e.name));
+      return C.cats(c).filter((k: Solto) => !k.niveis && !C.cats(c).some((q: Solto) => q.id === k.pai && q.niveis)).flatMap((k: Solto) => {
+        const l = C.lista(c).filter((e: Solto) => e.cat === k.id && C.ligada(c, e) && !nomes.has(e.grupo)).sort(ordem);
+        return l.length ? [H(k.name), ...l.map((e: Solto) => ({ t: "item", id: "c-" + e.id, icon: e.icon || k.icon, x: e.name, lines: [e.desc, ...ordenadas(e).map((f) => "**" + (f.name || "Dá") + ":** " + linhas(c, f).join(" "))] }))] : [];
+      });
+    }],
+    pericias: ["Atributos e perícias", (c: Solto) => {
+      const per = E.pericias(c), at: Solto[] = c.attrs || [], cfg = c.contCfg?.attrMod;
+      return [
+        ...(at.length ? [H("Atributos"), { t: "tb", head: ["Atributo", "Perícias que usam"], rows: at.map((a) => [a.name, per.filter((p: Solto) => p.attr === a.id).map((p: Solto) => p.name).join(", ") || "—"]) }] : []),
+        ...(cfg ? [H("Bônus de cada valor"), P("O bônus é o que entra nas contas. Ele é o valor menos 10, dividido por 2, arredondado para baixo."), { t: "grade", l: [6, 8, 10, 12, 14, 16, 18, 20].map((v) => [sinal(Math.floor((v - 10) / 2)), "valor " + v]) }] : []),
+        ...(per.length ? [H("Perícias"), { t: "ul", l: per.slice().sort(ordem).map((p: Solto) => "**" + p.name + ":** " + (E.byId(at, p.attr)?.name || "sem atributo")) }] : []),
+      ];
+    }],
+    impro: ["Ataques improvisados", (c: Solto) => {
+      const g = E.impro(c), cu = (v: unknown) => (v === "" || v == null ? "com o mestre" : String(v)), r: Solto[] = [], d = (t: Solto) => t.dados.map((q: Solto) => ["1d" + q.d, "custa " + cu(q.c)]);
+      if (!g.on) r.push(P("O mestre desligou os ataques improvisados nesta mesa."));
+      const exemplo = (nome: string, q: Solto, l: [string, string, string][]) => { const k = E.improConta(c, { tipo: "dano", alvos: 1, area: 0, who: "enemies", ...q }); return k.combinar.length ? [] : [H(nome, 4, { id: "x-" + E.slug(nome) }), { t: "tb", head: ["Parte", "Escolha", "Custo"], rows: [...l.map(([a, b, p]) => [a, b, k.partes[p]]), ["Total", "", k.total]] }]; };
+      r.push(H("Pontos de cada nível"), { t: "grade", l: g.porNivel.map((q: Solto) => [q.p, "nível " + q.n]) });
+      if (L.classes(c).some((e: Solto) => (e.cols || []).some((q: Solto) => /espaços? de n[ií]vel/i.test(q.name || "")))) r.push(H("Pontos com um espaço de magia"), P("Quem tem espaços de magia pode gastar um para criar um ataque na hora com estes pontos."), { t: "grade", l: g.niveis.map((q: Solto) => [q.p, "espaço " + q.n]) });
+      r.push(H("Dano e cura"), P("Use um tipo de dado só."), { t: "grade", l: [...d(g.dano), ["+1", "custa " + cu(g.dano.bonus)], ["+ atributo", "custa " + cu(g.dano.attr)]] });
+      if (+g.dano.cada) { const uni = g.dano.dados[0], x = (n: number) => n + "d" + uni.d + " = " + n + " × " + uni.c + (n >= g.dano.cada ? " + " + Math.floor(n / g.dano.cada) * g.dano.soma : "") + " = " + E.improDados(g.dano, n, uni.d, 0, ""); if (uni && +uni.c) r.push(P("A cada " + g.dano.cada + " dados, some " + g.dano.soma + " ao custo total. Por exemplo:"), { t: "ul", l: [1, 2, 3, 4].map(x) }); }
+      r.push(P("**Cura:** o custo é multiplicado por " + num(g.curaX) + (g.curaUma ? ", e cada cura só pode ser usada uma vez por descanso." : ".")));
+      r.push(H("CA de ataque"), P("É o que você rola para acertar. As contas são as mesmas do dano."), { t: "grade", l: [...d(g.acerto), ["+1", "custa " + cu(g.acerto.bonus)], ["+ atributo", "custa " + cu(g.acerto.attr)], ["Nunca erra", "custa " + cu(g.acerto.certo)]] });
+      r.push(H("Alcance"), { t: "grade", l: [...g.alcance.l.map((q: Solto) => [dist(c, q.m), "custa " + cu(q.c)]), ...(+g.alcance.maisM ? [["+" + dist(c, g.alcance.maisM), "custa +" + cu(g.alcance.maisC)]] : []), ["Infinito", "custa " + cu(g.alcance.inf)]] });
+      r.push(H("Número de alvos"), { t: "grade", l: [...g.alvos.l.map((q: Solto) => [q.m, "custa " + cu(q.c)]), ["Ilimitado", "custa " + cu(g.alvos.inf)]] });
+      r.push(H("Área"), P("Um ataque em área pega todos os que estiverem dentro dela, e não paga pelo número de alvos."), { t: "grade", l: [...g.area.l.map((q: Solto) => [dist(c, q.m), "custa " + cu(q.c)]), ["Infinita", "custa " + cu(g.area.inf) + ", pega todos"]] });
+      const ef = (bom: boolean) => ({ t: "tb", head: [bom ? "Buff" : "Debuff", "Custo por rodada"], rows: g.efeitos.filter((q: Solto) => !!q.good === bom).map((q: Solto) => [q.name + (+q.max ? " (até " + q.max + (q.max > 1 ? " rodadas)" : " rodada)") : ""), cu(q.c)]) });
+      r.push(H("Efeitos"), P("O preço vale por rodada: um efeito de 3 rodadas custa 3 vezes o preço."), ef(false), ef(true), P("**Algo que não está nas tabelas?** Combine o preço com o mestre."));
+      const ex = [
+        ...exemplo("Ataque com espada", { dn: 2, dd: 12, an: 3, ad: 6, aa: "for", alc: .5 }, [["Dano", "2d12", "dado"], ["CA de ataque", "3d6 + FOR", "acerto"], ["Alcance", dist(c, .5), "alcance"], ["Alvos", "1", "alvos"]]),
+        ...exemplo("Raio de fogo", { dn: 1, dd: 10, an: 2, ad: 10, alc: 6 }, [["Dano", "1d10", "dado"], ["CA de ataque", "2d10", "acerto"], ["Alcance", dist(c, 6), "alcance"], ["Alvos", "1", "alvos"]]),
+        ...exemplo("Toque de Cura", { tipo: "cura", who: "allies", dn: 3, dd: 6, da: "int", alc: 1 }, [["Cura", "3d6 + INT", "dado"], ["Alcance", dist(c, 1), "alcance"], ["Alvos", "1", "alvos"]]),
+      ];
+      if (ex.length) r.push(H("Exemplos"), ...ex);
+      return r;
+    }],
+    vars: ["Variáveis", (c: Solto) => c.vars.map((v: Solto) => { const usa = L.classes(c).filter((e: Solto) => (e.cols || []).some((q: Solto) => q.id === v.id)).map((e: Solto) => e.name); return { t: "item", id: "v-" + v.id, icon: "ciclo", color: v.color, x: v.name, lines: [v.desc, usa.length && "Usado por: " + lista(usa) + ". A quantidade de cada nível está na tabela da classe.", (v.rules || []).map(E.ruleText).join(". ") + ((v.rules || []).length ? "." : ""), (v.max !== "" && v.max != null && v.max !== "0" ? "Máximo " + v.max + ". " : "") + "Volta ao início " + (E.resetOpts(c).find((o: Solto) => o[0] === (v.reset || "combate"))?.[1] || "nunca") + "."] }; })],
+    effects: ["Efeitos", (c: Solto) => {
+      const l = (c.effects || []).filter((e: Solto) => !(doThifre(c) && SEMNOME.includes(e.id))), marcas = l.filter((e: Solto) => ehMarca(c, e)), resto = l.filter((e: Solto) => !marcas.includes(e)), bons = resto.filter((e: Solto) => e.good), ruins = resto.filter((e: Solto) => !e.good);
+      return [...(bons.length ? [H("Buffs"), ...bons.map((e: Solto) => efeito(c, e))] : []), ...(ruins.length ? [H("Debuffs"), ...ruins.map((e: Solto) => efeito(c, e))] : []), ...(marcas.length ? [H("Marcas das habilidades"), P("Aparecem em quem está com uma habilidade ligada ou foi marcado por uma."), ...marcas.map((e: Solto) => efeito(c, e))] : [])];
+    }],
+    traits: ["Vantagens e desvantagens", (c: Solto) => c.traits.map((t: Solto) => ({ t: "item", id: "t-" + t.id, icon: t.good === false ? "quebra" : "estrela", color: t.good === false ? "#d8cdbd" : "#f2c65a", x: t.name, lines: [t.good === false ? "Desvantagem." : "Vantagem.", t.desc, !t.desc && [...(t.mods || []).map((m: Solto) => modT(c, m)), ...(t.triggers || []).map((q: Solto) => trigT(c, q))].join(". ")] }))],
+    actions: ["Habilidades", (c: Solto) => c.actions.map((a: Solto) => ({ t: "item", id: "h-" + a.id, icon: a.icon || "espada", x: a.name, lines: [a.desc, E.actionText(c, a) + ". " + E.passosTexto(c, a) + "."] }))],
+    items: ["Itens", (c: Solto) => c.items.map((i: Solto) => ({ t: "item", id: "i-" + i.id, icon: i.icon || "mochila", x: i.name, lines: [i.desc || (i.mods || []).map((m: Solto) => modT(c, m)).join(", "), "Custa " + i.price + " " + (E.byId(c.currencies, i.cur)?.name.toLowerCase() || "") + "."] }))],
+    kinds: ["Terrenos e blocos", (c: Solto) => {
+      const QUEM: Record<string, string> = { allies: "Vale para os aliados de quem criou", enemies: "Vale para os inimigos de quem criou" };
+      const um = (k: Solto) => ({ t: "item", id: "b-" + k.id, icon: "bloco", color: k.color, x: k.tile ? "Piso: " + k.name : k.name, lines: [QUEM[k.quem] && QUEM[k.quem] + ".", ((x: string) => x && x[0].toUpperCase() + x.slice(1) + ".")([k.solid && "impede a passagem", k.opaque && "tapa a visão", k.slow && "custa o dobro para andar", k.light && "ilumina " + k.light + " casas", ...(k.mods || []).map((m: Solto) => modT(c, m)), ...Object.keys(k.flags || {}).filter((q) => k.flags[q] && FL[q]).map((q) => FL[q])].filter(Boolean).join(", ")), k.onEnter?.length && "Quem entra: " + k.onEnter.filter((b: Solto) => b.type !== "clear").map((b: Solto) => E.stepText(c, b)).join(", ") + ".", k.onTurn?.length && "Quem começa o turno em cima: " + k.onTurn.map((b: Solto) => E.stepText(c, b)).join(", ") + ".", ...(k.triggers || []).map((t: Solto) => trigT(c, t) + ".")] });
+      const nomes = new Set<string>(), l = c.kinds.filter((k: Solto) => !k.off).map(um).filter((q: Solto) => { const t = q.x + "|" + q.lines.filter(Boolean).join("|"); if (nomes.has(t)) return false; nomes.add(t); return true; }), daHab = (q: Solto) => q.id.startsWith("b-tz_") || q.id === "b-armadilha", area = l.filter(daHab);
+      return area.length ? [H("Terrenos"), ...l.filter((q: Solto) => !daHab(q)), H("Áreas criadas por habilidades"), ...area] : l;
+    }],
+    rests: ["Descansos", (c: Solto) => E.restList(c).map((r: Solto) => { const t = E.restText(c, r); return { t: "item", id: "d-" + r.id, icon: "cama", x: r.name, lines: [r.desc, t[0].toUpperCase() + t.slice(1) + ".", r.free ? "Pode usar sem pedir ao mestre." : ""] }; })],
+    base: ["Atributos, dados e distância", (c: Solto) => { const hp = E.pool(c, "hit"), tp = E.pool(c, "test"), m = E.metricDef({ camp: c, scenes: root.S?.scenes }, c.scene); return [{ t: "ul", l: ["**Atributos:** " + c.attrs.map((a: Solto) => a.name).join(", "), "**Ataque:** " + hp.n + "d" + hp.d + " + bônus contra a CA", "**Testes e iniciativa:** " + tp.n + "d" + tp.d + " + atributo contra a dificuldade", "**Tipos de dano:** " + c.dtypes.map((a: Solto) => a.name).join(", "), "**Moedas:** " + c.currencies.map((a: Solto) => a.name).join(", "), "**Distância:** cada casa mede " + num(c.cell) + " " + c.unit + ", contada como " + m.name + ". " + (m.desc || "")] }]; }],
+  };
+  L.AUTO = A;
+  /** Blocos de um capítulo: os das regras ou os de uma classe. */
+  L.blocos = (camp: Solto, p: Solto): Solto[] => (p.kind === "ent" ? (C.ent(camp, p.ent) ? L.classe(camp, C.ent(camp, p.ent)) : []) : p.kind === "auto" ? A[p.auto]?.[1](camp) || [] : []);
+  /** Páginas do livro, com uma por classe dentro do capítulo "classes". ocultos: classes que só o mestre vê. */
+  L.folhas = (camp: Solto, pages: Solto[]): Solto[] => pages.flatMap((p) => (p.kind === "auto" && p.auto === "classes" ? [p, ...L.classes(camp).map((e: Solto) => ({ id: p.id + ":" + e.id, book: p.book, name: e.name, kind: "ent", ent: e.id, e, pai: p, parte: p.parte, text: "", hide: !!p.hide || (p.ocultos || []).includes(e.id) }))] : [p]));
+
+  /* ---------- busca ---------- */
+  const celula = (q: Solto): string => (Array.isArray(q) ? q.map(celula).join(", ") : q && typeof q === "object" ? q.x : String(q ?? ""));
+  const frases = (l: string[]) => l.filter(Boolean).map((q) => q.trim()).join(". ").replace(/([.!?:;,])\. /g, "$1 ");
+  const textoDo = (b: Solto): string => limpa(b.t === "ul" ? frases(b.l) : b.t === "tb" ? frases([b.head.join(", "), ...b.rows.map((r: Solto) => r.map(celula).filter(Boolean).join(", "))]) : b.t === "grade" ? b.l.map((q: Solto) => q.filter((x: Solto) => x !== "").join(" ")).join(", ") : b.t === "nv" ? frases(b.l.map((q: Solto) => [q.x, q.nome, q.txt].filter(Boolean).join(": "))).replace(/^$/, "") : b.t === "cartoes" ? frases(b.l.map((q: Solto) => q.x + ". " + (q.sub || ""))) : b.t === "item" ? [...(b.lines || []), ...(b.nv || []).map((q: Solto) => q.x + ": " + q.txt)].filter(Boolean).join(" ") : b.x);
+  /** O capítulo em trechos para a busca: [{id, x: título, txt}]. */
+  L.trechos = (camp: Solto, p: Solto): Solto[] => {
+    const r: Solto[] = [{ id: "", x: p.name, txt: "" }], poe = (t: string) => { if (t) { const u = r[r.length - 1]; u.txt += (u.txt ? " " : "") + t; } };
+    for (const l of String(p.text || "").split(/\r?\n/)) { const m = /^#{1,4}\s+(.*)$/.exec(l); if (m) r.push({ id: L.ancora(limpa(m[1])), x: limpa(m[1]), txt: "" }); else poe(limpa(l).replace(/^\s*(\||[-*•]\s|\d+[.)]\s)/, "").replace(/\s*\|\s*/g, ", ").replace(/^, |, $/g, "").trim()); }
+    for (const b of L.blocos(camp, p)) {
+      if (b.t === "h") r.push({ id: b.id, x: b.x, txt: "" });
+      else if (b.t === "item") r.push({ id: b.id, x: b.x, txt: textoDo(b) });
+      else if (b.t === "nv" && b.l.some((q: Solto) => q.nome)) { const pai = r[r.length - 1]; for (const q of b.l) r.push({ id: pai.id, x: (q.nome || q.x) + " (" + pai.x + ")", txt: limpa(q.txt) }); }
+      else poe(textoDo(b));
+    }
+    return r.filter((q) => q.txt || q.id || p.name);
+  };
+  /** Procura palavras no livro: primeiro o que tem no título. Devolve [{p, cap, id, x, txt, em}]; em = onde começa a primeira palavra. */
+  L.procura = (trechos: Solto[], q: string): Solto[] => {
+    const ps = L.norm(q).split(/\s+/).filter(Boolean); if (!ps.length) return [];
+    return trechos.map((t, i) => { const x = L.norm(t.x), txt = L.norm(t.txt), tudo = x + " " + txt; if (!ps.every((w: string) => tudo.includes(w))) return null; const n = ps.every((w: string) => x.includes(w)) ? (x === ps.join(" ") ? 0 : x.startsWith(ps[0]) ? 1 : 2) : 3; return { ...t, n, i, em: txt.indexOf(ps[0]) }; }).filter(Boolean).sort((a: Solto, b: Solto) => a.n - b.n || a.i - b.i) as Solto[];
+  };
+}
+
 /* Livros de regras: escritos aqui, montados com as regras da mesa ou em PDF. */
 function vttLivros(root: Solto) {
   'use strict';
@@ -7950,60 +8435,135 @@ function vttLivros(root: Solto) {
   const inline: Solto = (t: Solto, o?: Solto) => {
     const out = [], re = /\*\*(.+?)\*\*|\*(.+?)\*|\[\[(.+?)\]\]|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g; let i = 0, m;
     while ((m = re.exec(t))) {
-      if (m.index > i) out.push(t.slice(i, m.index)); i = re.lastIndex;
+      if (m.index > i) out.push(...solto(t.slice(i, m.index), o)); i = re.lastIndex;
       if (m[1]) out.push(h('b', {}, ...inline(m[1], o))); else if (m[2]) out.push(h('i', {}, ...inline(m[2], o)));
       else if (m[3]) { const fm = m[3].trim(), er = E.formulaError(fm); out.push(er ? '[[' + fm + ']]' : h('button', { type: 'button', class: 'dr', title: 'Rolar ' + fm, onclick: () => B.roll(fm) }, ic('dado'), fm)) }
       else if (m[5]) { const u = /^(data:image\/|[\w-]{8,}$)/.test(m[5]) ? S.imgUrl(m[5]) : null; if (u && root.REDE && /^arq-/.test(m[5])) { const im = h('img', { alt: m[4] || '' }); root.REDE.img(m[5]).then((q: Solto) => { if (q) im.src = q; else im.alt = 'Figura indisponível' }); out.push(h('figure', {}, im, m[4] && h('figcaption', {}, m[4]))) } else if (u) out.push(h('figure', {}, h('img', { src: u, alt: m[4] || '', loading: 'lazy' }), m[4] && h('figcaption', {}, m[4]))) }
       else if (m[7] && safe(m[7])) out.push(h('a', { href: m[7], target: '_blank', rel: 'noopener noreferrer' }, m[6]))
     }
-    if (i < t.length) out.push(t.slice(i)); return out
+    if (i < t.length) out.push(...solto(t.slice(i), o)); return out
   };
+  const solto = (t: Solto, o: Solto): Solto[] => o?.termos ? comTermos(t) : [t];
   B.roll = (fm: Solto) => { const c = S.chars[U.sel] && U.can(S.chars[U.sel]) ? S.chars[U.sel] : null, r = E.freeRoll(S.world(), c, fm); if (r.err) return U.toast(r.err); U.playRoll(S.addLog({ k: 'roll', f: fm, total: r.total, dice: r.dice, as: c?.name || null, ...(U.privOf?.() || {}) })) };
-  B.md = (text: Solto) => {
+  B.md = (text: Solto, o?: Solto) => {
     const L = String(text || '').replace(/\r/g, '').split('\n'), out = []; let i = 0; const blank = (s: Solto) => !s.trim();
     while (i < L.length) {
       const s = L[i]; if (blank(s)) { i++; continue } let m;
-      if ((m = /^(#{1,4})\s+(.*)$/.exec(s))) { out.push(h(m[1].length <= 2 ? 'h3' : 'h4', {}, ...inline(m[2]))); i++ }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(s))) { out.push(h(m[1].length <= 2 ? 'h3' : 'h4', { 'data-a': root.LIVRO.ancora(m[2].replace(/\*/g, '')) }, ...inline(m[2]))); i++ }
       else if (/^\s*(---|\*\*\*)\s*$/.test(s)) { out.push(h('hr', {})); i++ }
-      else if (/^\s*\|/.test(s)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) { const c = L[i].trim().replace(/^\||\|$/g, '').split('|').map(q => q.trim()); if (!c.every(q => /^:?-+:?$/.test(q))) rows.push(c); i++ } if (rows.length) out.push(h('div', { class: 'scroll' }, h('table', { class: 'tb' }, h('thead', {}, h('tr', {}, ...rows[0].map(q => h('th', {}, ...inline(q))))), h('tbody', {}, ...rows.slice(1).map(r => h('tr', {}, ...r.map(q => h('td', {}, ...inline(q))))))))) }
-      else if (/^\s*>/.test(s)) { const q = []; while (i < L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/, '')); out.push(h('blockquote', {}, ...B.md(q.join('\n')))) }
-      else if (/^\s*([-*•]|\d+[.)])\s+/.test(s)) { const num = /^\s*\d/.test(s), li = []; while (i < L.length && /^\s*([-*•]|\d+[.)])\s+/.test(L[i])) li.push(L[i++].replace(/^\s*([-*•]|\d+[.)])\s+/, '')); out.push(h(num ? 'ol' : 'ul', {}, ...li.map(q => h('li', {}, ...inline(q))))) }
-      else { const q = []; while (i < L.length && !blank(L[i]) && !/^(#{1,4}\s|\s*[|>]|\s*([-*•]|\d+[.)])\s)/.test(L[i])) q.push(L[i++]); if (!q.length) q.push(L[i++]); out.push(h('p', {}, ...q.flatMap((z, k) => k ? [h('br', {}), ...inline(z)] : inline(z)))) }
+      else if (/^\s*\|/.test(s)) { const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) { const c = L[i].trim().replace(/^\||\|$/g, '').split('|').map(q => q.trim()); if (!c.every(q => /^:?-+:?$/.test(q))) rows.push(c); i++ } if (rows.length) out.push(h('div', { class: 'scroll' }, h('table', { class: 'tb' }, h('thead', {}, h('tr', {}, ...rows[0].map(q => h('th', {}, ...inline(q))))), h('tbody', {}, ...rows.slice(1).map(r => h('tr', {}, ...r.map(q => h('td', {}, ...inline(q, o))))))))) }
+      else if (/^\s*>/.test(s)) { const q = []; while (i < L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/, '')); out.push(h('blockquote', {}, ...B.md(q.join('\n'), o))) }
+      else if (/^\s*([-*•]|\d+[.)])\s+/.test(s)) { const num = /^\s*\d/.test(s), li = []; while (i < L.length && /^\s*([-*•]|\d+[.)])\s+/.test(L[i])) li.push(L[i++].replace(/^\s*([-*•]|\d+[.)])\s+/, '')); out.push(h(num ? 'ol' : 'ul', {}, ...li.map(q => h('li', {}, ...inline(q, o))))) }
+      else { const q = []; while (i < L.length && !blank(L[i]) && !/^(#{1,4}\s|\s*[|>]|\s*([-*•]|\d+[.)])\s)/.test(L[i])) q.push(L[i++]); if (!q.length) q.push(L[i++]); out.push(h('p', {}, ...q.flatMap((z, k) => k ? [h('br', {}), ...inline(z, o)] : inline(z, o)))) }
     }
     return out
   };
 
-  /* ---------- capítulos que se atualizam sozinhos com as regras da mesa ---------- */
-  const modT = (c: Solto, m: Solto) => (E.statList(c).find((s: Solto) => s[0] === m.s)?.[1] || m.s) + ' ' + (m.op === '=' ? '= ' : m.tab ? '' : m.v >= 0 || typeof m.v === 'string' ? '+' : '') + E.tabTxt(m) + (m.conds?.list?.length ? ' (só quando: ' + m.conds.list.map((q: Solto) => E.condText(c, q)).join(m.conds.mode === 'any' ? ' ou ' : ' e ') + ')' : '');
-  const trigT = (c: Solto, t: Solto) => (+t.per > 1 ? 'A cada ' + t.per + ' ' + E.eventText(t.on) : (x => x[0].toUpperCase() + x.slice(1))(E.eventOne(t.on))) + ': ' + (t.blocks || []).map((b: Solto) => E.stepText(c, b)).join(', ') + (t.once ? ' (1 vez por ' + t.once + ')' : '');
-  const FL: Solto = { stun: 'perde o turno', root: 'não sai do lugar', silence: 'não usa magia', taunt: 'só ataca quem aplicou', invisible: 'fica invisível para inimigos', undying: 'não cai abaixo de 1 de vida', semreac: 'inimigos não reagem a ele', semacao: 'não pode usar ações', imune: 'não recebe efeitos ruins', imparavel: 'nada o impede de andar ou agir', intocavel: 'não pode ser acertado', naoletal: 'não derruba ninguém', desvia: 'quem aplicou recebe o dano', dadocheio: 'recebe o dano máximo dos dados' };
-  const item = (icon: Solto, color: Solto, name: Solto, lines: Solto) => h('div', { class: 'ru' }, h('span', { class: 'ri', style: color ? 'background:' + M.rgba(color, 1) + ';color:#0b1120' : '' }, ic(icon)), h('div', {}, h('h4', {}, name), ...lines.filter(Boolean).map((l: Solto) => h('p', {}, l))));
-  B.AUTO = {
-    vars: ['Variáveis', (c: Solto) => c.vars.map((v: Solto) => item('ciclo', v.color, v.name, [v.desc, (v.rules || []).map(E.ruleText).join('. ') + ((v.rules || []).length ? '.' : ''), (v.max !== '' && v.max != null ? 'Máximo ' + v.max + '. ' : '') + 'Volta ao início: ' + (E.resetOpts(c).find((o: Solto) => o[0] === (v.reset || 'combate'))?.[1] || 'nunca') + '.']))],
-    effects: ['Efeitos', (c: Solto) => c.effects.map((e: Solto) => item(e.icon || 'veneno', e.color, e.name, [e.desc, (e.good ? 'Bom. ' : 'Ruim. ') + (e.rounds ? 'Dura ' + e.rounds + (e.rounds > 1 ? ' rodadas. ' : ' rodada. ') : '') + (e.niveis ? 'Vai até o nível ' + (e.maxStacks || 1) + '. ' : '') + (e.stack ? 'Acumula até ' + (e.maxStacks || 5) + '.' : ''), [...(e.mods || []).map((m: Solto) => modT(c, m)), ...Object.keys(e.flags || {}).filter(k => e.flags[k]).map(k => FL[k])].join(', '), ...(e.triggers || []).map((t: Solto) => trigT(c, t)), e.end && 'Acaba ao passar num teste de ' + E.testeNome(c, e.end.attr) + ' CD ' + e.end.dc + ' no fim do turno.']))],
-    traits: ['Vantagens e desvantagens', (c: Solto) => c.traits.map((t: Solto) => item(t.good === false ? 'quebra' : 'estrela', t.good === false ? '#d8cdbd' : '#f2c65a', t.name, [t.good === false ? 'Desvantagem.' : 'Vantagem.', t.desc, !t.desc && [...(t.mods || []).map((m: Solto) => modT(c, m)), ...(t.triggers || []).map((q: Solto) => trigT(c, q))].join('. ')]))],
-    actions: ['Habilidades', (c: Solto) => c.actions.map((a: Solto) => item(a.icon || 'espada', '', a.name, [a.desc, E.actionText(c, a) + '. ' + (a.steps || []).map((s: Solto) => E.stepText(c, s)).join(', ') + '.']))],
-    items: ['Itens', (c: Solto) => c.items.map((i: Solto) => item(i.icon || 'mochila', '', i.name, [i.desc || (i.mods || []).map((m: Solto) => modT(c, m)).join(', '), 'Custa ' + i.price + ' ' + (E.byId(c.currencies, i.cur)?.name.toLowerCase() || '') + '.']))],
-    kinds: ['Terrenos e blocos', (c: Solto) => c.kinds.filter((k: Solto) => !k.off).map((k: Solto) => item('bloco', k.color, k.tile ? 'Piso: ' + k.name : k.name, [[k.solid && 'impede a passagem', k.opaque && 'tapa a visão', k.slow && 'custa o dobro para andar', k.light && 'ilumina ' + k.light + ' casas'].filter(Boolean).join(', '), k.onEnter?.length && 'Quem entra: ' + k.onEnter.map((b: Solto) => E.stepText(c, b)).join(', '), k.onTurn?.length && 'Quem começa o turno em cima: ' + k.onTurn.map((b: Solto) => E.stepText(c, b)).join(', ')]))],
-    rests: ['Descansos', (c: Solto) => E.restList(c).map((r: Solto) => item('cama', '', r.name, [r.desc, E.restText(c, r)[0].toUpperCase() + E.restText(c, r).slice(1) + '.', r.free ? 'Pode usar sem pedir ao mestre.' : '']))],
-    base: ['Atributos, dados e distância', (c: Solto) => { const hp = E.pool(c, 'hit'), tp = E.pool(c, 'test'), m = E.metricDef({ camp: c, scenes: S.scenes }, c.scene); return [h('ul', {}, h('li', {}, h('b', {}, 'Atributos: '), c.attrs.map((a: Solto) => a.name).join(', ')), h('li', {}, h('b', {}, 'Ataque: '), hp.n + 'd' + hp.d + ' + bônus contra a CA'), h('li', {}, h('b', {}, 'Testes e iniciativa: '), tp.n + 'd' + tp.d + ' + atributo contra a dificuldade'), h('li', {}, h('b', {}, 'Tipos de dano: '), c.dtypes.map((a: Solto) => a.name).join(', ')), h('li', {}, h('b', {}, 'Moedas: '), c.currencies.map((a: Solto) => a.name).join(', ')), h('li', {}, h('b', {}, 'Distância: '), 'cada casa mede ' + String(c.cell).replace('.', ',') + ' ' + c.unit + ', contada como ' + m.name + '. ' + (m.desc || '')))] }]
+  /* ---------- capítulos tirados das regras: blocos de vttCapitulos viram tela ---------- */
+  const L = root.LIVRO; B.AUTO = L.AUTO;
+  const face = (q: Solto, padrao = 'livro') => q.e && root.C.face ? root.C.face(q.e, q.icon || padrao) : ic(q.icon || padrao);
+  const tags = (l: Solto) => l?.length > 0 && h('span', { class: 'lvt' }, ...l.map((t: Solto) => h('span', { class: 'tag' }, t)));
+  const par = (x: Solto, o: Solto) => String(x).split('\n').filter((q: Solto) => q.trim()).map((q: Solto) => h('p', {}, ...inline(q, o)));
+  const atalho = (q: Solto, o: Solto) => (q.ir || q.cap) && o?.vai ? h('button', { type: 'button', class: 'lk', onclick: () => o.vai(q) }, q.x) : q.x;
+  const celula = (q: Solto, o: Solto): Solto[] => Array.isArray(q) ? q.flatMap((z: Solto, i: number) => i ? [', ', atalho(z, o)] : [atalho(z, o)]) : q && typeof q === 'object' ? [atalho(q, o)] : inline(String(q ?? ''), o);
+  /* o: {vai({ir|cap}): segue um atalho, termos: explica os efeitos} */
+  B.blocos = (bl: Solto[], o: Solto = {}): Solto[] => bl.map((b: Solto) => {
+    if (b.t === 'h') return h(b.n <= 3 ? 'h3' : 'h4', { class: b.n > 3 ? 'lvh' + (b.esp ? ' esp' : '') : '', 'data-a': b.id }, b.icon && ic(b.icon), h('span', {}, b.x), tags(b.tags));
+    if (b.t === 'p') return h('p', {}, ...inline(b.x, o));
+    if (b.t === 'rot') return h('p', { class: 'rot' }, b.x);
+    if (b.t === 'ul') return h('ul', {}, ...b.l.map((q: Solto) => h('li', {}, ...inline(q, o))));
+    if (b.t === 'tb') return h('div', { class: 'scroll' }, h('table', { class: 'tb lvtb ' + (b.c || '') }, h('thead', {}, h('tr', {}, ...b.head.map((q: Solto) => h('th', {}, q)))), h('tbody', {}, ...b.rows.map((r: Solto) => h('tr', {}, ...r.map((q: Solto) => h('td', {}, ...celula(q, o))))))));
+    if (b.t === 'grade') return h('div', { class: 'grd ' + (b.c || '') }, ...b.l.map((q: Solto) => h('div', {}, h('b', {}, q[0]), q[2] && h('i', {}, q[2]), h('small', {}, q[1]))));
+    if (b.t === 'nv') return h('div', { class: 'nvs' }, ...b.l.map((q: Solto) => h('div', {}, h('span', { class: 'nvl' }, q.x, q.sub && h('small', {}, q.sub)), h('div', {}, q.nome && h('b', { class: 'nvn' }, q.nome, tags(q.tags)), ...par(q.txt, o)))));
+    if (b.t === 'cartoes') return h('div', { class: 'cts ' + (b.c || '') }, ...b.l.map((q: Solto) => h('button', { type: 'button', onclick: () => o.vai?.(q) }, h('span', { class: 'ri' }, face(q)), h('span', { class: 't' }, h('b', {}, q.x), q.sub && h('small', {}, q.sub), q.tags?.length > 0 && h('small', { class: 'lesp' }, q.tags.join(', '))))));
+    if (b.t === 'item') return h('div', { class: 'ru', 'data-a': b.id }, h('span', { class: 'ri', style: b.color ? 'background:' + M.rgba(b.color, 1) + ';color:#0b1120' : '' }, ic(b.icon)), h('div', {}, h('h4', {}, b.x), ...(b.lines || []).filter(Boolean).flatMap((q: Solto) => par(q, { ...o, termos: false })), b.nv?.length > 0 && h('div', { class: 'nvs' }, ...b.nv.map((q: Solto) => h('div', {}, h('span', { class: 'nvl' }, q.x), h('div', {}, h('p', {}, q.txt)))))));
+    return '';
+  });
+
+  /* ---------- efeitos explicados no texto ---------- */
+  let termoMemo: Solto = null;
+  const termos = () => {
+    const l = S.camp.effects; if (termoMemo?.l === l) return termoMemo; let re: RegExp | null = null; const m = new Map<string, Solto>(L.termos(S.camp).map((e: Solto) => [e.name, e]));
+    try { re = m.size ? new RegExp('(?<![\\p{L}])(' + [...m.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?: ([1-9]))?(?![\\p{L}\\d])', 'gu') : null } catch { /* navegador antigo: o texto aparece sem as explicações */ }
+    return termoMemo = { l, re, m }
+  };
+  /* efeito com níveis só vira botão quando o texto diz o nível: "Resistência feroz" é nome de habilidade */
+  const comTermos = (t: string): Solto[] => {
+    const { re, m } = termos(); if (!re) return [t]; const out: Solto[] = []; let i = 0;
+    for (const x of t.matchAll(re)) { const e = m.get(x[1]); if (!e || (e.niveis && !x[2])) continue; const fim = x.index! + (e.niveis ? x[0].length : x[1].length); out.push(t.slice(i, x.index), h('button', { type: 'button', class: 'ef', 'aria-haspopup': 'dialog', onclick: (q: Solto) => dica(q.currentTarget, e, e.niveis ? +x[2] : 0) }, t.slice(x.index, fim))); i = fim }
+    out.push(t.slice(i)); return out.filter((q) => q !== '')
+  };
+  let fechaDica: Solto = null;
+  const dica = (alvo: Solto, e: Solto, n: number) => {
+    const era = fechaDica?.alvo === alvo; fechaDica?.(); if (era) return; const nv = n ? L.efeitoNivel(S.camp, e, n) : '';
+    const el: Solto = h('div', { class: 'vtt mnu efp', role: 'dialog', 'aria-label': e.name }, h('span', { class: 'ri', style: 'background:' + M.rgba(e.color, 1) + ';color:#0b1120' }, ic(e.icon || 'veneno')), h('div', {}, h('b', {}, e.name + (n ? ' ' + n : '')), h('p', {}, nv ? nv[0].toUpperCase() + nv.slice(1) + '.' : e.desc || L.AUTO.effects[1]({ ...S.camp, effects: [e] }).flatMap((b: Solto) => b.lines || []).filter(Boolean).join(' ') || (e.good ? 'Efeito bom.' : 'Efeito ruim.'))));
+    const fecha: Solto = fechaDica = () => { for (const [t, f] of ouve) removeEventListener(t, f, true); el.remove(); fechaDica = null }; fecha.alvo = alvo;
+    const ouve: [string, Solto][] = [['pointerdown', (q: Solto) => { if (!el.contains(q.target) && !alvo.contains(q.target)) fecha() }], ['keydown', (q: Solto) => { if (q.key === 'Escape') { q.stopImmediatePropagation(); fecha(); alvo.focus?.() } }], ['resize', fecha], ['scroll', (q: Solto) => { if (!el.contains(q.target)) fecha() }]];
+    document.body.append(el); const r = alvo.getBoundingClientRect(); el.style.left = E.clamp(r.left, 8, Math.max(8, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = (r.bottom + 6 + el.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - el.offsetHeight - 6) : r.bottom + 6) + 'px'; for (const [t, f] of ouve) addEventListener(t, f, true)
   };
 
   /* ---------- leitor ---------- */
+  B.folhas = (b: Solto) => L.folhas(S.camp, B.pages(b));
   B.open = (id: Solto, o: Solto = {}) => {
-    const b = S.books[id]; if (!b) return U.toast('Este livro não existe mais.'); root.SFX?.toca('pagina'); const st = o.st || { page: o.page || null, pg: +o.pg || 1, q: '', z: 1, only: !b.shared && !gm() ? (o.page || 'pdf') : null };
-    const m = D.open({ float: true, key: 'book' + id, cls: 'bk', size: [880, 640], title: b.name, w: 880, draft: null, body: (_: Solto, rf: Solto) => reader(S.books[id], st, rf) }); m.book = id; if (o.page && o.page !== st.page || o.pg) { st.page = o.page || st.page; st.pg = +o.pg || st.pg } if (m.st && m.st !== st) { Object.assign(m.st, { page: o.page || m.st.page, pg: +o.pg || m.st.pg }); m.refresh() } else m.st = st; return m
+    const b = S.books[id]; if (!b) return U.toast('Este livro não existe mais.'); root.SFX?.toca('pagina'); const st = o.st || { page: o.page || null, pg: +o.pg || 1, q: '', z: 1, ancora: o.ancora || null, only: !b.shared && !gm() ? (o.page || 'pdf') : null };
+    const m = D.open({ float: true, key: 'book' + id, cls: 'bk', size: [960, 700], title: b.name, w: 960, draft: null, onclose: () => fechaDica?.(), body: (_: Solto, rf: Solto) => reader(S.books[id], st, rf) }); m.book = id; if (o.page && o.page !== st.page || o.pg) { st.page = o.page || st.page; st.pg = +o.pg || st.pg } if (m.st && m.st !== st) { Object.assign(m.st, { page: o.page || m.st.page, pg: +o.pg || m.st.pg, ...(o.page ? { q: '', lendo: false, top: true, ancora: o.ancora || null, menu: false } : {}) }); m.refresh() } else m.st = st; return m
   };
-  const strip = (t: Solto) => E.slug(t).replace(/_/g, ' ');
+  /** Abre o livro na página de uma classe. Sem livro que a mostre, devolve false. */
+  B.classe = (id: Solto, so?: boolean): boolean => {
+    for (const b of Object.values<Solto>(S.books).filter((q: Solto) => !q.pdf && (q.shared || gm()))) { const f = B.folhas(b).find((q: Solto) => q.ent === id && (gm() || !q.hide)); if (f) { if (!so) B.open(b.id, { page: f.id }); return true } } return false
+  };
+  /* a busca lê o livro inteiro: guarda o resultado até as regras ou as páginas mudarem */
+  let achaMemo: Solto = null;
+  const trechos = (ps: Solto[]): Solto[] => {
+    const c = S.camp, k = [c.conteudo, c.effects, c.vars, c.kinds, c.impro, c.sheets, c.items, c.traits, c.actions, c.rest, c.attrs, ...ps.map((p: Solto) => p.pai || p), ps.length]; if (achaMemo && achaMemo.k.length === k.length && achaMemo.k.every((q: Solto, i: number) => q === k[i])) return achaMemo.l;
+    const l = ps.flatMap((p: Solto) => L.trechos(c, p).map((t: Solto) => ({ ...t, p: p.id, cap: p.name }))); achaMemo = { k, l }; return l
+  };
+  /* pinta as palavras procuradas num texto: [texto, <mark>, texto...] */
+  const pinta = (t: string, ps: string[]): Solto[] => {
+    const n = L.norm(t), out: Solto[] = []; if (n.length !== t.length) return [t]; let i = 0;
+    for (;;) { let a = -1, w = ''; for (const p of ps) { const q = n.indexOf(p, i); if (q >= 0 && (a < 0 || q < a || (q === a && p.length > w.length))) { a = q; w = p } } if (a < 0) break; out.push(t.slice(i, a), h('mark', {}, t.slice(a, a + w.length))); i = a + w.length }
+    out.push(t.slice(i)); return out.filter((q) => q !== '')
+  };
+  const pintaTudo = (el: Solto, ps: string[]) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l: Text[] = []; while (w.nextNode()) l.push(w.currentNode as Text); for (const t of l) { const r = pinta(t.data, ps); if (r.length > 1 || r[0]?.nodeType) t.replaceWith(...r) } };
   function reader(b: Solto, st: Solto, rf: Solto) {
-    if (!b) return h('p', {}, 'Este livro foi apagado.'); const G = gm(); if (b.pdf) return pdfView(b, st, rf);
-    const ps = B.pages(b).filter((p: Solto) => (G || !p.hide) && (!st.only || p.id === st.only)), q = st.q.trim() ? strip(st.q).trim() : '', txt = (p: Solto) => strip(p.name + ' ' + (p.text || '') + ' ' + (p.kind === 'auto' ? B.AUTO[p.auto]?.[1](S.camp).map((n: Solto) => n.textContent).join(' ') : ''));
-    if (!ps.some((p: Solto) => p.id === st.page)) st.page = ps[0]?.id; const p = ps.find((x: Solto) => x.id === st.page), i = ps.indexOf(p), go = (k: Solto) => { st.page = k; st.top = true; rf() };
-    const nav = h('nav', { class: 'bn', 'aria-label': 'Capítulos' }, !st.only && h('input', { type: 'search', id: 'bq' + b.id, placeholder: 'Procurar no livro', 'aria-label': 'Procurar no livro', value: st.q, oninput: (e: Solto) => { st.q = e.target.value; rf() } }), h('div', { class: 'bl' }, ...ps.filter((x: Solto) => !q || txt(x).includes(q)).map((x: Solto) => h('button', { type: 'button', 'aria-current': x === p ? 'page' : null, apaga: G && !S.readonly && (() => D.apagaPor(() => B.pageEd(b, x))), onclick: () => go(x.id) }, x.name, x.hide && ic('oculto'))), q && !ps.some((x: Solto) => txt(x).includes(q)) && h('small', {}, 'Nada encontrado.')),
-      G && !S.readonly && h('div', { class: 'col', style: 'gap:5px' }, btn('Capítulo', () => B.pageEd(b, null, (k: Solto) => go(k)), { c: 'sm', i: 'mais' }), btn('Dados do livro', () => B.edit(b), { c: 'sm', i: 'editar' })));
-    const main = h('article', { class: 'bt', id: 'bt' + b.id, tabIndex: 0, apaga: p && G && !S.readonly && (() => D.apagaPor(() => B.pageEd(b, p))) }, ...(p ? [h('h2', {}, p.name), G && h('div', { class: 'row bg' }, btn('Mostrar aos jogadores', () => B.show(b, { page: p.id }), { c: 'sm go', i: 'vigia' }), !S.readonly && btn('Editar', () => B.pageEd(b, p), { c: 'sm', i: 'editar' }), !S.readonly && i > 0 && btn('Subir', () => { const a = ps[i - 1]; S.patch('page', p.id, { ord: a.ord - (i > 1 ? (a.ord - ps[i - 2].ord) / 2 : 1) }) }, { c: 'sm', i: 'subir' }), !S.readonly && btn(p.hide ? 'Liberar capítulo' : 'Esconder capítulo', () => S.patch('page', p.id, { hide: !p.hide }), { c: 'sm', i: p.hide ? 'vigia' : 'oculto' })), ...B.md(p.text), ...(p.kind === 'auto' ? B.AUTO[p.auto]?.[1](S.camp) || [] : []), p.kind === 'auto' && !B.AUTO[p.auto]?.[1](S.camp).length && h('p', { class: 'note' }, 'Nada criado ainda nas regras da mesa.'),
-    h('div', { class: 'row', style: 'margin-top:22px' }, i > 0 && btn(ps[i - 1].name, () => go(ps[i - 1].id), { i: 'esq' }), h('span', { class: 'sp' }), i < ps.length - 1 && btn(ps[i + 1].name, () => go(ps[i + 1].id), { i: 'dir' }))] : [h('p', { class: 'note' }, G ? 'Este livro ainda não tem capítulos. Crie o primeiro ao lado.' : 'O mestre ainda não escreveu nada aqui.')]));
-    if (st.top) { st.top = false; setTimeout(() => { main.scrollTop = 0 }) } else { const old = document.getElementById('bt' + b.id), y = old?.scrollTop || 0; if (y) setTimeout(() => { main.scrollTop = y }) }
+    if (!b) return h('p', {}, 'Este livro foi apagado.'); const G = gm(); if (b.pdf) return pdfView(b, st, rf); const edita = G && !S.readonly;
+    const ps: Solto[] = B.folhas(b).filter((p: Solto) => (G || !p.hide) && (!st.only || p.id === st.only)), q = (st.q || '').trim(), palavras: string[] = L.norm(q).split(/\s+/).filter(Boolean), achados = q ? L.procura(trechos(ps), q) : [], capitulos = new Set(achados.map((a: Solto) => a.p));
+    if (!ps.some((p: Solto) => p.id === st.page)) st.page = ps[0]?.id; const p = ps.find((x: Solto) => x.id === st.page), i = ps.indexOf(p);
+    const go = (k: Solto, a?: Solto) => { st.page = k; st.top = !a; st.ancora = a || null; st.menu = false; if (!a && !st.q) st.lendo = false; if (st.q) st.lendo = true; rf() };
+    const rola = (a: Solto) => { const m: Solto = document.getElementById('bt' + b.id), e = m && [...m.querySelectorAll('[data-a]')].find((x: Solto) => x.dataset.a === a) as Solto; if (!e) return; m.scrollTop += e.getBoundingClientRect().top - m.getBoundingClientRect().top - 10; e.classList.remove('pisca'); void e.offsetWidth; e.classList.add('pisca') };
+    const vai = (x: Solto) => { if (x.cap) { const f = ps.find((z: Solto) => z.ent === x.cap); if (f) go(f.id) } else rola(x.ir) }, o = { vai, termos: b.termos !== false };
+
+    /* lista de capítulos, em partes que abrem e fecham */
+    const partes: Solto[] = []; for (const x of ps) { const n = x.parte || ''; let g = partes.find((z: Solto) => z.n === n); if (!g) partes.push(g = { n, l: [] }); g.l.push(x) }
+    st.fecha = st.fecha || {};
+    const linha = (x: Solto) => h('button', { type: 'button', class: x.pai ? 'lcl' : '', 'aria-current': x === p && !(q && !st.lendo) ? 'page' : null, apaga: edita && !x.pai && (() => D.apagaPor(() => B.pageEd(b, x))), onclick: () => { const a = q && achados.find((z: Solto) => z.p === x.id); go(x.id, a?.id) } }, x.pai && face(x.e, 'espada'), h('span', {}, x.name), x.hide && ic('oculto'));
+    const nav = h('nav', { class: 'bn' + (st.menu ? ' aberto' : ''), 'aria-label': 'Capítulos' }, !st.only && h('input', { type: 'search', id: 'bq' + b.id, placeholder: 'Procurar no livro', 'aria-label': 'Procurar no livro', value: st.q || '', onkeydown: (e: Solto) => { if (e.key === 'Enter') { e.preventDefault(); const a = achados[0] as Solto; if (a) go(a.p, a.id) } }, oninput: (e: Solto) => { st.q = e.target.value; st.lendo = false; rf() } }),
+      !st.only && ps.length > 1 && h('button', { type: 'button', class: 'b bcap', 'aria-expanded': String(!!st.menu), onclick: () => { st.menu = !st.menu; rf() } }, ic('livro'), h('span', {}, p ? p.name : 'Capítulos'), ic(st.menu ? 'cima' : 'baixo')),
+      h('div', { class: 'bl', id: 'bl' + b.id }, ...partes.flatMap((g: Solto) => {
+        const l = g.l.filter((x: Solto) => !q || capitulos.has(x.id)), fechada = !q && st.fecha[g.n] && g.n; if (!l.length) return [];
+        return [g.n && h('button', { type: 'button', class: 'bp', 'aria-expanded': String(!fechada), onclick: () => { st.fecha[g.n] = !st.fecha[g.n]; rf() } }, h('span', {}, g.n), ic(fechada ? 'baixo' : 'cima')), ...(fechada ? [] : l.map(linha))]
+      }), q && !achados.length && h('small', {}, 'Nada encontrado.')),
+      edita && h('div', { class: 'col', style: 'gap:5px' }, btn('Capítulo', () => B.pageEd(b, null, (k: Solto) => go(k)), { c: 'sm', i: 'mais' }), btn('Dados do livro', () => B.edit(b), { c: 'sm', i: 'editar' })));
+
+    const irmas = p && !p.pai ? ps.filter((x: Solto) => !x.pai && (x.parte || '') === (p.parte || '')) : [], k = irmas.indexOf(p);
+    const mestre = (p: Solto) => h('div', { class: 'row bg' }, btn('Mostrar aos jogadores', () => B.show(b, { page: p.id }), { c: 'sm go', i: 'vigia' }),
+      edita && (p.pai ? btn('Editar a classe', () => root.C.editar(p.e), { c: 'sm', i: 'editar' }) : btn('Editar', () => B.pageEd(b, p), { c: 'sm', i: 'editar' })),
+      edita && k > 0 && btn('Subir', () => { const a: Solto = irmas[k - 1]; S.patch('page', p.id, { ord: a.ord - (k > 1 ? (a.ord - irmas[k - 2].ord) / 2 : .5) }) }, { c: 'sm', i: 'subir' }),
+      edita && (!p.pai || !p.pai.hide) && btn(p.hide ? 'Liberar capítulo' : 'Esconder capítulo', () => p.pai ? S.patch('page', p.pai.id, { ocultos: p.hide ? (p.pai.ocultos || []).filter((z: Solto) => z !== p.ent) : [...(p.pai.ocultos || []), p.ent] }) : S.patch('page', p.id, { hide: !p.hide }), { c: 'sm', i: p.hide ? 'vigia' : 'oculto' }));
+    const pagina = (p: Solto) => {
+      const auto = L.blocos(S.camp, p), corpo = [...B.md(p.text, o), ...B.blocos(auto, o)], tit = corpo.filter((e: Solto) => e.tagName === 'H3' && e.dataset.a);
+      return [q && st.lendo && h('div', { class: 'row' }, btn('Voltar aos resultados', () => { st.lendo = false; rf() }, { c: 'sm', i: 'esq' })), h('h2', { class: p.pai ? 'cls' : '' }, p.pai && h('span', { class: 'ri' }, face(p.e, 'espada')), p.name), G && mestre(p),
+        tit.length > 2 && h('div', { class: 'nesta', role: 'navigation', 'aria-label': 'Nesta página' }, ...tit.map((e: Solto) => h('button', { type: 'button', onclick: () => rola(e.dataset.a) }, e.querySelector('span')?.textContent || e.textContent))), ...corpo, p.kind === 'auto' && !auto.length && h('p', { class: 'note' }, 'Nada criado ainda nas regras da mesa.'),
+        h('div', { class: 'row pn' }, i > 0 && btn(ps[i - 1].name, () => go(ps[i - 1].id), { i: 'esq' }), h('span', { class: 'sp' }), i < ps.length - 1 && btn(ps[i + 1].name, () => go(ps[i + 1].id), { i: 'dir' }))]
+    };
+    const resultados = () => [h('h2', {}, achados.length ? achados.length + (achados.length === 1 ? ' resultado' : ' resultados') : 'Nada encontrado'), !achados.length && h('p', { class: 'note' }, 'Tente outra palavra, ou só uma parte dela.'),
+      h('div', { class: 'acs' }, ...achados.slice(0, 60).map((a: Solto) => { const de = a.em > 60 ? a.txt.lastIndexOf(' ', a.em - 40) + 1 : 0, t = a.txt.slice(de, de + 170); return h('button', { type: 'button', onclick: () => go(a.p, a.id) }, h('b', {}, ...pinta(a.x, palavras)), a.x !== a.cap && h('small', { class: 'cap' }, a.cap), t && h('small', {}, de ? '… ' : '', ...pinta(t, palavras), a.txt.length > de + 170 ? ' …' : '')) })), achados.length > 60 && h('p', { class: 'note' }, 'Mostrando os 60 primeiros. Escreva mais uma palavra para encontrar melhor.')];
+    const busca = q && !st.lendo, main: Solto = h('article', { class: 'bt', id: 'bt' + b.id, tabIndex: 0, apaga: !busca && p && !p.pai && edita && (() => D.apagaPor(() => B.pageEd(b, p))) }, ...(busca ? resultados() : p ? pagina(p) : [h('p', { class: 'note' }, G ? 'Este livro ainda não tem capítulos. Crie o primeiro ao lado.' : 'O mestre ainda não escreveu nada aqui.')]));
+    if (q && st.lendo) pintaTudo(main, palavras);
+
+    /* a tela é refeita a cada mudança: devolve as duas rolagens, ou vai para o trecho pedido */
+    const y = document.getElementById('bt' + b.id)?.scrollTop || 0, yl = document.getElementById('bl' + b.id)?.scrollTop, a = st.ancora, topo = st.top || busca; st.ancora = null; st.top = false;
+    setTimeout(() => { if (!main.isConnected) return; if (a) rola(a); else main.scrollTop = topo ? 0 : y; const l: Solto = document.getElementById('bl' + b.id), at: Solto = l?.querySelector('[aria-current]'); if (!l) return; if (yl != null) l.scrollTop = yl; if (at && (yl == null || a || topo)) { const r = at.getBoundingClientRect(), c = l.getBoundingClientRect(); if (r.top < c.top) l.scrollTop += r.top - c.top - 30; else if (r.bottom > c.bottom) l.scrollTop += r.bottom - c.bottom + 30 } });
     return [nav, main]
   }
 
@@ -8020,19 +8580,20 @@ function vttLivros(root: Solto) {
   }
 
   /* ---------- mostrar na tela de todos ---------- */
-  B.show = (b: Solto, o: Solto) => { S.addLog({ k: 'book', book: b.id, x: b.name + (o.page ? ': ' + (S.pages[o.page]?.name || '') : ', página ' + o.pg), page: o.page || null, pg: o.pg || null }); U.toast(S.mode === 'db' ? 'Aberto na tela dos jogadores.' : 'Os jogadores veriam esta página agora.') };
+  B.show = (b: Solto, o: Solto) => { S.addLog({ k: 'book', book: b.id, x: b.name + (o.page ? ': ' + (B.folhas(b).find((p: Solto) => p.id === o.page)?.name || '') : ', página ' + o.pg), page: o.page || null, pg: o.pg || null }); U.toast(S.mode === 'db' ? 'Aberto na tela dos jogadores.' : 'Os jogadores veriam esta página agora.') };
   B.got = (e: Solto) => B.open(e.book, { page: e.page, pg: e.pg });
 
   /* ---------- criar e editar ---------- */
   const look = (d: Solto, rf: Solto) => [h('div', { class: 'g2' }, f('Nome', inp(d, 'name', { len: 80 })), f('Cor da capa', col(d, 'color'))), f('Descrição', inp(d, 'desc')), h('div', { class: 'icp' }, ...root.ART_LIST.map((n: Solto) => h('button', { type: 'button', class: 'a', title: root.ART_NAMES[n], 'aria-label': root.ART_NAMES[n], 'aria-pressed': String(!d.img && d.art === n), onclick: () => { d.art = n; d.img = null; rf() } }, h('span', { class: 'disc', style: 'background:' + M.rgba(d.color, 1) }, h('img', { src: root.artUri(n, d.color), alt: '' }))))), h('div', { class: 'row capa' }, d.img && S.imgUrl(d.img) && cover({ ...d, name: d.name || 'Livro' }), D.F.upload(d, 'img', rf, 480), D.F.ajusta(d, 'img', rf, { asp: 3 / 4.1 }), d.img && btn('Voltar ao desenho', () => { d.img = null; rf() }, { c: 'sm' }))]; B.look = look;
-  B.edit = (b: Solto) => D.open({ float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x: Solto) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x: Solto) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, img: x.img || null, shared: !!x.shared }), del: () => { for (const p of B.pages(b)) S.del('page', p.id); S.del('book', b.id); D.stack.filter((m: Solto) => m.key === 'book' + b.id).forEach((m: Solto) => m.close()) }, delText: 'Apagar livro', body: (x: Solto, rf: Solto) => [...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem')] });
+  B.edit = (b: Solto) => D.open({ float: true, key: 'be' + b.id, title: 'Livro: ' + b.name, w: 560, draft: E.clone(b), check: (x: Solto) => x.name.trim() ? '' : 'Dê um nome ao livro.', save: (x: Solto) => S.patch('book', b.id, { name: x.name.trim(), desc: x.desc || '', color: x.color, art: x.art, img: x.img || null, shared: !!x.shared, termos: x.termos !== false }), del: () => { for (const p of B.pages(b)) S.del('page', p.id); S.del('book', b.id); D.stack.filter((m: Solto) => m.key === 'book' + b.id).forEach((m: Solto) => m.close()) }, delText: 'Apagar livro', body: (x: Solto, rf: Solto) => { if (x.termos === undefined) x.termos = true; return [...look(x, rf), chk(x, 'shared', 'Os jogadores podem abrir quando quiserem'), !x.pdf && chk(x, 'termos', 'Explicar os efeitos quando alguém toca no nome deles')] } });
   B.pageEd = (b: Solto, p: Solto, then: Solto) => {
-    const last = B.pages(b).at(-1); const d = p ? E.clone(p) : { id: 'p' + E.rid(), book: b.id, name: '', kind: 'texto', auto: 'vars', text: '', ord: (last?.ord || 0) + 1, hide: false }; let ta: Solto = null;
+    const last = B.pages(b).at(-1), partes = [...new Set(B.pages(b).map((q: Solto) => q.parte).filter(Boolean))]; const d = p ? E.clone(p) : { id: 'p' + E.rid(), book: b.id, name: '', kind: 'texto', auto: 'vars', text: '', ord: (last?.ord || 0) + 1, hide: false, ...(last?.parte ? { parte: last.parte } : {}) }; let ta: Solto = null;
     const put = (a: Solto, z = '') => { if (!ta) return; const s = ta.selectionStart, e = ta.selectionEnd, t = ta.value.slice(s, e); ta.setRangeText(a + t + z, s, e, 'end'); if (!t && z) ta.selectionStart = ta.selectionEnd = s + a.length; d.text = ta.value; ta.focus() };
-    const write = (x: Solto, rf: Solto) => [h('div', { class: 'g2' }, f('Título', inp(x, 'name', { len: 90 })), f('Conteúdo', sel(x, 'kind', [['texto', 'eu escrevo'], ['auto', 'tirado das regras da mesa']], rf))), x.kind === 'auto' && f('Quais regras', sel(x, 'auto', Object.entries<Solto>(B.AUTO).map(([k, v]: Solto) => [k, v[0]]), () => { if (!x.name.trim()) { x.name = B.AUTO[x.auto][0]; rf() } }, { req: 1 }), 'Este capítulo se atualiza sozinho quando você muda as regras.'),
+    const write = (x: Solto, rf: Solto) => [h('div', { class: 'g2' }, f('Título', inp(x, 'name', { len: 90 })), f('Conteúdo', sel(x, 'kind', [['texto', 'eu escrevo'], ['auto', 'tirado das regras da mesa']], rf))), x.kind === 'auto' && f('Quais regras', sel(x, 'auto', Object.entries<Solto>(B.AUTO).map(([k, v]: Solto) => [k, v[0]]), () => { if (!x.name.trim()) { x.name = B.AUTO[x.auto][0]; rf() } }, { req: 1 }), x.auto === 'classes' ? 'Cada classe da campanha ganha uma página própria, com níveis, habilidades e especializações.' : 'Este capítulo se atualiza sozinho quando você muda as regras.'),
+    (partes.length > 0 || B.pages(b).length > 3) && f('Parte do livro', h('input', { type: 'text', value: x.parte || '', maxLength: 40, placeholder: 'Sem parte', list: 'pt' + b.id + 'l', oninput: (e: Solto) => { x.parte = e.target.value } }), 'Capítulos da mesma parte ficam juntos na lista.'), h('datalist', { id: 'pt' + b.id + 'l' }, ...partes.map((q: Solto) => h('option', { value: q }))),
     h('div', { class: 'row', style: 'gap:5px' }, btn('Título', () => put('\n## '), { c: 'sm' }), btn('Negrito', () => put('**', '**'), { c: 'sm' }), btn('Itálico', () => put('*', '*'), { c: 'sm' }), btn('Lista', () => put('\n- '), { c: 'sm' }), btn('Tabela', () => put('\n| Coluna | Coluna |\n| valor | valor |\n'), { c: 'sm' }), btn('Destaque', () => put('\n> '), { c: 'sm' }), btn('Dado', () => put('[[1d20+', '5]]'), { c: 'sm', i: 'dado' }), S.canUpload && h('label', { class: 'b sm' }, ic('subir'), 'Imagem', h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: async (e: Solto) => { const q = e.target.files[0]; if (!q) return; U.toast('Enviando imagem'); try { const id = await S.upload(q, 1400, true); put('\n![](' + id + ')\n') } catch (x) { U.toast((x as Solto)?.message || 'Não consegui enviar a imagem.') } } }))),
     f(x.kind === 'auto' ? 'Texto de abertura' : 'Texto', (() => { ta = h('textarea', { id: 'pt' + x.id, value: x.text || '', maxLength: 120000, style: 'min-height:' + (x.kind === 'auto' ? 120 : 320) + 'px', oninput: (e: Solto) => { x.text = e.target.value } }); return ta })()), chk(x, 'hide', 'Só o mestre vê este capítulo')];
-    return D.open({ float: true, title: p ? 'Capítulo: ' + p.name : 'Novo capítulo', w: 760, draft: d, tabs: [['Escrever', write], ['Ver como fica', (x: Solto) => h('div', { class: 'bt' }, h('h2', {}, x.name || 'Sem título'), ...B.md(x.text), ...(x.kind === 'auto' ? B.AUTO[x.auto]?.[1](S.camp) || [] : []))]], check: (x: Solto) => x.name.trim() ? '' : 'Dê um título ao capítulo.', save: (x: Solto) => { S.put('page', { ...x, name: x.name.trim() }); then?.(x.id) }, del: p ? () => S.del('page', p.id) : null })
+    return D.open({ float: true, title: p ? 'Capítulo: ' + p.name : 'Novo capítulo', w: 760, draft: d, tabs: [['Escrever', write], ['Ver como fica', (x: Solto) => h('div', { class: 'bt' }, h('h2', {}, x.name || 'Sem título'), ...B.md(x.text), ...(x.kind === 'auto' ? B.blocos(B.AUTO[x.auto]?.[1](S.camp) || []) : []))]], check: (x: Solto) => x.name.trim() ? '' : 'Dê um título ao capítulo.', save: (x: Solto) => { S.put('page', { ...x, name: x.name.trim(), parte: (x.parte || '').trim() }); then?.(x.id) }, del: p ? () => S.del('page', p.id) : null })
   };
   /* texto solto vira capítulos: cada linha começada por # abre um novo */
   B.split = (t: Solto) => { const L = String(t).replace(/\r/g, '').split('\n'), out = []; let cur = null; for (const l of L) { const m = /^#\s+(.+)$/.exec(l); if (m) { cur = { name: m[1].trim().slice(0, 90), text: '' }; out.push(cur) } else { if (!cur) { if (!l.trim()) continue; cur = { name: 'Início', text: '' }; out.push(cur) } cur.text += l + '\n' } } return out.map(c => ({ ...c, text: c.text.trim().slice(0, 120000) })) };
@@ -8047,7 +8608,7 @@ function vttLivros(root: Solto) {
         (async () => {
           try {
             if (x.how === 'pdf') { const p = U.toast('Enviando o PDF', 90000); try { b.pdf = await S.putFile(file, 'application/pdf') } finally { p.remove() } } const t = x.how === 'txt' ? await file.text() : ''; S.put('book', b);
-            if (x.how === 'regras') { pg('Como se joga', 1, { text: 'Escreva aqui o resumo do seu sistema.\n\n## Dados\n\nTeste assim: [[1d20+5]]' }); Object.entries<Solto>(B.AUTO).sort((a, q) => ((q[0] === 'base') as Solto) - ((a[0] === 'base') as Solto)).forEach(([k, v]: Solto, i) => pg(v[0], i + 2, { kind: 'auto', auto: k })) }
+            if (x.how === 'regras') { pg('Como se joga', 1, { text: 'Escreva aqui o resumo do seu sistema.\n\n## Dados\n\nTeste assim: [[1d20+5]]' }); Object.entries<Solto>(B.AUTO).filter(([k, v]: Solto) => !['classes', 'conteudo', 'pericias', 'impro'].includes(k) || v[1](S.camp).length).sort((a, q) => ((q[0] === 'base') as Solto) - ((a[0] === 'base') as Solto)).forEach(([k, v]: Solto, i) => pg(v[0], i + 2, { kind: 'auto', auto: k })) }
             if (x.how === 'txt') B.split(t).forEach((c: Solto, i: Solto) => pg(c.name, i + 1, { text: c.text })); B.open(id)
           } catch (e) { U.toast((e as Solto)?.message || 'Não consegui criar o livro.', 5000) }
         })()
@@ -8728,7 +9289,7 @@ function vttImprime(root: Solto) {
     campos: (q) => { const l = (q.fields || []).map((x: Solto) => campo(w, c, x)).filter(Boolean); return l.length > 0 && l; },
     espacos: () => { const l = E.espacos(w, c).filter((z: Solto) => z.total > 0); return l.length > 0 && l.map((z: Solto) => linha("Nível " + z.n + " (" + z.p + " pontos) ", conta(z.total))); },
     vars: (q) => { const l = (q.only ? q.only.map((i: string) => E.byId(w.camp.vars, i)).filter(Boolean) : w.camp.vars).filter((v: Solto) => E.hasVar(c, v, w)); return l.length > 0 && l.map((v: Solto) => linha(v.name + " ", conta(E.varMax(w, c, v)), o.textos && (v.rules || []).length > 0 && h("p", {}, v.rules.map(E.ruleText).join("; ") + "."))); },
-    acoes: () => { const l = E.actionsOf(w, c); for (const a of l) saiu.set(E.plain(a.name), E.plain(a.desc || "")); return l.length > 0 && l.map((a: Solto) => linha(a.name + (a.qty > 1 ? " ×" + a.qty : ""), h("p", {}, [E.actionText(w.camp, a), E.acertoTexto(w.camp, a.hit), (a.steps || []).filter((s: Solto) => s.type !== "say").map((s: Solto) => E.stepText(w.camp, s)).join(", ")].filter(Boolean).join(". ") + "."), o.textos && a.desc && h("p", { class: "fds" }, a.desc))); },
+    acoes: () => { const l = E.actionsOf(w, c); for (const a of l) saiu.set(E.plain(a.name), E.plain(a.desc || "")); return l.length > 0 && l.map((a: Solto) => linha(a.name + (a.qty > 1 ? " ×" + a.qty : ""), h("p", {}, [E.actionText(w.camp, a), E.acertoTexto(w.camp, a.hit), E.passosTexto(w.camp, a)].filter(Boolean).join(". ") + "."), o.textos && a.desc && h("p", { class: "fds" }, a.desc))); },
     conteudo: () => {
       const r = E.concede(w, c), repete = (n: string, d: Solto) => saiu.has(E.plain(n)) && saiu.get(E.plain(n))!.includes(E.plain(d || "")), l = (r.posses || []).map((p: Solto) => {
         const todas = r.feats.filter((x: Solto) => x.p === p && x.f?.name), fe = todas.filter((x: Solto) => !repete(x.f.name, x.f.desc)); if (!fe.length && repete(p.e.name, p.e.desc)) return null; return [h("h4", {}, p.e.name + (root.C.cat(w.camp, p.e.cat).niveis ? " " + p.n : "")), ...(fe.length ? fe.map((x: Solto) => linha(x.f.name, o.textos && x.f.desc && h("p", {}, x.f.desc))) : [o.textos && p.e.desc && h("p", {}, p.e.desc)])];
@@ -8809,7 +9370,7 @@ function vttInterface(root: Solto) {
     if (S.readonly) return U.toast('Você está assistindo a esta mesa.'); if (lock && !o.force) return; lock = true; try {
       await S.lock(); const p = fn(W()); if (!p) return; if (p.err) { U.toast(p.err); return }
       for (const x of p.fx || []) if ((x.k === 'dmg' || x.k === 'heal') && !M.hold.has(x.t) && S.chars[x.t]) M.hold.set(x.t, S.chars[x.t].hp);
-      const silent = o.quieto || o.move && !p.lines.length; const e = S.commit(p, { silent, k: o.k, priv: o.priv, to: o.to }); if (o.quieto) play({ id: '', by: S.me.id, head: p.head, nm: {}, fx: o.semCd ? p.fx.map((x: Solto) => x.k === 'roll' ? { ...x, vs: null, ok: null } : x) : p.fx }); else if (e) { played.add(e.id); play(e) } else M.hold.clear(); if (p.passa) root.OBJ.pede(p.passa); return p
+      const silent = o.quieto || o.move && !p.lines.length; const e = S.commit(p, { silent, k: o.k, priv: o.priv, to: o.to }); if (o.quieto) play({ id: '', by: S.me.id, head: p.head, nm: {}, fx: o.semCd ? p.fx.map((x: Solto) => x.k === 'roll' ? { ...x, vs: null, ok: null } : x) : p.fx }); else if (e) { played.add(e.id); play(e) } else M.hold.clear(); if (p.passa) root.OBJ.pede(p.passa); if (!o.force) root.REAGE?.caidos(p); return p
     } finally { lock = false }
   }
   U.run = run; U.animFim = () => chainP; U.doMove = (id: Solto, path: Solto, free: Solto) => { const vai = () => run((w: Solto) => E.move(w, id, path, { free }), { move: true }); return root.REAGE ? root.REAGE.anda(id, path, vai) : vai() };
@@ -8840,6 +9401,7 @@ function vttInterface(root: Solto) {
       }
       else if (x.k === 'eff') { SFX?.parte(x, fx, e); const d = E.byId(S.camp.effects, x.e); if (d) M.float(x.t, d.name, d.color) }
       else if (x.k === 'var') { SFX?.parte(x, fx, e); const v = E.byId(S.camp.vars, x.v); if (v && Math.abs(x.d) > 0) M.float(x.t, (x.d > 0 ? '+' : '−') + Math.abs(x.d) + ' ' + v.name, v.color) }
+      else if (x.k === 'nota') { M.float(x.t, String(x.x).slice(0, 40), x.c || '#ffe28a', true); await sleep(500) }
       else if (x.k === 'down') { SFX?.parte(x, fx, e); M.shake() } else if (x.k === 'revela') await root.SEGREDO?.mostra(x); else if (x.k === 'fase' && D.faseMostra) { SFX?.parte(x, fx, e); D.faseMostra(x); await sleep(700) }
     }
     await sleep(rolls ? 320 : 60)
@@ -9027,6 +9589,7 @@ function vttInterface(root: Solto) {
   const ptMode = (g: Solto) => g.mode === 'area' || g.mode === 'point';
   function startAim(c: Solto, act: Solto) {
     const w = W(), u = E.usable(w, c, act, { gm: isGM() }); if (!u.ok) { U.toast(act.name + ': ' + u.why.join('; ') + '.'); return } const s = M.scene(); if (c.scene !== s.id) return U.toast(c.name + ' não está nesta cena.');
+    if (root.AUTO?.pergunta(c, act)) return; act = E.ajustaMagia(w, c, act);
     const g = act.target, free = g.mode === 'point' && (act.steps || []).find((b: Solto) => b.type === 'blocks' && b.place === 'free'), pat = (act.steps || []).find((b: Solto) => b.type === 'blocks' && b.place !== 'free'), dt = (act.steps || []).find((b: Solto) => b.type === 'damage')?.dt;
     U.tool = 'cursor'; const A: Solto = U.aim = { actor: c.id, act, targets: [], cells: [], rot: 0, adv: 0, bonus: 0, dn: null, dd: null, point: null, pin: false, free, pat, valid: null, info: {}, color: dtN(dt)?.color || (act.steps || []).some((b: Solto) => b.type === 'heal') && '#8be0a4' || '#ffe28a', putColor: E.byId(S.camp.kinds, (free || pat)?.kind)?.color };
     if (g.mode === 'self' && !pat) return fire();
@@ -9069,7 +9632,7 @@ function vttInterface(root: Solto) {
   U.cancelAim = () => { U.aim = null; bar(); M.kick() };
   function fire() {
     const A = U.aim; if (!A) return; if (ptMode(A.act.target) && !A.point) return U.toast('Escolha um lugar no mapa.'); if (['single', 'multi'].includes(A.act.target.mode) && !A.targets.length) return U.toast('Escolha um alvo.'); if (root.REAGE?.ocupado()) return U.toast('Espere a reação terminar.'); U.aim = null; bar(); M.kick();
-    const faz = (x?: Solto) => run((w: Solto) => { const c = w.chars[A.actor]; if (!c) return null; const u = E.usable(w, c, A.act, { gm: isGM() }); if (!u.ok) return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i: Solto) => E.alvoDe(w, i, c)), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, ...x }) }).then((p: Solto) => { if (p && A.act.rasc) root.IMPRO?.usou(A.actor, A.act); return p }); return root.REAGE ? root.REAGE.ataque(A, faz) : faz()
+    const faz = (x?: Solto) => run((w: Solto) => { const c = w.chars[A.actor]; if (!c) return null; const u = E.usable(w, c, A.act, { gm: isGM() }); if (!u.ok) return { err: A.act.name + ': ' + u.why.join('; ') + '.' }; return E.use(w, { actor: A.actor, act: A.act, targets: A.targets.filter((i: Solto) => E.alvoDe(w, i, c)), point: A.point, cells: A.cells, rot: A.rot, adv: A.adv, bonus: A.bonus, dn: A.dn, dd: A.dd, item: A.act.item, conv: A.act.conv, ...x }) }).then((p: Solto) => { if (p && A.act.rasc) root.IMPRO?.usou(A.actor, A.act); return p }); return root.REAGE ? root.REAGE.ataque(A, faz) : faz()
   }
   function aimBar() {
     const A = U.aim, g = A.act.target, n = A.targets.length, isPt = ptMode(g); const re = () => { for (const id in A.valid || {}) if (!A.valid[id]) info(A, id); if (A.areaCells) prev(A); bar(); M.kick() };
@@ -9131,7 +9694,7 @@ function vttInterface(root: Solto) {
     /* uma ação da lista: clicar usa; texto comprido vem recolhido, com um botão para ler tudo */
     const umaAcao = (a: Solto) => {
       const u = E.usable(w, c, a, { gm }), minha = mexe && (c.actions || []).find((q: Solto) => q.id === a.id), k = c.id + ':' + a.id, ab = U.shLe.has(k);
-      const txt = [E.actionText(S.camp, a), E.acertoTexto(S.camp, a.hit), a.desc && a.steps?.length && a.steps.every((s: Solto) => s.type === 'say') ? a.desc : (a.steps || []).map((s: Solto) => E.stepText(S.camp, s)).join(', ')].filter(Boolean).join('. '), longo = txt.length > 130;
+      const txt = [E.actionText(S.camp, a), E.acertoTexto(S.camp, a.hit), E.melhorDesc(S.camp, a) ? a.desc : E.passosTexto(S.camp, a)].filter(Boolean).join('. '), longo = txt.length > 130;
       const linha = h('button', { type: 'button', class: 'li', onclick: () => startAim(c, a), disabled: c.tpl }, ic(a.icon || 'espada'), h('span', { class: 't' }, h('b', {}, a.name + (a.qty > 0 ? ' ×' + a.qty : '')), h('small', { class: longo && !ab ? 'curto' : null }, txt), (a.conds?.list || []).length > 0 && h('small', {}, 'Só quando: ' + a.conds.list.map((q: Solto) => E.condText(S.camp, q)).join(a.conds.mode === 'any' ? ' ou ' : ' e ')), !u.ok && !c.tpl && h('small', { style: 'color:var(--red);font-weight:600' }, u.why.join('; '))));
       return longo || minha ? h('div', { class: 'lie' }, linha, longo && btn('', () => { ab ? U.shLe.delete(k) : U.shLe.add(k); redes() }, { c: 'sm ic', i: ab ? 'cima' : 'baixo', t: (ab ? 'Recolher o texto de ' : 'Ler tudo de ') + a.name }), minha && btn('', () => editaAcao(c.id, minha), { c: 'sm ic', i: 'editar', t: 'Editar ' + a.name })) : linha
     };
@@ -9388,9 +9951,9 @@ function vttInterface(root: Solto) {
         h('div', { class: 'row' }, btn('Criar cena', () => D.scene(null), { c: 'sm go', i: 'mais' }), btn('Masmorra', () => root.MASM.janela(), { c: 'sm', i: 'dado', t: 'Gerar masmorra' }), btn('Salas', () => root.SALAS.janela(), { c: 'sm', i: 'copiar', t: 'Salas prontas' })),
         h('div', {}, ...lugares().flatMap((l: Solto[]) => { const pr = l.length > 1, ab = l.some((x: Solto) => x.id === s?.id); return [pr && h('div', { class: 'li' }, ic('escada'), h('span', { class: 't' }, h('b', {}, E.predioNome(S.scenes, l[0].id)), h('small', {}, l.length + ' andares' + (ab ? ', aberta agora' : '')))), ...l.map((x: Solto) => h('div', { class: 'li' + (pr ? ' sub' : '') }, !pr && ic('piso'), h('span', { class: 't' }, h('b', {}, pr ? E.andarNome(x) : x.name), h('small', {}, x.w + ' × ' + x.h + (x.id === s?.id ? pr ? ', à vista' : ', aberta agora' : ''))), x.id !== s?.id && btn(pr && ab ? 'Ver' : 'Abrir', () => U.goScene(x.id), { c: 'sm' }), btnMenu('Opções de ' + x.name, () => [(x.id !== S.camp.scene || pr) && ['elenco', pr && ab ? 'Levar os heróis para cá' : 'Abrir e levar os heróis', () => bring(x)], ['editar', 'Editar cena', () => D.scene(x)]])))] }).filter(Boolean))] },
       { id: 'jogadores', i: 'elenco', t: 'Jogadores', d: /^Alguém/.test(liga) ? liga : Object.keys(S.players).length + ' na mesa', l: [it('elenco', 'Quem está na mesa', 'Quem controla cada personagem, e quem mais é mestre', players, 'jogadores convidar controle'), liga && it('sinal', 'Ligação dos jogadores', liga, () => root.REDE.turnJanela(), 'turn internet conexão entrar rede retransmissor'), root.CRIA && it('ficha', 'Criador de personagem', root.CRIA.resumo(c), () => root.CRIA.config(), 'passo a passo'), it('escudo', 'Times', c.settings?.times === false ? 'Desligados' : nomes(c.teams), D.teams, 'aliados inimigos cor ligar desligar'), it('cartas', 'Baralho', root.CARTAS.resumo(), () => root.CARTAS.janela(), 'cartas jogo taverna destino monte mão sorte')], pe: () => h('div', { class: 'col' }, ...[['playersCreate', 'Podem criar os próprios personagens'], ['playersEdit', 'Podem editar a própria ficha']].map(([k, n]) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', id: 'pm' + k, checked: !!c.settings?.[k], onchange: (e: Solto) => S.setCamp({ settings: { ...S.camp.settings, [k]: e.target.checked } }) }), n))) },
-      { id: 'fichas', i: 'ficha', t: 'Fichas e poderes', d: 'Classes, habilidades, variáveis, efeitos', l: [it('estrela', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela(), 'classes raças talentos magias'), it('ficha', 'Modelos de ficha', nomes(c.sheets) || 'Monte a ficha do seu sistema', SH.list, 'perícias campos'), it('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions'), 'ações ataques magias'), it('ciclo', 'Variáveis', nomes(c.vars) || 'Crie contadores como as Cargas de fúria', () => D.list('vars'), 'contadores recursos pontos mana'), it('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects'), 'condições buff debuff'), it('coracao', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits'), 'traços')] },
+      { id: 'fichas', i: 'ficha', t: 'Fichas e poderes', d: 'Classes, habilidades, variáveis, efeitos', l: [it('estrela', 'Conteúdo do sistema', root.C.resumo(c), () => root.C.janela(), 'classes raças talentos magias'), it('varinha', 'Poderes dos jogadores', root.MEUS.resumo(), () => root.MEUS.mestre(), 'aprovar familiar criações formas dádivas contratos maldições relíquia'), it('ficha', 'Modelos de ficha', nomes(c.sheets) || 'Monte a ficha do seu sistema', SH.list, 'perícias campos'), it('espada', 'Habilidades', c.actions.length + ' na biblioteca', () => D.list('actions'), 'ações ataques magias'), it('ciclo', 'Variáveis', nomes(c.vars) || 'Crie contadores como as Cargas de fúria', () => D.list('vars'), 'contadores recursos pontos mana'), it('veneno', 'Efeitos', c.effects.length + ' efeitos', () => D.list('effects'), 'condições buff debuff'), it('coracao', 'Vantagens e desvantagens', c.traits.length + ' características', () => D.list('traits'), 'traços')] },
       { id: 'coisas', i: 'mochila', t: 'Itens e mapa', d: 'Itens, receitas, objetos, blocos, tabelas', l: [it('pocao', 'Itens', c.items.length + ' itens', () => D.list('items'), 'armas poções loja equipamento'), it('quebra', 'Receitas', root.FAB.resumo(c), () => root.FAB.mestre(), 'fabricar fabricação ingredientes'), it('mochila', 'Tipos de objeto', nomes(c.objetos || []) || 'Crie móveis, altares e outros objetos para o mapa', () => D.list('objetos'), 'móveis baú'), it('baixo', 'Pôr item no chão', 'Um item ou moedas num ponto do mapa, para os jogadores pegarem', () => root.CHAO.poe(), 'largar tesouro não identificado moeda'), it('bloco', 'Blocos', nomes(c.kinds.filter((k: Solto) => !k.tile)), () => D.list('kinds'), 'muro gelo fogo'), root.TAB && it('dado', 'Tabelas aleatórias', root.TAB.resumo(c), () => root.TAB.janela(), 'sortear tesouro nomes')] },
-      { id: 'regras', i: 'escudo', t: 'Regras', d: 'Dados, combate, ações, medidas, descanso', l: [it('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings, 'reação visão crítico unidade'), root.COMB && it('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config(), 'morte concentração saque'), root.TURNO && it('relogio', 'Tempo por turno', root.TURNO.resumo(), () => root.TURNO.janela(), 'cronômetro relógio vez combate limite'), it('raio', 'Tipos de ação', nomes(E.actKinds(c)), D.actKinds, 'bônus reação'), root.IMPRO && it('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config(), 'pontos espaços custo'), it('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics, 'distância diagonal'), it('cama', 'Tipos de descanso', nomes(E.restList(c)), D.rests, 'curto longo'), it('livro', 'Livro de regras', nomes(Object.values<Solto>(S.books)) || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create(), 'pdf')] },
+      { id: 'regras', i: 'escudo', t: 'Regras', d: 'Dados, combate, ações, medidas, descanso', l: [it('dado', 'Regras da mesa', 'Dados de ataque, atributos, tipos de dano, moedas e turnos', D.settings, 'reação visão crítico unidade'), root.COMB && it('escudo', 'Regras de combate', root.COMB.resumo(c), () => root.COMB.config(), 'morte concentração saque'), root.TURNO && it('relogio', 'Tempo por turno', root.TURNO.resumo(), () => root.TURNO.janela(), 'cronômetro relógio vez combate limite'), it('raio', 'Tipos de ação', nomes(E.actKinds(c)), D.actKinds, 'bônus reação'), root.IMPRO && it('mais', 'Ataques improvisados', root.IMPRO.resumo(c), () => root.IMPRO.config(), 'pontos espaços custo'), it('regua', 'Formas de medir', 'Padrão: ' + E.metricDef({ camp: c, scenes: {} }, null).name, D.metrics, 'distância diagonal'), it('cama', 'Tipos de descanso', nomes(E.restList(c)), D.rests, 'curto longo'), it('livro', 'Livro de regras', nomes(Object.values<Solto>(S.books)) || 'Crie ou envie um PDF para os jogadores', () => Object.keys(S.books).length ? openTab('diario') : B.create(), 'pdf'), root.REGRAS?.antiga() && it('estrela', 'Atualizar o ThifreRPG', 'Tem uma versão nova das regras', () => root.REGRAS.janela(), 'versão sistema contramagia')].filter(Boolean) },
       { id: 'campanha', i: 'campanha', t: 'Campanha', d: c.name || 'Mesa', l: [it('registro', 'Resumo da sessão', sessaoTxt(), resumoDlg, 'diário'), S.index[S.cid] && it('editar', 'Nome e capa', 'Como ela aparece na lista de campanhas', () => L.edit(S.index[S.cid]), 'imagem título'), root.REDE?.role === 'mestre' && it('ciclo', 'Cópias de segurança', root.REDE.copiasResumo(S.cid), () => root.REDE.copiasJanela(S.cid), 'backup voltar versão antiga recuperar desfazer restaurar'), it('baixar', 'Exportar', 'Guarda tudo num arquivo', exportDlg, 'salvar backup cópia json'), it('campanha', 'Trocar ou criar campanha', Object.keys(S.index).length + (Object.keys(S.index).length === 1 ? ' campanha' : ' campanhas'), () => L.leave(), 'outra nova'), it('lixo', 'Limpar conversa', 'Apaga as mensagens e rolagens para todos', () => D.ask('Limpar o registro?', 'Todas as mensagens e rolagens somem para todos.', 'Limpar', S.clearLog), 'registro chat')] }].filter(Boolean);
     for (const g of G) g.l = g.l.filter(Boolean);
     const chave = (x: Solto) => E.plain(x).trim(), q = chave(gmQ).split(/\s+/).filter(Boolean), acha = (x: Solto, g: string) => { const y = chave([x.t, x.x, x.d, g].join(' ')); return q.every((p: string) => y.includes(p)) }, busca = h('input', { type: 'search', id: 'gmq', placeholder: 'Procurar na aba Mestre', 'aria-label': 'Procurar na aba Mestre', value: gmQ, oninput: (e: Solto) => { gmQ = e.target.value; body() } });
@@ -9400,7 +9963,7 @@ function vttInterface(root: Solto) {
       const l = [...agora.map((x) => [x, 'Atalho']), ...G.flatMap((g: Solto) => g.l.map((x: Solto) => [x, g.t]))].filter(([x, g]) => acha(x, g)).sort((a, b) => +q.every((p: string) => chave(b[0].t).includes(p)) - +q.every((p: string) => chave(a[0].t).includes(p)));
       return [...cabeca, h('div', { class: 'sec' }, busca, l.length ? h('div', { class: 'gruc achou' }, ...l.map(([x, g]) => linha(x, g))) : h('small', {}, 'Nada com esse nome.'))]
     }
-    return [...cabeca, h('div', { class: 'sec' }, busca, h('div', { class: 'ata' }, ...agora.map((x) => h('button', { type: 'button', class: x.on ? 'on' : '', title: x.d, onclick: x.fn }, ic(x.i), x.t)))),
+    return [...cabeca, root.MEUS.aviso(), h('div', { class: 'sec' }, busca, h('div', { class: 'ata' }, ...agora.map((x) => h('button', { type: 'button', class: x.on ? 'on' : '', title: x.d, onclick: x.fn }, ic(x.i), x.t)))),
     ...G.map((g: Solto) => grupo('mestre.' + g.id, g, [g.corpo ? g.corpo() : h('div', {}, ...g.l.map((x: Solto) => linha(x))), g.pe?.()], { aberto: g.aberto }))]
   }
   async function exportDlg() {
@@ -9425,7 +9988,7 @@ function vttInterface(root: Solto) {
   /* jogador: usa direto se a mesa ou o próprio descanso permitir, senão pede ao mestre */
   function askDlg() { const st = { kind: E.restList(S.camp)[0]?.id }, can = () => S.camp.settings?.playersRest || S.camp.rest[st.kind]?.free; D.open({ title: 'Descanso', w: 460, draft: null, body: (_: Solto, rf: Solto) => restPick(st, rf), foot: (m: Solto) => [h('span', { class: 'sp' }), btn(can() ? 'Descansar' : 'Pedir ao mestre', () => { m.close(); U.askRest(st.kind) }, { c: 'go', i: 'cama' })] }) }
   U.askRest = (kind: Solto) => { const mine = Object.values<Solto>(S.chars).filter((c: Solto) => U.can(c) && !c.tpl); if (S.camp.settings?.playersRest || S.camp.rest[kind]?.free) { if (S.camp.combat?.on) return U.toast('Não dá para descansar no meio do combate.'); return run((w: Solto) => E.rest(w, mine.map((c: Solto) => c.id), kind)).then(p => { if (p) restTempo(kind) }) } S.addLog({ k: 'rest', kind, x: (S.camp.rest[kind].name || 'descanso').toLowerCase() }); U.toast('Pedido enviado ao mestre.') };
-  function choose(c: Solto) { const p = c.pending?.[0]; if (!p) return; const pick = new Set<Solto>(), tr = (c.traits || []).find((q: Solto) => q.id === p.trait) || E.byId(S.camp.traits, p.trait); D.open({ title: tr?.name || 'Escolha', w: 560, draft: null, body: (_: Solto, rf: Solto) => [h('p', {}, c.name + ' escolhe ' + (p.n > 1 ? p.n + ' habilidades' : 'uma habilidade') + ' para este combate.'), h('div', {}, ...p.options.map((i: Solto) => E.byId(S.camp.actions, i)).filter(Boolean).map((a: Solto) => h('button', { type: 'button', class: 'li', 'aria-pressed': String(pick.has(a.id)), style: pick.has(a.id) ? 'background:var(--azul);color:#fff' : '', onclick: () => { if (pick.has(a.id)) pick.delete(a.id); else { if (pick.size >= p.n) pick.delete([...pick][0]); pick.add(a.id) } rf() } }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', { style: pick.has(a.id) ? 'color:inherit' : '' }, E.actionText(S.camp, a) + ': ' + (a.steps || []).map((s: Solto) => E.stepText(S.camp, s)).join(', '))), pick.has(a.id) && ic('ok'))))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Escolher', () => { if (!pick.size) return U.toast('Escolha uma opção.'); m.close(); run((w: Solto) => E.choose(w, c.id, p.trait, [...pick])) }, { c: 'go' })] }) }
+  function choose(c: Solto) { const p = c.pending?.[0]; if (!p) return; const pick = new Set<Solto>(), tr = (c.traits || []).find((q: Solto) => q.id === p.trait) || E.byId(S.camp.traits, p.trait); D.open({ title: tr?.name || 'Escolha', w: 560, draft: null, body: (_: Solto, rf: Solto) => [h('p', {}, c.name + ' escolhe ' + (p.n > 1 ? p.n + ' habilidades' : 'uma habilidade') + ' para este combate.'), h('div', {}, ...p.options.map((i: Solto) => E.byId(S.camp.actions, i)).filter(Boolean).map((a: Solto) => h('button', { type: 'button', class: 'li', 'aria-pressed': String(pick.has(a.id)), style: pick.has(a.id) ? 'background:var(--azul);color:#fff' : '', onclick: () => { if (pick.has(a.id)) pick.delete(a.id); else { if (pick.size >= p.n) pick.delete([...pick][0]); pick.add(a.id) } rf() } }, ic(a.icon), h('span', { class: 't' }, h('b', {}, a.name), h('small', { style: pick.has(a.id) ? 'color:inherit' : '' }, E.actionText(S.camp, a) + ': ' + E.passosTexto(S.camp, a))), pick.has(a.id) && ic('ok'))))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Escolher', () => { if (!pick.size) return U.toast('Escolha uma opção.'); m.close(); run((w: Solto) => E.choose(w, c.id, p.trait, [...pick])) }, { c: 'go' })] }) }
   function testDlg(c: Solto, a: Solto) { const o: Solto = { dc: '', bonus: 0, adv: 0, contra: '', kb: '', pv: paraOpts().some(q => q[0] === U.para) ? U.para : '' }, rivais = c.scene === M.scene()?.id ? M.onScene().filter((q: Solto) => q.id !== c.id && q.kind !== 'objeto' && (isGM() || U.can(q) || M.sees(q.id))) : []; D.open({ title: 'Teste de ' + a.name, w: 400, draft: null, body: (_: Solto, rf: Solto) => [rivais.length > 0 && f('Contra', sel(o, 'contra', [['', 'uma dificuldade'], ...rivais.map((q: Solto) => [q.id, q.name])], rf)), h('div', { class: 'g2' }, o.contra ? f('Ele rola', D.testeSel(o, 'kb'), 'no empate, ele vence') : f('Dificuldade (CD)', inp(o, 'dc', { num: 1, blank: 1 }), 'vazio = só rolar'), f('Bônus extra', inp(o, 'bonus', { num: 1 }))), h('div', { class: 'g2' }, f('Rolagem', sel(o, 'adv', [[0, 'Normal'], [1, 'Com vantagem'], [-1, 'Com desvantagem']], null, { num: 1 })), f('Quem vê', sel(o, 'pv', paraOpts())))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Rolar', () => { m.close(); const { pv, ...q } = o; if (o.contra) return run((w: Solto) => E.disputa(w, c.id, a.id, o.contra, o.kb, { adv: o.adv, bonus: o.bonus }), privFrom(pv)); run((w: Solto) => E.sheetTest(w, c.id, a.id, { ...q, dc: q.dc === '' ? null : +q.dc }), privFrom(pv)) }, { c: 'go', i: 'dado' })] }) }
   const buyers = () => Object.values<Solto>(S.chars).filter((c: Solto) => U.can(c) && !c.tpl && !c.down && c.kind !== 'objeto');
   function shopDlg(v: Solto) {
@@ -9450,7 +10013,7 @@ function vttInterface(root: Solto) {
     const others = Object.values<Solto>(S.chars).filter((c: Solto) => c.id !== from.id && !c.tpl && c.scene === from.scene && (isGM() || M.sees(c.id))); const chao = !!from.scene; if (!others.length && !chao) return U.toast('Não há ninguém por perto.'); const o = { to: to?.id || (others[0] as Solto)?.id || '@chao', what: item ? 'i:' + item : from.inv?.[0] ? 'i:' + from.inv[0].id : 'c:' + S.camp.currencies[0].id, n: 1 };
     D.open({ title: 'Entregar', w: 440, draft: null, body: (_: Solto, rf: Solto) => [f('Para', sel(o, 'to', [...others.map((c: Solto) => [c.id, c.name]), ...(chao ? [['@chao', 'Largar no chão, aqui']] : [])])), f('O quê', sel(o, 'what', [...S.camp.currencies.map((m: Solto) => ['c:' + m.id, m.name + ' (tem ' + (+from.coins?.[m.id] || 0) + ')']), ...(from.inv || []).map((i: Solto) => ['i:' + i.id, i.name + (i.qty > 1 ? ' ×' + i.qty : '')])])), f('Quantidade', inp(o, 'n', { num: 1, min: 1 }))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Entregar', () => o.to === '@chao' ? run((w: Solto) => E.larga(w, from.id, o.what[0] === 'c' ? { cur: o.what.slice(2), n: +o.n || 0 } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }, { gm: isGM() })).then(p => { if (p) { root.SFX?.toca('poe'); m.close() } }) : run((w: Solto) => E.give(w, { gm: isGM(), from: from.id, to: o.to, ...(o.what[0] === 'c' ? { cur: o.what.slice(2), amt: o.n } : { item: o.what.slice(2), qty: Math.max(1, Math.floor(+o.n || 1)) }) })).then(p => p && m.close()), { c: 'go' })] })
   }
-  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Ícones', 'Em ações, efeitos, itens e vantagens, clique no ícone para abrir todos. A janela sugere os que combinam com o nome, separa o resto em grupos e tem uma busca que entende palavras parecidas, como “curar” ou “tesouro”. Também dá para usar uma imagem sua.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Itens no chão', 'Na Bolsa, o menu de cada item tem Largar no chão. Quem chega a uma casa dele vê o botão Pegar na barra de baixo, ou clica no item. O mestre põe itens e moedas em Mestre, Itens e mapa, Pôr item no chão.'], ['Itens que ninguém conhece', 'O mestre pode esconder o que um item é: os jogadores veem outro nome até alguém estudar, experimentar ou equipar. Um item amaldiçoado não sai de quem equipou; só o mestre tira.'], ['Disfarces', 'No menu de um personagem, o mestre escolhe Disfarçar: os jogadores veem outro nome e outro retrato até ele clicar em Revelar.'], ['Copiar, colar e salas prontas', 'O mestre copia o que está embaixo do mouse com Ctrl + C e cola com Ctrl + V, na mesma cena ou em outra. Na ferramenta Piso, a aba Salas escolhe um pedaço do mapa para copiar, guardar ou apagar, e tem salas prontas para pôr com um clique: R gira, Esc termina.'], ['Sinais rápidos', 'O botão da mão, no canto do mapa, levanta a mão para o mestre ver ou mostra uma reação em cima da sua peça. Na conversa: /mao, /riso, /palmas.'], ['Times', 'Em Mestre, Jogadores, Times, o mestre liga ou desliga os times. Sem times, dá para mirar em qualquer um, e áreas e auras separam os personagens dos jogadores dos outros.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, abra No mapa (ou Mapa e controle): as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
+  function help() { D.open({ title: 'Como jogar', w: 700, draft: null, body: () => [...[['Classes, raças e regras do seu sistema', 'Em Mestre, Conteúdo do sistema, o mestre cria classes, raças, talentos, magias e o que mais quiser, e diz o que cada um faz. Na ficha, Classes e conteúdos põe, sobe de nível, troca ou tira. O que a classe dá aparece sozinho na ficha e some se ela sair. Quando falta escolher algo, um botão azul avisa.'], ['Chefes com estágios', 'Ao editar a ficha, a aba Estágios cria as próximas formas: vida, imagem, tamanho, golpes e bônus de cada uma. A troca acontece sozinha quando a vida cai, ou pelo botão na ficha.'], ['Ícones', 'Em ações, efeitos, itens e vantagens, clique no ícone para abrir todos. A janela sugere os que combinam com o nome, separa o resto em grupos e tem uma busca que entende palavras parecidas, como “curar” ou “tesouro”. Também dá para usar uma imagem sua.'], ['Reações', 'Ao editar uma ação, escolha em Reação quando ela pode ser usada. Na hora certa, quem controla o personagem recebe um aviso para usar ou não. O limite por rodada e o tempo ficam em Regras da mesa.'], ['Habilidades que pedem uma escolha', 'Algumas ações fazem coisas diferentes, como Empurrar ou Derrubar. Ao usar, a mesa pergunta qual. Para criar uma assim, edite a ação e ponha as opções em Escolha na hora de usar; depois, diga em cada passo em qual opção ele vale.'], ['Poderes do seu jeito', 'Familiar, criações mágicas, formas, maldições, runas, relíquia: o que muda de pessoa para pessoa fica na ficha, em Do seu jeito. Escolha um pronto e mude nome, imagem e o que mais quiser, ou crie do zero. Ao usar a habilidade, a mesa pergunta qual. O mestre aprova o que for inventado em Mestre, Poderes dos jogadores, e pode usar essas listas nas classes que ele mesmo criar.'], ['Barreiras', 'O passo “Erguer uma barreira com vida” cria uma parede ou uma caixa no mapa. Dá para ver através dela, mas não andar nem atacar, até a vida dela acabar ou o tempo passar.'], ['Regras novas do ThifreRPG', 'Cada campanha guarda a própria cópia das regras. Quando sai uma versão nova, a mesa oferece atualizar ao abrir a campanha. Depois, o botão fica em Mestre, Regras. O que você mudou nas habilidades continua como está, a não ser que você peça para trocar.'], ['Encontros e tabelas', 'Em Mestre, Encontros prontos guarda grupos de inimigos para pôr no mapa de uma vez, e Tabelas aleatórias sorteia tesouros, nomes e o que você criar. Na conversa: /t tesouro, /t tesouro 3, ou /gt tesouro em segredo.'], ['Mostrar uma imagem', 'Em Livros ou em Mestre, Mostrar imagem abre uma figura na tela dos jogadores e a guarda no diário.'], ['Passagens para outra cena', 'Em Mecanismos, ponha uma Passagem, escolha a cena de destino e clique em Criar a chegada lá. Quando alguém do grupo chega nela, o mestre recebe um aviso para levar todos, e a cena de lá abre para a mesa. Também dá para clicar na passagem.'], ['Andares', 'Em Mestre, Cena aberta, Andares cria um porão, um segundo andar ou um telhado no mesmo lugar, já com uma escada. Cada um vê só o andar onde o seu personagem está, e a escada leva só quem pisa nela. À direita do mapa, os botões dos andares mostram onde cada um está; o mestre pode olhar qualquer andar sem mudar nada para os outros.'], ['Notas no mapa', 'Na ferramenta de desenho, a aba Notas (tecla N) põe alfinetes com lembretes. O mestre vê todas; as suas, só você e ele veem. Abra um alfinete e clique em Mostrar para que todos leiam.'], ['Itens no chão', 'Na Bolsa, o menu de cada item tem Largar no chão. Quem chega a uma casa dele vê o botão Pegar na barra de baixo, ou clica no item. O mestre põe itens e moedas em Mestre, Itens e mapa, Pôr item no chão.'], ['Itens que ninguém conhece', 'O mestre pode esconder o que um item é: os jogadores veem outro nome até alguém estudar, experimentar ou equipar. Um item amaldiçoado não sai de quem equipou; só o mestre tira.'], ['Disfarces', 'No menu de um personagem, o mestre escolhe Disfarçar: os jogadores veem outro nome e outro retrato até ele clicar em Revelar.'], ['Copiar, colar e salas prontas', 'O mestre copia o que está embaixo do mouse com Ctrl + C e cola com Ctrl + V, na mesma cena ou em outra. Na ferramenta Piso, a aba Salas escolhe um pedaço do mapa para copiar, guardar ou apagar, e tem salas prontas para pôr com um clique: R gira, Esc termina.'], ['Sinais rápidos', 'O botão da mão, no canto do mapa, levanta a mão para o mestre ver ou mostra uma reação em cima da sua peça. Na conversa: /mao, /riso, /palmas.'], ['Times', 'Em Mestre, Jogadores, Times, o mestre liga ou desliga os times. Sem times, dá para mirar em qualquer um, e áreas e auras separam os personagens dos jogadores dos outros.'], ['Montar e carregar', 'Chegue ao lado de uma montaria do seu time e use Mais, na ficha, Montar. Vocês andam juntos, com o deslocamento dela, na sua vez. Ao lado de um aliado caído, aparece o botão Carregar na barra de baixo; quem carrega anda metade. No combate, montar, descer ou pegar alguém gasta metade do deslocamento.'], ['Enigmas', 'Em Mecanismos, Senha pede uma resposta escrita, Símbolos pede a ordem certa, e Sequência junta botões, alavancas e placas do mapa que só funcionam na ordem. Ligue o enigma a uma porta ou a outra coisa. Para tentar, chegue perto e clique nele.'], ['Baralho', 'Em Mestre, Jogadores, Baralho põe cartas na mesa: um baralho comum, cartas do destino ou as suas. Cada um compra, guarda na mão e joga. O botão de cartas, na conversa, abre a janela; /carta 2 compra duas.'], ['Falas de personagem', 'Escreva na conversa e clique em Fala: o retrato de quem está em Falar como aparece grande na tela de todos. /fala e o texto faz o mesmo. O mestre pode falar sem mostrar quem é.'], ['Votação', 'Em Mestre, Votação faz uma pergunta e cada jogador vota no próprio aparelho. Na conversa, qualquer um pode abrir: /votar Para onde? direita, esquerda.'], ['Tempo por turno', 'Em Mestre, Regras, Tempo por turno liga um relógio na barra de iniciativa. O mestre clica nele para parar ou dar mais tempo.'], ['Cópias de segurança', 'Em Mestre, Campanha, Cópias de segurança mostra as versões dos últimos dias e volta a campanha para uma delas. As campanhas apagadas ficam na lista de campanhas, em Cópias.'], ['Perícias e testes', 'Na aba Perícias da ficha, marque as treinadas e clique no dado para rolar. Em Mestre, Pedir teste manda um botão para cada jogador e mostra o resultado do grupo; na conversa, /teste furtividade 15 faz o mesmo. Disputa põe um personagem contra outro, e no empate ganha quem se defende.'], ['Fabricar', 'Na Bolsa, Fabricar mostra as receitas, o que falta e o teste de cada uma. Os materiais saem da bolsa, e o tempo passa no relógio do mundo. O mestre cria receitas em Mestre, Receitas.'], ['Imprimir a ficha', 'Na ficha, em Mais, Imprimir monta uma folha limpa. Para guardar em PDF, escolha “Salvar como PDF” no lugar da impressora.'], ['O que você já explorou', 'O que saiu da sua vista continua no mapa, escurecido e sem mostrar quem está lá agora.'], ['Mexer no mapa', 'Arraste a peça para andar. Para mover o mapa, arraste com o botão direito ou o do meio, ou segure Espaço (no celular, arraste o vazio com o dedo). Use a roda do mouse, ou dois dedos, para aproximar. Alt + clique chama a atenção de todos para um ponto. Setas do teclado andam uma casa.'], ['Várias peças de uma vez', 'Arraste no vazio para cercar as peças, ou clique nelas segurando Shift ou Ctrl. Ctrl + A pega todas. Depois arraste uma e todas vão juntas.'], ['Pastas no Elenco', 'O mestre cria pastas no Elenco e arrasta personagens e outras pastas para dentro. Arrastar um personagem do Elenco para o mapa põe uma peça dele ali. No celular, escolha a pasta ao editar a ficha.'], ['Tamanho, giro e apagar', 'Com uma peça escolhida, a bolinha de cima gira (Shift gira livre) e, para o mestre, o quadradinho do canto muda o tamanho. No Elenco, o botão de três pontos põe mais uma peça da mesma personagem na cena, duplica ou tira do mapa. Ctrl + Z desfaz e Ctrl + Y refaz.'], ['Apagar com a tecla Delete', 'Ponha o mouse em cima e aperte Delete. No mapa, sai a peça, nota, porta, parede, luz, mecanismo, bloco, desenho ou efeito ligado; a ficha da peça continua no Elenco. Com várias peças escolhidas, saem todas. Nas listas, sai a linha: personagem, pasta, cena, andar, missão, item, som, livro. Numa janela aberta, sai o que ela mostra. O que não volta com Ctrl + Z pergunta antes. Enquanto você digita num campo, Delete só apaga o texto.'], ['Desenhar no mapa', 'O lápis, na barra da esquerda (tecla D), risca, faz linhas, setas, formas e textos que todos veem. Cada um apaga só o que desenhou, e o mestre apaga tudo. Ele também pode desenhar só para si.'], ['Efeitos visuais', 'A ferramenta de efeitos (tecla E) solta magias, explosões, raios, círculos e auras no mapa para todos verem. Escolha na biblioteca, ajuste cor, tamanho, duração e direção, e clique no mapa, em dois pontos ou numa peça. “Fica ligado” deixa o efeito até alguém desligar. Na conversa, /fx ajuda mostra os comandos, e o botão Macros junta efeitos, falas e rolagens num clique. Ao editar uma ação, o mesmo efeito pode sair no ataque.'], ['Camadas de imagem', 'Na ferramenta Camadas, o mestre põe várias imagens no mapa, uma sobre a outra, e pode esconder, mover, mudar o tamanho e a ordem. “Ajustar a sala a esta imagem” deixa o mapa na proporção dela. Uma camada pode ficar por cima das peças, como um telhado. Em Piso, Blocos ou ao editar a cena, ele escolhe a transparência do piso e dos blocos para as imagens aparecerem. Mesmo invisíveis, eles continuam funcionando.'], ['Pisos com efeito', 'Água, neve e areia custam o dobro para andar, e lava queima quem entra ou começa o turno nela. O mestre liga, desliga e muda isso na ferramenta Piso, onde também pode criar os próprios pisos. Quem está voando não é afetado.'], ['Altura', 'Na ficha, abra No mapa (ou Mapa e controle): as setas ao lado de “Altura” fazem a peça voar, subir num telhado ou descer num buraco (teclas Page Up e Page Down). A diferença de altura conta no alcance, nas áreas, nas auras e na régua, e no combate subir gasta deslocamento. Com duas peças empilhadas, clique de novo para passar de uma para a outra.'], ['Dados 3D', 'Os dados rolam na tela com a sua cor, que você muda clicando no seu nome na lista de campanhas. O botão 3D, na conversa, desliga só para você.'], ['Conversa e segredos', 'Em “Para”, embaixo da conversa, escolha quem vê suas mensagens e rolagens: todos, só o mestre ou uma pessoa. Vale também para as rolagens da ficha e os testes. O mestre sempre vê tudo.'], ['Barra de favoritos', 'A estrela na barra de baixo escolhe ações, testes e rolagens da ficha que aparecem primeiro. As 9 primeiras rolam com as teclas de 1 a 9.'], ['Sons e relógio', 'Dados, golpes, magias, passos, portas e turnos fazem barulho sozinhos, a partir do seu primeiro clique na página. O botão de som, no alto, mostra o que está tocando e o seu volume, que vale só para você. Se o navegador segurar o som, aparece o botão “Ativar som”. Quando o mestre liga o relógio do mundo, a hora e o clima aparecem no alto.'], ['Atacar', 'Escolha a peça, clique na ação na barra de baixo e depois no alvo. O dado rola contra a CA; se acertar, o dano rola e já sai da vida do alvo. Antes de clicar no alvo você pode trocar os dados da rolagem, por exemplo 5d4 no lugar de 1d20. Ações em área mostram quem será atingido antes de usar. R gira blocos, Esc cancela.'], ['Variáveis', 'Contadores como as Cargas de fúria sobem e descem sozinhos. A barrinha ao lado mostra quanto falta para o próximo ponto. Ações podem gastar ou exigir uma quantidade.'], ['Livro de regras', 'O botão do livro, no alto, abre as regras da mesa numa janela. O mestre também pode abrir uma página na tela de todos.'], ['Ficha e loja', 'Dois cliques numa peça abrem a ficha dela numa janela que você arrasta pelo título e que não trava o mapa. Dois cliques em quem vende abrem a loja. Na ficha, “Entregar” passa itens e moedas para outro personagem.'], ['Fórmulas', '2d6+for, 4d6kh3, ciclo*5, max(1,nivel), alvo.vida. No chat, /r 2d6+3 rola, /gr 1d20 rola em segredo e /gm manda recado só para o mestre. As setas para cima e para baixo, no campo da conversa, trazem de volta o que você já mandou.']].map(([t, x]) => h('div', {}, h('h3', { style: 'margin-bottom:4px' }, t), h('p', {}, x))), U.gm && h('div', {}, h('h3', { style: 'margin-bottom:4px' }, 'Para o mestre'), h('p', {}, 'Na aba Mestre, os atalhos do alto são para usar durante o jogo, e o resto fica em grupos que abrem e fecham. A mesa lembra quais você deixou abertos, e o campo Procurar acha qualquer coisa pelo nome. Se alguém achar a mesa e não conseguir entrar, veja em Jogadores, Ligação dos jogadores. Em Cenas, Gerar masmorra cria salas, portas, luzes, armadilhas e inimigos para você ajustar. A luz e o clima ficam em Cena aberta, e o clima só muda as regras se você marcar. Clique no nome da campanha para trocar ou criar outra. Ao iniciar um combate você escolhe quem entra. Pinte o piso, gere as paredes pela borda e ponha luzes com as ferramentas da esquerda. Crie regras na aba Mestre. A ferramenta Grade liga o movimento livre e escolhe como a distância é contada. Em “Vendo como”, confira o que cada jogador enxerga. Cada ação no registro tem um botão para desfazer. O botão do olho, à direita do mapa, leva a visão de todos para o que você vê; Shift + Alt + clique leva todos até um ponto. O resumo da sessão para o diário fica em Campanha.'))], foot: (m: Solto) => [h('span', { class: 'sp' }), btn('Mudar meu nome', () => { m.close(); nick() }), btn('Entendi', () => m.close(), { c: 'go' })] }) }
   U.nick = () => nick();
   function nick(first?: Solto) { const o = { n: S.me.nick || '', c: S.me.color }; D.open({ title: first ? 'Bem-vindo à mesa' : 'Seu nome', w: 420, draft: o, body: (_: Solto, rf: Solto) => [f('Como quer ser chamado?', inp(o, 'n', { len: 24 })), U.conta && o.n.trim() !== U.conta && h('button', { type: 'button', class: 'b sm', style: 'justify-self:start', onclick: () => { o.n = U.conta; rf() } }, 'Usar o nome da conta: ' + U.conta), f('Sua cor no mapa', D.F.col(o, 'c'))].filter(Boolean), check: (x: Solto) => x.n.trim() ? '' : 'Escreva um nome.', saveText: first ? 'Entrar' : 'Salvar', save: () => { const n = o.n.trim(); S.setNick(n, o.c, !!U.conta && n === U.conta); all(); L.draw() } }) }
 
@@ -9617,6 +10180,7 @@ function vttInterface(root: Solto) {
     }
     if (root.REDE?.role === 'mestre') root.REDE.copiaAbrir(S.cid).then(() => { if (U.tab === 'mestre') body() });
     if (U.gm && !S.readonly) { const p = root.TR_PERICIAS(S.camp); if (p) S.calado(() => S.setCamp(p)) }
+    if (root.REGRAS?.antiga()) { const cid = S.cid; setTimeout(() => { if (S.cid === cid) root.REGRAS.avisa() }, 1200) }
   }
   S.on((k: Solto) => {
     if (k.has('status')) { $('loadmsg').textContent = S.ready ? '' : S.status; if (S.slow && !S.idxReady && !document.getElementById('golocal')) { const b = btn('Jogar só neste navegador', () => S.goLocal(), {}); b.id = 'golocal'; $('load').append(b) } }
@@ -9806,6 +10370,901 @@ function vttBanner() {
     espera.observe(document.body, { childList: true });
   }
 }
+
+/*
+ * Automações: passos, condições e regras que deixam as habilidades agirem sozinhas.
+ *
+ * Passos novos em E.PASSOS (num alvo) e E.PASSOSPT (num ponto do mapa); as condições novas entram em E.CONDS.
+ * tx.atq = {act}: a ação que está sendo resolvida, para as condições que olham o ataque (magia, arma de mestre, tipo de dano).
+ * act.ops = ["Empurrar", "Trocar de lugar"]: quem usa escolhe uma, e valem só os passos com op igual (ou sem op).
+ * Barreira: parede {v: "campo", t: "janela"} com vida, que deixa ver mas não deixa andar nem atacar através dela. livre = ids de
+ *   quem passa; grupo = as partes da mesma barreira dividem a vida; until = rodada em que some.
+ * c.enc = {by, team, ctl}: está encantado e joga por outro. c.ult = última magia que lançou. c.extras = ações emprestadas até o descanso.
+ * c.r0 = onde estava no começo da rodada. c.gemeo = cópia que divide os recursos com o dono. c.reflexo = a magia do dono pode sair dele.
+ */
+function vttAutomacao(root: Solto) {
+  "use strict";
+  const { E, G } = root, slug = E.slug, clamp = E.clamp, byId = E.byId, vivo = E.alive;
+  const A: Solto = (root.AUTO = {});
+  const todos = (tx: Solto): Solto[] => Object.values<Solto>(tx.chars);
+  const temPasso = (w: Solto, c: Solto, tipo: string): boolean => E.actionsOf(w, c).some((a: Solto) => JSON.stringify(a.steps || []).includes('"type":"' + tipo + '"'));
+
+  /** A ação é uma magia? */
+  E.ehMagia = (act: Solto): boolean => !!act && (!!act.magic || !!act.cost?.impro?.n);
+  /** Só os passos da opção escolhida. */
+  E.comOp = (act: Solto): Solto => (act?.ops?.length ? { ...act, steps: (act.steps || []).filter((b: Solto) => b.op == null || +b.op === (+act.op || 0)) } : act);
+  /** Uma ação com opções vira uma para cada, com o nome da opção. */
+  E.opcoesDe = (act: Solto): Solto[] => (act.ops?.length && act.op == null ? act.ops.map((n: string, i: number) => ({ ...act, op: i, name: act.name + ": " + n })) : [act]);
+
+  /* ---------- condições ---------- */
+  const efs = (w: Solto, c: Solto, q: Solto, eu: Solto, t?: Solto): boolean => (c.effects || []).some((e: Solto) => slug(E.effDef(w, e).name) === slug(q.k || "") && (!q.meu || e.by === eu?.id) && (!q.dele || e.by === t?.id));
+  Object.assign(E.CONDS, {
+    acertou: { n: "Acertos no turno", num: 1, ok: (_w: Solto, q: Solto, c: Solto) => E.cmp(q, Object.values<Solto>(c.turn?.al || {}).reduce((n: number, v: Solto) => n + v, 0)) },
+    foraluta: { n: "Está fora de combate", ok: (w: Solto) => !w.camp.combat?.on },
+    magia: { n: "A ação usada é uma magia", ok: (w: Solto) => E.ehMagia(w.atq?.act) },
+    marcada: { n: "A ação usada é a arma de mestre", ok: (w: Solto) => !!w.atq?.act?.mestre },
+    atqdt: { n: "A ação usada causa dano de", key: "dtype", ok: (w: Solto, q: Solto) => (w.atq?.act?.steps || []).some((b: Solto) => b.type === "damage" && b.dt === q.k) },
+    outra: { n: "Trocou de arma desde o último ataque", ok: (w: Solto, _q: Solto, c: Solto) => !!c.ua && !!w.atq?.act && slug(w.atq.act.name) !== c.ua },
+    armas: { n: "Armas diferentes usadas no turno", num: 1, ok: (_w: Solto, q: Solto, c: Solto) => E.cmp(q, (c.turn?.arm || []).length) },
+    ataques: { n: "Ataques feitos no turno", num: 1, ok: (_w: Solto, q: Solto, c: Solto) => E.cmp(q, c.turn?.at) },
+    acertos: { n: "Acertos no mesmo alvo neste turno", num: 1, ok: (_w: Solto, q: Solto, _c: Solto, eu: Solto, t: Solto) => E.cmp(q, t ? eu?.turn?.al?.[t.id] : 0) },
+    andou: { n: "Casas andadas no turno", num: 1, ok: (_w: Solto, q: Solto, c: Solto) => E.cmp(q, c.turn?.moved) },
+    inimigo: { n: "É inimigo", ok: (w: Solto, _q: Solto, _c: Solto, eu: Solto, t: Solto) => E.rel(w, eu, t) === "enemy" },
+    nomeef: { n: "Tem o efeito (nome)", key: "text", ok: (w: Solto, q: Solto, c: Solto, eu: Solto, t: Solto) => efs(w, c, q, eu, t) },
+    semef: { n: "Não tem o efeito (nome)", key: "text", ok: (w: Solto, q: Solto, c: Solto, eu: Solto, t: Solto) => !efs(w, c, q, eu, t) },
+    cada: { n: "A rodada é múltipla de", num: 1, ok: (w: Solto, q: Solto) => !!w.camp.combat?.on && w.camp.combat.round % Math.max(1, Math.trunc(+q.v) || 1) === 0 },
+    invoc: { n: "Tem em campo a invocação (nome)", key: "text", ok: (w: Solto, q: Solto, c: Solto) => A.minhas(w, c, q.k).length > 0 },
+    eff0: { n: "Está com escudo (vida temporária)", ok: (_w: Solto, _q: Solto, c: Solto) => +c.tmp > 0 },
+  });
+  const chaves0 = E.chaves;
+  E.chaves = (camp: Solto) => ({ ...chaves0(camp), dtype: camp.dtypes || [] });
+  /** As invocações vivas de um personagem, na mesma cena. nome vazio = todas. */
+  A.minhas = (w: Solto, c: Solto, nome = ""): Solto[] => todos(w).filter((q) => q.owner === c.id && q.id !== c.id && !q.tpl && !q.down && q.scene === c.scene && (!nome || slug(q.inv0 || q.name) === slug(nome)));
+  E.minhas = A.minhas;
+
+  /* ---------- barreiras ---------- */
+  const campos = (s: Solto): Solto[] => (s?.walls || []).filter((q: Solto) => q.v === "campo" && !q.q);
+  E.barreiras = (w: Solto, a: Solto): number[][] => campos(w.scenes?.[a.scene]).filter((q) => !q.livre?.includes(a.id)).map((q) => [q.x1, q.y1, q.x2, q.y2]);
+  E.barreira = (w: Solto, a: Solto, de: Solto, t: Solto): boolean => {
+    if (t.parede) return false;
+    const l = E.barreiras(w, a), p = G.center(de), q = G.center(t);
+    return l.length > 0 && !G.clear(p.x, p.y, q.x, q.y, l);
+  };
+  const tiraCampos = (tx: Solto, sai: (q: Solto) => boolean) => { for (const s of Object.values<Solto>(tx.scenes)) if (campos(s).some(sai)) s.walls = s.walls.filter((q: Solto) => q.v !== "campo" || !sai(q)); };
+  E.paredesAcabam = (tx: Solto, rodada: number) => tiraCampos(tx, (q) => +q.until > 0 && q.until <= rodada);
+  /* as partes da barreira dividem a vida, e quebrada ela some */
+  const guarda0 = E.guardaParedes;
+  E.guardaParedes = (tx: Solto): Solto => {
+    const nm = guarda0(tx);
+    for (const s of Object.values<Solto>(tx.scenes)) {
+      const l = (s.walls || []).filter((q: Solto) => q.v === "campo");
+      if (!l.length) continue;
+      const pior = new Map<string, number>();
+      for (const q of l) { const k = q.grupo || q.id; pior.set(k, Math.min(pior.get(k) ?? Infinity, q.q ? 0 : q.hp ?? q.hpMax)); }
+      if (l.some((q: Solto) => pior.get(q.grupo || q.id) !== (q.hp ?? q.hpMax))) s.walls = s.walls.filter((q: Solto) => q.v !== "campo" || pior.get(q.grupo || q.id)! > 0).map((q: Solto) => (q.v === "campo" ? { ...q, hp: pior.get(q.grupo || q.id) } : q));
+    }
+    return nm;
+  };
+
+  /* ---------- reflexo, controle e cópia ---------- */
+  E.reflexos = (w: Solto, a: Solto): Solto[] => todos(w).filter((c) => c.owner === a.id && c.reflexo && vivo(c) && c.scene === a.scene);
+  /** Encantado por alguém que o mestre controla: o jogador não age nem anda com ele. */
+  E.semDono = (w: Solto, c: Solto): boolean => !!c?.enc && !w.chars[c.enc.by]?.controllers?.length;
+  const igual = (a: Solto, b: Solto) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const DIVIDE = ["espacos", "vars", "uses"];
+  E.soltaControle = (tx: Solto) => {
+    for (const c of todos(tx)) {
+      const e = (c.effects || []).find((q: Solto) => q.by && q.by !== c.id && tx.chars[q.by] && E.effDef(tx, q).flags?.controla), de = e && tx.chars[e.by];
+      if (c.enc && (!de || de.id !== c.enc.by)) { c.team = c.enc.team; c.controllers = c.enc.ctl; delete c.enc; tx.say("text", { t: c.id, x: "volta a responder por si" }); }
+      if (de && !c.enc) {
+        c.enc = { by: de.id, team: c.team, ctl: c.controllers || [] };
+        c.team = de.enc ? de.enc.team : de.team;
+        if (de.controllers?.length) c.controllers = E.clone(de.controllers);
+        tx.say("text", { t: c.id, x: "agora é controlado por " + de.name });
+      }
+      /* a cópia e o dono gastam os mesmos espaços, recursos e usos */
+      const d = c.gemeo && tx.chars[c.gemeo], bc = tx.base.chars[c.id], bd = tx.base.chars[c.gemeo];
+      if (d && bc && bd) {
+        for (const k of DIVIDE) { if (!igual(c[k], bc[k])) d[k] = E.clone(c[k]); else if (!igual(d[k], bd[k])) c[k] = E.clone(d[k]); }
+        if (!igual(c.fields?.espacos, bc.fields?.espacos)) d.fields = { ...d.fields, espacos: E.clone(c.fields.espacos) };
+        else if (!igual(d.fields?.espacos, bd.fields?.espacos)) c.fields = { ...c.fields, espacos: E.clone(d.fields.espacos) };
+      }
+    }
+  };
+
+  /* ---------- ordem dos turnos e começo da rodada ---------- */
+  E.ordemVolta = (tx: Solto) => {
+    const cb = tx.combat;
+    if (!cb.ord0) return;
+    const p = new Map<string, number>(cb.ord0.map((id: string, i: number) => [id, i]));
+    let u = -1;
+    const nota = new Map<string, number>(cb.order.map((o: Solto) => [o.id, (u = p.has(o.id) ? p.get(o.id)! : Math.max(u, p.get(tx.chars[o.id]?.owner) ?? u) + .01)]));
+    cb.order.sort((a: Solto, b: Solto) => nota.get(a.id)! - nota.get(b.id)!);
+    delete cb.ord0;
+  };
+  E.marcaRodada = (tx: Solto) => { for (const o of tx.combat.order) { const c = tx.chars[o.id]; if (c && temPasso(tx, c, "rebobina")) c.r0 = { x: c.x, y: c.y, alt: +c.alt || 0, scene: c.scene, hp: c.hp }; } };
+  E.lembraMagia = (tx: Solto, a: Solto, act: Solto, ids: string[], pt: Solto) => {
+    const eu = tx.chars[a.id];
+    if (!eu || act.copiada && !temPasso(tx, eu, "repete")) return;
+    if (!temPasso(tx, eu, "repete") && !todos(tx).some((c) => c.id !== a.id && c.scene === a.scene && vivo(c) && temPasso(tx, c, "copia"))) return;
+    const { id: _i, cost: _c, item: _t, qty: _q, rasc: _r, reage: _g, reageC: _h, ...resto } = act;
+    if (JSON.stringify(resto).includes('"type":"repete"') || JSON.stringify(resto).includes('"type":"copia"')) return;
+    eu.ult = { act: E.clone(resto), nv: E.nivelMagia(tx, eu, act) || 1, ids: ids.slice(0, 12), pt: pt || null, r: tx.combat.on ? (tx.combat.n || 0) + "." + tx.combat.round : "" };
+  };
+
+  /* ---------- passos ---------- */
+  const acaoDe = (o: Solto): Solto => ({ id: "auto", name: "Ataque", icon: "espada", cost: {}, ...o, target: { mode: "single", who: "enemies", range: 1, ...o.target }, hit: o.hit || { mode: "auto" }, steps: o.steps || [] });
+  Object.assign(E.TYPES, {
+    ataca: { n: "Fazer um ataque na hora", d: { nome: "Ataque", f: "1d6", dt: "", n: 1, d: 20, bonus: "0", certo: false } },
+    uso: { n: "Recuperar usos de habilidades", d: { nomes: "", f: "" } },
+    troca: { n: "Trocar de lugar", d: {} },
+    vez: { n: "Jogar logo em seguida", d: {} },
+    vidas: { n: "Trocar ou igualar a vida", d: { modo: "troca", max: 60 } },
+    muta: { n: "Virar um efeito bom no contrário", d: { rounds: 2 } },
+    rouba: { n: "Roubar um efeito bom", d: { rounds: 2, fail: [] } },
+    analisa: { n: "Descobrir a CA e as fraquezas", d: {} },
+    executa: { n: "Derrotar quem está quase caindo", d: { pct: 20 } },
+    rebobina: { n: "Voltar ao começo da rodada", d: {} },
+    clima: { n: "Mudar o clima", d: { k: "" } },
+    converte: { n: "Converter espaços de magia", d: {} },
+    repete: { n: "Repetir a última magia dele", d: { pct: 50 } },
+    copia: { n: "Copiar a última magia do alvo", d: {} },
+    dispensa: { n: "Mandar embora o que invocou", d: { nome: "" } },
+    sorte: { n: "Rolar o dado de novo", d: {} },
+    arsenal: { n: "Atacar com as armas da ficha", d: { max: 1 } },
+    devolve: { n: "Devolver o uso gasto", d: { cd: 0 } },
+    identidade: { n: "Ganhar as ações do alvo", d: { enq: "" } },
+    explode: { n: "Causar dano em volta de um ponto marcado", d: { f: "1d6", size: 3 } },
+    cadeia: { n: "Disparar as armadilhas por perto", d: { r: 5, f: "1d8" } },
+    queda: { n: "Cair num ponto no próximo turno", d: { f: "1d6", size: 3 }, pt: 1 },
+    muro: { n: "Erguer uma barreira com vida", d: { forma: "linha", l: 4, hp: "30", rounds: 0 }, pt: 1 },
+  });
+  const P = E.PASSOS as Record<string, (tx: Solto, b: Solto, x: Solto, a: Solto, t: Solto, g: Solto) => void>;
+  const fala = (tx: Solto, t: string, x: string) => tx.say("text", { t, x });
+  P.ataca = (tx, b, x, a, t) => {
+    if (!a || !vivo(a) || (a.id !== t.id && E.barreira(tx, a, a, t))) return;
+    const dt = b.dt || tx.camp.dtypes?.[0]?.id || "";
+    const act = b.acao ? acaoDe(b.acao) : acaoDe({ name: b.nome || "Ataque", anim: b.anim, magic: !!b.magic, hit: b.certo ? { mode: "auto" } : { mode: "ca", n: +b.n || 1, d: +b.d || 20, bonus: String(b.bonus || "0"), adv: 0, crit: "", mult: 2 }, steps: [{ id: "a", type: "damage", f: b.f || "1d6", dt, when: "hit", to: "target" }, ...(b.mais || [])] });
+    fala(tx, a.id, "ataca " + t.name);
+    E.resolve(tx, a.id, act, [t.id], { lvl: (x.lvl || 0) + 1 });
+  };
+  P.uso = (tx, b, _x, _a, t, g) => {
+    const l = String(b.nomes || "").split(/[,;]/).map((q) => q.trim()).filter(Boolean).map(slug), n = String(b.f || "").trim() ? E.roll(b.f, g).total : Infinity, voltou: string[] = [], feito = new Set<string>();
+    for (const act of E.actionsOf(tx, t)) {
+      const k = E.usosDe(act), u = +t.uses?.[k] || 0;
+      if (!u || feito.has(k) || (l.length && !l.includes(slug(act.name)))) continue;
+      feito.add(k); voltou.push(act.name);
+      t.uses = { ...t.uses, [k]: Math.max(0, u - n) };
+    }
+    fala(tx, t.id, voltou.length ? "recupera usos de " + voltou.join(", ") : "não tem uso gasto para recuperar");
+  };
+  P.troca = (tx, b, x, a, t) => {
+    const eu = tx.chars[x.self || x.src] || a, o = b.com ? A.minhas(tx, eu, b.com)[0] : t;
+    if (!eu || !o || o.id === eu.id || o.scene !== eu.scene) return;
+    if ((o.size || 1) !== (eu.size || 1)) return fala(tx, eu.id, "não cabe no lugar de " + o.name);
+    const p = { x: o.x, y: o.y, alt: +o.alt || 0 };
+    Object.assign(o, { x: eu.x, y: eu.y, alt: +eu.alt || 0 }); Object.assign(eu, p);
+    fala(tx, eu.id, "troca de lugar com " + o.name);
+    if (b.quebra) tx.drop(o.id);
+  };
+  P.vez = (tx, _b, _x, _a, t) => {
+    const cb = tx.combat;
+    if (!cb.on) return;
+    const i = cb.order.findIndex((o: Solto) => o.id === t.id);
+    if (i < 0) return;
+    if (i <= cb.i) return fala(tx, t.id, i === cb.i ? "já está jogando" : "já jogou nesta rodada");
+    cb.ord0 = cb.ord0 || cb.order.map((o: Solto) => o.id);
+    const [o] = cb.order.splice(i, 1);
+    cb.order.splice(cb.i + 1, 0, o);
+    fala(tx, t.id, "joga logo em seguida");
+  };
+  const poeVida = (tx: Solto, c: Solto, v: number) => {
+    const d = v - c.hp;
+    c.hp = v;
+    if (d) tx.fx.push({ k: d > 0 ? "heal" : "dmg", t: c.id, a: Math.abs(d), hp: v });
+    fala(tx, c.id, (d > 0 ? "ganha " + d : "perde " + -d) + " de vida e fica com " + v);
+  };
+  P.vidas = (tx, b, x, a, t) => {
+    const mx = (c: Solto) => Math.max(1, E.stat(tx, c, "hpMax")), lim = +b.max || Infinity;
+    if (b.modo === "media") {
+      const l = (x.todos || []).map((i: string) => tx.chars[i]).filter(vivo), eu = a || t, al = l.find((c: Solto) => E.rel(tx, eu, c) === "ally"), ini = l.find((c: Solto) => E.rel(tx, eu, c) === "enemy");
+      if (!al || !ini) { tx.devUso = 1; return fala(tx, eu.id, "precisa escolher um aliado e um inimigo"); }
+      const m = (al.hp / mx(al) + ini.hp / mx(ini)) / 2;
+      poeVida(tx, al, clamp(Math.round(m * mx(al)), 1, mx(al)));
+      poeVida(tx, ini, clamp(Math.round(m * mx(ini)), Math.max(1, ini.hp - lim), mx(ini)));
+      return;
+    }
+    if (!a || a.id === t.id) return;
+    const p = a.hp, q = t.hp;
+    poeVida(tx, a, clamp(q, Math.max(1, p - lim), Math.min(mx(a), p + lim)));
+    poeVida(tx, t, clamp(p, Math.max(1, q - lim), Math.min(mx(t), q + lim)));
+  };
+  const CONTRARIO: Record<string, string> = { fortalecimento: "fraqueza", aceleracao: "lentidao", resistencia: "cansado" };
+  P.muta = (tx, b, x, _a, t) => {
+    const acha = (k: string): Solto[] => (t.effects || []).filter((e: Solto) => slug(byId(tx.camp.effects, e.def)?.name || "") === k), soma = (k: string) => acha(k).reduce((n, e) => n + (e.stacks || 1), 0);
+    const k = Object.keys(CONTRARIO).filter((q) => acha(q).length).sort((p, q) => soma(q) - soma(p))[0], para = k && tx.camp.effects.find((e: Solto) => slug(e.name) === CONTRARIO[k]);
+    if (!para) { tx.devUso = 1; return fala(tx, t.id, "não tem Fortalecimento, Aceleração nem Resistência para virar do avesso"); }
+    const n = Math.min(2, soma(k)), tira = acha(k);
+    t.effects = t.effects.filter((e: Solto) => !tira.includes(e));
+    fala(tx, t.id, "vê " + byId(tx.camp.effects, tira[0].def).name + " virar " + para.name);
+    E.giveEffect(tx, x.src, t.id, para.id, +b.rounds || 2, n, { fonte: x.fonte });
+  };
+  P.rouba = (tx, b, x, a, t) => {
+    const bons = (t.effects || []).filter((e: Solto) => e.def && E.effDef(tx, e).good && !E.effDef(tx, e).flags?.controla).sort((p: Solto, q: Solto) => (q.rounds || 0) - (p.rounds || 0)), e = bons[0];
+    if (!a) return;
+    if (!e) { fala(tx, t.id, "não tem nenhum efeito bom para roubar"); E.runBlocks(tx, b.fail, { ...x, tgt: t.id, lvl: (x.lvl || 0) + 1 }); return; }
+    t.effects = t.effects.filter((q: Solto) => q !== e);
+    fala(tx, a.id, "rouba " + E.effDef(tx, e).name + " de " + t.name);
+    const { id: _i, def, rounds: _r, stacks, by: _b, fonte: _f, conc: _c, ...o } = e;
+    E.giveEffect(tx, a.id, a.id, def, +b.rounds || 2, stacks || 1, { ...E.clone(o), fonte: "roubo" });
+  };
+  P.analisa = (tx, _b, _x, _a, t) => {
+    const l = (tx.camp.dtypes || []).map((d: Solto) => [d.name.toLowerCase(), Math.max(0, E.contRes(tx, t, d.id, +(t.res?.[d.id] ?? 100)) + E.modSum(tx, t, "res:" + d.id).pct)]), q = (f: (n: number) => boolean) => l.filter((z: Solto) => f(z[1])).map((z: Solto) => z[0]).join(", ");
+    const fraco = q((n) => n > 100), resiste = q((n) => n < 100 && n > 0), imune = q((n) => n === 0), ru = (tx.camp.attrs || []).map((z: Solto) => [z.name, E.attrMod(tx, t, z.id)]).sort((p: Solto, r: Solto) => p[1] - r[1])[0];
+    fala(tx, t.id, "tem CA " + E.stat(tx, t, "ca") + ", " + t.hp + " de " + E.stat(tx, t, "hpMax") + " de vida" + (fraco ? ", é fraco contra " + fraco : "") + (resiste ? ", resiste a " + resiste : "") + (imune ? ", é imune a " + imune : "") + (ru ? ". O pior atributo é " + ru[0] : ""));
+  };
+  P.executa = (tx, b, x, _a, t) => {
+    if (!vivo(t) || t.hp >= E.stat(tx, t, "hpMax") * (+b.pct || 20) / 100) return;
+    if (t.fases?.length) return fala(tx, t.id, "ficou com menos de " + (+b.pct || 20) + "% da vida. Por ser um chefe com estágios, o mestre decide se ele cai");
+    if (E.flag(tx, t, "undying")) return fala(tx, t.id, "não pode morrer agora");
+    fala(tx, t.id, "não resiste ao golpe final");
+    t.tmp = 0; t.hp = 0; tx.fx.push({ k: "dmg", t: t.id, a: 0, hp: 0 });
+    E.fall(tx, t.id, x.src);
+  };
+  P.rebobina = (tx, _b, _x, _a, t) => {
+    const r = t.r0;
+    if (!r || r.scene !== t.scene || E.morto(tx, t)) return;
+    const livre = E.freeSpot(tx.scenes[t.scene], tx.camp.kinds, { ...t, x: r.x, y: r.y }, todos(tx).filter((c) => c.id !== t.id && c.scene === t.scene && !c.down && !c.parede));
+    if (livre) Object.assign(t, { x: livre.x, y: livre.y, alt: r.alt });
+    if (t.down) { t.down = false; E.levantou(tx, t.id); tx.say("up", { t: t.id }); }
+    fala(tx, t.id, "volta no tempo");
+    poeVida(tx, t, r.hp);
+  };
+  P.clima = (tx, b, _x, _a, t) => { const s = tx.scenes[t.scene]; if (s) { s.clima = E.CLIMAS?.[b.k] ? b.k : "nada"; tx.say("text", { x: "O clima muda: " + (E.CLIMAS?.[b.k]?.n || "Céu limpo").toLowerCase() }); } };
+  P.repete = (tx, b, x, a) => {
+    const u = a?.ult, r = tx.combat.on ? (tx.combat.n || 0) + "." + tx.combat.round : "";
+    if (!u || u.r !== r) { tx.devUso = 1; return fala(tx, a.id, "não lançou nenhuma magia nesta rodada para repetir"); }
+    const ids = u.ids.filter((i: string) => tx.chars[i] && (!tx.chars[i].down || u.act.target?.down));
+    fala(tx, a.id, "repete “" + u.act.name + "”");
+    E.resolve(tx, a.id, { ...acaoDe(u.act), steps: u.act.steps.map((s: Solto) => (["damage", "heal"].includes(s.type) ? { ...s, mult: (+s.mult || 100) * (+b.pct || 50) / 100 } : s)) }, ids, { point: u.pt, lvl: (x.lvl || 0) + 1 });
+  };
+  P.copia = (tx, _b, _x, a, t) => {
+    const u = t.ult;
+    if (!a || !u) { tx.devUso = 1; return fala(tx, t.id, "ainda não lançou nenhuma magia que dê para anotar"); }
+    const n = Math.max(1, u.nv - 1);
+    a.extras = [...(a.extras || []).filter((q: Solto) => !q.copiada), { ...E.clone(u.act), id: "ex" + E.rid(), name: u.act.name + " (copiada)", magic: true, nvMagia: n, copiada: 1, cost: { act: 1, k: "tp_acao", uses: 1, reset: "longo", impro: { n, fixo: 1 } } }];
+    fala(tx, a.id, "anota “" + u.act.name + "” e pode lançá-la 1 vez, com um espaço de nível " + n);
+  };
+  P.dispensa = (tx, b, _x, a, t) => {
+    const eu = a || t, l = A.minhas(tx, eu, b.nome);
+    for (const c of l) { fala(tx, eu.id, "manda embora " + c.name); tx.drop(c.id); }
+    if (b.muros) tiraCampos(tx, (q) => q.by === eu.id);
+    if (!l.length && !b.muros) fala(tx, eu.id, "não tem nada invocado aqui");
+  };
+  P.sorte = (tx, _b, x, _a, t) => { const s = x.sorte; fala(tx, t.id, s ? "rola o dado de novo: " + s.de + " vira " + s.para + (s.fica ? "" : ", mas o primeiro era melhor") : "rola um dado de novo e fica com o resultado que preferir"); };
+
+  /** As armas da ficha: ataques comuns, sem limite de usos e que não são magia nem habilidade. */
+  A.armas = (w: Solto, c: Solto): Solto[] => E.actionsOf(w, c).filter((q: Solto) => !q.cont && !q.copiada && !q.enq && !+q.cost?.uses && !E.ehMagia(q) && !q.reage0 && E.ehAtaque(w.camp, q) && q.target?.who !== "allies");
+  P.arsenal = (tx, b, x, a, t) => {
+    if (!a || a.id === t.id) return;
+    const l = A.armas(tx, a).slice(0, Math.max(1, +b.max || 1));
+    if (!l.length) return fala(tx, a.id, "não tem nenhum ataque na ficha para usar");
+    /* bônus só para estes golpes */
+    const id = "arsenal" + E.rid(), tmp = Object.entries<Solto>(b.nv || {}).filter(([k]) => byId(tx.camp.effects, k)).map(([def, stacks], i) => ({ id: id + i, def, stacks, rounds: 0, by: a.id, fonte: id }));
+    a.effects = [...(a.effects || []), ...tmp];
+    for (const q of l) if (tx.chars[a.id] && !tx.chars[a.id].down && tx.chars[t.id] && !tx.chars[t.id].down) { fala(tx, a.id, "ataca " + t.name + " com " + q.name); E.resolve(tx, a.id, { ...acaoDe(q), target: { ...q.target, mode: "single" } }, [t.id], { lvl: (x.lvl || 0) + 1 }); }
+    if (tx.chars[a.id]) tx.chars[a.id].effects = (tx.chars[a.id].effects || []).filter((e: Solto) => e.fonte !== id);
+  };
+  P.devolve = (tx, b, _x, _a, t) => { tx.devUso = 1 + (+b.cd || 0); fala(tx, t.id, "falhou, e o uso não foi gasto" + (+b.cd ? ". Pode tentar de novo em " + b.cd + " rodadas" : "")); };
+  P.identidade = (tx, b, _x, a, t) => {
+    if (!a || a.id === t.id) return;
+    const l = E.actionsOf(tx, t).filter((q: Solto) => !q.item).slice(0, 30);
+    a.extras = [...(a.extras || []).filter((q: Solto) => q.enq !== b.enq), ...l.map((q: Solto) => ({ ...E.clone(q), id: "id" + E.rid(), cont: undefined, enq: b.enq }))];
+    fala(tx, a.id, "ganha as ações de " + t.name);
+  };
+  const emVolta = (tx: Solto, s: Solto, pt: Solto, r: number, f: (c: Solto) => boolean): Solto[] => todos(tx).filter((c) => c.scene === s.id && vivo(c) && !c.parede && c.kind !== "objeto" && !c.immortal && f(c) && G.cellsOf(c).some(([x, y]: number[]) => Math.hypot(x - pt.x, y - pt.y) <= r + .15));
+  P.explode = (tx, b, _x, a, t) => {
+    const eu = a || t, s = tx.scenes[b.cena || eu.scene], pt = b.pt;
+    if (!s || !pt) return;
+    const l = emVolta(tx, s, pt, +b.size || 1, (c) => E.rel(tx, eu, c) === "enemy"), cs: number[][] = [], R = +b.size || 1;
+    for (let y = Math.ceil(pt.y - R); y <= pt.y + R; y++) for (let x = Math.ceil(pt.x - R); x <= pt.x + R; x++) if (x >= 0 && y >= 0 && x < s.w && y < s.h && Math.hypot(x - pt.x, y - pt.y) <= R + .15) cs.push([x, y]);
+    tx.fx.push({ k: "cells", c: cs, dt: byId(tx.camp.dtypes, b.dt)?.color || "#fff3b0" });
+    s.blocks = (s.blocks || []).filter((q: Solto) => q.by !== eu.id || q.k !== b.marca);
+    fala(tx, eu.id, (b.nome || "o golpe marcado") + " cai" + (l.length ? "" : ", mas não atinge ninguém"));
+    for (const c of l) E.damage(tx, eu.id, c.id, Math.max(0, Math.floor(E.roll(b.f, E.getter(tx, eu, c)).total * Math.max(0, 1 + E.modSum(tx, eu, "dmg", c).pct / 100))), b.dt, { f: b.f });
+  };
+  E.PASSOSPT.queda = (tx: Solto, b: Solto, x: Solto, a: Solto, t: Solto, pt: Solto) => {
+    const eu = a || t, s = tx.scenes[eu.scene], ponto = { x: Math.floor(pt.x), y: Math.floor(pt.y) };
+    if (b.marca && byId(tx.camp.kinds, b.marca)) s.blocks = [...(s.blocks || []).filter((q: Solto) => q.x !== ponto.x || q.y !== ponto.y), { x: ponto.x, y: ponto.y, k: b.marca, until: null, by: eu.id }];
+    const e = E.giveEffect(tx, eu.id, eu.id, "preparo", 2, 1, { exato: true, nome: b.nome || "Golpe marcado", fonte: "queda" + E.rid(), fim: ["turnStart"], mods: [], trig: [{ id: "q", on: "turnStart", per: 1, once: "", blocks: [{ id: "q1", type: "explode", when: "hit", to: "self", f: b.f, dt: b.dt, size: b.size, nome: b.nome, marca: b.marca, pt: ponto, cena: eu.scene }] }] });
+    if (!e) P.explode(tx, { ...b, pt: ponto }, x, eu, eu, null);
+    else if (!tx.combat.on) { eu.effects = eu.effects.filter((q: Solto) => q.id !== e.id); P.explode(tx, { ...b, pt: ponto }, x, eu, eu, null); }
+  };
+  P.cadeia = (tx, b, x, a, t) => {
+    const s = tx.scenes[t.scene], dono = a && a.id !== t.id ? a : null, l = (s.blocks || []).filter((q: Solto) => q.k === b.kind && (!dono || q.by === dono.id) && !G.cellsOf(t).some(([u, v]: number[]) => u === q.x && v === q.y) && Math.hypot(q.x - t.x, q.y - t.y) <= (+b.r || 5) + .15);
+    if (!l.length) return;
+    s.blocks = s.blocks.filter((q: Solto) => !l.includes(q));
+    tx.say("text", { x: l.length > 1 ? l.length + " outras armadilhas disparam junto" : "outra armadilha dispara junto" });
+    tx.fx.push({ k: "cells", c: l.map((q: Solto) => [q.x, q.y]), dt: "#c99a5b" });
+    for (const q of l) for (const c of emVolta(tx, s, q, 1.5, (z) => !dono || E.rel(tx, dono, z) !== "ally")) { E.damage(tx, dono?.id || null, c.id, E.roll(b.f, E.getter(tx, dono || c, c)).total, b.dt || tx.camp.dtypes?.[0]?.id, { f: b.f }); E.runBlocks(tx, b.mais, { ...x, tgt: c.id, lvl: (x.lvl || 0) + 1 }); }
+  };
+
+  /* ---------- barreira ---------- */  /* ---------- barreira ---------- */
+  E.PASSOSPT.muro = (tx: Solto, b: Solto, x: Solto, a: Solto, t: Solto, pt: Solto, until: (n: Solto) => number | null) => {
+    const q = a || t, s = tx.scenes[q.scene], l = clamp(Math.round(+b.l) || 4, 1, 40), px = Math.floor(pt.x), py = Math.floor(pt.y), segs: number[][] = [], meio = Math.floor((l - 1) / 2);
+    if (b.forma === "caixa") {
+      const x0 = px - meio, y0 = py - meio, X = x0 + l, Y = y0 + l;
+      segs.push([x0, y0, X, y0], [X, y0, X, Y], [X, Y, x0, Y], [x0, Y, x0, y0]);
+    } else {
+      const c = G.center(q), dx = pt.x + .5 - c.x, dy = pt.y + .5 - c.y;
+      if (Math.abs(dx) >= Math.abs(dy)) { const X = dx >= 0 ? px : px + 1; segs.push([X, py - meio, X, py - meio + l]); } else { const Y = dy >= 0 ? py : py + 1; segs.push([px - meio, Y, px - meio + l, Y]); }
+    }
+    const hp = Math.max(1, Math.round(E.roll(b.hp || "30", E.getter(tx, a, t, x.extra)).total * (1 + (a ? E.modSum(tx, a, "escudo").pct : 0) / 100))), grupo = E.rid(), nome = b.nome || "Barreira";
+    const livre = a && E.stat(tx, a, "atravessa") > 0 ? todos(tx).filter((c) => c.scene === q.scene && !c.parede && E.rel(tx, a, c) === "ally").map((c) => c.id) : null;
+    const pronto = segs.map(([x1, y1, x2, y2]) => [clamp(x1, 0, s.w), clamp(y1, 0, s.h), clamp(x2, 0, s.w), clamp(y2, 0, s.h)]).filter(([x1, y1, x2, y2]) => x1 !== x2 || y1 !== y2);
+    s.walls = [...(s.walls || []), ...pronto.map(([x1, y1, x2, y2]) => ({ id: E.rid(), t: "janela", v: "campo", name: nome, x1, y1, x2, y2, open: false, hpMax: hp, hp, ca: 0, by: q.id, grupo, ...(livre ? { livre } : {}), ...(until(b.rounds) ? { until: until(b.rounds) } : tx.combat.on ? { until: 99999 } : {}) }))];
+    fala(tx, q.id, "ergue " + nome.toLowerCase() + " com " + hp + " de vida" + (+b.rounds ? " por " + b.rounds + " rodadas" : ""));
+  };
+
+  /* ---------- conversão de espaços de magia ---------- */
+  /** conv = {de: {nível: quantos}, para: nível}. Devolve {err} ou {soma, ganha, sobra}. lim = maior nível que dá para receber. */
+  E.contaConversao = (w: Solto, c: Solto, conv: Solto): Solto => {
+    const esp = E.espacos(w, c), para = esp.find((z: Solto) => z.n === +conv?.para), lim = A.limConv(w, c);
+    let soma = 0;
+    for (const k in conv?.de || {}) { const q = Math.trunc(+conv.de[k]) || 0, z = esp.find((y: Solto) => y.n === +k); if (q < 0 || (q && (!z || z.total - z.usados < q))) return { err: "Não há tantos espaços de nível " + k + "." }; if (q && +k === +conv.para) return { err: "Escolha níveis diferentes." }; soma += q * +k; }
+    if (!soma) return { err: "Escolha os espaços que vai gastar." };
+    if (!para || !para.total) return { err: "Escolha o nível que vai receber." };
+    if (para.n > lim) return { err: "Dá para converter só até o nível " + lim + "." };
+    const cabe = para.usados, q = Math.min(cabe, Math.floor(soma / para.n));
+    if (!cabe) return { err: "Os espaços de nível " + para.n + " já estão cheios." };
+    if (!q) return { err: "Faltam " + (para.n - soma) + " níveis para formar um espaço de nível " + para.n + "." };
+    return { soma, ganha: q, sobra: soma - q * para.n };
+  };
+  A.limConv = (w: Solto, c: Solto): number => Math.ceil(Math.max(0, ...[...E.concede(w, c).ents.values()].filter((p: Solto) => /mago/.test(E.slug(p.e.name))).map((p: Solto) => p.n), E.concede(w, c).ents.size ? 0 : E.nivel(w, c)) / 2) || Math.ceil(E.nivel(w, c) / 2);
+  P.converte = (tx, _b, x, _a, t) => {
+    const r = E.contaConversao(tx, t, x.conv);
+    if (r.err) return fala(tx, t.id, "não converte espaços: " + r.err);
+    for (const k in x.conv.de) { const q = Math.trunc(+x.conv.de[k]) || 0; if (q) Object.assign(t, E.espacoMuda(tx.camp, t, +k, { usados: E.espacos(tx, t).find((z: Solto) => z.n === +k).usados + q })); }
+    const p = E.espacos(tx, t).find((z: Solto) => z.n === +x.conv.para);
+    Object.assign(t, E.espacoMuda(tx.camp, t, p.n, { usados: p.usados - r.ganha }));
+    fala(tx, t.id, "troca " + Object.entries<Solto>(x.conv.de).filter(([, q]) => +q).map(([k, q]) => q + " de nível " + k).join(" e ") + " por " + r.ganha + (r.ganha > 1 ? " espaços" : " espaço") + " de nível " + p.n);
+  };
+
+  /* ---------- magias que mudam antes de mirar ---------- */
+  /** Separar a magia, acertar mais alvos, área maior, poupar aliados. */
+  E.ajustaMagia = (w: Solto, c: Solto, act: Solto): Solto => {
+    const g = act.target || {};
+    if (!E.ehMagia(act) || g.mode === "self" || act.ajustada) return act;
+    const ant = w.atq;
+    w.atq = { act };
+    try {
+      const cheio = E.modSum(w, c, "alvosMag").flat, parte = E.modSum(w, c, "divideMag").flat, n = Math.max(cheio, parte), pct = E.modSum(w, c, "areaMag").pct;
+      if (g.mode === "single" && n > 1) return { ...act, ajustada: 1, target: { ...g, mode: "multi", n }, ...(cheio >= parte ? {} : { dividir: 1 }) };
+      if (["area", "around"].includes(g.mode)) {
+        const so = g.who === "any" && E.modSum(w, c, "poupa").flat > 0;
+        if (pct || so) return { ...act, ajustada: 1, target: { ...g, size: Math.round((+g.size || 1) * (1 + pct / 100) * 100) / 100, who: so ? "enemies" : g.who } };
+      }
+      return act;
+    } finally { w.atq = ant; }
+  };
+  /* ---------- os passos novos em palavras ---------- */
+  const qt = (n: Solto, um: string, mais: string) => n + " " + (+n === 1 ? um : mais), rodadas = (n: Solto) => (+n ? " por " + qt(+n, "rodada", "rodadas") : "");
+  const TXT: Record<string, (b: Solto, camp: Solto) => string> = {
+    ataca: (b) => (b.acao ? "ataca com " + b.acao.name : "ataca com " + (b.nome || "um golpe") + ": " + b.f + " de dano"),
+    uso: (b) => "recupera " + (String(b.f || "").trim() ? (String(b.f).trim() === "1" ? "1 uso" : b.f + " usos") : "os usos") + " de " + (String(b.nomes || "").split(/\s*[,;]\s*/).filter(Boolean).join(", ") || "todas as habilidades"),
+    troca: (b) => "troca de lugar com " + (b.com || "o alvo"),
+    vez: () => "joga logo em seguida",
+    vidas: (b) => (b.modo === "media" ? "iguala a vida dos dois" : "troca a vida com o alvo") + (+b.max ? ", no máximo " + b.max : ""),
+    muta: (b) => "vira o efeito bom do alvo no contrário" + rodadas(b.rounds),
+    rouba: (b) => "rouba um efeito bom" + rodadas(b.rounds),
+    analisa: () => "descobre a CA, a vida e as fraquezas do alvo",
+    executa: (b) => "derrota quem ficou com menos de " + (b.pct || 20) + "% da vida",
+    rebobina: () => "volta ao lugar e à vida do começo da rodada",
+    clima: (b) => "muda o clima para " + (E.CLIMAS?.[b.k]?.n || "céu limpo").toLowerCase(),
+    converte: () => "converte espaços de magia",
+    repete: (b) => "repete a última magia com " + (b.pct || 50) + "% do efeito",
+    copia: () => "copia a última magia do alvo",
+    dispensa: (b) => (b.muros ? "desfaz a barreira" : "manda embora " + (b.nome || "o que invocou")),
+    extra: (b, camp) => { const n = String(b.f ?? 1).trim() || "1", k = String(b.what || "acts"); return k === "turno" ? "joga o turno de novo" : k === "ja" ? "ataca agora, fora da vez" : k === "moved" ? "anda mais " + n : "mais " + n + " " + (byId(E.actKinds(camp), k === "acts" ? "tp_acao" : k.slice(2))?.name || "ação"); },
+    summon: (b) => "coloca no mapa: " + (b.copia ? "uma cópia de quem usou" : b.novo?.name || b.tag || "um personagem") + rodadas(b.rounds),
+    say: () => "aparece um texto na conversa",
+    sorte: () => "rola o dado de novo",
+    arsenal: (b) => (+b.max > 1 ? "ataca com até " + b.max + " armas da ficha" : "ataca com a arma da ficha"),
+    devolve: (b) => "se falhar, não gasta o uso" + (+b.cd ? " e espera " + qt(+b.cd, "rodada", "rodadas") : ""),
+    identidade: () => "ganha as ações do alvo",
+    explode: (b) => b.f + " de dano em volta do ponto marcado",
+    cadeia: (b) => "dispara as armadilhas a até " + (b.r || 5),
+    queda: (b) => "cai no ponto no próximo turno: " + b.f + " de dano, raio " + b.size,
+    muro: (b) => "ergue " + (b.nome || "uma barreira").toLowerCase() + " com " + b.hp + " de vida" + rodadas(b.rounds),
+  };
+  const texto0 = E.stepText;
+  E.stepText = (camp: Solto, b: Solto): string => (TXT[b.type] ? TXT[b.type](b, camp) : texto0(camp, b)) + (b.type === "shield" && +b.rounds ? rodadas(b.rounds) : "") + (b.type === "effect" && +b.com ? " (a até " + b.com + ")" : "");
+  E.passosTexto = (camp: Solto, act: Solto): string => {
+    const l = (act.steps || []).filter((b: Solto) => b.type !== "say"), diz = (q: Solto[]) => [...new Set(q.map((b) => E.stepText(camp, b)).filter(Boolean))].join(", ");
+    if (!act.ops?.length || act.op != null) return diz(l);
+    return [diz(l.filter((b: Solto) => b.op == null)), ...act.ops.map((n: string, i: number) => { const t = diz(l.filter((b: Solto) => +b.op === i && b.op != null)); return n + (t && slug(t) !== slug(n) ? ": " + t : ""); })].filter(Boolean).join("; ");
+  };
+  /** A descrição diz mais do que os passos? É o caso de efeitos que só têm nome, como "Foco". */
+  E.melhorDesc = (camp: Solto, act: Solto): boolean => !!act.desc && !!act.steps?.length && (act.steps.every((b: Solto) => b.type === "say") || (!!act.cont && (act.ops?.length > 0 || act.steps.some((b: Solto) => b.type === "blocks" || (b.type === "effect" && !!b.nome)) || act.steps.filter((b: Solto) => b.conds?.list?.length).length > 2 || slug(E.passosTexto(camp, act)) === slug(act.name))));
+  if (!root.D) return;
+
+  /* ---------- perguntas antes de usar ---------- */
+  const { S, D, h, btn, ic } = root, U = () => root.U;
+  /* ---------- formulários dos passos novos ---------- */
+  const { f, ff, inp, sel, chk, opt } = D.F, dts = () => opt(S.camp.dtypes);
+  const quantas = (b: Solto, t = "Duração em rodadas") => f(t, inp(b, "rounds", { num: 1, min: 0 }));
+  const FORMAS: Record<string, (b: Solto, rf: () => void) => Solto> = {
+    ataca: (b, rf) => [f("Nome do ataque", inp(b, "nome", { len: 40 })), ff("Dano", b, "f"), f("Tipo", sel(b, "dt", dts(), null, { req: 1 })), ...(b.certo ? [] : [f("Dados de acerto", inp(b, "n", { num: 1, min: 1 })), f("Faces do dado", inp(b, "d", { num: 1, min: 2 })), ff("Bônus no acerto", b, "bonus")]), chk(b, "certo", "Acerta sempre", rf)],
+    uso: (b) => [f("Quais habilidades", inp(b, "nomes", { ph: "ex.: Golpe Duplo, Provocar" }), "Separe por vírgula. Vazio = todas."), ff("Quantos usos", b, "f", "vazio = todos")],
+    troca: (b) => [f("Com quem", inp(b, "com", { ph: "o alvo" }), "Vazio = o alvo. Ou o nome do que ele invocou."), b.com && chk(b, "quebra", "Depois da troca, o que foi invocado some")],
+    vidas: (b, rf) => [f("O que faz", sel(b, "modo", [["troca", "troca a vida dos dois"], ["media", "iguala a vida de um aliado e de um inimigo"]], rf, { req: 1 })), f("Mudança máxima", inp(b, "max", { num: 1, min: 0 }), "0 = sem limite")],
+    muta: (b) => quantas(b),
+    rouba: (b) => quantas(b),
+    executa: (b) => f("Se estiver com menos de (% da vida)", inp(b, "pct", { num: 1, min: 1, max: 99 }), "Chefes com estágios não caem sozinhos."),
+    clima: (b) => f("Clima", sel(b, "k", [["nada", "Céu limpo"], ...Object.entries<Solto>(E.CLIMAS || {}).filter(([k]) => k !== "nada").map(([k, q]) => [k, q.n])])),
+    repete: (b) => f("Com quanto do efeito (%)", inp(b, "pct", { num: 1, min: 1 })),
+    dispensa: (b) => f("O que", inp(b, "nome", { ph: "tudo" }), "O nome do que foi invocado. Vazio = tudo."),
+    arsenal: (b) => f("Quantas armas", inp(b, "max", { num: 1, min: 1 }), "Usa as primeiras da ficha, na ordem."),
+    devolve: (b) => f("Espera para tentar de novo", inp(b, "cd", { num: 1, min: 0 }), "em rodadas"),
+    explode: (b) => [ff("Dano", b, "f"), f("Tipo", sel(b, "dt", dts(), null, { req: 1 })), f("Raio em casas", inp(b, "size", { num: 1, min: 0 }))],
+    queda: (b) => [f("Nome", inp(b, "nome", { len: 40, ph: "Golpe marcado" })), ff("Dano", b, "f"), f("Tipo", sel(b, "dt", dts(), null, { req: 1 })), f("Raio em casas", inp(b, "size", { num: 1, min: 0 }), "O alvo da ação precisa ser “Um ponto do mapa”.")],
+    cadeia: (b) => [f("Armadilha", sel(b, "kind", opt(S.camp.kinds.filter((k: Solto) => !k.tile)), null, { req: 1 })), f("Até quantas casas", inp(b, "r", { num: 1, min: 1 })), ff("Dano de cada uma", b, "f")],
+    muro: (b) => [f("Nome", inp(b, "nome", { len: 40, ph: "Barreira" })), f("Forma", sel(b, "forma", [["linha", "parede reta"], ["caixa", "caixa fechada"]], null, { req: 1 })), f("Tamanho em casas", inp(b, "l", { num: 1, min: 1, max: 40 })), ff("Vida", b, "hp"), quantas(b, "Rodadas (0 = até quebrar)")],
+  };
+  A.forma = (b: Solto, rf: () => void): Solto => FORMAS[b.type]?.(b, rf) ?? null;
+  /** O que mais um passo de efeito pode ter: só perto de alguém, só contra o alvo, e o que vem depois. */
+  A.formaEfeito = (b: Solto, rf: () => void): Solto => h("div", { class: "col" },
+    h("div", { class: "rr" }, h("span", {}, "Só vale a até"), inp(b, "com", { num: 1, c: "n", min: 0, blank: 1, t: "Distância em casas entre quem usou e o alvo" }), h("span", {}, "casas um do outro (vazio = em qualquer lugar)")),
+    b.to === "self" && chk(b, "em", "Só vale contra o alvo desta ação"),
+    b.depois?.length ? h("div", { class: "col" }, h("b", {}, "Quando acabar o tempo"), D.steps(b, "depois", rf, { plain: 1 })) : h("div", {}, h("button", { type: "button", class: "lk", onclick: () => { b.depois = [E.newStep("effect", { when: "hit" })]; rf(); } }, "Fazer algo quando acabar o tempo")));
+  /** Escolhas de uma ação: uma por linha. Cada passo diz em qual delas vale. */
+  A.formaOps = (x: Solto, rf: () => void): Solto => {
+    const l: string[] = x.ops || [];
+    return h("div", { class: "col" }, ...l.map((n, i) => h("div", { class: "rr" }, h("input", { value: n, maxlength: 40, "aria-label": "Opção " + (i + 1), onchange: (e: Solto) => { l[i] = e.target.value.trim() || "Opção " + (i + 1); rf(); } }), btn("", () => {
+      l.splice(i, 1);
+      x.steps = x.steps.filter((b: Solto) => b.op == null || +b.op !== i); for (const b of x.steps) if (+b.op > i) b.op--;
+      if (!l.length) { delete x.ops; for (const b of x.steps) delete b.op; }
+      rf();
+    }, { c: "sm ic", i: "x", t: "Tirar a opção " + n }))), h("div", {}, btn("Opção", () => { x.ops = [...l, "Opção " + (l.length + 1)]; rf(); }, { c: "sm", i: "mais" })), h("small", {}, l.length ? "Quem usa escolhe uma. Em cada passo acima, diga em qual opção ele vale." : "Para uma ação que faz coisas diferentes, como Empurrar ou Derrubar."));
+  };
+  /** O conteúdo da campanha fala de arma de mestre? */
+  const usaMestre = new WeakMap<object, boolean>();
+  A.temMestre = (camp: Solto): boolean => { const l = camp?.conteudo; if (!l?.length) return false; if (!usaMestre.has(l)) usaMestre.set(l, JSON.stringify(l).includes('"marcada"')); return !!usaMestre.get(l); };
+
+  /** Abre a escolha de uma ação com opções, ou a conversão de espaços. Devolve true se abriu. */
+  A.pergunta = (c: Solto, act: Solto): boolean => {
+    if (act.ops?.length && act.op == null) {
+      const vai = (i: number, m: Solto) => { m.close(); const q = S.chars[c.id]; if (q) U().startAim(q, E.opcoesDe(act)[i]); };
+      D.open({ title: act.name, w: 420, draft: null, body: () => h("div", { class: "col ops" }, h("p", { class: "note" }, "Escolha o que fazer:"), ...act.ops.map((n: string, i: number) => btn(n, (_e: Solto) => vai(i, D.stack[D.stack.length - 1]), { i: act.icon || "estrela" }))), foot: (m: Solto) => [btn("Cancelar", () => m.close())] });
+      return true;
+    }
+    if ((act.steps || []).some((b: Solto) => b.type === "converte") && !act.conv) { A.converte(c, act); return true; }
+    return false;
+  };
+  A.converte = (c: Solto, act: Solto) => {
+    const conv: Solto = { de: {}, para: 0 };
+    D.open({
+      title: act.name, w: 460, draft: null,
+      body: (_d: Solto, rf: () => void) => {
+        const q = S.chars[c.id], w = S.world(), l = q ? E.espacos(w, q).filter((z: Solto) => z.total > 0) : [], lim = q ? A.limConv(w, q) : 0, r = q ? E.contaConversao(w, q, conv) : {};
+        const muda = (n: number, v: number) => { conv.de[n] = Math.max(0, (conv.de[n] || 0) + v); rf(); };
+        return [
+          h("p", { class: "note" }, "A soma dos níveis precisa bater. Dá para receber espaços até o nível " + lim + "."),
+          h("h3", {}, "Gastar"),
+          h("div", { class: "col" }, ...l.map((z: Solto) => { const livre = z.total - z.usados, n = conv.de[z.n] || 0; return h("div", { class: "row nw convl" }, h("span", { class: "t" }, h("b", {}, "Nível " + z.n), h("small", {}, livre + " de " + z.total + " livres")), btn("", () => muda(z.n, -1), { c: "sm ic", i: "menos", t: "Gastar um a menos de nível " + z.n, off: !n }), h("b", { class: "q" }, String(n)), btn("", () => muda(z.n, 1), { c: "sm ic", i: "mais", t: "Gastar um a mais de nível " + z.n, off: n >= livre || z.n === conv.para })); })),
+          h("h3", {}, "Receber"),
+          h("div", { class: "row" }, ...l.filter((z: Solto) => z.n <= lim).map((z: Solto) => h("button", { type: "button", class: "b sm", "aria-pressed": String(conv.para === z.n), disabled: !z.usados, title: z.usados ? "" : "Já estão todos cheios", onclick: () => { conv.para = z.n; delete conv.de[z.n]; rf(); } }, "Nível " + z.n))),
+          h("p", { class: "note", "aria-live": "polite" }, r.err || "Você recebe " + r.ganha + (r.ganha > 1 ? " espaços" : " espaço") + " de nível " + conv.para + (r.sobra ? ". Sobram " + r.sobra + " níveis, que se perdem." : ".")),
+        ];
+      },
+      foot: (m: Solto) => [btn("Cancelar", () => m.close()), h("span", { class: "sp" }), btn("Converter", () => { const q = S.chars[c.id]; if (!q) return m.close(); const r = E.contaConversao(S.world(), q, conv); if (r.err) return U().toast(r.err); m.close(); U().startAim(q, { ...act, conv: E.clone(conv) }); }, { c: "go", i: "ok" })],
+    });
+  };
+}
+
+/*
+ * Poderes que cada pessoa monta: o Familiar do bruxo, as criações do artífice, as formas do druida...
+ *
+ * Nas regras, a concessão {t: 'monta', k, name, um, modo, alvo, max, soma, junta, pronto, sug, dica} abre uma lista na ficha:
+ *   modo   'acao' = opções de uma habilidade; 'criatura' = a peça que a habilidade põe no mapa; 'sempre' = vale o tempo todo;
+ *          'contrato' = vale depois que a condição é cumprida
+ *   alvo   habilidades que usam a lista, pelo nome ou por 'e:' + id. Vazio nos modos 'sempre' e 'contrato'
+ *   max    quantos valem ao mesmo tempo (fórmula, 0 = sem limite). soma: entra junto com o que a habilidade já faz. junta: quantos por uso
+ *   pronto lista de poderes prontos do sistema (TR_SUG). sug: os que o mestre guardou nesta campanha
+ * Na ficha: c.meus = {[k]: [poder]}, e um poder = {id, name, icon, img, desc, ok, off, quebrado, nota, nv, gasta} mais o que ele faz:
+ *   acao (alvo, acerto e passos), novo (a criatura), g (concessões ligadas o tempo todo), junto (ações a mais), cond, st e pen (contratos)
+ * ok = o mestre aprovou. camp.settings.meus: quando a aprovação é pedida ('novas', 'todas' ou 'livre').
+ *
+ * Passos novos: 'veste' muda a aparência enquanto um efeito durar; 'aprimora' melhora um item escolhido.
+ */
+function vttPoderes(root: Solto) {
+  "use strict";
+  const { E, C } = root, slug = E.slug, P = E.PASSOS as Record<string, (tx: Solto, b: Solto, x: Solto, a: Solto, t: Solto, g: Solto) => void>, fala = (tx: Solto, t: string, x: string) => tx.say("text", { t, x });
+  E.MODOS_MEUS = [["acao", "São opções de uma habilidade"], ["criatura", "É a criatura que a habilidade chama"], ["sempre", "Vale o tempo todo"], ["contrato", "Vale depois de cumprir uma condição"]];
+
+  /* ---------- regras ---------- */
+  const normal = (g: Solto): Solto => ({ ...g, k: g.k || g.id, name: g.name || "Poderes", um: g.um || "poder", modo: g.modo || "sempre", alvo: g.alvo || [], junta: +g.junta || 1 });
+  C.CONCEDE.monta = {
+    n: "Deixar cada pessoa montar a sua", d: { k: "", name: "", um: "", modo: "acao", alvo: [], max: "0", soma: false, junta: 1, pronto: "", sug: [], dica: "" },
+    texto: (_camp: Solto, g: Solto) => "cada pessoa monta: " + (g.name || "os próprios poderes"),
+    /* sug vem da regra sem o nível trocado por número: o poder copiado continua crescendo com a classe */
+    aplica: (g: Solto, r: Solto, x: Solto) => r.montas.push({ ...normal(g), sug: (x.f.g || []).find((q: Solto) => q.id === g.id)?.sug || g.sug || [], max: Math.max(0, Math.trunc(E.roll(String(g.max || "0"), E.getter(x.w, x.c), { avg: true }).total)), p: x.p, f: x.f }),
+  };
+  E.montas = (w: Solto, c: Solto): Solto[] => E.concede(w, c).montas || [];
+  E.meusDe = (c: Solto, k: string): Solto[] => c.meus?.[k] || [];
+  E.meuPede = (camp: Solto): string => camp.settings?.meus || "novas";
+  E.meuVale = (camp: Solto, p: Solto): boolean => !p.off && !p.quebrado && (!!p.ok || E.meuPede(camp) === "livre");
+  /** Os que estão valendo agora, sem passar do limite da lista. */
+  E.meusAtivos = (camp: Solto, c: Solto, d: Solto): Solto[] => E.meusDe(c, d.k).filter((p: Solto) => E.meuVale(camp, p)).slice(0, d.max || undefined);
+  /** O que o poder faz, sem nomes, aparência nem ids: serve para saber se alguém mudou as regras dele. */
+  E.meuMec = (p: Solto): string => {
+    const { name: _n, art: _a, img: _i, forma: _f, color: _c, ...novo } = p.novo || {}, limpa = (v: Solto): Solto => {
+      if (Array.isArray(v)) return v.map(limpa);
+      if (!v || typeof v !== "object") return v === "" || v === false || v == null ? undefined : String(v);
+      const o: Solto = {};
+      for (const k of Object.keys(v).sort()) { if (["id", "name", "icon", "desc", "nome", "fonte", "art", "img", "enq"].includes(k) || (k === "conds" && !v[k]?.list?.length)) continue; const n = limpa(v[k]); if (n !== undefined && JSON.stringify(n) !== "{}" && JSON.stringify(n) !== "[]") o[k] = n; }
+      return o;
+    };
+    const t = JSON.stringify(limpa({ acao: p.acao, novo, g: p.g, junto: p.junto, pen: p.pen, gasta: +p.gasta > 1 ? p.gasta : undefined }));
+    return t === "{}" || p.cond ? t + "|" + slug(p.cond || p.desc || "") : t;
+  };
+  /* contas que já dão para fazer viram número: "(2+piso(7/5))d6" aparece como 3d6 */
+  const LIVRE = /[a-z_]/i, conta = (s: string): number | null => (LIVRE.test(s.replace(/\b(piso|teto|min|max|abs)\b/g, "")) ? null : E.formulaError(s, { attrs: [], vars: [] }) ? null : Math.trunc(E.roll(s, () => 0, { avg: true }).total));
+  const resolve = (v: Solto, k = ""): Solto => {
+    if (Array.isArray(v)) return v.map((q) => resolve(q, k));
+    if (v && typeof v === "object") { const o: Solto = {}; for (const q in v) o[q] = resolve(v[q], q); return o; }
+    if (typeof v !== "string" || !["f", "hp", "hpF", "bonus", "dc", "stacks"].includes(k)) return v;
+    const t = v.replace(/\(((?:[^()]|\([^()]*\))*)\)d(\d+)/g, (q, a, b) => { const n = conta(a); return n == null ? q : Math.max(1, n) + "d" + b; });
+    if (/d\d/.test(t)) return t;
+    const n = conta(t); return n == null ? t : String(n);
+  };
+  const noNivel = (p: Solto, n: number): Solto => resolve(C.comNivel(p, n));
+  const PASSIVAS = (g: Solto) => !["ent", "esc", "libera", "monta", "tira", "prof", "acao"].includes(g.t);
+  /** Chamado no fim do cálculo do conteúdo de uma ficha: põe as listas nas ações e liga o que vale sempre. */
+  E.poeMeus = (w: Solto, c: Solto, r: Solto, antes: Solto): void => {
+    const por = new Map<string, Solto>();
+    for (const m of r.montas) { const d = por.get(m.k); if (!d) por.set(m.k, { ...m }); else { const livre = !d.max || !m.max; Object.assign(d, { max: livre ? 0 : Math.max(d.max, m.max), junta: Math.max(d.junta, m.junta), alvo: [...new Set([...d.alvo, ...m.alvo])], sug: [...(d.sug || []), ...(m.sug || []).filter((q: Solto) => !(d.sug || []).some((z: Solto) => z.id === q.id))] }); } }
+    r.montas = [...por.values()];
+    for (const d of r.montas) {
+      const l = E.meusAtivos(w.camp, c, d).map((p: Solto) => noNivel(p, d.p.n));
+      const liga = (p: Solto, g: Solto[], k: string, acao: Solto) => {
+        const x: Solto = { w, c, p: d.p, f: { id: "m_" + p.id, name: p.name }, antes, mods: [], triggers: [], poe: () => { } };
+        C.aplicaTodas((g || []).filter(PASSIVAS), r, x);
+        if (x.mods.length || x.triggers.length) r.fontes.push({ src: p.name || d.um, mods: x.mods, triggers: x.triggers, key: k + p.id, stacks: 1 });
+        for (const [i, a] of [acao, ...(acao === undefined ? [] : p.junto || [])].entries()) if (a) r.acoes.push({ ...E.acaoToda(a), id: "m_" + p.id + (i ? "_" + i : ""), name: (i && a.name) || p.name, icon: a.icon || p.icon || "estrela", desc: (i ? a.desc : p.desc) || "", cont: d.p.e.id, mk: d.k, meu: p.id });
+      };
+      if (d.modo === "sempre") for (const p of l) liga(p, p.g, "m", p.acao || null);
+      else if (d.modo === "contrato") for (const p of l) { if (p.st === "feito") liga(p, p.g, "m", p.acao || null); if (p.st === "quebrado") liga(p, p.pen, "mp", undefined); }
+      else {
+        for (const p of l) if (p.g?.length || p.junto?.length) liga(p, p.g, "m", null);
+        const nomes = d.alvo.filter((q: string) => !q.startsWith("e:")).map(slug);
+        r.acoes = r.acoes.map((a: Solto) => (!a.meu && (d.alvo.includes("e:" + a.cont) || nomes.includes(slug(a.name))) ? { ...a, mk: d.k, meus: { k: d.k, name: d.name, um: d.um, modo: d.modo, soma: !!d.soma, junta: d.junta, l } } : a));
+      }
+    }
+  };
+  /* dois poderes num uso só, como a Multitransformação */
+  const mistura = (l: Solto[]): Solto => ({
+    id: l.map((p) => p.id).join("+"), name: l.map((p) => p.name).join(" e "), icon: l[0].icon, img: l[0].img, desc: l.map((p) => p.desc).filter(Boolean).join(" "), gasta: Math.max(...l.map((p) => +p.gasta || 1)),
+    acao: { ...l[0].acao, steps: l.flatMap((p, i) => (p.acao?.steps || []).map((s: Solto) => (i && s.type === "veste" ? { ...s, so: 1 } : s))) },
+  });
+  /** A ação pronta para usar, com o poder escolhido no lugar. */
+  E.meuAto = (act: Solto, p0: Solto | Solto[]): Solto => {
+    const l = Array.isArray(p0) ? p0 : [p0], p = l.length > 1 ? mistura(l) : l[0], { meus: m, ops: _o, ...b } = act, q = p.acao || {}, cost = { ...b.cost };
+    if (+p.gasta > 1 && cost.vars?.length) cost.vars = cost.vars.map((v: Solto) => ({ ...v, n: (+v.n || 1) * +p.gasta }));
+    if (+q.cost?.cd) cost.cd = +q.cost.cd;
+    const cara = { op: "m:" + p.id, meu: p.id, mk: m?.k ?? act.mk, name: b.name + ": " + p.name, icon: p.icon || b.icon, desc: p.desc || b.desc, cost };
+    if (m?.modo === "criatura") {
+      const tira = (o: Solto) => Object.fromEntries(Object.entries<Solto>(o || {}).filter(([, v]) => v !== "" && v != null)), n = tira(p.novo);
+      const junta = (s: Solto) => { const z = s.novo || {}, f = { ...z, ...n, name: p.name, traits: [...(z.traits || []), ...(n.traits || [])], auras: [...(z.auras || []), ...(n.auras || [])], actions: n.actions?.length ? n.actions : z.actions || [] }; if (n.hpMax != null && n.hpF == null) delete f.hpF; return { ...s, tag: s.tag || z.name, novo: f }; };
+      return { ...b, ...cara, steps: (b.steps || []).map((s: Solto) => (s.type === "summon" ? junta(s) : s)) };
+    }
+    const passos = (q.steps || []).filter((s: Solto) => s.op == null), base = (b.steps || []).filter((s: Solto) => s.op == null && s.type !== "say");
+    if (m?.soma) return { ...b, ...cara, steps: [...base, ...passos], conds: juntaConds(b.conds, q.conds) };
+    const N = E.newAction({});
+    return { ...b, ...cara, target: { ...N.target, ...(q.target || { mode: "self" }) }, hit: { ...N.hit, ...(q.hit || { mode: "auto" }) }, conds: juntaConds(b.conds, q.conds), ...(q.magic != null ? { magic: q.magic } : {}), ...(q.conc ? { conc: true } : {}), ...(q.anim ? { anim: q.anim, animCor: q.animCor } : {}), repeat: q.repeat || b.repeat, steps: passos.length ? passos : [{ id: "diz", type: "say", when: "cast", to: "self", x: "{eu} usa " + p.name + ". " + (p.desc || "O mestre diz o que acontece.") }] };
+  };
+  const juntaConds = (a: Solto, b: Solto): Solto => (!b?.list?.length ? a : !a?.list?.length ? b : { mode: "all", list: [...a.list, ...b.list] });
+  E.meusAtos = (act: Solto): Solto[] => (act.meus?.l || []).map((p: Solto) => E.meuAto(act, p));
+  const opcoes0 = E.opcoesDe;
+  E.opcoesDe = (act: Solto): Solto[] => { if (!act.meus || act.op != null) return opcoes0(act); const { meus: _m, ...b } = act; return [...E.meusAtos(act), ...(b.ops?.length ? opcoes0(b) : [{ ...b, op: "base" }])]; };
+  /* Sobrecarga: a criação usada com o poder dobrado quebra */
+  const usa0 = E.use;
+  E.use = (w: Solto, p: Solto): Solto => {
+    const c = w.chars[p.actor], k = p.act?.mk, ids = String(p.act?.meu || "").split("+"), sobre = k && p.act.meu && (c?.effects || []).some((e: Solto) => slug(e.nome || "") === "sobrecarga"), out = usa0(w, p);
+    if (!out || !sobre || !E.meusDe(c, k).some((q: Solto) => ids.includes(q.id))) return out;
+    const meus = { ...c.meus, [k]: E.meusDe(c, k).map((q: Solto) => (ids.includes(q.id) ? { ...q, quebrado: true } : q)) };
+    (out.chars[c.id] = out.chars[c.id] || {}).meus = meus; (out.undo.chars[c.id] = out.undo.chars[c.id] || {}).meus = E.clone(c.meus);
+    out.lines.push({ k: "text", t: c.id, x: "vê a criação se desfazer depois da sobrecarga" });
+    return out;
+  };
+
+  /* ---------- passos novos ---------- */
+  Object.assign(E.TYPES, {
+    veste: { n: "Mudar de aparência", d: { nome: "", com: "", art: "", img: null, size: "", alt: 0, actions: [] } },
+    aprimora: { n: "Melhorar um item", d: { nome: "Aprimorado", mods: [], trig: [] } },
+  });
+  const CARA = ["art", "img", "forma", "size", "alt"], acomoda = (tx: Solto, c: Solto) => { const s = tx.scenes?.[c.scene]; if (!s || s.free) return; c.x = E.clamp(c.x, 0, Math.max(0, s.w - c.size)); c.y = E.clamp(c.y, 0, Math.max(0, s.h - c.size)); const p = E.freeSpot?.(s, tx.camp.kinds, c, Object.values<Solto>(tx.chars).filter((q) => q.scene === c.scene && q.id !== c.id && !q.down && !q.tpl)); if (p) { c.x = p.x; c.y = p.y; } };
+  P.veste = (tx, b, _x, _a, t) => {
+    const nome = b.nome || "Outra forma";
+    if (!b.so && t.veste) despe(tx, t);
+    t.veste = { l: [...(t.veste?.l || []), nome], com: b.com || t.veste?.com || "", era: t.veste?.era || Object.fromEntries(CARA.map((k) => [k, t[k] ?? null])), fim: null };
+    if (!b.so) { const tam = t.size || 1; if (b.img) t.img = b.img; else if (b.art) { t.art = b.art; t.img = null; } if (+b.size > 0) t.size = +b.size; if ((t.size || 1) > tam) acomoda(tx, t); }
+    if (+b.alt) t.alt = Math.max(+t.alt || 0, +b.alt);
+    t.veste.fim = Object.fromEntries(CARA.map((k) => [k, t[k] ?? null]));
+    if (b.actions?.length) t.extras = [...(t.extras || []), ...b.actions.map((q: Solto) => ({ ...E.acaoToda(q), id: "v" + E.rid(), enq: nome, daForma: 1 }))];
+  };
+  const despe = (tx: Solto, c: Solto) => {
+    const v = c.veste, tam = c.size || 1;
+    for (const k of CARA) if (JSON.stringify(c[k] ?? null) === JSON.stringify(v.fim?.[k] ?? null)) c[k] = v.era[k] ?? (k === "alt" ? 0 : k === "size" ? 1 : k === "forma" ? "" : null);
+    c.extras = (c.extras || []).filter((q: Solto) => !(q.daForma && v.l.includes(q.enq)));
+    c.effects = (c.effects || []).filter((e: Solto) => !v.l.includes(e.nome));
+    delete c.veste;
+    if ((c.size || 1) > tam) acomoda(tx, c);
+  };
+  /** Quem perdeu o efeito da forma volta à aparência de antes. */
+  E.confereForma = (tx: Solto, c: Solto): boolean => {
+    const v = c.veste; if (!v) return false;
+    const tem = (n: string) => (c.effects || []).some((e: Solto) => e.nome === n);
+    if (v.com ? (c.effects || []).some((e: Solto) => e.def === v.com) : tem(v.l[0])) return false;
+    despe(tx, c); return true;
+  };
+  const solta0 = E.soltaControle;
+  E.soltaControle = (tx: Solto) => { solta0(tx); for (const c of Object.values<Solto>(tx.chars)) if (c.veste && E.confereForma(tx, c)) fala(tx, c.id, "volta à aparência de antes"); };
+  P.aprimora = (tx, b, _x, a, t) => {
+    const c = tx.chars[b.de] || t, it = (c.inv || []).find((i: Solto) => i.id === b.item), nome = b.nome || "Aprimorado";
+    if (!it) return fala(tx, (a || t).id, "não escolheu o que melhorar");
+    if (it.aprim?.includes(nome)) return fala(tx, c.id, "já tem " + nome + " em " + it.name);
+    c.inv = c.inv.map((i: Solto) => (i !== it ? i : { ...i, mods: [...(i.mods || []), ...E.clone(b.mods || [])], triggers: [...(i.triggers || []), ...(b.trig || []).map((q: Solto) => ({ ...E.clone(q), id: E.rid() }))], aprim: [...(i.aprim || []), nome], desc: [i.desc, nome + (b.txt ? ": " + b.txt : "") + "."].filter(Boolean).join(" ") }));
+    fala(tx, c.id, "agora tem " + nome + " em " + it.name);
+  };
+  const texto0 = E.stepText;
+  /* quem o passo atinge, quando não é só o alvo */
+  const EM: Record<string, [string, string]> = { tenemies: [" nos inimigos a até ", " do alvo"], tallies: [" nos aliados a até ", " do alvo"], enemies: [" nos inimigos a até ", ""], allies: [" nos aliados a até ", ""], ferido: [" no aliado mais ferido a até ", ""], perto: [" no inimigo mais perto, a até ", ""], todos: [" em todos a até ", ""] };
+  E.stepText = (camp: Solto, b: Solto): string => (b.type === "veste" ? (b.art || b.img ? "muda de aparência" : +b.alt ? "voa" : "muda de forma") : b.type === "aprimora" ? "melhora um item: " + ((b.mods || []).map((m: Solto) => C.modTxt(camp, m)).join(", ") || b.txt || b.nome) : ((t) => t && t + (EM[b.to] ? EM[b.to][0] + (b.r || 1) + EM[b.to][1] : ""))(texto0(camp, b)));
+
+  /* ---------- poderes prontos ---------- */
+  /** Os prontos do sistema e os que o mestre guardou, com o nível em que cada um abre. */
+  E.meusProntos = (d: Solto): Solto[] => [...(d.sug || []), ...(d.pronto ? root.TR_SUG?.()[d.pronto] || [] : [])];
+  if (!root.D) return;
+
+  /* ========== mesa ========== */
+  const { S, D, M, h, btn, ic } = root, F = D.F, { f, ff, inp, sel, chk, fs, delb } = F, U = () => root.U, mestre = () => U().gm && !U().view, X: Solto = (root.MEUS = {});
+  const pode = (c: Solto) => !!c && U().can(c) && !S.readonly, pl = (n: number, um: string, mais: string) => n + " " + (n === 1 ? um : mais), Maiu = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const defDe = (c: Solto, k: string): Solto => c && E.montas(S.world(), c).find((d: Solto) => d.k === k), grava = (cid: string, k: string, l: Solto[]) => { const c = S.chars[cid]; if (c) S.patch("char", cid, { meus: { ...c.meus, [k]: l } }); };
+  const ehPeca = (d: Solto, p: Solto) => d?.modo === "criatura" || !!p.novo, cara = (d: Solto, p: Solto, c?: Solto) => (ehPeca(d, p) ? root.disc({ kind: "invocado", team: c?.team, art: p.novo?.art || "espirito", img: p.novo?.img || null }) : ic(p.icon || "estrela"));
+  const MARCAS: Record<string, string> = { intocavel: "não pode ser acertado", invisible: "não pode ser visto", semacao: "não pode usar Ações", stun: "perde o turno", revela: "não consegue ficar invisível", imparavel: "nada impede de andar ou agir", undying: "não cai", silence: "não usa magia", root: "não sai do lugar" };
+  const mods = (l: Solto[]): string => { const de = (q?: string) => (l || []).filter((m) => (m.quem || "") === (q || "")).map((m) => C.modTxt(S.camp, m)).join(", "); return [de(), de("allies") && "aliados: " + de("allies"), de("enemies") && "inimigos: " + de("enemies")].filter(Boolean).join("; "); }, regras = (l: Solto[]): string => (l || []).map((q) => C.featTxt(S.camp, { g: [{ t: "regra", triggers: [q] }] }).toLowerCase() + (q.once === "turno" ? ", 1 vez por turno" : q.once === "combate" ? ", 1 vez por combate" : "")).join("; "), durante = (n: Solto): string => (+n > 0 && +n < 90 ? " por " + pl(+n, "rodada", "rodadas") : ""), junto = (...l: Solto[]): string => l.filter(Boolean).join(", ");
+  const criatura = (n: Solto): string => junto(n.hpF ? "vida " + n.hpF : n.hpMax && "vida " + n.hpMax, n.ca && "CA " + n.ca, n.move !== "" && n.move != null && "anda " + n.move, +n.alt > 0 && "voa", +n.size > 1 && "ocupa " + n.size + " × " + n.size, +n.vision > 0 && "enxerga até " + n.vision, +n.dark > 0 && "enxerga no escuro", ...(n.traits || []).map((q: Solto) => junto(mods(q.mods), regras(q.triggers))), ...(n.actions || []).map((a: Solto) => a.name + ": " + passos(a.steps)));
+  /** Um passo com tudo que ele faz, até quando o efeito só tem nome. */
+  const passo = (b: Solto): string => {
+    const quem = b.to === "self" && b.fora ? "você: " : "";
+    if (b.type === "effect" && b.nome) { const t = junto(mods(b.mods), ...Object.keys(b.flags || {}).map((k) => MARCAS[k]), b.aura && (mods(b.aura.mods) || Object.keys(b.aura.flags || {}).map((k) => MARCAS[k]).join(", ")) && (b.aura.who === "allies" ? "aliados" : "inimigos") + " a até " + b.aura.r + " casas: " + junto(mods(b.aura.mods), ...Object.keys(b.aura.flags || {}).map((k) => MARCAS[k])), regras(b.trig)); return t ? quem + t + durante(b.rounds) : ""; }
+    if (b.type === "blocks") { const k = E.byId(S.camp.kinds, b.kind); return k ? junto(mods(k.mods), regras(k.triggers), k.onEnter?.length && "quem entra: " + passos(k.onEnter)) + durante(b.rounds) : ""; }
+    if (b.type === "veste") return junto(b.art || b.img ? "muda de aparência" : "", +b.alt > 0 && "voa", +b.size > 1 && "ocupa " + b.size + " × " + b.size, ...(b.actions || []).map((a: Solto) => a.name + ": " + passos(a.steps)));
+    if (b.type === "summon" && b.novo) return "chama " + b.novo.name + " (" + criatura(b.novo) + ")" + durante(b.rounds);
+    if (b.type === "clear" && !b.r) return "";
+    return E.stepText(S.camp, b);
+  }, passos = (l: Solto[]): string => [...new Set((l || []).filter((b) => b.type !== "say").map(passo).filter(Boolean))].join(", ");
+  const PALAVRAS: [RegExp, string][] = [[/a cada 1 de dano (causado|sofrido)/gi, "com dano $1"], [/cura quantia\/2/gi, "cura metade do dano"], [/quantia\/2 de dano/gi, "metade do dano como dano"], [/(alvo\.)?vidamax\/2/gi, "metade da vida máxima"], [/(alvo\.)?vidamax\/4/gi, "um quarto da vida máxima"], [/(alvo\.)?vidamax\/10/gi, "um décimo da vida máxima"], [/(alvo\.)?vidamax/gi, "a vida máxima"],
+    [/piso\((nivel|[a-z]+)\/(\d+)\)/gi, "$1/$2"], [/max\((\w+),(\w+)\)/gi, "o maior entre $1 e $2"], [/teleportar para o ponto/gi, "teleporta até o ponto"], [/criar luz/gi, "cria luz"], [/remover efeitos/gi, "tira efeitos ruins"], [/alcance 200/gi, "em qualquer lugar"], [/em volta, (\d+)/gi, "em volta, até $1 casas"], [/CD (\d+)\+/g, "CD $1 + "]];
+  /** O que o poder faz, em palavras. */
+  X.texto = (d: Solto, p0: Solto): string => PALAVRAS.reduce((t, [a, b]) => t.replace(a, b), texto(d, p0)).replace(/(^|\. )([a-zà-ú])/g, (_, a, b) => a + b.toUpperCase());
+  const texto = (d: Solto, p0: Solto): string => {
+    const p = noNivel(p0, d?.p?.n || 1), t: string[] = [], n = p.novo;
+    if (n) t.push(criatura(n) || "igual ao de sempre, com outra aparência");
+    if (p.acao?.steps?.length) { const a = E.acaoToda(p.acao), so = d?.soma || ["self", "allies", "enemies"].includes(a.target.mode); t.push(so ? "" : E.actionText(S.camp, a), d?.soma || a.target.mode === "self" ? "" : E.acertoTexto(S.camp, a.hit), a.target.mode === "allies" && !d?.soma ? "todos os aliados" : a.target.mode === "enemies" && !d?.soma ? "todos os inimigos" : "", passos(a.steps) || (a.steps.some((b: Solto) => b.type === "say") ? "o mestre diz o resultado" : "")); }
+    for (const g of p.g || []) t.push(g.t === "regra" ? regras(g.triggers) : C.featTxt(S.camp, { g: [g] }));
+    return t.filter(Boolean).map(Maiu).join(". ");
+  };
+  const estado = (d: Solto, p: Solto): [string, string] => (p.quebrado ? ["Quebrado", "ruim"] : !p.ok && E.meuPede(S.camp) !== "livre" ? [p.nota ? "O mestre pediu mudanças" : "Esperando o mestre", "espera"] : p.off ? ["Desligado", ""] : d.modo === "contrato" ? (p.st === "feito" ? ["Cumprido", "bom"] : p.st === "quebrado" ? ["Não cumprido", "ruim"] : ["Em andamento", ""]) : ["", ""]);
+  const emLuta = (c: Solto) => S.camp.combat?.on && (S.camp.combat.order || []).some((o: Solto) => o.id === c.id);
+
+  /* ---------- salvar e aprovar ---------- */
+  const igual = (a: Solto, b: Solto) => !!a && !!b && E.meuMec(a) === E.meuMec(b);
+  /** Precisa da aprovação do mestre? Nome, desenho e descrição podem mudar à vontade. */
+  X.aprova = (d: Solto, p: Solto, era?: Solto): boolean => { const q = E.meuPede(S.camp); return mestre() || q === "livre" || (!!era?.ok && igual(era, p)) || (q === "novas" && E.meusProntos(d).some((z: Solto) => igual(z, p))); };
+  /* liga um e, se passou do limite, desliga os mais antigos */
+  const comLimite = (d: Solto, l: Solto[], id: string): Solto[] => { if (!d.max) return l; const vale = l.filter((p) => p.id !== id && E.meuVale(S.camp, p)), sobra = new Set(vale.slice(0, Math.max(0, vale.length + 1 - d.max)).map((p) => p.id)); return l.map((p) => (sobra.has(p.id) ? { ...p, off: true } : p)); };
+  const salva = (cid: string, k: string, p: Solto) => {
+    const c = S.chars[cid], d = defDe(c, k); if (!d) return;
+    const l = E.meusDe(c, k), era = l.find((q: Solto) => q.id === p.id), ok = X.aprova(d, p, era), n: Solto = { ...p, name: p.name.trim(), ok };
+    delete n.nota; if (!era) delete n.off; if (d.modo === "contrato" && !n.st) n.st = "";
+    const todos = era ? l.map((q: Solto) => (q.id === n.id ? n : q)) : [...l, n];
+    grava(cid, k, E.meuVale(S.camp, n) ? comLimite(d, todos, n.id) : todos);
+    U().toast(ok ? n.name + (era ? " está atualizado." : " está na ficha de " + c.name + ".") : n.name + " está na ficha. Falta o mestre aprovar.", ok ? 2900 : 4500);
+  };
+  const muda = (cid: string, k: string, id: string, m: Solto) => { const d = defDe(S.chars[cid], k), l = E.meusDe(S.chars[cid], k).map((p: Solto) => (p.id === id ? { ...p, ...m } : p)), p = l.find((q: Solto) => q.id === id); grava(cid, k, d && p && E.meuVale(S.camp, p) ? comLimite(d, l, id) : l); };
+  const apaga = (cid: string, k: string, p: Solto) => D.ask("Apagar “" + p.name + "”?", "Some da ficha de " + (S.chars[cid]?.name || "") + ". Ctrl + Z desfaz.", "Apagar", () => grava(cid, k, E.meusDe(S.chars[cid], k).filter((q: Solto) => q.id !== p.id)));
+  X.aprovar = (cid: string, k: string, id: string) => { muda(cid, k, id, { ok: true, nota: null }); };
+  X.recusar = (cid: string, k: string, p: Solto) => { const d = { t: p.nota || "" }; D.open({ title: "Pedir mudança: " + p.name, w: 460, draft: d, saveText: "Enviar", check: (v: Solto) => (v.t.trim() ? "" : "Escreva o que precisa mudar."), save: (v: Solto) => muda(cid, k, p.id, { ok: false, nota: v.t.trim() }), body: (v: Solto) => f("O que precisa mudar", F.area(v, "t", { ph: "ex.: o dano está alto demais para o nível 5" }), "O jogador lê isto na ficha dele.") }); };
+  /** Tudo que espera o mestre: [{c, d, p}]. */
+  X.esperando = (): Solto[] => (E.meuPede(S.camp) === "livre" ? [] : Object.values<Solto>(S.chars).filter((c) => c.meus && !c.tpl).flatMap((c) => E.montas(S.world(), c).flatMap((d: Solto) => E.meusDe(c, d.k).filter((p: Solto) => (!p.ok && !p.nota) || p.quer).map((p: Solto) => ({ c, d, p })))));
+  X.resumo = (): string => { const n = X.esperando().length; return n ? pl(n, "espera", "esperam") + " a sua aprovação" : "Familiares, criações, formas e o que mais cada um monta"; };
+
+  /* ---------- formulários ---------- */
+  const ALVOS: [string, string, Solto][] = [["self", "Em quem usa", { mode: "self", who: "allies", range: 0 }], ["ali", "Um aliado", { mode: "single", who: "allies", range: 6 }], ["ini", "Um inimigo", { mode: "single", who: "enemies", range: 6 }], ["any", "Qualquer um", { mode: "single", who: "any", range: 6 }], ["multi", "Vários alvos", { mode: "multi", who: "enemies", range: 6, n: 2 }], ["around", "Em volta de quem usa", { mode: "around", who: "enemies", range: 0, size: 3 }], ["area", "Uma área", { mode: "area", who: "enemies", range: 8, shape: "circulo", size: 2 }], ["cone", "Um cone à frente", { mode: "area", who: "enemies", range: 0, shape: "cone", size: 4 }], ["point", "Um ponto do mapa", { mode: "point", who: "any", range: 6 }], ["allies", "Todos os aliados", { mode: "allies", who: "allies", range: 0 }], ["enemies", "Todos os inimigos", { mode: "enemies", who: "enemies", range: 0 }]];
+  const alvoK = (t: Solto): string => (t.mode === "single" ? (t.who === "allies" ? "ali" : t.who === "any" ? "any" : "ini") : t.mode === "area" && t.shape === "cone" ? "cone" : t.mode);
+  const RAPIDOS: [string, string, string, Solto?][] = [["damage", "Dano", "espada"], ["heal", "Cura", "coracao"], ["effect", "Efeito", "estrela"], ["shield", "Vida temporária", "escudo"], ["push", "Empurrar", "mao"], ["teleport", "Teleporte", "raio"], ["muro", "Barreira", "muro"], ["light", "Luz", "luz"], ["summon", "Criatura", "pata", { novo: { name: "Ajudante", art: "espirito", kind: "invocado", hpMax: 10, ca: 12, move: 6, size: 1, actions: [], traits: [], auras: [] }, max: 1 }]];
+  const numV = (o: Solto, k: string, ph: Solto) => h("input", { type: "number", id: "mn" + k, min: 0, value: o[k] ?? "", placeholder: ph == null || ph === "" ? "" : String(ph), oninput: (e: Solto) => { if (e.target.value === "") delete o[k]; else o[k] = +e.target.value; } });
+  /** Aparência e números de uma criatura. base = o que vale quando o campo fica vazio. */
+  X.formaPeca = (n: Solto, rf: () => void, base: Solto = {}): Solto[] => [
+    h("div", { class: "icp" }, ...root.ART_LIST.map((a: string) => h("button", { type: "button", class: "a", title: root.ART_NAMES[a], "aria-label": root.ART_NAMES[a], "aria-pressed": String(!n.img && n.art === a), onclick: () => { n.art = a; n.img = null; rf(); } }, root.disc({ kind: "invocado", art: a, img: null })))),
+    h("div", { class: "row" }, F.upload(n, "img", rf, 480), n.img && root.disc({ kind: "invocado", img: n.img }), F.ajusta(n, "img", rf, D.daPeca({ kind: "invocado" })), n.img && btn("Voltar ao desenho", () => { n.img = null; rf(); }, { c: "sm" })),
+    h("div", { class: "gf" }, f("Vida", numV(n, "hpMax", base.hpF ? "da regra" : base.hpMax)), f("CA", numV(n, "ca", base.ca)), f("Deslocamento", numV(n, "move", base.move), "em casas"), f("Visão", numV(n, "vision", base.vision ?? 12), "em casas"), f("Enxerga no escuro até", numV(n, "dark", 0)), f("Tamanho", numV(n, "size", base.size || 1), "em casas")),
+    h("label", { class: "ck" }, h("input", { type: "checkbox", checked: +n.alt > 0, onchange: (e: Solto) => { if (e.target.checked) n.alt = 1; else delete n.alt; } }), "Voa"),
+    fs("O que ela sabe fazer", h("div", {}, ...(n.actions = n.actions || []).map((a: Solto, i: number) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => D.action(E.acaoToda(a), (q: Solto) => { n.actions[i] = q; rf(); }) }, ic(a.icon || "espada"), h("span", { class: "t" }, h("b", {}, a.name), h("small", {}, [E.actionText(S.camp, E.acaoToda(a)), E.passosTexto(S.camp, a)].filter(Boolean).join(". "))), ic("editar")), delb(n.actions, i, rf)))),
+      !n.actions.length && h("small", {}, base.actions?.length ? "Sem nada aqui, ela usa o que a habilidade já dá: " + base.actions.map((a: Solto) => a.name).join(", ") + "." : "Nada ainda. Ela só anda e observa."),
+      h("div", {}, btn("Pôr um ataque", () => D.action(E.newAction({ name: "Mordida", icon: "garra", hit: { ...E.newAction({}).hit, mode: "ca", bonus: "2" }, target: { ...E.newAction({}).target, range: 1 }, steps: [E.newStep("damage", { f: "1d6", dt: S.camp.dtypes[0]?.id })] }), (q: Solto) => { n.actions.push(q); rf(); }), { c: "sm", i: "mais" }))),
+    fs("Jeito especial", h("div", {}, ...(n.traits = n.traits || []).map((t: Solto, i: number) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => D.traitForm(t, (q: Solto) => { n.traits[i] = { ...q, id: t.id }; rf(); }) }, ic(t.icon || "estrela"), h("span", { class: "t" }, h("b", {}, t.name), h("small", {}, t.desc || (t.mods || []).map((m: Solto) => C.modTxt(S.camp, m)).join(", "))), ic("editar")), delb(n.traits, i, rf)))), h("div", {}, btn("Pôr um jeito especial", () => D.traitForm(null, (q: Solto) => { n.traits.push({ ...q, id: "t" + E.rid() }); rf(); }), { c: "sm", i: "mais" }))),
+  ];
+  const formaAcao = (x: Solto, d: Solto, rf: () => void): Solto[] => {
+    const a = (x.acao = x.acao || { target: { ...ALVOS[2][2] }, hit: { mode: "auto" }, steps: [] }), t = (a.target = a.target || { mode: "self" }), ht = (a.hit = a.hit || { mode: "auto" }), o = { k: alvoK(t) }, r = (k: string) => E.byId(S.camp.attrs, k) ? k : S.camp.attrs[0]?.id || "";
+    a.steps = a.steps || [];
+    return [
+      !d.soma && fs("Em quem", h("div", { class: "gf" }, f("Alvo", sel(o, "k", ALVOS.map(([k, n]) => [k, n]), () => { a.target = { ...ALVOS.find((q) => q[0] === o.k)![2] }; rf(); }, { req: 1 })), ["multi"].includes(t.mode) && f("Quantos", inp(t, "n", { num: 1, min: 1 })), ["multi", "around", "area"].includes(t.mode) && f("Atinge", sel(t, "who", [["enemies", "só inimigos"], ["allies", "só aliados"], ["any", "todos"]], null, { req: 1 })), !["self", "around", "allies", "enemies"].includes(t.mode) && o.k !== "cone" && f("Alcance", inp(t, "range", { num: 1, min: 0 }), "em casas"), ["around", "area"].includes(t.mode) && f(o.k === "cone" ? "Comprimento" : "Raio", inp(t, "size", { num: 1, min: 1 }), "em casas"))),
+      !d.soma && !["self", "point"].includes(t.mode) && fs("Como acerta", h("div", { class: "gf" }, f("Rolagem", sel(ht, "mode", [["auto", "Acerta sempre"], ["ca", "Rola contra a CA"], ["test", "O alvo faz um teste"]], () => { if (ht.mode === "test") { ht.attr = r(ht.attr || "des"); ht.dc = ht.dc || "12"; } if (ht.mode === "ca") { ht.bonus = ht.bonus || "0"; ht.adv = ht.adv || 0; ht.mult = ht.mult || 2; } rf(); }, { req: 1 })), ht.mode === "test" && f("Testa", D.testeSel(ht, "attr")), ht.mode === "test" && ff("Dificuldade", ht, "dc"), ht.mode === "ca" && ff("Bônus", ht, "bonus"))),
+      fs(d.soma ? "O que acontece a mais" : "O que acontece", h("div", { class: "row" }, ...RAPIDOS.map(([k, n, i, z]) => btn(n, () => { a.steps.push(E.newStep(k, { ...(z || {}), ...(k === "damage" ? { dt: S.camp.dtypes[0]?.id } : {}) })); rf(); }, { c: "sm", i }))), D.steps(a, "steps", rf, { hit: d.soma ? "auto" : ht.mode }), !a.steps.length && h("small", {}, "Sem nada aqui, o texto da descrição aparece na conversa e o mestre diz o que acontece."), F.nameBar()),
+      h("div", { class: "row" }, btn("Mais opções", () => D.action(E.acaoToda({ name: x.name || d.um, icon: x.icon, desc: x.desc, ...a }), (q: Solto) => { x.acao = { target: q.target, hit: q.hit, steps: q.steps, conds: q.conds, repeat: q.repeat, magic: q.magic, conc: q.conc, anim: q.anim, animCor: q.animCor, cost: { cd: q.cost.cd } }; rf(); }), { c: "sm", i: "editar", t: "Condições, espera entre usos, efeito visual e outros" }), d.custo && f("Gasta quantas vezes o custo", inp(x, "gasta", { num: 1, min: 1, blank: 1, ph: "1" }), d.custo)),
+    ];
+  };
+  const formaSempre = (x: Solto, d: Solto, rf: () => void): Solto[] => [
+    fs("Vale o tempo todo", C.concessoes(x, "g", rf, { meu: 1 })),
+    fs("Dá para usar como ação", x.acao ? h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => D.action(E.acaoToda({ name: x.name || d.um, icon: x.icon, desc: x.desc, ...x.acao }), (q: Solto) => { x.acao = q; rf(); }) }, ic(x.acao.icon || x.icon || "espada"), h("span", { class: "t" }, h("b", {}, x.name || Maiu(d.um)), h("small", {}, [E.actionText(S.camp, E.acaoToda(x.acao)), E.passosTexto(S.camp, x.acao)].filter(Boolean).join(". "))), ic("editar")), btn("", () => { delete x.acao; rf(); }, { c: "sm ic", i: "lixo", t: "Tirar a ação" }))
+      : h("div", {}, btn("Criar a ação", () => D.action(E.newAction({ name: x.name || Maiu(d.um), icon: x.icon || "estrela" }), (q: Solto) => { x.acao = q; rf(); }), { c: "sm", i: "mais" }))),
+  ];
+  const vazio = (d: Solto): Solto => ({ id: "p" + E.rid(), name: "", icon: d.icon || "estrela", desc: "", ...(d.modo === "criatura" ? { novo: { art: "espirito", actions: [], traits: [] } } : d.modo === "acao" ? {} : { g: [] }) });
+  /** Editor de um poder. guarda recebe o rascunho pronto. */
+  X.editor = (d: Solto, p: Solto, novo: boolean, guarda: (p: Solto) => void, del?: () => void): Solto => {
+    const base = d.base || {}, x0 = E.clone(p); if (d.modo === "criatura") x0.novo = { art: base.art || "espirito", ...x0.novo };
+    return D.open({
+      float: true, title: (novo ? "Novo: " : "") + (p.name || d.um), w: 720, draft: x0, del, saveText: d.pronta ? "Guardar" : novo ? "Pôr na ficha" : "Salvar",
+      check: (x: Solto) => (!x.name.trim() ? "Dê um nome." : C.erroConc(S.camp, [...(x.g || []), ...(x.pen || [])]) || D.badFormula({ ...(x.acao || {}), triggers: [...(x.g || []), ...(x.pen || [])].flatMap((g: Solto) => g.triggers || []) }) || (d.modo === "contrato" && !x.cond?.trim() ? "Escreva a condição do contrato." : "")),
+      save: (x: Solto) => { for (const s of x.acao?.steps || []) delete s.op; if (x.novo) x.novo.name = x.name.trim(); guarda(x); },
+      body: (x: Solto, rf: () => void) => [
+        f("Nome", inp(x, "name", { len: 60, ph: d.modo === "criatura" ? "ex.: Nix" : "" })), d.modo !== "criatura" && F.iconPick(x, "icon", rf),
+        f("Descrição", F.area(x, "desc", { ph: d.modo === "criatura" ? "Como ela é, de onde veio, do que gosta." : "O que os outros veem quando você usa." })),
+        d.modo === "contrato" && f("Condição", F.area(x, "cond", { ph: "ex.: derrotar três inimigos sem receber cura" }), "O que você precisa fazer para receber a recompensa."),
+        ...(d.modo === "criatura" ? X.formaPeca(x.novo, rf, base) : d.modo === "acao" ? formaAcao(x, d, rf) : []),
+        ...(d.modo === "sempre" ? formaSempre(x, d, rf) : []),
+        d.modo === "contrato" && [h("h3", {}, "Recompensa, depois de cumprido"), ...formaSempre(x, d, rf), fs("Penalidade, se não cumprir", C.concessoes(x, "pen", rf, { meu: 1 }), h("small", {}, "Quanto maior o pedido, maior a penalidade."))],
+        d.pronta && f("A partir do nível", inp(x, "nv", { num: 1, min: 1, blank: 1, ph: "1" }), "da classe que dá esta lista"),
+        !d.pronta && !mestre() && E.meuPede(S.camp) !== "livre" && h("p", { class: "note" }, E.meuPede(S.camp) === "todas" ? "O mestre aprova antes de você usar." : "Mudar nome, imagem e descrição não precisa de aprovação. Se mudar o que ele faz, o mestre aprova antes de você usar."),
+      ].flat(),
+    });
+  };
+  /* dados da lista que só existem olhando a ficha: a criatura de sempre e quanto custa */
+  const comBase = (c: Solto, d: Solto): Solto => { const a = E.actionsOf(S.world(), c).find((q: Solto) => q.meus?.k === d.k), v = a?.cost?.vars?.[0]; return { ...d, icon: a?.icon || d.p?.e?.icon, base: (a?.steps || []).find((s: Solto) => s.type === "summon")?.novo, custo: v && "O normal é " + v.n + " de " + (E.byId(S.camp.vars, v.v)?.name || "?") }; };
+  X.edita = (cid: string, k: string, p?: Solto, novo = false) => { const c = S.chars[cid], d = defDe(c, k); if (!d || !pode(c)) return; const dd = comBase(c, d); return X.editor(dd, p || vazio(dd), novo || !p, (x: Solto) => salva(cid, k, x), p && !novo ? () => grava(cid, k, E.meusDe(S.chars[cid], k).filter((q: Solto) => q.id !== p.id)) : undefined); };
+  /** Guarda um poder para todos da campanha escolherem. */
+  const guardaPronta = (k: string, p: Solto | null, tira?: string) => {
+    const { ok: _o, off: _f, quebrado: _q, nota: _n, st: _s, quer: _w, ...z } = p || {};
+    S.setCamp({ conteudo: S.camp.conteudo.map((e: Solto) => (!(e.feats || []).some((q: Solto) => (q.g || []).some((g: Solto) => g.t === "monta" && (g.k || g.id) === k)) ? e : { ...e, feats: e.feats.map((q: Solto) => ({ ...q, g: q.g.map((g: Solto) => (g.t !== "monta" || (g.k || g.id) !== k ? g : { ...g, sug: [...(g.sug || []).filter((s: Solto) => s.id !== (tira || z.id)), ...(p ? [E.clone(z)] : [])] })) })) })) });
+  };
+
+  /* ---------- janela da lista ---------- */
+  X.janela = (cid: string, k: string) => {
+    const m = D.open({
+      float: true, key: "meus" + cid + k, title: (defDe(S.chars[cid], k)?.name || "Poderes") + ": " + (S.chars[cid]?.name || ""), w: 680, draft: null,
+      body: () => {
+        const c = S.chars[cid], d = defDe(c, k); if (!c || !d) return h("p", { class: "note" }, "Este personagem não tem mais essa habilidade.");
+        const l = E.meusDe(c, k), own = pode(c), gm = mestre(), ativos = new Set(E.meusAtivos(S.camp, c, d).map((p: Solto) => p.id)), prontas = E.meusProntos(d), nv = d.p.n, luta = emLuta(c) && !gm;
+        const linha = (p: Solto) => {
+          const [t, cls] = estado(d, p), esp = !p.ok && E.meuPede(S.camp) !== "livre", opcs = [["copiar", "Duplicar", () => X.edita(cid, k, { ...E.clone(p), id: "p" + E.rid(), name: p.name + " (cópia)", ok: false }, true)], gm && ["livro", "Guardar como pronto para todos", () => { guardaPronta(k, { ...p, id: "g" + E.rid() }); U().toast(p.name + " agora aparece entre os prontos desta campanha."); }], gm && !esp && ["editar", "Pedir mudança", () => X.recusar(cid, k, p)], ["lixo", "Apagar", () => apaga(cid, k, p)]];
+          return h("div", { class: "st meu" + (ativos.has(p.id) ? "" : " fora"), apaga: own && (() => apaga(cid, k, p)) }, h("div", { class: "li" }, h("span", { class: "ri" }, cara(d, p, c)), h("span", { class: "t" }, h("b", {}, p.name, t && h("span", { class: "est " + cls }, t)), p.desc && h("small", {}, p.desc), d.modo === "contrato" && h("small", {}, h("b", {}, "Condição: "), p.cond), h("small", { class: "fazz" }, X.texto(d, p)), d.modo === "contrato" && p.pen?.length > 0 && h("small", {}, h("b", {}, "Se não cumprir: "), X.texto(d, { g: p.pen })), p.nota && h("small", { class: "ctfalta" }, "O mestre: " + p.nota))),
+            own && h("div", { class: "row" }, gm && esp && btn("Aprovar", () => X.aprovar(cid, k, p.id), { c: "sm go", i: "ok" }), gm && esp && btn("Pedir mudança", () => X.recusar(cid, k, p), { c: "sm" }),
+              p.quebrado && btn("Consertar", () => muda(cid, k, p.id, { quebrado: false }), { c: "sm go", i: "quebra", off: luta }),
+              !esp && !p.quebrado && d.modo === "contrato" && (gm || E.meuPede(S.camp) === "livre" ? [["feito", "Cumprido"], ["quebrado", "Não cumpriu"], ["", "Em andamento"]].filter(([q]) => q !== (p.st || "")).map(([q, n]) => btn(n, () => muda(cid, k, p.id, { st: q, quer: null }), { c: "sm" + (q === "feito" && p.quer ? " go" : "") })) : !p.st && [btn(p.quer ? "Avisado" : "Cumpri", () => { muda(cid, k, p.id, { quer: 1 }); U().toast("O mestre recebeu o aviso."); }, { c: "sm go", off: !!p.quer })]),
+              !esp && !p.quebrado && d.max > 0 && (l.length > d.max || p.off) && btn(p.off || !ativos.has(p.id) ? "Ligar" : "Desligar", () => muda(cid, k, p.id, { off: !p.off && ativos.has(p.id) }), { c: "sm" + (ativos.has(p.id) ? "" : " go"), off: luta, t: luta ? "Só dá para trocar fora do combate" : "" }),
+              btn("Editar", () => X.edita(cid, k, p), { c: "sm", i: "editar" }), root.btnMenu("Mais opções de " + p.name, () => opcs.filter(Boolean))));
+        };
+        return [
+          d.dica && h("p", {}, d.dica), d.max > 0 && h("p", { class: "note" }, "Valem ao mesmo tempo: " + ativos.size + " de " + d.max + "."),
+          l.length > 0 && h("div", { class: "col" }, ...l.map(linha)), !l.length && h("p", { class: "note" }, "Nada montado ainda. Comece por um pronto e mude o que quiser, ou crie do zero."),
+          own && h("div", { class: "row" }, btn("Criar do zero", () => X.edita(cid, k), { c: "go", i: "mais" })),
+          own && prontas.length > 0 && [h("h3", {}, "Prontos para usar"), h("div", { class: "cts meusp" }, ...prontas.map((p: Solto) => {
+            const cedo = +p.nv > nv && !gm, ja = l.some((q: Solto) => q.de === p.id), meu = (d.sug || []).some((q: Solto) => q.id === p.id);
+            return h("button", { type: "button", disabled: cedo, apaga: gm && meu && (() => D.ask("Tirar “" + p.name + "” dos prontos?", "Quem já pôs na ficha continua com ele.", "Tirar", () => guardaPronta(k, null, p.id))), onclick: () => X.edita(cid, k, { ...E.clone(p), id: "p" + E.rid(), de: p.id, nv: undefined }, true) }, h("span", { class: "ri" }, cara(d, p, c)), h("span", { class: "t" }, h("b", {}, p.name), h("small", {}, p.desc), d.modo === "contrato" && h("small", {}, "Condição: " + p.cond), h("small", { class: "lesp" }, cedo ? "A partir do nível " + p.nv : ja ? "Já está na ficha" : X.texto(d, p))));
+          }))],
+        ].flat();
+      },
+    });
+    m.live = true; return m;
+  };
+
+  /* ---------- ficha ---------- */
+  X.secao = (c: Solto, w: Solto, demo: boolean): Solto => {
+    const l = demo || c.tpl ? [] : E.montas(w, c); if (!l.length || !(pode(c) || mestre())) return null;
+    return h("div", { class: "meusl" }, h("h4", { class: "gt" }, "Do seu jeito"), ...l.map((d: Solto) => {
+      const meus = E.meusDe(c, d.k), ativos = E.meusAtivos(w.camp, c, d), esp = meus.filter((p: Solto) => !p.ok && E.meuPede(w.camp) !== "livre").length, falta = !meus.length;
+      return h("button", { type: "button", class: "li", onclick: () => X.janela(c.id, d.k) }, h("span", { class: "ri" }, meus.length ? cara(d, ativos[0] || meus[0], c) : ic(d.p.e.icon || "estrela")), h("span", { class: "t" }, h("b", {}, d.name), h("small", {}, falta ? "Nada montado ainda" : meus.slice(0, 4).map((p: Solto) => p.name).join(", ") + (meus.length > 4 ? " e mais " + (meus.length - 4) : "")), esp > 0 && h("small", { class: "espera" }, pl(esp, "espera", "esperam") + " o mestre")), h("span", { class: "est" + (falta ? " bom" : "") }, falta ? "Montar" : "Ver"));
+    }));
+  };
+
+  /* ---------- na hora de usar ---------- */
+  /** Junta ao passo o item que vai ser melhorado. */
+  const escolheItem = (c: Solto, act: Solto) => {
+    const passo = act.steps.find((b: Solto) => b.type === "aprimora"), l = M.onScene().filter((q: Solto) => E.mesmoTime(S.world(), q, c) && (q.id === c.id || E.dist(S.world(), c, q) <= 2 || !S.camp.combat?.on) && M.sees(q.id)).sort((a: Solto, b: Solto) => +(b.id === c.id) - +(a.id === c.id)).flatMap((q: Solto) => (q.inv || []).filter((i: Solto) => i.equip && !i.seg).map((i: Solto) => ({ q, i })));
+    D.open({
+      title: act.name, w: 480, draft: null, body: (_: Solto, _rf: Solto, m: Solto) => [h("p", { class: "note" }, "Escolha o que melhorar. Fica melhor para sempre."), ...l.map(({ q, i }: Solto) => h("button", { type: "button", class: "li", disabled: i.aprim?.includes(passo.nome), onclick: () => { m.close(); const e = S.chars[c.id]; if (e) U().startAim(e, { ...act, target: { ...act.target, mode: "self" }, steps: act.steps.map((b: Solto) => (b.type === "aprimora" ? { ...b, de: q.id, item: i.id } : b)) }); } }, ic(i.icon || "mochila"), h("span", { class: "t" }, h("b", {}, i.name), h("small", {}, [q.id === c.id ? "seu" : "de " + q.name, i.aprim?.includes(passo.nome) ? "já tem esta melhoria" : i.desc].filter(Boolean).join(". "))))), !l.length && h("p", {}, "Ninguém por perto tem uma arma, armadura ou outro equipamento na bolsa.")], foot: (m: Solto) => btn("Cancelar", () => m.close()),
+    });
+  };
+  const pergunta0 = root.AUTO.pergunta;
+  root.AUTO.pergunta = (c: Solto, act: Solto): boolean => {
+    if (act.op != null && (act.steps || []).some((b: Solto) => b.type === "aprimora" && !b.item)) { escolheItem(c, act); return true; }
+    if (!act.meus || act.op != null) return pergunta0(c, act);
+    const { meus: q, ...b } = act, junta = Math.max(1, q.junta), d = defDe(S.chars[c.id] || c, q.k), ops = b.ops?.length ? E.opcoesDe(b) : [], sozinha = q.modo === "criatura" || q.soma;
+    if (!q.l.length && sozinha && !ops.length) return pergunta0(c, { ...b, op: undefined }) || (U().startAim(c, { ...b, op: "base" }), true);
+    const marc = new Set<string>();
+    D.open({
+      title: act.name, w: 520, draft: null,
+      body: (_: Solto, rf: () => void, m: Solto) => {
+        const w = S.world(), vai = (a: Solto) => { m.close(); const e = S.chars[c.id]; if (e) U().startAim(e, a); };
+        const linha = (p: Solto) => { const a = E.meuAto(act, p), u = E.usable(w, S.chars[c.id] || c, a, { gm: mestre() }), on = marc.has(p.id); return h("button", { type: "button", class: "li" + (on ? " sel" : ""), disabled: !u.ok, "aria-pressed": junta > 1 ? String(on) : null, onclick: () => { if (junta < 2) return vai(a); on ? marc.delete(p.id) : marc.size < junta && marc.add(p.id); rf(); } }, h("span", { class: "ri" }, cara({ modo: q.modo }, p, c)), h("span", { class: "t" }, h("b", {}, p.name + (+p.gasta > 1 ? " (custo ×" + p.gasta + ")" : "")), h("small", {}, u.ok ? [p.desc, d && X.texto({ ...d, soma: q.soma }, p)].filter(Boolean).join(" ") : u.why.join("; "))), junta > 1 && on && ic("ok")); };
+        return [
+          junta > 1 && q.l.length > 1 && h("p", { class: "note" }, "Escolha até " + junta + " para misturar."), !q.l.length && h("p", { class: "note" }, "Você ainda não montou nada aqui. Há opções prontas esperando."),
+          h("div", { class: "meusu" }, ...q.l.map(linha), ...ops.map((a: Solto) => h("button", { type: "button", class: "li", onclick: () => vai(a) }, h("span", { class: "ri" }, ic(b.icon || "estrela")), h("span", { class: "t" }, h("b", {}, b.ops[a.op]))))),
+          !ops.length && h("button", { type: "button", class: "li", onclick: () => vai({ ...b, op: "base" }) }, h("span", { class: "ri" }, ic(sozinha ? b.icon || "estrela" : "balao")), h("span", { class: "t" }, h("b", {}, sozinha ? "Do jeito comum" : "Outra ideia"), h("small", {}, sozinha ? "Sem nada de especial." : "Combine com o mestre. Gasta o uso do mesmo jeito."))),
+        ];
+      },
+      foot: (m: Solto) => [pode(S.chars[c.id] || c) && btn(q.l.length ? "Editar a lista" : "Montar agora", () => { m.close(); X.janela(c.id, q.k); }, { i: q.l.length ? "editar" : "mais", c: q.l.length ? "" : "go" }), h("span", { class: "sp" }), btn("Cancelar", () => m.close()), junta > 1 && q.l.length > 0 && btn("Usar", () => { const l = q.l.filter((p: Solto) => marc.has(p.id)); if (!l.length) return U().toast("Escolha pelo menos um."); m.close(); const e = S.chars[c.id]; if (e) U().startAim(e, E.meuAto(act, l)); }, { c: "go" })],
+    });
+    return true;
+  };
+
+  /* ---------- mestre ---------- */
+  X.mestre = () => {
+    const m = D.open({
+      float: true, key: "meusmestre", title: "Poderes dos jogadores", w: 680, draft: null,
+      body: () => {
+        const esp = X.esperando(), w = S.world(), gente = Object.values<Solto>(S.chars).filter((c) => !c.tpl && !c.copia).map((c) => ({ c, l: E.montas(w, c) })).filter((q) => q.l.length).sort((a, b) => +(b.c.kind === "pj") - +(a.c.kind === "pj") || a.c.name.localeCompare(b.c.name, "pt")), v = { q: E.meuPede(S.camp) };
+        return [
+          h("p", {}, "O que cada um monta na própria ficha. Você também pode montar por eles: abra a lista e ponha um pronto."),
+          f("Quando pedir a sua aprovação", sel(v, "q", [["novas", "Só no que o jogador inventar ou mudar"], ["todas", "Em tudo, até nos prontos"], ["livre", "Nunca"]], () => S.setCamp({ settings: { ...S.camp.settings, meus: v.q } }), { req: 1 })),
+          esp.length > 0 && [h("h3", {}, "Esperando você"), ...esp.map(({ c, d, p }: Solto) => h("div", { class: "st meu" }, h("div", { class: "li" }, h("span", { class: "ri" }, cara(d, p, c)), h("span", { class: "t" }, h("b", {}, p.name), h("small", {}, c.name + ", " + d.name + (p.quer && p.ok ? ": diz que cumpriu o contrato" : "")), p.desc && h("small", {}, p.desc), p.cond && h("small", {}, "Condição: " + p.cond), h("small", { class: "fazz" }, X.texto(d, p)))), h("div", { class: "row" }, p.quer && p.ok ? [btn("Cumprido", () => muda(c.id, d.k, p.id, { st: "feito", quer: null }), { c: "sm go", i: "ok" }), btn("Ainda não", () => muda(c.id, d.k, p.id, { quer: null }), { c: "sm" })] : [btn("Aprovar", () => X.aprovar(c.id, d.k, p.id), { c: "sm go", i: "ok" }), btn("Pedir mudança", () => X.recusar(c.id, d.k, p), { c: "sm" })], btn("Editar", () => X.edita(c.id, d.k, p), { c: "sm", i: "editar" }))))],
+          ...gente.map(({ c, l }) => h("div", {}, h("h3", { class: "row nw" }, root.disc(c), c.name), ...l.map((d: Solto) => { const q = E.meusDe(c, d.k); return h("button", { type: "button", class: "li", onclick: () => X.janela(c.id, d.k) }, ic(d.p.e.icon || "estrela"), h("span", { class: "t" }, h("b", {}, d.name), h("small", {}, q.length ? q.map((p: Solto) => p.name).join(", ") : "Nada montado ainda")), ic("dir")); }))),
+          !gente.length && h("p", { class: "note" }, "Ninguém na campanha tem habilidades deste tipo ainda. Elas chegam com a classe, como o Familiar do Bruxo ou as Criações Mágicas do Artífice."),
+        ].flat();
+      },
+    });
+    m.live = true; return m;
+  };
+  /** Aviso no alto da aba do mestre. */
+  X.aviso = () => { const n = X.esperando().length; return n > 0 && h("div", { class: "sec" }, btn(pl(n, "poder espera", "poderes esperam") + " você", () => X.mestre(), { c: "go", i: "estrela" })); };
+
+  /* ---------- avisos e consertos ---------- */
+  let vistos: Set<string> | null = null, cid = ""; const meusOk = new Map<string, boolean>();
+  S.on((k: Set<string>) => {
+    if (S.cid !== cid) { cid = S.cid; vistos = null; meusOk.clear(); }
+    if (!S.ready || !S.camp || !(k.has("char") || k.has("ready"))) return;
+    if (mestre()) {
+      const l = X.esperando(), ids = new Set<string>(l.map((q: Solto) => q.c.id + q.p.id + (q.p.quer || "") + E.meuMec(q.p)));
+      if (vistos) { const n = l.filter((q: Solto) => !vistos!.has(q.c.id + q.p.id + (q.p.quer || "") + E.meuMec(q.p))); if (n.length) U().toast(n.length > 1 ? n.length + " poderes esperam a sua aprovação." : n[0].p.quer && n[0].p.ok ? n[0].c.name + " diz que cumpriu o contrato “" + n[0].p.name + "”." : n[0].c.name + " montou “" + n[0].p.name + "” e espera a sua aprovação.", 6000); }
+      vistos = ids;
+      /* tirar o efeito pela ficha também desfaz a forma */
+      for (const c of Object.values<Solto>(S.chars)) if (c.veste) { const q = E.clone(c); if (E.confereForma({ chars: S.chars, scenes: S.scenes, camp: S.camp }, q)) S.calado(() => S.patch("char", c.id, { ...Object.fromEntries(["art", "img", "forma", "size", "alt", "x", "y", "extras", "effects"].map((z) => [z, q[z] ?? null])), veste: null })); }
+    } else for (const c of Object.values<Solto>(S.chars)) if (c.meus && U().can(c)) for (const l of Object.values<Solto[]>(c.meus)) for (const p of l || []) {
+      const q = c.id + p.id, era = meusOk.get(q), novo = p.ok ? true : false;
+      if (era === false && novo) U().toast("O mestre aprovou “" + p.name + "”.", 4500); else if (p.nota && meusOk.get(q + "n") === false) U().toast("O mestre pediu mudanças em “" + p.name + "”.", 5000);
+      meusOk.set(q, novo); meusOk.set(q + "n", !!p.nota);
+    }
+  });
+
+  /* ---------- editor de conteúdo: a concessão e os passos novos ---------- */
+  C.FORMAS.monta = (g: Solto, rf: () => void, x: Solto): Solto => {
+    const ids = [...new Set<string>([...(x.e?.feats || []).flatMap((q: Solto) => (q.g || []).filter((z: Solto) => z.t === "ent").map((z: Solto) => z.ent)), ...(g.alvo || []).filter((q: string) => q.startsWith("e:")).map((q: string) => q.slice(2))])], acoes: Solto[] = Object.values(ids.map((i) => C.ent(S.camp, i)).filter((e: Solto) => e?.acao).reduce((r: Solto, e: Solto) => { (r[E.slug(e.name)] = r[E.slug(e.name)] || { name: e.name, alvos: [] }).alvos.push("e:" + e.id); return r; }, {})), vale = (e: Solto, q: string) => e.alvos.includes(q) || (!q.startsWith("e:") && E.slug(q) === E.slug(e.name)), d = { ...normal(g), base: undefined, pronta: 1 };
+    return [
+      h("div", { class: "gf" }, f("Nome da lista", inp(g, "name", { ph: "ex.: Familiar" })), f("Nome de cada um", inp(g, "um", { ph: "ex.: familiar" })), f("Como funciona", sel(g, "modo", E.MODOS_MEUS, rf, { req: 1 })), ff("Quantos valem ao mesmo tempo", g, "max", "0 = sem limite")),
+      ["acao", "criatura"].includes(g.modo) && fs("Que habilidade usa esta lista", acoes.length ? h("div", { class: "row" }, ...acoes.map((e: Solto) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: (g.alvo || []).some((q: string) => vale(e, q)), onchange: (z: Solto) => { const l = (g.alvo || []).filter((q: string) => !vale(e, q)); g.alvo = z.target.checked ? [...l, ...e.alvos] : l; } }), e.name))) : h("small", {}, "Dê antes uma habilidade com ação, nesta ou em outra característica deste conteúdo.")),
+      g.modo === "acao" && chk(g, "soma", "Entra junto com o que a habilidade já faz"),
+      f("Explicação para o jogador", F.area(g, "dica", {})),
+      fs("Prontos para escolher", h("div", {}, ...(g.sug = g.sug || []).map((p: Solto, i: number) => h("div", { class: "lie" }, h("button", { type: "button", class: "li", onclick: () => X.editor(d, p, false, (q: Solto) => { g.sug[i] = q; rf(); }) }, h("span", { class: "ri" }, cara(d, p)), h("span", { class: "t" }, h("b", {}, p.name), h("small", {}, p.desc || X.texto(d, p))), ic("editar")), delb(g.sug, i, rf)))), g.pronto && h("small", {}, "Além destes, aparecem os " + E.meusProntos({ pronto: g.pronto }).length + " prontos do sistema."), h("div", {}, btn("Criar um pronto", () => X.editor(d, vazio(d), true, (q: Solto) => { g.sug.push(q); rf(); }), { c: "sm", i: "mais" }))),
+    ];
+  };
+  const forma0 = root.AUTO.forma;
+  root.AUTO.forma = (b: Solto, rf: () => void): Solto => b.type === "veste" ? [f("Enquanto durar o efeito", inp(b, "nome", { ph: "nome do efeito, como Forma: Lobo" })), h("div", { class: "icp" }, ...root.ART_LIST.map((a: string) => h("button", { type: "button", class: "a", title: root.ART_NAMES[a], "aria-label": root.ART_NAMES[a], "aria-pressed": String(!b.img && b.art === a), onclick: () => { b.art = b.art === a ? "" : a; b.img = null; rf(); } }, root.disc({ kind: "invocado", art: a, img: null })))), h("div", { class: "row" }, F.upload(b, "img", rf, 480), b.img && root.disc({ kind: "invocado", img: b.img })), f("Tamanho", numV(b, "size", "o mesmo")), h("label", { class: "ck" }, h("input", { type: "checkbox", checked: +b.alt > 0, onchange: (e: Solto) => { b.alt = e.target.checked ? 1 : 0; } }), "Voa")]
+    : b.type === "aprimora" ? [f("Nome da melhoria", inp(b, "nome")), f("Explicação", inp(b, "txt")), D.mods(b, "mods", rf), D.triggers(b, "trig", rf)] : forma0(b, rf);
+}
+
 
 /* ================= ThifreRPG: o sistema que já vem pronto =================
  * DADOS guarda os textos e as tabelas do documento; HAB e ESPS dizem o que cada habilidade faz na mesa; monta()
@@ -10452,7 +11911,12 @@ function vttThifreRPG(root: Solto) {
         cost, target: o.a || EU, hit: o.h || { mode: "auto" }, steps, ...(o.se ? { conds: o.se } : {}),
       };
       if (o.reage) acao.reage = o.reage;
-      if (o.rk) acao.reageC = { ...(o.rk.k ? { k: KIND[o.rk.k] } : {}), ...(o.rk.cd ? { cd: o.rk.cd } : {}) };
+      if (o.rk) acao.reageC = { ...(o.rk.k ? { k: KIND[o.rk.k] } : {}), ...(o.rk.cd ? { cd: o.rk.cd } : {}), ...(o.rk.deve ? { deve: 1 } : {}) };
+      if (o.rk) for (const q of ["r", "se", "tc", "max", "outro"]) if (o.rk[q]) acao.reageC[q] = o.rk[q];
+      if (o.ops) acao.ops = o.ops;
+      if (o.sai) acao.sai = o.sai;
+      if (o.fora) acao.react = true;
+      if (o.tb) acao.cost.tb = { uk: "tr_" + o.tb[0], uses: o.tb[1], reset: "longo" };
       return g("ent", { ent: poe(nome, { cat: "habilidade", desc: o.d || x.d || "", icon: o.icon || x.icon, grupo: x.c.nome, feats: [], acao }).id });
     };
     /** Ação que o mestre resolve: a mesa só conta os usos e os pontos. */
@@ -10468,22 +11932,48 @@ function vttThifreRPG(root: Solto) {
     const aura = (r: number, who: string, notSelf: boolean, ...mods: Solto[]) => g("aura", { r, who, notSelf, mods });
     const espacos = (id: string, n = 10) => mod(...Array.from({ length: n }, (_, i) => m("esp:" + (i + 1), "tb_" + id + "__e" + (i + 1))));
 
+    /* ---------- automações ---------- */
+    /** O passo só vale na opção de número i da ação. */
+    const op = (i: number, ...l: Solto[]) => l.flat().map((s) => ({ ...s, op: i }));
+    const nome = (k: string, q: Solto = {}) => ({ t: "nomeef", k, ...q }), semNome = (k: string) => ({ t: "semef", k }), MAGIA_ = { t: "magia" }, oMeu = (k: string) => nome(k, { meu: 1, of: "target" });
+    const tenho = (v: string, n: number) => ({ t: "var", k: v, op: ">=", v: n });
+    /** Arma de mestre: vale com o efeito ligado ou com a ação marcada como arma de mestre. */
+    const arma = (...mods: Solto[]) => mod(...mods.map((q) => ({ ...q, conds: ou(tem("mestre"), { t: "marcada" }) })));
+    /** Fica armado até acontecer uma vez; depois some. */
+    const umaVez = (n: string, on: string, l: Solto[], o: Solto = {}) => pre(n, { trig: [tg(on, [...l, ...a1(st("cleanse", { eff: "preparo", nome: n, n: "" }))], o)] });
+    const liga = (n: string, o: Solto) => eu(pre(n, { alterna: true, fonte: E.slug(n), ...o }));
+    /** Área no chão que dá bônus ou penalidade a quem está nela. quem: allies, enemies ou any. */
+    const blocos: Solto[] = [];
+    const chao = (id: string, n: string, color: string, look: string, quem: string, o: Solto) => { const k = "tz_" + id; if (!blocos.some((q) => q.id === k)) blocos.push({ id: k, name: n, color, look, quem, ...o }); return k; };
+    const zona = (id: string, rounds: number, n: string, color: string, look: string, quem: string, o: Solto) => st("blocks", { kind: chao(id, n, color, look, quem, o), place: "area", rounds });
+    /** Peça que a habilidade põe no mapa. max = quantas ao mesmo tempo. */
+    const peca = (novo: Solto, o: Solto = {}) => st("summon", { f: "1", rounds: 0, max: 1, tag: novo.name, novo: { kind: "invocado", ca: 10, move: 0, size: 1, ...novo }, ...o });
+    const maquina = (n: string, hp: number, l: Solto[], o: Solto = {}, p: Solto = {}) => peca({ name: n, art: "automato", kind: "totem", hpMax: hp, noTurn: true, traits: l.length ? [{ id: "auto", name: n, mods: [], triggers: [tg("donoFim", l)] }] : [], ...o }, p);
+    const devolve = (o: Solto = {}) => ({ ...st("devolve", o), to: "self" });
+    /** Lista que cada pessoa preenche na própria ficha (vttPoderes). k é também a lista de prontos em PRONTOS, e o id não muda entre versões. */
+    const monte = (k: string, name: string, um: string, modo: string, o: Solto = {}): Solto => ({ id: "trgm_" + k, t: "monta", k, name, um, modo, alvo: [], max: "0", soma: false, junta: 1, pronto: k, sug: [], dica: "", ...o });
+
     /* ---------- partes que se repetem ---------- */
     const FURIA = [[1, 1, 1], [2, 1, 2], [2, 2, 2], [3, 2, 3]], F = { fonte: "furia" };
     const furia = (k: number, o: Solto = {}) => { const [a, b, c] = FURIA[k - 1]; return [ef("furia", 2, 1, F), ef("fortalecimento", 2, a, F), ef("aceleracao", 2, b, F), ef("resistencia", 2, c, F), ...(k > 2 ? [ef("imparavel", 2, 1, F)] : [])].map((s) => ({ ...s, ...o })); };
     const furiaTime = (k: number) => ac("Fúria compartilhada", { k: "b", u: 2, a: todos }, furia(k, { outros: true }));
     const quebra = (uc: number, d: string) => ac("Quebra guarda", { k: "b", uc, icon: "quebra" }, eu(pre("Quebra guarda", aoAcertar(mar("Guarda quebrada", { r: 99, nv: d, mods: [m("ca", -1)] })))));
     const ESP = (nome: string, o: Solto, conds = e2(tem("furia"))) => ac(nome, { k: "l", se: conds, icon: "garra" }, eu(pre(nome, { r: 2, fonte: "furia_espirito", ...o })));
-    const canalizar = () => tx("Canalizar divindade", { k: "a", v: { div: 1 }, icon: "sol" });
-    const contramagia = (k: number) => tx("Contramagia", { k: k > 1 ? "b" : "a", u: k > 1 ? 4 : 2, icon: "quebra" });
+    const canalizar = () => [tx("Canalizar divindade", { k: "a", v: { div: 1 }, icon: "sol" }), monte("canalizar", "Ajudas da divindade", "ajuda", "acao", { alvo: ["Canalizar divindade"], dica: "O que o seu Deus costuma conceder. Dá para pedir outra coisa na hora." })];
+    /* fora do turno gasta a Ação que sobrou (ou a Ação Bônus, no nível 2) e, se já foi usada, a do próximo turno */
+    const contra = (k: number): Solto => ({ k: k > 1 ? "b" : "a", u: k > 1 ? 4 : 2, uk: x.c.id + "_contramagia", reage: "magia", rk: { k: k > 1 ? "b" : "a", deve: 1 }, icon: "quebra" });
+    const contramagia = (k: number) => ac("Contramagia", { ...contra(k), esp: "contra" }, eu(st("anula")));
+    const trio = (n: number, crescendo = false) => ac(n > 1 ? "Trio" : "Dueto", { k: "l", u: 1, a: n > 1 ? varios(n, 4, "allies") : ali(4) }, ...[ef("fortalecimento", 0, 1, { com: 4 }), ef("certeiro", 0, 1, { com: 4 }), pre("Dueto", { com: 4, mods: [m("advTest", 1), ...(crescendo ? [m("dmg", 20, "%", { conds: e2({ t: "round", op: ">=", v: 3 }) })] : [])] })].flatMap((s) => [s, ...eu(s)]));
+    const contraDado = (k: number) => ac("Contramagia com Inspiração", { ...contra(k), v: { insp: 1 }, d: "Gasta um Dado de Inspiração no lugar do espaço de magia. A magia é cancelada se o dado alcançar o nível dela. Conta nos usos da Contramagia." }, eu(([[1, 7, "1d6"], [8, 10, "1d8"], [11, 15, "1d10"], [16, 17, "1d12"], [18, 20, "1d20"]] as [number, number, string][]).map(([a, b, f]) => st("anula", { f, conds: e2({ t: "nivel", op: ">=", v: a }, { t: "nivel", op: "<=", v: b }) }))));
     const acelerada = () => ac("Magia acelerada", { k: "b", uc: 1, icon: "raio" }, eu(mais("acts")));
     const interceptar = (pct: number) => ac("Interceptar", { k: "r", reage: "aliado", rk: { k: "b" }, u: 6, a: ali(5), icon: "escudo" }, pre("Interceptado", { r: 1, flags: { desvia: true }, pct, prox: "alvo" }));
     const montaria = (u: number) => ac("Montaria Sagrada", { k: "b", u, icon: "bota" }, eu(ef("montado", 99)));
-    const instavel = (nome: string, f: string, o: Solto = {}) => { const p = (v: number, ...c: Solto[]) => ({ ...pre("Magia Instável", { mods: [m("ptsImpro", v)], prox: "magia" }), conds: e2(...c) }); return ac(nome, { k: "l", icon: "espiral", ...o }, eu(dado(f), p(-10, saiu("<=", 1)), p(5, saiu(">=", 4), saiu("<=", 5)), p(15, saiu(">=", 6)))); };
+    const instavel = (nome: string, f: string, o: Solto = {}) => { const p = (v: number, ...c: Solto[]) => ({ ...pre("Magia Instável", { mods: v ? [m("ptsImpro", v)] : [], prox: "magia" }), conds: e2(...c) }); return ac(nome, { k: "l", icon: "espiral", se: e2(semNome("Magia Instável")), ...o }, eu(dado(f), p(-10, saiu("<=", 1)), p(0, saiu(">=", 2), saiu("<=", 3)), p(5, saiu(">=", 4), saiu("<=", 5)), p(15, saiu(">=", 6)))); };
     const metade = (cat: string) => m("custo:" + cat, -50, "%");
     const frasco = (nome: string, extra: Solto[] = []) => ac(nome, { k: "b", u: 3, uk: "frasco", icon: "veneno" }, eu(pre(nome, aoAcertar(dot("veneno", "1d4", 2), ...extra))));
     const garrafa = (nome: string, a: Solto, s: Solto, d?: string) => ac(nome, { k: "b", u: 3, uk: "garrafada", a, icon: "pocao", d }, s);
     const transforma = (k: string) => [ac("Transformação", { k, v: { pt: 1 }, icon: "garra" }, eu(ef("transformado", 99))), ac("Voltar à forma normal", { k: "l", se: e2(tem("transformado")), icon: "ciclo", d: "Encerra a transformação." }, eu(tiraRuim("", "transformado")))];
+    const formas = (junta = 1) => monte("formas", "Formas", "forma", "acao", { alvo: ["Transformação", "Instinto de sobrevivência", "Mil Formas"], soma: true, junta, dica: "Os seres em que você se transforma. A forma muda a sua peça no mapa, dá bônus e ações, e acaba junto com a transformação." + (junta > 1 ? " Você pode misturar duas." : "") });
     const ESTACAO: [string, string, (v: number) => Solto][] = [
       ["Verão", "sol", (v) => ({ mods: [m("dmg", 2 * v)] })], ["Outono", "folha", (v) => ({ mods: [m("atk", 2 * v)] })],
       ["Inverno", "estrela", (v) => ({ mods: [m("ca", 2 * v)] })], ["Primavera", "coracao", (v) => ({ trig: [tg("turnStart", a1(cu(String(2 * v))))] })],
@@ -10494,8 +11984,9 @@ function vttThifreRPG(root: Solto) {
     const pesoDaCulpa = (k: number) => [...tira("Marca do pecador"), pecador(k, ef("lentidao", 3), ef("fraqueza", 3, 1))];
     const juros = (k: number) => [...tira("Maldição"), ac("Maldição", { k: "a", u: k > 1 ? 3 : 1, a: ini(10) }, ef("amaldicoado", 3, 1, { trig: [tg("turnStart", [puro("1d8", "sombra", { drain: 100 })])] }))];
     const oculto = ou(tem("escondido"), tem("invisibilidade"));
-    const lata = (f: string, o: Solto = {}) => ac("Ajudante de Lata", { k: "b", a: ini(4), icon: "bomba", ...o }, dn(f));
-    const kit = () => ac("Kit médico do robô", { k: "b", u: 2, a: ali(4), icon: "pocao" }, cu("2d8"));
+    const lata = (f: string, o: Solto = {}) => ac("Ajudante de Lata", { k: "b", a: ini(4), sai: "Robô", icon: "bomba", ...o }, dn(f));
+    const robo = (hp: number, o: Solto = {}) => ac("Chamar o robô", { k: "l", u: 1, a: ponto(3), icon: "totem", d: "Põe o seu robô no mapa. Se ele for destruído, só volta depois de um descanso." }, peca({ name: "Robô", art: "automato", hpMax: hp, ca: 12, move: 6, ...o }, { doDono: true }));
+    const kit = () => ac("Kit médico do robô", { k: "b", u: 2, a: ali(4), sai: "Robô", icon: "pocao" }, cu("2d8"));
     const camufla = () => ac("Camuflagem", { k: "b", u: 2, icon: "olho" }, eu(ef("invisibilidade", 1)));
     const roubaBolso = BOLSO;
 
@@ -10513,20 +12004,24 @@ function vttThifreRPG(root: Solto) {
         golpe_do_dedo_mindinho: (o) => ac(o.n, { ...o, a: ini(1) }, puro("min(alvo.vidamax/4,100)")),
       },
       bruxo: {
-        armadura_profana: (o) => ac(o.n, { ...o, icon: "escudo" }, eu(es("30"))), corpo_espectral: (o) => ac(o.n, { ...o, esp: "min" }, eu(pre(o.n, { r: 2, mods: [m("ca", 5)] }))),
+        familiar_sobrenatural: (o) => [ac(o.n, { ...o, a: ponto(3), icon: "olho" }, peca({ name: "Familiar", art: "corvo", hpMax: 5, ca: 12, move: 9 })), ac("Dispensar o familiar", { k: "l", se: e2({ t: "invoc", k: "Familiar" }), icon: "pata", d: "Manda o familiar embora." }, eu(st("dispensa", { nome: "Familiar" })))],
+        voz_do_abismo: (o) => ac(o.n, { ...o, a: { ...varios(3, 30, "any"), los: false } }, st("say", { x: "{alvo} ouve a voz de {eu} dentro da cabeça." })),
+        armadura_profana: (o) => ac(o.n, { ...o, icon: "escudo" }, eu(es("30", { rounds: 4 }))), corpo_espectral: (o) => ac(o.n, { ...o, esp: "min" }, eu(pre(o.n, { r: 2, mods: [m("ca", 5)] }))),
         presenca_opressora: (o) => ac(o.n, { ...o, esp: "min", a: volta(4) }, mar(o.n, { r: 2, mods: [m("ca", -2)] })), roubo_de_vida: (o) => ac(o.n, { ...o, a: ini(5) }, dn("2d4", "sombra", { drain: 100 })),
       },
       artifice: {
-        propulsao_emergencial: (o) => ac(o.n, { ...o, a: ponto(6) }, st("teleport")), maleta_armada: (o) => ac(o.n, { ...o, a: ini(6) }, dn("5d2")),
-        maquina_de_gas: (o) => ac(o.n, { ...o, a: area(2, 6, "any") }, dot("veneno", "1d4", 3)), granada: (o) => ac(o.n, { ...o, a: area(3, 6, "any") }, dn("1d20", "fogo")),
+        propulsao_emergencial: (o) => ac(o.n, { ...o, a: ponto(6) }, st("teleport")), campo_de_forca: (o) => ac(o.n, { ...o, a: ponto(6), icon: "muro" }, st("muro", { forma: "linha", l: 4, hp: "30", nome: "Campo de força" })),
+        maleta_armada: (o) => ac(o.n, { ...o, a: ponto(6), icon: "bomba" }, maquina("Maleta armada", 15, [st("ataca", { nome: "Tiro", f: "5d2", certo: true, to: "perto", r: 6 })])),
+        torreta_absorvedora: (o) => ac(o.n, { ...o, a: ponto(6), icon: "escudo" }, maquina("Torreta absorvedora", 25, [], { auras: [{ id: "abs", name: "Torreta absorvedora", r: 6, who: "allies", notSelf: true, absorve: 50, mods: [] }] })),
+        maquina_de_gas: (o) => ac(o.n, { ...o, a: ponto(6), icon: "nuvem" }, maquina("Máquina de gás", 15, [dot("veneno", "1d4", 3, { to: "todos", r: 2 })], {}, { rounds: 3 })), granada: (o) => ac(o.n, { ...o, a: area(3, 6, "any") }, dn("1d20", "fogo")),
         campo_de_repulsao: (o) => ac(o.n, { ...o, a: volta(6, "any") }, empurra(6)),
         injecao_passa_dor: (o) => ac(o.n, { ...o, a: ali(1), icon: "pocao" }, cu("3d6")), escudo_super_fragil: (o) => nega(o.n, { ...o, k: "r" }),
         espelho_meio_quebrado: (o) => ac(o.n, { ...o, k: "r", reage: "acerto" }, eu(dado("1d2"), { ...pre("Espelho: reflete", { r: 1, prox: "alvo", mods: [m("dmgTaken", -50, "%")], trig: [tg("dmgTaken", [puro("quantia")])] }), conds: e2(saiu("=", 1)) }, { ...pre("Espelho: amplifica", { r: 1, prox: "alvo", mods: [m("dmgTaken", 50, "%")] }), conds: e2(saiu("=", 2)) })),
       },
       ladino: {
-        bomba_de_fumaca: (o) => ac(o.n, { ...o, a: ponto(6), icon: "nuvem" }, st("blocks", { kind: "nevoa", place: "pattern", pat: ["111", "111", "111"], n: 9, rounds: 2 })), jutso_de_substituicao: (o) => ac(o.n, o, eu(es("15"))),
+        bomba_de_fumaca: (o) => ac(o.n, { ...o, a: ponto(6), icon: "nuvem" }, st("blocks", { kind: "nevoa", place: "pattern", pat: ["111", "111", "111"], n: 9, rounds: 2 })), jutso_de_substituicao: (o) => ac(o.n, o, eu(es("15", { rounds: 2 }))),
         ataque_preciso: (o) => ac(o.n, o, eu(pre(o.n, { mods: [m("atkTot", 25, "%")], ...PX }))),
-        rolamento: (o) => ac(o.n, { ...o, k: "r", reage: "acerto", rk: { k: "b" } }, eu(dado("1d2"), { ...pre("Ataque negado", { r: 1, flags: { intocavel: true }, prox: "alvo" }), conds: e2(saiu("=", 2)) })),
+        rolamento: (o) => ac(o.n, { ...o, k: "r", reage: "acerto", rk: { k: "b" } }, eu(dado("1d2"), { ...pre("Ataque negado", { r: 1, flags: { intocavel: true }, prox: "alvo" }), conds: e2(saiu("=", 2)) }, { ...devolve(), conds: e2(saiu("=", 1)) })),
         execucao_perfeita: (o) => ac(o.n, o, eu(pre(o.n, { mods: [m("dmg", 100, "%"), m("atkTot", -25, "%")], ...PX }))),
         jogar_areia_nos_olhos: (o) => ac(o.n, { ...o, a: ini(3) }, mar("Areia nos olhos", { r: 1, mods: [m("atkTot", -50, "%")] })),
         ataque_venenoso: (o) => ac(o.n, { ...o, icon: "veneno" }, eu(pre(o.n, aoAcertar(dot("veneno", "1d6", 3))))), puxar_a_roupa: (o) => ac(o.n, { ...o, a: ini(1) }, ef("stun", 1)),
@@ -10534,6 +12029,8 @@ function vttThifreRPG(root: Solto) {
       druida: {
         enraizamento: (o) => ac(o.n, { ...o, a: ini(6) }, ef("paralisia", 1)), pele_de_casca: (o) => ac(o.n, o, eu(pre(o.n, { r: 2, mods: [m("ca", 4)] }))),
         espinhos_naturais: (o) => ac(o.n, o, eu(pre(o.n, { r: 2, trig: [tg("dmgTaken", [puro("quantia/10")])] }))), cura_natural: (o) => ac(o.n, { ...o, icon: "coracao" }, eu(cu("vidamax*0.15"))),
+        distracao_animal: (o) => ac(o.n, { ...o, a: ponto(6), icon: "garra" }, peca({ name: "Animal de distração", art: "lobo", hpMax: 1, noTurn: true }, { rounds: 2, chega: [ef("provocado", 1, 1, { to: "enemies", r: 10 })] })),
+        mudanca_climatica: (o) => ac(o.n, { ...o, icon: "nuvem", ops: ["Céu limpo", "Chuva", "Tempestade", "Neve", "Neblina"] }, ...["nada", "chuva", "tempestade", "neve", "neblina"].flatMap((k, i) => op(i, ...eu(st("clima", { k }))))),
         decomposicao: (o) => ac(o.n, { ...o, icon: "veneno" }, eu(pre(o.n, aoAcertar(dot("veneno", "1d4", 3))))), guardiao_verdejante: (o) => ac(o.n, { ...o, a: volta(5, "allies") }, es("20")),
       },
       bardo: {
@@ -10543,20 +12040,24 @@ function vttThifreRPG(root: Solto) {
         grito_ensurdecedor: (o) => ac(o.n, { ...o, a: ini(10) }, dn("1d10")), melodia_sonifera: (o) => ac(o.n, { ...o, a: ini(10), h: teste("car") }, ef("sono", 1)),
       },
       clerigo: {
-        santuario: (o) => tx(o.n, { ...o, esp: 1 }), bencao: (o) => ac(o.n, { ...o, a: ali(10) }, pre(o.n, { r: 3, flags: { intocavel: true }, fim: ["useAction"] })),
+        santuario: (o) => ac(o.n, { ...o, esp: 1, a: area(2.5, 10, "allies"), icon: "escudo" }, zona("santuario", 3, "Santuário", "#fff3b0", "aura", "allies", { mods: [m("ca", 2)] })),
+        luz_reveladora: (o) => ac(o.n, { ...o, icon: "sol" }, eu(pre(o.n, { r: 2, mods: [m("verinv", 1)], aura: { r: 10, who: "enemies", mods: [], flags: { revela: true } } }))),
+        sacrificio_divino: (o) => ac(o.n, { ...o, a: ali(10), icon: "gota", ops: ["10% da vida", "25% da vida", "50% da vida"] }, ...[10, 25, 50].flatMap((v, i) => op(i, ...eu(dado("piso(vida*" + v / 100 + ")")), cu("dado"), { ...puro("dado", ""), to: "self" }))), bencao: (o) => ac(o.n, { ...o, a: ali(10) }, pre(o.n, { r: 3, flags: { intocavel: true }, fim: ["useAction"] })),
         bloqueio_sagrado: (o) => reduz(o.n, { ...o, k: "r" }), chama_da_fe: (o) => ac(o.n, { ...o, a: ini(10), icon: "fogo" }, dot("queimadura", "1d4", 2)),
-        purificacao_coletiva: (o) => ac(o.n, { ...o, a: volta(2, "allies") }, tiraRuim()), reviver: (o) => ac(o.n, { ...o, k: "r", a: caido(30), icon: "coracao" }, cu("1")),
+        purificacao_coletiva: (o) => ac(o.n, { ...o, a: volta(2, "allies") }, tiraRuim()), reviver: (o) => ac(o.n, { ...o, k: "r", reage: "caiu", a: caido(30), icon: "coracao" }, cu("1")),
       },
     };
     /** Dá os itens pedidos de uma lista. u da tabela = usos por descanso (no monge, custo de Ki). */
     const item = (q: Solto[]) => { const [n, t, u] = q, d = x.c.id === "monge" ? t.replace(/\.?$/, ". Custa " + u + " de Ki.") : t, o: Solto = { n, d, k: "b", ...(x.c.id === "monge" ? { v: { ki: +u } } : { u: +u || 1 }) }; return (ITENS[x.c.id]?.[E.slug(n)] || ((z: Solto) => tx(z.n, z)))(o); };
-    const par = (k: number) => x.h.itens.slice(k * 2 - 2, k * 2).map(item);
+    const par = (k: number) => x.h.itens.slice(k * 2 - 2, k * 2).flatMap(item);
 
+    /* mini dispositivo que a própria pessoa inventa */
+    const proprio = (): string => poe("Dispositivo próprio", { cat: "habilidade", desc: "Um mini dispositivo que você inventa, com a aprovação do mestre. 1 uso por descanso.", icon: "engrenagem", grupo: x.c.nome, feats: [{ id: "f_tr_artifice_proprio", n: 1, name: "Dispositivo próprio", desc: "", g: [monte("mini", "Dispositivo próprio", "dispositivo", "acao", { alvo: ["Usar o dispositivo próprio"], max: "1", dica: "Mais fraco que uma Criação Mágica. Só um vale por vez." }), tx("Usar o dispositivo próprio", { k: "b", u: 1, icon: "engrenagem" })] }] }).id;
     /* ---------- habilidades das classes: (nível da habilidade) => o que ela dá ---------- */
     type Faz = (k: number) => Solto[];
     const HAB: Record<string, Record<string, Faz>> = {
       guerreiro: {
-        maestria_de_arma: (k) => [ac("Arma de mestre", { k: "l", d: "Ligue enquanto atacar com uma arma em que você é mestre. Use de novo para desligar." }, eu(ef("mestre", 0, 1, { alterna: true }))), se("mestre", m("dmg", [2, 5, 8, 11][k - 1]), m("atk", k))],
+        maestria_de_arma: (k) => [ac("Arma de mestre", { k: "l", d: "Ligue enquanto atacar com uma arma em que você é mestre. Use de novo para desligar." }, eu(ef("mestre", 0, 1, { alterna: true }))), arma(m("dmg", [2, 5, 8, 11][k - 1]), m("atk", k))],
         surto_de_acao: () => [ac("Surto de ação", { k: "l", u: 1, icon: "raio" }, eu(mais("turno")))],
         poder: (k) => [mod(m("ca", [1, 2, 4][k - 1]), m("move", 2 * k), ...(k > 1 ? [m("hpMax", [15, 35][k - 2])] : []))],
         ataque_extra: (k) => [mod(m("actions", k))],
@@ -10580,7 +12081,7 @@ function vttThifreRPG(root: Solto) {
         combo: (k) => {
           const b = (v: number, n: number) => a1({ ...pre("Combo", { prox: "agora", mods: [m("dmg", v, "%")] }), conds: e2({ t: "var", k: "combo", op: "=", v: n }) });
           const l = k > 2 ? [b(100, 4), b(200, 7), b(100, 10), b(300, 13), b(100, 16), b(100, 19)] : k > 1 ? [4, 7, 10, 13, 16, 19].map((n) => b(100, n)) : [b(100, 4)];
-          return [recurso("combo"), reg(tg("hit", [...a1(va("combo", "+", "1")), ...l.flat()], { once: "turno" }), tg("dmgTaken", a1(va("combo", "=", "0"))), ...(k < 2 ? [tg("hitDone", a1(va("combo", "=", "0")), { conds: e2({ t: "var", k: "combo", op: ">=", v: 4 }) })] : []))];
+          return [recurso("combo"), reg(tg("hit", [...a1(va("combo", "+", "1")), ...l.flat()], { once: "turno" }), tg("dmgTaken", a1(va("combo", "=", "0"))), tg("turnEnd", a1(va("combo", "=", "0")), { conds: e2({ t: "acertou", op: "<=", v: 0 }, tenho("combo", 1)) }), ...(k < 2 ? [tg("hitDone", a1(va("combo", "=", "0")), { conds: e2({ t: "var", k: "combo", op: ">=", v: 4 }) })] : []))];
         },
         movimentacao_aprimorada: (k) => [mod(m("move", 50 * k, "%"))], ataque_extra: (k) => [mod(m("actions", k))], evasao: () => [mod(m("contra", -3))], iluminacao: () => [mod(m("verinv", 1))],
         contra_ataque: () => [reagir("errou", { vars: [{ v: "ki", n: 7 }] })], corpo_vazio: () => [nega("Corpo vazio", { uc: 1 })],
@@ -10588,21 +12089,23 @@ function vttThifreRPG(root: Solto) {
         mil_bracos: () => [ac("Mil braços", { k: "a", u: 1, a: ini(1), icon: "punho", se: e2({ t: "var", k: "ki", op: ">=", v: 1 }), d: "Gasta todo o Ki que você tem e causa 1d4 de dano para cada ponto." }, dn("(ki)d4"), va("ki", "=", "0", { to: "self", when: "always" }))],
       },
       paladino: {
-        canalizar_divindade: () => [recurso("div", "tb_tr_paladino__div"), canalizar()],
-        arma_ancestral: (k) => [ac("Arma ancestral", { k: "l", d: "Ligue enquanto atacar com a sua arma ancestral. Use de novo para desligar." }, eu(ef("mestre", 0, 1, { alterna: true, nome: "Arma ancestral" }))), se("mestre", m("dmg", [2, 5, 8, 11][k - 1]), ...(k > 1 ? [m("atk", 2 * k - 2)] : []))],
-        montaria_sagrada: () => [montaria(1)], ataque_extra: (k) => [mod(m("actions", k))], interceptar: () => [interceptar(100)],
+        canalizar_divindade: () => [recurso("div", "tb_tr_paladino__div"), ...canalizar()],
+        arma_ancestral: (k) => [ac("Arma ancestral", { k: "l", d: "Ligue enquanto atacar com a sua arma ancestral. Use de novo para desligar." }, eu(ef("mestre", 0, 1, { alterna: true, nome: "Arma ancestral" }))), arma(m("dmg", [2, 5, 8, 11][k - 1]), ...(k > 1 ? [m("atk", 2 * k - 2)] : [])), ...(k > 2 ? [monte("arma", "Efeito da arma ancestral", "efeito", "sempre", { max: "1", dica: "Vale quando você ataca com a arma ancestral ligada. Fica mais forte no último nível." })] : [])],
+        montaria_sagrada: () => [montaria(1), monte("montaria", "Montarias", "montaria", "acao", { alvo: ["Montaria Sagrada"], soma: true, dica: "Como é a sua montaria divina e o que ela faz além de correr." })],
+        dadiva_do_juramento: () => [monte("juramento", "Dádiva do Juramento", "dádiva", "sempre", { max: "1", dica: "Um poder ligado ao seu juramento." })], ataque_extra: (k) => [mod(m("actions", k))], interceptar: () => [interceptar(100)],
         marca_divina: (k) => [ac("Marca Divina", { k: "b", u: 2 * k, a: ini(10), icon: "alvo" }, mar("Marca Divina", { r: 99, prox: "alvo", vezes: k, flags: { dadocheio: true }, mods: [m("exposto", 1)] }))],
         aura_de_protecao: () => [aura(3, "allies", true, m("ca", 2))],
         arma_celestial: () => [ac("Arma Celestial", { k: "l", uc: 1, icon: "sol" }, eu(ef("certeiro", 0, 3, PX), pre("Arma Celestial", { mods: [m("dmg", 200, "%")], ...PX })))],
-        recuperacao_sagrada: () => [reg(tg("combatStart", a1(va("div", "+", "1"))))],
+        recuperacao_sagrada: () => [reg(tg("combatStart", a1(va("div", "+", "1", { emp: 1 }))))],
         martirio: () => [ac("Martírio", { k: "a", u: 1, a: ali(1), icon: "coracao" }, cu("alvo.vidamax"), puro("vida/2", "", { to: "self", when: "always" }))],
         armadura_divina: () => [ac("Armadura Divina", { k: "b", icon: "escudo" }, eu(pre("Armadura Divina", { r: 3, mods: [m("dmgTaken", -50, "%")] })))],
-        guardiao_eterno: () => [reg(tg("downed", a1(cu("1")), { once: "turno", conds: e2({ t: "allies", r: 3, op: ">=", v: 1 }) }))],
+        guardiao_eterno: () => [reg(tg("downed", a1(cu("1")), { once: "turno", conds: e2({ t: "allies", r: 3, op: ">=", v: 1, ni: 1 }) }))],
       },
       feiticeiro: {
         espacos_de_magia: () => [espacos("tr_feiticeiro")],
         metamagia: (k) => [recurso("meta", "tb_tr_feiticeiro__meta"), ac("Metamagia", { k: "l", v: { meta: 1 }, icon: "estrela" }, eu(ef("metamagia", 0, 1, { mods: [m("ptsImpro", [5, 6, 6, 7, 7, 8][k - 1])], prox: "magia", acumula: [1, 1, 4, 4, 99, 99][k - 1] })))],
         recuperacao_inata: (k) => [reg(tg("combatStart", a1(va("meta", "+", String(k)))))], magia_acelerada: () => [acelerada()],
+        separacao_de_magia: (k) => [ac("Separação de magia", { k: "l", icon: "estrela", d: "Ligada, suas magias de um alvo só podem acertar até " + (k + 1) + " alvos, e o dano é dividido entre eles. Use de novo para desligar." }, liga("Separação de magia", { mods: [m("divideMag", k + 1)] }))],
         alcance_magico: (k) => [ac("Alcance mágico", { k: "l", ...(k > 1 ? { uc: 1 } : { u: 1 }) }, eu(pre("Alcance infinito", { mods: [m("range", 200)], prox: "uso" })))],
         desconto_arcano: () => [ac("Desconto arcano", { k: "l", uc: 1, d: "Na próxima magia que você improvisar, a parte mais cara custa metade." }, eu(pre("Desconto arcano", { mods: [metade("maior")], prox: "magia" })))],
         defesa_arcana: () => [1, 2, 4].map((n) => ac("Defesa arcana (+" + 3 * n + " de CA)", { k: "r", reage: "acerto", v: { meta: n }, icon: "escudo" }, eu(pre("Defesa arcana", { r: 1, mods: [m("ca", 3 * n)], prox: "alvo" })))),
@@ -10610,80 +12113,106 @@ function vttThifreRPG(root: Solto) {
       mago: {
         espacos_de_magia: () => [espacos("tr_mago")],
         foco: () => [ac("Foco", { k: "a", u: 2 }, eu(pre("Foco", { mods: [m("ptsImpro", 25, "%")], prox: "magia" })))],
-        magia_simultanea: () => [ac("Magia simultânea", { k: "l", uc: 1 }, eu(mais("acts")))], estudo_do_adversario: () => [tx("Estudo do adversário", { k: "a", u: 2, a: ini(20), icon: "olho" })],
+        conversao_de_magia: () => [ac("Conversão de magia", { k: "l", icon: "ciclo", d: "Troca espaços de magia de um nível por outro. A soma dos níveis precisa bater, e você recebe até a metade do seu nível de Mago." }, eu(st("converte")))],
+        magia_simultanea: () => [ac("Magia simultânea", { k: "l", uc: 1 }, eu(mais("acts")))], estudo_do_adversario: () => [ac("Estudo do adversário", { k: "a", u: 2, a: ini(20), icon: "olho" }, st("analisa"), st("say", { x: "{eu} estudou {alvo}. O mestre diz qual é o bônus." })), monte("estudo", "Bônus do estudo", "bônus", "acao", { alvo: ["Estudo do adversário"], soma: true, dica: "O que você descobre ao estudar um inimigo." })],
         contramagia: (k) => [contramagia(k)],
         especializacao_magica: (k) => [{ ...esc("Categoria com desconto", "opcao", k, { troca: true, opts: [["acerto", "Acerto (CA)"], ["alcance", "Alcance"], ["area", "Área"], ["alvos", "Número de alvos"], ["efeitos", "Efeito"]].map(([a, n]) => ({ id: "tresp_" + a, name: n, desc: "Custa metade ao improvisar.", g: [mod(metade(a))] })) }), id: "trgmago" }],
-        defesa_preparada: (k) => [ac("Fuga de emergência", { k: "l", a: ponto(30), se: e2(vida("<=", 25)) }, st("teleport")), ...(k > 1 ? [reg(tg("downed", a1(cu("1"), ef("invulneravel", 1)), { once: "combate" }))] : [])],
-        preparacao: (k) => [ac("Ataque preparado", { k: "l", u: k }, eu(ef("certeiro", 0, 3, PX), ...(k > 1 ? [pre("Ataque preparado", { mods: [m("dmg", 50 * k - 50, "%")], ...PX })] : [])))],
-        anulacao_absoluta: () => [nega("Anulação absoluta", { u: 1 })], campo_preparado: () => [ac("Campo preparado", { k: "b", u: 4, a: area(3, 10, "allies") }, ef("fortalecimento", 3, 3))],
+        defesa_preparada: (k) => [ac("Fuga de emergência", { k: "l", fora: 1, uc: 1, a: ponto(30), se: e2(vida("<=", 25)) }, st("teleport")), ...(k > 1 ? [reg(tg("downed", a1(cu("1"), ef("invulneravel", 1)), { once: "combate" }))] : [])],
+        preparacao: (k) => [ac("Ataque preparado", { k: "l", u: k, se: e2({ t: "foraluta" }), d: "Prepare antes da batalha: o seu próximo ataque não erra." + (k > 1 ? " Ele causa " + (50 * k - 50) + "% a mais de dano." : "") }, eu(ef("certeiro", 0, 3, PX), ...(k > 1 ? [pre("Ataque preparado", { mods: [m("dmg", 50 * k - 50, "%")], ...PX })] : [])))],
+        anulacao_absoluta: () => [nega("Anulação absoluta", { u: 1 })], campo_preparado: () => [ac("Campo preparado", { k: "b", u: 4, a: area(3, 10, "allies"), icon: "estrela" }, zona("campo_preparado", 3, "Campo preparado", "#c9b3e3", "aura", "allies", { mods: [m("dmg", 100, "%", { conds: e2(MAGIA_) })] }))],
         maestria_arcana: () => [ac("Maestria arcana", { k: "l", u: 1 }, eu(pre("Maestria arcana", { mods: [m("ptsImpro", 100, "%")], prox: "magia" })))],
       },
       bruxo: {
-        espaco_de_bruxaria: () => [espacos("tr_bruxo"), mod(m("espComb", 1))], habilidades_bruxulentas: par, contramagia: (k) => [contramagia(k)],
-        maldicao: (k) => [ac("Maldição", { k: "a", u: k > 1 ? 3 : 1, a: ini(10) }, ef("amaldicoado", 3))], manifestacao_do_patrono: () => [tx("Manifestação do patrono", { k: "b", u: 1 })],
-        dominio_sobrenatural: () => [tx("Domínio sobrenatural", { k: "a" })], atravessar_plano: () => [tx("Atravessar Plano", { k: "a" })],
-        roubar_identidade: () => [ac("Roubar Identidade", { k: "a", u: 1, a: ini(6), h: teste("car", "valor_car") }, mar("Identidade roubada", { r: 3 }))],
-        eu_sou_o_patrono: () => [ac("Eu sou o Patrono", { k: "l", u: 1 }, eu(pre("Eu sou o Patrono", { mods: [m("ptsImpro", 50)], prox: "magia" })))],
+        espaco_de_bruxaria: () => [espacos("tr_bruxo"), mod(m("espComb", 1))], habilidades_bruxulentas: (k) => [...par(k), ...(k < 2 ? [monte("familiar", "Familiar", "familiar", "criatura", { alvo: ["Familiar Sobrenatural"], dica: "Deixe o seu familiar pronto: aparência, nome e jeito. Ele aparece assim quando você usar o Familiar Sobrenatural. Se montar mais de um, você escolhe na hora." })] : [])], contramagia: (k) => [contramagia(k)],
+        dadiva_do_patrono: (k) => [monte("dadiva", "Dádivas do patrono", "dádiva", "sempre", { max: String(k), dica: "Cada nível desta habilidade dá uma dádiva a mais." })],
+        contrato_sobrenatural: () => [monte("contrato", "Contratos", "contrato", "contrato", { dica: "Combine a condição com o mestre. A recompensa vale quando ele marcar o contrato como cumprido. Pode haver vários ao mesmo tempo." })],
+        maldicao: (k) => [ac("Maldição", { k: "a", u: k > 1 ? 3 : 1, a: ini(10) }, ef("amaldicoado", 3)), monte("maldicao", "Maldições", "maldição", "acao", { alvo: ["Maldição"], soma: true, dica: "O que a sua Maldição faz com o alvo. Você escolhe uma a cada uso." })], manifestacao_do_patrono: () => [tx("Manifestação do patrono", { k: "b", u: 1 }), monte("manifestacao", "Manifestações do patrono", "manifestação", "acao", { alvo: ["Manifestação do patrono"], dica: "Uma transformação, uma aura, uma criatura: como o poder do patrono aparece em você." })],
+        dominio_sobrenatural: () => [tx("Domínio sobrenatural", { k: "a" }), monte("dominio", "Domínios", "domínio", "acao", { alvo: ["Domínio sobrenatural"], dica: "Como é o território do seu patrono e o que ele faz." })], atravessar_plano: () => [tx("Atravessar Plano", { k: "a" }), monte("plano", "Outros planos", "plano", "acao", { alvo: ["Atravessar Plano"], dica: "Para onde você vai e quem vai junto." })],
+        roubar_identidade: () => [ac("Roubar Identidade", { k: "a", u: 1, a: ini(6), h: teste("car", "valor_car"), icon: "olho" }, { ...pre("Identidade roubada", { r: 3 }), to: "self" }, st("identidade", { enq: "Identidade roubada" }), devolve({ when: "miss", cd: 5 }))],
+        eu_sou_o_patrono: () => [ac("Eu sou o Patrono", { k: "l", u: 1 }, eu(pre("Eu sou o Patrono", { mods: [m("ptsImpro", 50)], prox: "magia" }))), monte("patrono", "Propriedades do patrono", "propriedade", "acao", { alvo: ["Eu sou o Patrono"], soma: true, dica: "O que os seus ataques ganham quando você vira o patrono." })],
       },
       artifice: {
-        espacos_de_magia: () => [espacos("tr_artifice")], criacoes_magicas: () => [recurso("pc", "tb_tr_artifice__pc"), tx("Criação Mágica", { k: "a", v: { pc: 1 } })],
-        desconto_de_alcance: () => [mod(metade("alcance"))], magia_acelerada: () => [acelerada()], aprimoramento_de_equipamentos: () => [tx("Aprimorar equipamento", { k: "a", v: { pc: 1 } })],
-        mini_dispositivos: (k) => [{ ...esc("Mini Dispositivos", "ent", k > 1 ? 3 : 1, { troca: true, lista: x.h.itens.map(item).map((q: Solto) => q.ent) }), id: "trgmini" }],
-        engenharia_de_combate: () => [reg(tg("combatStart", a1(va("pc", "+", "1"))))], dispositivos_de_protecao_avancados: () => x.h.itens.map(item),
-        gerador_de_portais_avancados: () => [tx("Gerador de portais", { k: "a", v: { pc: 1 } })],
+        espacos_de_magia: () => [espacos("tr_artifice")], criacoes_magicas: () => [recurso("pc", "tb_tr_artifice__pc"), tx("Criação Mágica", { k: "a", v: { pc: 1 } }), monte("criacao", "Criações Mágicas", "criação", "acao", { alvo: ["Criação Mágica"], dica: "As suas invenções. Cada uso gasta 1 Ponto de criação, seja qual for a escolhida." })],
+        fabricacao_improvisada: () => [tx("Fabricação improvisada", { k: "a", icon: "ferramenta" }), monte("improviso", "Objetos improvisados", "objeto", "acao", { alvo: ["Fabricação improvisada"], dica: "Objetos simples, sem gastar Ponto de criação." })],
+        preparacao_de_campo: () => [tx("Preparar o campo", { k: "l", u: 3, se: e2({ t: "foraluta" }), icon: "engrenagem", d: "Antes do combate, monta um mecanismo no ambiente. 3 por descanso." }), monte("campo", "Mecanismos de campo", "mecanismo", "acao", { alvo: ["Preparar o campo"], dica: "O que você deixa montado antes da batalha." })],
+        sobrecarga: () => [ac("Sobrecarga", { k: "l", uc: 1, icon: "explosao", d: "A próxima criação que você usar causa o dobro do dano, da cura e da proteção. Depois, ela quebra, e você precisa consertar fora do combate." }, eu(pre("Sobrecarga", { mods: [m("dmg", 100, "%"), m("heal", 100, "%"), m("escudo", 100, "%")], prox: "uso" })))],
+        simulador_de_realidade: () => [tx("Simulador de Realidade", { k: "a", u: 1, icon: "boladecristal" }), monte("realidade", "Realidades simuladas", "ilusão", "acao", { alvo: ["Simulador de Realidade"], dica: "As ilusões e mudanças que o seu aparelho sabe fazer." })],
+        inventor_supremo: () => [tx("Invenção impossível", { k: "a", u: 1, icon: "infinito" }), monte("impossivel", "Invenções impossíveis", "invenção", "acao", { alvo: ["Invenção impossível"], dica: "Algo que as leis naturais não permitem. Não gasta Ponto de criação." })],
+        desconto_de_alcance: () => [mod(metade("alcance"))], magia_acelerada: () => [acelerada()], aprimoramento_de_equipamentos: () => [tx("Aprimorar equipamento", { k: "a", v: { pc: 1 } }), monte("aprimorar", "Aprimoramentos", "aprimoramento", "acao", { alvo: ["Aprimorar equipamento"], dica: "O que você sabe instalar. Ao usar, escolha o item: ele fica melhor para sempre." })],
+        mini_dispositivos: (k) => [{ ...esc("Mini Dispositivos", "ent", k > 1 ? 3 : 1, { troca: true, lista: [...x.h.itens.map(item).map((q: Solto) => q.ent), proprio()] }), id: "trgmini" }],
+        engenharia_de_combate: () => [reg(tg("combatStart", a1(va("pc", "+", "1", { emp: 1 }))))], dispositivos_de_protecao_avancados: () => x.h.itens.map(item),
+        gerador_de_portais_avancados: () => [tx("Gerador de portais", { k: "a", v: { pc: 1 } }), monte("portais", "Portais", "portal", "acao", { alvo: ["Gerador de portais"], dica: "Para onde o portal abre e quem passa por ele." })],
       },
       ladino: {
-        ataque_furtivo: (k) => [ac("Esconder-se", { k: "l", icon: "olho", d: "Use quando o mestre concordar que ninguém está vendo você. Acaba depois do seu próximo ataque." }, eu(ef("escondido", 0, 1, PX))), mod(...[m("dmg", 50 * k, "%"), k > 2 ? m("atkTot", 50 * k - 100, "%") : m("atk", 2 * k)].map((q) => ({ ...q, conds: oculto })))],
-        acoes_ardilosas: par, ladrao_de_bolsos: () => [ac("Ladrão de Bolsos", { k: "a", u: 2, a: ini(1), h: BOLSO, icon: "mao" }, ...FURTO)], analise_de_combate: () => [tx("Análise de Combate", { k: "b", a: ini(20), icon: "olho" })],
-        sorte_do_ladino: (k) => [tx("Sorte do Ladino", { k: "r", u: k > 1 ? 3 : 1, icon: "estrela" })], reflexos_extraordinarios: () => [ac("Disparada", { k: "b", icon: "bota" }, eu(mais("moved", "desloc")))],
-        acao_bonus_extra: () => [mod(m("ak:tp_bonus", 1))], oportunista: (k) => [ac("Oportunista", { k: "l", cd: 1, se: oculto }, eu(mais("acts"))), ...(k > 1 ? [reagir("errou")] : [])],
+        ataque_furtivo: (k) => [ac("Esconder-se", { k: "l", icon: "olho", d: "Use quando o mestre concordar que ninguém está vendo você. Acaba depois do seu próximo ataque." }, eu(ef("escondido", 0, 1, PX))), mod(...[m("dmg", 50 * k, "%"), ...(k > 2 ? [m("atkTot", 50 * k - 100, "%"), m("atkMin", 2 * k - 2)] : [m("atk", 2 * k)])].map((q) => ({ ...q, conds: oculto })))],
+        acoes_ardilosas: par, ladrao_de_bolsos: () => [ac("Ladrão de Bolsos", { k: "a", u: 2, a: ini(1), h: BOLSO, icon: "mao" }, ...FURTO, devolve({ when: "miss" }))], analise_de_combate: () => [ac("Análise de Combate", { k: "b", a: ini(20), icon: "olho" }, st("analisa"))],
+        sorte_do_ladino: (k) => [ac("Sorte do Ladino", { k: "r", u: k > 1 ? 3 : 1, reage: "dado", icon: "estrela" }, eu(st("sorte")))], reflexos_extraordinarios: () => [ac("Disparada", { k: "b", icon: "bota" }, eu(mais("moved", "desloc")))],
+        acao_bonus_extra: () => [mod(m("ak:tp_bonus", 1))], oportunista: (k) => [reg(tg("turnStart", a1(mais("acts")), { conds: oculto })), ...(k > 1 ? [reagir("errou")] : [])],
         pontos_vitais: () => [ac("Mirar em ponto vital", { k: "l", icon: "alvo" }, eu(pre("Ponto vital", { mods: [m("dmg", 50, "%"), m("atkTot", -50, "%")], ...PX })))], fantasma: () => [ac("Fantasma", { k: "b", icon: "olho" }, eu(ef("invisibilidade", 99, 1, PX)))],
       },
       druida: {
-        espacos_de_magia: () => [espacos("tr_druida", 7)], transformacao: () => [recurso("pt", "tb_tr_druida__pt"), ...transforma("a")],
-        natureza_resistente: (k) => [g("resist", { dt: "veneno", v: 50 }), ...(k > 1 ? [ac("Recuperar o fôlego", { k: "l", icon: "coracao", d: "Use ao sair de um combate: recupera a vida até 60%." }, eu(cu("max(0,vidamax*0.6-vida)")))] : [])],
-        companheiro_animal: () => [tx("Companheiro animal", { k: "b", icon: "garra" })], controle_da_natureza: par,
-        instinto_de_sobrevivencia: () => [ac("Instinto de sobrevivência", { k: "l", u: 1, se: e2(vida("<=", 25)) }, eu(ef("transformado", 99)))], corpo_hibrido: (k) => [tx("Corpo híbrido", { k: "b", u: 3 * k })],
-        regeneracao_natural: () => [reg(tg("dmgTaken", a1(ef("ferido", 2))), tg("turnStart", a1(cu("1d6")), { conds: e2({ t: "noeff", k: "ferido" }) }))], chamado_da_natureza: () => [tx("Chamado da natureza", { k: "a", u: 1 })],
-        avatar_da_natureza: () => [ac("Avatar da natureza", { k: "a", u: 1, v: { pt: 1 }, icon: "totem" }, eu(ef("transformado", 3), pre("Avatar da natureza", { r: 3, mods: [m("dmg", 100, "%"), m("dmgTaken", -50, "%"), m("move", 100, "%")] })))],
+        espacos_de_magia: () => [espacos("tr_druida", 7)], transformacao: () => [recurso("pt", "tb_tr_druida__pt"), ...transforma("a"), formas()], multitransformacao: () => [formas(2)],
+        comunhao_com_a_natureza: () => [tx("Comunhão com a Natureza", { k: "a", u: 3, icon: "folha" }), monte("comunhao", "Comunhão com a Natureza", "pedido", "acao", { alvo: ["Comunhão com a Natureza"], dica: "O que as plantas e os bichos fazem quando você pede." })],
+        natureza_resistente: (k) => [g("resist", { dt: "veneno", v: 50 }), ...(k > 1 ? [reg(tg("combatEnd", a1(cu("max(0,vidamax*0.6-vida)")), { conds: e2(vida("<", 60), vida(">", 0)) }))] : [])],
+        companheiro_animal: () => [bicho(1), monte("companheiro", "Companheiros", "animal", "criatura", { alvo: ["Companheiro animal"], dica: "Deixe o seu animal pronto, com nome e aparência. A vida continua crescendo com o seu nível se você deixar o campo vazio." })], controle_da_natureza: (k) => [...par(k), ...(k === 2 ? [monte("distracao", "Animais de distração", "animal", "criatura", { alvo: ["Distração animal"], dica: "Que bicho aparece para distrair os inimigos." })] : [])],
+        instinto_de_sobrevivencia: () => [ac("Instinto de sobrevivência", { k: "l", u: 1, se: e2(vida("<=", 25)) }, eu(ef("transformado", 99)))], corpo_hibrido: (k) => [tx("Corpo híbrido", { k: "b", u: 3 * k }), monte("hibrido", "Partes do corpo", "parte", "acao", { alvo: ["Corpo híbrido"], dica: "Que parte do corpo muda e o que ela faz." })],
+        regeneracao_natural: () => [reg(tg("dmgTaken", a1(ef("ferido", 2))), tg("turnStart", a1(cu("1d6")), { conds: e2({ t: "noeff", k: "ferido" }) }))], chamado_da_natureza: () => [tx("Chamado da natureza", { k: "a", u: 1 }), monte("chamado", "Pedidos à Mãe Natureza", "pedido", "acao", { alvo: ["Chamado da natureza"], dica: "O que você costuma pedir. Dá para pedir outra coisa na hora." })],
+        avatar_da_natureza: () => [ac("Avatar da natureza", { k: "a", u: 1, v: { pt: 1 }, icon: "totem" }, eu(ef("transformado", 3), st("veste", { nome: "Avatar da natureza", com: "transformado", size: 3 }), pre("Avatar da natureza", { r: 3, mods: [m("dmg", 100, "%"), m("dmgTaken", -50, "%"), m("move", 100, "%")] })))],
       },
       bardo: {
         espacos_de_magia: () => [espacos("tr_bardo", 7)],
-        inspiracao_bardica: (k) => [recurso("insp", "tb_tr_bardo__insp"), ac("Inspiração Bárdica", { k: "b", v: { insp: 1 }, a: ali(10), icon: "estrela", d: "Quem recebe soma o dado ao próximo ataque e aos testes, até atacar." }, { ...dado(DIE[k - 1]), when: "cast", to: "self" }, ef("inspirado", 0, "dado", PX), { ...cu("dado"), conds: e2({ t: "ent", k: "tr_bardo_estilo_balada" }) })],
-        cancoes_magicas: par, desconto_em_area: () => [mod(metade("area"))], dueto: () => [ac("Dueto", { k: "l", a: ali(4) }, ...[ef("fortalecimento", 99, 1), ef("certeiro", 99, 1)].flatMap((s) => [s, ...eu(s)]))],
-        presenca_magnetica: () => [ac("Presença Magnética", { k: "b", u: 6, a: ini(10) }, ef("provocado", 1))], contramagia: (k) => [contramagia(k)],
+        inspiracao_bardica: (k) => [recurso("insp", "tb_tr_bardo__insp"), ac("Inspiração Bárdica", { k: "b", v: { insp: 1 }, a: ali(10), icon: "estrela", d: "Quem recebe soma o dado ao próximo ataque e aos testes, até atacar." }, { ...dado(DIE[k - 1]), when: "cast", to: "self" }, ...[ef("inspirado", 0, "dado", PX), { ...cu("dado"), conds: e2({ t: "ent", k: "tr_bardo_estilo_balada" }) }].flatMap((s) => [s, { ...s, to: "tallies", r: 1, conds: e2(...(s.conds?.list || []), { t: "classe", k: "tr_bardo", op: ">=", v: 11 }) }]))],
+        cancoes_magicas: par, desconto_em_area: () => [mod(metade("area"))], dueto: () => [trio(1)],
+        presenca_magnetica: () => [ac("Presença Magnética", { k: "b", u: 6, a: ini(10) }, ef("provocado", 1))], contramagia: (k) => [contramagia(k), contraDado(k)],
         apresentacao: (k) => [ac("Apresentação", { k: "a", u: k, icon: "totem", d: "Rola 1d4 para o Tema, 1d4 para o Ritmo (rodadas) e 1d4 para a Intensidade (2,5m cada)." }, eu(dado("1d4"), dado("1d4", "dado2"), dado("1d4", "dado3")), ...["aceleracao", "certeiro", "resistencia", "fortalecimento"].map((q, i) => ef(q, "dado2", k, { to: "allies", r: "dado3*2.5", when: "cast", conds: e2(saiu("=", i + 1)) })))],
-        encanto: (k) => [ac("Encanto", { k: "a", u: k, a: ini(10), h: ENCANTO }, ef("encantado", 2))], contraponto: () => [nega("Contraponto", { u: 2 })], arte_realista: () => [tx("Arte Realista", { k: "a", u: 1 })],
+        encanto: (k) => [ac("Encanto", { k: "a", u: k, a: ini(10), h: ENCANTO }, ef("encantado", 2))], contraponto: () => [nega("Contraponto", { u: 2 })], arte_realista: () => [tx("Arte Realista", { k: "a", u: 1 }), monte("arte", "Obras vivas", "obra", "acao", { alvo: ["Arte Realista"], dica: "O que a sua arte faz quando ganha vida." })],
       },
       clerigo: {
-        canalizar_divindade: () => [recurso("div", "tb_tr_clerigo__div"), canalizar()], espacos_de_magia: () => [espacos("tr_clerigo", 7)],
-        cura_aprimorada: (k) => [mod(m("custo:cura", k > 2 ? -50 : -25, "%"))], habilidades_divinas: par,
-        aura_abencoada: () => [ac("Aura Abençoada", { k: "l", u: 1, a: volta(3, "allies") }, ef("certeiro", 2, 3))], runas_da_devocao: (k) => [tx("Runa da devoção", { k: "a", u: 4 * k, icon: "totem" })],
-        marca_do_pecador: (k) => [pecador(k)], manifestacao_sagrada: () => [tx("Manifestação sagrada", { k: "b", u: 1 })], milagre: () => [tx("Milagre", { k: "l", u: 1, reset: "nunca" })],
-        defesa_celestial: () => [ac("CA Divino", { k: "l", cd: 3, icon: "escudo" }, eu(pre("CA Divino", { alterna: true, mods: [m("ca", 15), m("atk", -15)] }))), tx("Refúgio Celestial", { k: "a", icon: "muro" })],
-        avatar_divino: () => [ac("Avatar divino", { k: "b", u: 1, esp: 7 }, eu(pre("Avatar divino", { r: 2 })))],
+        canalizar_divindade: () => [recurso("div", "tb_tr_clerigo__div"), ...canalizar()], espacos_de_magia: () => [espacos("tr_clerigo", 7)],
+        cura_aprimorada: (k) => [mod(m("custo:cura", k > 2 ? -50 : -25, "%"), ...(k > 1 ? [m("curaExtra", 1)] : []))], habilidades_divinas: par,
+        aura_abencoada: () => [ac("Aura Abençoada", { k: "l", u: 1, icon: "sol" }, eu(pre("Aura Abençoada", { r: 2, aura: { r: 3, who: "allies", mods: [m("certo", 1)] } })))], runas_da_devocao: (k) => [runa(k), monte("runas", "Runas próprias", "runa", "acao", { alvo: ["Runa da devoção"], dica: "As suas runas entram na lista junto com as que já vêm prontas. Elas não podem ser permanentes." })],
+        marca_do_pecador: (k) => [pecador(k), monte("pecador", "Castigos do pecador", "castigo", "acao", { alvo: ["Marca do pecador"], soma: true, dica: "O benefício de atacar quem está marcado." })], manifestacao_sagrada: () => [tx("Manifestação sagrada", { k: "b", u: 1 }), monte("sagrada", "Manifestações sagradas", "manifestação", "acao", { alvo: ["Manifestação sagrada"], dica: "Que parte da sua divindade aparece em você." })], milagre: () => [tx("Milagre", { k: "l", u: 1, reset: "nunca" }), monte("milagre", "Milagres", "milagre", "acao", { alvo: ["Milagre"], dica: "Só um pedido. Depois dele, o mestre diz quando a sua divindade volta a atender." })],
+        reliquia_sagrada: () => [monte("reliquia", "Relíquia sagrada", "relíquia", "sempre", { max: "1", dica: "Uma relíquia fica com você para sempre. Dá para trocar 1 vez por nível." })],
+        defesa_celestial: () => [ac("CA Divino", { k: "l", cd: 3, icon: "escudo" }, eu(pre("CA Divino", { alterna: true, flags: { semcerto: true }, mods: [m("ca", 15), m("atk", -15)] }))), ac("Refúgio Celestial", { k: "a", a: ponto(10), icon: "muro" }, st("muro", { forma: "caixa", l: 4, hp: "100", nome: "Refúgio Celestial" })), ac("Desfazer o refúgio", { k: "l", fora: 1, icon: "quebra", d: "Desativa as barreiras que você ergueu." }, eu(st("dispensa", { nome: "-", muros: 1 })))],
+        avatar_divino: () => [ac("Avatar divino", { k: "b", u: 1, esp: 7 }, eu(pre("Avatar divino", { r: 2 }))), monte("avatar", "Poderes da divindade", "poder", "acao", { alvo: ["Avatar divino"], soma: true, dica: "O que você recebe enquanto é um avatar." })],
       },
     };
 
     /* ---------- especializações: o que dá e, se for o caso, quais das anteriores ela substitui (pela posição) ---------- */
-    const novoRobo = () => [lata("2d10", { k: "l", cd: 1 }), kit()];
+    /* companheiro animal do druida: cresce com o nível dele. Com o Laço de Sangue ligado, os dois dividem o dano */
+    const bicho = (n: number) => ac("Companheiro animal", { k: "b", uc: n, a: ponto(3), icon: "garra" }, peca({
+      name: "Companheiro animal", art: "lobo", hpMax: 13, hpF: "10+3*nivel", ca: 12, move: 9,
+      actions: [E.acaoToda({ id: "mordida", name: "Mordida", icon: "garra", hit: { mode: "ca", bonus: "2+piso(nivel/4)" }, steps: [dn("1d8+piso(nivel/3)")] })],
+      auras: [{ id: "laco", name: "Laço de Sangue", r: 99, who: "allies", notSelf: true, dono: true, absorve: 50, mods: [], conds: e2(nome("Laço de Sangue")) }],
+    }, { max: n, doDono: true }));
+    /* runas prontas do clérigo. As outras ficam com o mestre */
+    const runa = (k: number) => ac("Runa da devoção", { k: "a", u: 4 * k, a: area(2, 10, "any"), icon: "totem", ops: ["Explosão", "Lentidão", "Alerta", "Proteção", "Outra, com o mestre"] },
+      op(0, { ...poeBloco(chao("runa_explosao" + k, "Runa da Explosão", "#ff7a3c", "aura", "enemies", { onEnter: [puro(k > 1 ? "6d6" : "3d6", "fogo"), puro(k > 1 ? "6d6" : "3d6", "fogo", { to: "tallies", r: 1.5 }), st("clear", { r: 0, when: "hit" })] })) }),
+      op(1, zona("runa_lentidao", 10, "Runa da Lentidão", "#8fd6ff", "aura", "enemies", { mods: [m("move", -50, "%")] })),
+      op(2, { ...zona("runa_alerta", 0, "Runa de Alerta", "#fff3b0", "aura", "enemies", { onEnter: [st("say", { x: "A Runa de Alerta dispara: {alvo} chegou perto.", when: "hit", to: "target" })] }) }),
+      op(3, st("muro", { forma: "caixa", l: 3, hp: k > 1 ? "50" : "25", nome: "Runa da Proteção", rounds: 3 })),
+      op(4, diz("{eu} desenha uma runa própria. O mestre diz o que ela faz.")));
+    const poeBloco = (kind: string) => st("blocks", { kind, place: "pattern", pat: ["1"], n: 1, rounds: 0 });
+    const armar = (kind: string) => ac("Armar armadilha", { k: "b", u: 3, a: ponto(4), icon: "corrente" }, poeBloco(kind));
+    const robos = () => monte("robo", "Robôs", "robô", "criatura", { alvo: ["Chamar o robô"], dica: "Deixe o seu robô pronto, com nome e aparência. As melhorias da oficina continuam valendo." });
+    const novoRobo = () => [robo(60, { alt: 1, traits: [{ id: "auto", name: "Piloto Automático", mods: [], triggers: [tg("donoFim", [st("ataca", { nome: "Broca", f: "2d10", certo: true, to: "perto", r: 4 })])] }] }), robos(), kit()];
     const ESPS: Record<string, (() => Solto[])[] & { troca?: Record<number, number[]> }> = {
       duelista: [
         () => [ac("Desafio", { k: "b", u: 2, a: ini(10), icon: "alvo" }, ef("desafiado", 3), eu(pre("Em duelo", { r: 3, mods: [m("dmg", -25, "%", { tc: e2({ t: "noeff", k: "desafiado", of: "target" }) })] })))],
-        () => [reg(tg("hitDone", a1(ef("ritmo", 2))), tg("miss", a1(tiraRuim("", "ritmo"))))], () => [reagir("errou", { cd: "resposta" })],
-        () => [ac("Golpe Decisivo", { k: "l", u: 1 }, eu(certoForte(3, 5)))]],
+        () => [reg(tg("hitDone", a1(ef("ritmo", 2, 1, { em: 1 }))), tg("miss", a1(tiraRuim("", "ritmo"))))], () => [reagir("errou", { cd: "resposta" })],
+        () => [ac("Golpe Decisivo", { k: "l", u: 1, a: ini(30), se: e2(tem("desafiado", noAlvo)) }, eu(certoForte(3, 5).map((s) => ({ ...s, em: 1 })), pre("Golpe Decisivo", { ...PX, em: 1, trig: [tg("kill", a1(st("uso", { nomes: "Surto de ação", f: "1" })))] })))]],
       sentinela: [
-        () => [ac("Guarda Alta", { k: "l", cd: 1, a: volta(1, "allies"), icon: "escudo" }, ef("resistencia", 1, 1))], () => [ac("Ninguém Passa", { k: "r", reage: "sai", u: 3, a: ini(2) }, ef("paralisia", 1))],
+        () => [reg(tg("turnEnd", a1(pre("Guarda Alta", { r: 1, aura: { r: 1, who: "allies", mods: [m("ca", 2)] }, fim: ["turnStart"] })), { conds: e2({ t: "andou", op: "<=", v: 0 }) }))], () => [ac("Ninguém Passa", { k: "r", reage: "sai", u: 3, a: ini(2) }, ef("paralisia", 1))],
         () => [...tira("Escudo do guerreiro"), ac("Escudo do guerreiro", { k: "b", u: 2, a: volta(3, "allies"), icon: "escudo" }, eu(es("50")), es("25", { outros: true }))],
         () => [ac("Último Bastião", { k: "b", u: 1, a: volta(4, "allies"), icon: "muro" }, ef("imortalidade", 1, 1, { outros: true }), ef("resistencia", 3, 2), eu(ef("resistencia", 1, 2, { fonte: "bastiao" })))]],
       comandante: [
-        () => [ac("Ordem de Ataque", { k: "a", u: 3, a: ali(10), icon: "chifre" }, pre("Ordem de Ataque", { r: 1, mods: [m("dmg", 2)], ...PX }), diz("O aliado pode atacar agora."))],
+        () => [ac("Ordem de Ataque", { k: "a", u: 3, a: ali(10), icon: "chifre" }, pre("Ordem de Ataque", { r: 1, mods: [m("dmg", 2)], ...PX }), mais("ja"))],
         () => [["Fortalecimento", "fortalecimento"], ["Resistência", "resistencia"], ["Aceleração", "aceleracao"]].map(([n, q]) => ac("Formação: " + n, { k: "l", uc: 1, uk: "formacao", a: volta(5, "allies"), icon: "chifre" }, ef(q, 2, 1))),
-        () => [], () => [ac("Ordem Final", { k: "b", u: 1, a: todos, icon: "chifre" }, certoForte(3, 1, 1).map((s) => ({ ...s, outros: true })), diz("Todos os aliados podem atacar agora."))]],
+        () => [reg(tg("useAction", [{ ...mais("ja"), to: "allies", r: 0, lim: 2, outros: true }], { so: "Surto de ação" }))], () => [ac("Ordem Final", { k: "b", u: 1, a: todos, icon: "chifre" }, [...certoForte(3, 1, 1), mais("ja")].map((s) => ({ ...s, outros: true })))]],
       arsenal_ambulante: [
-        () => [ac("Atacar com outra arma", { k: "l", cd: 1 }, eu(pre("Arma diferente", { mods: [m("dmg", 3)], ...PX })))],
+        () => [mod(m("dmg", 3, "+", { conds: e2({ t: "outra" }) }))],
         () => [ac("Truque de Arma: Corte", { k: "l", uc: 1 }, eu(pre("Corte", aoAcertar(dot("sangramento", "1d6", 2))))), ac("Truque de Arma: Impacto", { k: "l", uc: 1 }, eu(pre("Impacto", aoAcertar(ef("desorientado", 2))))), ac("Truque de Arma: Perfuração", { k: "l", uc: 1 }, eu(pre("Perfuração", { mods: [m("atk", 4)], ...PX })))],
-        () => [ac("Ataque com duas armas", { k: "l", cd: 1 }, eu(mais("acts")))], () => [tx("Tempestade de Aço", { k: "a", u: 1, a: volta(4), icon: "giro" })]],
+        () => [g("efeito", { eff: "mestre" }), reg(tg("useAction", a1(mais("acts")), { once: "turno", conds: e2({ t: "armas", op: ">=", v: 2 }) }))], () => [ac("Tempestade de Aço", { k: "a", u: 1, a: volta(4), icon: "giro" }, st("arsenal", { max: 4 }))]],
       sede_de_sangue: [
         () => [ac("Preço de Sangue", { k: "l", cd: 1, hp: 4, icon: "gota" }, eu(pre("Preço de Sangue", golpe("1d10"))))], () => [mod(...[m("dmg", 4), m("atk", 2)].map((q) => ({ ...q, tc: e2(vida("<", 50, noAlvo)) })))],
         () => [reg(tg("kill", a1(cu("3d10"), mais("acts")), { conds: e2(tem("furia")) })), ac("Banquete", { k: "l", uc: 1, se: e2(tem("furia")), icon: "gota" }, eu(cu("3d10"), mais("acts")))],
@@ -10697,12 +12226,12 @@ function vttThifreRPG(root: Solto) {
         () => [ESP("Bando Completo", { mods: [m("dmg", 6), m("ca", 4)], aura: { r: 3, who: "allies", notSelf: true, mods: [m("atk", 4)] } })], () => [ac("Estouro da Boiada", { k: "a", u: 1, a: area(6, 12), icon: "garra" }, dn("10d12"), ef("paralisia", 2))]], { troca: { 2: [0] } }),
       quebra_tudo: [
         () => [ac("Arremesso", { k: "b", u: 3, a: ini(4), icon: "bomba" }, dn("2d6"))], () => [ac("Tremor", { k: "a", u: 2, a: volta(3), icon: "quebra" }, dn("3d8"), ef("paralisia", 1), ef("desorientado", 1))],
-        () => [...tira("Quebra guarda"), quebra(3, "1d12")], () => [ac("Terremoto", { k: "a", u: 1, a: area(8, 15), icon: "quebra" }, dn("9d12"), ef("stun", 1))]],
+        () => [...tira("Quebra guarda"), quebra(3, "1d12"), mod(m("demole", 100, "%"))], () => [ac("Terremoto", { k: "a", u: 1, a: area(8, 15), icon: "quebra" }, dn("9d12"), ef("stun", 1))]],
       caminho_do_trovao: [
-        () => [ac("Faísca", { k: "l", cd: 1, v: { ki: 3 }, icon: "raio" }, eu(pre("Faísca", golpe("1d8", "raio"))))], () => [ac("Eco do Trovão", { k: "l", cd: 1, a: ini(2), icon: "raio", d: "Use depois de acertar o mesmo alvo duas vezes no turno." }, puro("1d10", "raio"), ef("desorientado", 1))],
-        () => [tx("Relâmpago em Cadeia", { k: "l", cd: 1, v: { ki: 15 }, a: varios(2, 4), icon: "raio" })], () => [ac("Punho do Céu", { k: "l", u: 1, v: { ki: 50 }, icon: "punho" }, eu(certoForte(3, 3), pre("Punho do Céu", aoAcertar(ef("stun", 1)))))]],
+        () => [ac("Faísca", { k: "l", icon: "raio", d: "Ligada, gasta 3 de Ki no primeiro acerto de cada turno e causa +1d8 de dano. Use de novo para desligar." }, liga("Faísca", { trig: [tg("hit", [puro("1d8", "raio"), ...a1(va("ki", "-", "3"))], { once: "turno", conds: e2(tenho("ki", 3)) })] }))], () => [reg(tg("hitDone", [puro("1d10", "raio"), ef("desorientado", 1)], { once: "turno", conds: e2({ t: "acertos", op: ">=", v: 2 }) }))],
+        () => [ac("Relâmpago em Cadeia", { k: "l", icon: "raio", d: "Ligado, gasta 15 de Ki no primeiro acerto de cada turno que tiver outro inimigo a até 4m do alvo, e repete o mesmo dano em até 2 deles. Use de novo para desligar." }, liga("Relâmpago em Cadeia", { trig: [tg("hitDone", [{ ...puro("causado", "raio"), to: "tenemies", r: 4, lim: 2 }, ...a1(va("ki", "-", "15"))], { once: "turno", conds: e2(tenho("ki", 15), { t: "allies", r: 4, op: ">=", v: 1, ...noAlvo }) })] }))], () => [ac("Punho do Céu", { k: "l", u: 1, v: { ki: 50 }, icon: "punho" }, eu(certoForte(3, 3), pre("Punho do Céu", aoAcertar(ef("stun", 1)))))]],
       caminho_da_mare: [
-        () => [ac("Fluir", { k: "r", reage: "errou", v: { ki: 2 }, a: ini(2), icon: "gota" }, empurra(3), ef("desorientado", 1))],
+        () => [ac("Fluir", { k: "r", reage: "errou", v: { ki: 2 }, a: ini(2), icon: "gota", ops: ["Empurrar 3m", "Trocar de lugar"] }, op(0, empurra(3)), op(1, st("troca")), ef("desorientado", 1))],
         () => [ac("Desviar a Corrente", { k: "r", reage: "acerto", v: { ki: 12 }, rk: { cd: "corrente" }, icon: "gota" }, eu(pre("Desviar a Corrente", { r: 1, prox: "alvo", mods: [m("dmgTaken", -50, "%")], trig: [tg("dmgTaken", [puro("quantia")])] })))],
         () => [mod(m("ca", 2, "+", { conds: e2({ t: "var", k: "ki", op: ">=", v: 20 }) })), reg(tg("dodge", a1(va("ki", "+", "5"))))], () => [ac("Tsunami", { k: "a", u: 1, v: { ki: 50 }, a: volta(8), icon: "gota" }, dn("8d12"), empurra(8), ef("paralisia", 2))]],
       caminho_da_palma_serena: Object.assign([
@@ -10710,122 +12239,130 @@ function vttThifreRPG(root: Solto) {
         () => [ac("Corrente de Vida", { k: "b", v: { ki: 25 }, uc: 1, a: volta(4, "allies"), icon: "coracao" }, cu("4d10"), ef("resistencia", 2, 1))],
         () => [ac("Sopro da Vida", { k: "a", v: { ki: 50 }, u: 1, a: caido(10), icon: "coracao" }, cu("alvo.vidamax/2"), ef("imortalidade", 1, 1, { to: "allies", r: 4, when: "always" }))]], { troca: { 1: [0] } }),
       caminho_do_cochilo: [
-        () => [ac("Soneca Tática", { k: "a", u: 2, icon: "lua" }, eu(cu("1d10"), va("ki", "+", "8"), ef("resistencia", 1, 2)))], () => [mod(m("verinv", 1)), ac("Golpe de olhos fechados", { k: "l", u: 3, icon: "olho" }, eu(ef("certeiro", 0, 2, PX)))],
+        () => [ac("Soneca Tática", { k: "a", mais: "b", u: 2, icon: "lua" }, eu(cu("1d10"), va("ki", "+", "8"), ef("resistencia", 1, 2)))], () => [mod(m("verinv", 1)), g("imune", { effs: ["cegueira"] }), ac("Golpe de olhos fechados", { k: "l", u: 3, icon: "olho" }, eu(ef("certeiro", 0, 2, PX)))],
         () => [ac("Bocejo Contagioso", { k: "a", v: { ki: 20 }, uc: 1, a: volta(4), h: teste("sab"), icon: "lua" }, ef("sono", 2))],
         () => [ac("Sonâmbulo", { k: "b", u: 1, icon: "lua" }, eu(ef("resistencia", 3, 4), ef("imparavel", 3), pre("Sonâmbulo", { r: 3, mods: [m("actions", 1), m("custovar:ki", -50, "%")] })))]],
       juramento_da_sentenca: [
-        () => [ac("Acusação", { k: "b", uc: 1, a: ini(10), icon: "alvo" }, mar("Acusado", { r: 99, mods: [m("dmgTaken", 3, "+", { so: "by" })] }))], () => [ac("Sem Fuga", { k: "l", cd: 1, a: ini(5), icon: "corrente" }, ef("lentidao", 1))],
-        () => [reagir("aliado", { cd: "testemunha" })], () => [ac("Execução", { k: "l", u: 1, icon: "caveira" }, eu(certoForte(3, 3)))]],
+        () => [ac("Acusação", { k: "b", uc: 1, a: ini(10), icon: "alvo" }, mar("Acusado", { r: 99, mods: [m("dmgTaken", 3, "+", { so: "by" })] }))], () => [g("aura", { r: 5, who: "enemies", notSelf: true, mods: [m("move", -50, "%")], flags: { revela: true, semtele: true }, conds: e2(nome("Acusado", { dele: 1 })) })],
+        () => [reagir("aliadoAtk", { cd: "testemunha", r: 5, outro: 1, tc: e2(oMeu("Acusado")) })], () => [ac("Execução", { k: "l", u: 1, a: ini(30), se: e2(oMeu("Acusado")), icon: "caveira" }, eu(certoForte(3, 3).map((s) => ({ ...s, em: 1 })), pre("Execução", { ...PX, em: 1, trig: [tg("hitDone", [st("executa", { pct: 20 })])] })))]],
       juramento_da_muralha: [
-        () => [ac("Protegido", { k: "l", uc: 1, a: ali(10), icon: "escudo" }, ef("resistencia", 99, 1), eu(ef("resistencia", 99, 1)))], () => [...tira("Interceptar"), interceptar(50)],
-        () => [aura(5, "allies", true, m("ca", 3))], () => [ac("Fortaleza da Fé", { k: "b", u: 1, a: volta(5, "allies"), icon: "muro" }, ef("imparavel", 2), pre("Fortaleza da Fé", { r: 2, mods: [m("dmgTaken", -50, "%")] }))]],
-      juramento_da_misericordia: Object.assign([
-        () => [ac("Mãos Quentes", { k: "b", u: 2, a: ali(1), icon: "coracao" }, cu("1d10+car"))], () => [ac("Mãos Quentes", { k: "b", u: 2, a: ali(1), icon: "coracao" }, cu("1d10+car"), tiraRuim(1), ef("resistencia", 2, 1))],
-        () => [reg(tg("dmgDealt", [cu("quantia/2", { to: "ferido", r: 5 })], { once: "turno" }))], () => [ac("Segunda Chance", { k: "r", u: 1, a: caido(30), icon: "coracao" }, cu("alvo.vidamax*0.75"), ef("fortalecimento", 2, 2), eu(ef("fortalecimento", 2, 2)))]], { troca: { 1: [0] } }),
+        () => [ac("Protegido", { k: "l", uc: 1, a: ali(10), icon: "escudo", d: "Escolha um aliado no começo da batalha. Enquanto vocês estiverem a até 2m um do outro, os dois têm Resistência 1." }, ef("resistencia", 99, 1, { com: 2 }), eu(ef("resistencia", 99, 1, { com: 2 })))], () => [...tira("Interceptar"), interceptar(50)],
+        () => [g("aura", { r: 5, who: "allies", notSelf: true, mods: [m("ca", 3)], imune: ["stun", "sono", "encantado"] })], () => [ac("Fortaleza da Fé", { k: "b", u: 1, a: volta(5, "allies"), icon: "muro" }, ef("imparavel", 2), pre("Fortaleza da Fé", { r: 2, mods: [m("dmgTaken", -50, "%")] }))]],
+      juramento_da_misericordia: [
+        () => [ac("Mãos Quentes", { k: "b", u: 2, a: ali(1), icon: "coracao" }, cu("1d10+car"))], () => [reg(tg("healDone", [tiraRuim(1), ef("resistencia", 2, 1)]))],
+        () => [reg(tg("dmgDealt", [cu("quantia/2", { to: "ferido", r: 5 })], { once: "turno" }))], () => [ac("Segunda Chance", { k: "r", u: 1, reage: "caiu", rk: { outro: 1 }, a: caido(30), icon: "coracao" }, cu("alvo.vidamax*0.75"), ef("fortalecimento", 2, 2), eu(ef("fortalecimento", 2, 2)))]],
       juramento_da_estrada: [
-        () => [...tira("Montaria Sagrada"), montaria(2), se("montado", m("ca", 1))], () => [ac("Investida", { k: "l", cd: 1, se: e2(tem("montado")), icon: "bota" }, eu(pre("Investida", { ...PX, trig: [tg("hit", [puro("2d8"), empurra(2)])] })))],
-        () => [se("montado", m("actions", 1))], () => [ac("Cavalgada da Aurora", { k: "b", u: 1, se: e2(tem("montado")), icon: "sol" }, eu(ef("certeiro", 1, 3, { exato: true }), ef("fortalecimento", 1, 2, { exato: true })), diz("{eu} ataca cada inimigo do caminho."))]],
+        () => [...tira("Montaria Sagrada"), montaria(2), se("montado", m("ca", 1))], () => [reg(tg("hit", [puro("2d8"), empurra(2)], { once: "turno", conds: e2(tem("montado"), { t: "andou", op: ">=", v: 4 }, { t: "ataques", op: "<=", v: 1 }) }))],
+        () => [se("montado", m("actDif", 1))], () => [ac("Cavalgada da Aurora", { k: "b", u: 1, a: al("area", "enemies", 20, { shape: "linha", size: 20, width: 1, ate: 1 }), se: e2(tem("montado")), icon: "sol", d: "Escolha até onde vai: você chega lá e ataca cada inimigo do caminho com o primeiro ataque da sua ficha." }, st("teleport"), st("arsenal", { max: 1, nv: { certeiro: 3, fortalecimento: 2 } }))]],
       sangue_de_brasa: [
-        () => [ac("Pavio Curto", { k: "l", v: { meta: 1 }, icon: "brasa" }, eu(pre("Pavio Curto", aoAcertar(dot("queimadura", "1d6", 2)))))], () => [reg(tg("hit", [puro("2d8", "fogo")], { conds: e2(tem("queimadura", noAlvo)) }))],
-        () => [reg(tg("hit", [dot("queimadura", "2d8", 2), dot("queimadura", "2d8", 2, { to: "tenemies", r: 3 })], { conds: e2(tem("queimadura", noAlvo)) }))], () => [ac("Sol Particular", { k: "l", u: 1, icon: "sol" }, eu(ef("fortalecimento", 0, 2, PX)))]],
+        () => [ac("Pavio Curto", { k: "l", v: { meta: 1 }, icon: "brasa" }, eu(pre("Pavio Curto", { prox: "magia", quando: e2(MAGIA_, { t: "atqdt", k: "fogo" }), trig: [tg("hit", [dot("queimadura", "1d6", 2)])] })))], () => [reg(tg("hit", [puro("2d8", "fogo")], { conds: e2(tem("queimadura", noAlvo), MAGIA_) }))],
+        () => [reg(tg("hit", [dot("queimadura", "2d8", 2), dot("queimadura", "2d8", 2, { to: "tenemies", r: 3 })], { conds: e2(tem("queimadura", noAlvo)) }))], () => [ac("Sol Particular", { k: "l", u: 1, icon: "sol" }, eu(...[ef("fortalecimento", 0, 2), pre("Sol Particular", { mods: [m("areaMag", 100, "%"), m("poupa", 1)] })].map((s) => ({ ...s, prox: "magia", quando: e2(MAGIA_, { t: "atqdt", k: "fogo" }) }))))]],
       sangue_de_tempestade: [
-        () => [ac("Vento nos Pés", { k: "l", cd: 1, icon: "bota" }, eu(mais("moved", "3")))], () => [ac("Estática", { k: "b", v: { meta: 2 }, icon: "raio" }, eu(pre("Estática", { r: 3, trig: [tg("dmgTaken", [puro("2d8", "raio"), ef("lentidao", 1)])] })))],
-        () => [ac("Raio Errante", { k: "l", uc: 1, icon: "raio", d: "Na próxima magia, escolher mais alvos não custa pontos. Use até 4 alvos." }, eu(pre("Raio Errante", { mods: [m("custo:alvos", -100, "%")], prox: "magia" })))],
+        () => [reg(tg("magia", a1(mais("moved", "3"))))], () => [ac("Estática", { k: "b", v: { meta: 2 }, icon: "raio" }, eu(pre("Estática", { r: 3, trig: [tg("dmgTaken", [puro("2d8", "raio"), ef("lentidao", 1)])] })))],
+        () => [ac("Raio Errante", { k: "l", uc: 1, icon: "raio", d: "Sua próxima magia de um alvo só acerta até 4 alvos, com o dano cheio em cada um." }, eu(pre("Raio Errante", { mods: [m("alvosMag", 4)], prox: "magia" })))],
         () => [ac("Olho da Tempestade", { k: "b", u: 1, icon: "nuvem" }, eu(ef("certeiro", 3, 2), pre("Olho da Tempestade", { r: 3, mods: [m("range", 200)], trig: [tg("turnStart", [puro("3d10", "raio", { to: "enemies", r: 5 }), ef("desorientado", 1, 1, { to: "enemies", r: 5 })])] })))]],
-      sangue_espelhado: [() => [tx("Reflexo", { k: "b", u: 2, icon: "lua" })], () => [nega("Troca de Lugar", { uc: 1 })], () => [tx("Eco", { k: "l", uc: 1, icon: "lua" })], () => [tx("Dois Corpos", { k: "b", u: 1, icon: "lua" })]],
+      sangue_espelhado: [
+        () => [ac("Reflexo", { k: "b", u: 2, a: ponto(5), icon: "lua" }, peca({ name: "Reflexo", hpMax: 1, noTurn: true, reflexo: true }, { cara: true, rounds: 99 }))],
+        () => [ac("Troca de Lugar", { k: "r", reage: "acerto", uc: 1, se: e2({ t: "invoc", k: "Reflexo" }), icon: "escudo" }, eu(pre("Ataque negado", { r: 1, flags: { intocavel: true }, prox: "alvo" }), st("troca", { com: "Reflexo", quebra: 1 })))],
+        () => [ac("Eco", { k: "l", uc: 1, se: e2({ t: "invoc", k: "Reflexo" }), icon: "lua" }, eu(st("repete", { pct: 50 })))],
+        () => [ac("Dois Corpos", { k: "b", u: 1, se: e2({ t: "invoc", k: "Reflexo" }), icon: "lua" }, eu(st("dispensa", { nome: "Reflexo" }), st("summon", { copia: 1, f: "1", rounds: 3, max: 1, tag: "Dois Corpos" })))]],
       sangue_do_caos: [
         () => [instavel("Magia Instável", "1d6")], () => [instavel("Magia Instável com dois dados", "max(1d6,1d6)", { u: 3 })],
-        () => [ac("Efeito Colateral", { k: "l", icon: "espiral", d: "Use depois de tirar 4 ou mais na Magia Instável." }, eu(dado("1d4"), ...[ef("fortalecimento", 2, 1), ef("resistencia", 2, 2), ef("certeiro", 2, 2), va("meta", "+", "3")].map((s, i) => ({ ...s, conds: e2(saiu("=", i + 1)) }))))],
+        () => [reg(tg("effGot", a1(dado("1d4", "dado2"), ...[ef("fortalecimento", 2, 1), ef("resistencia", 2, 2), ef("certeiro", 2, 2), va("meta", "+", "3")].map((s, i) => ({ ...s, conds: e2(saiu("=", i + 1, "dado2")) }))), { so: "Magia Instável", conds: e2(saiu(">=", 4)) }))],
         () => [ac("Tudo ou Nada", { k: "l", u: 1, icon: "espiral" }, eu(dado("1d20"), ...([[1, 4, -50], [5, 16, 100], [17, 20, 200]] as number[][]).map(([a, b, v]) => ({ ...pre("Tudo ou Nada", { mods: [m("ptsImpro", v, "%")], prox: "magia" }), conds: e2(saiu(">=", a), saiu("<=", b)) }))))]],
       escola_do_arquivo: [
-        () => [ac("Rascunho", { k: "l", uc: 1, icon: "estrela", d: "Devolve 1 espaço de nível 1: use depois de lançar o feitiço." }, eu(st("espaco", { n: "1", f: "1" })))], () => [tx("Copiar a Lição", { k: "l", u: 1 })],
-        () => [ac("Revisão", { k: "b", u: 1 }, eu(st("espaco", { n: "soma", f: "12" })))], () => [tx("Obra-Prima", { k: "a", u: 1 })]],
+        () => [ac("Rascunho", { k: "l", uc: 1, icon: "estrela", d: "Sua próxima magia de nível 1 não gasta espaço de magia." }, eu(pre("Rascunho", { mods: [m("gratis", 1)], prox: "magia" })))], () => [ac("Copiar a Lição", { k: "l", u: 1, a: al("single", "any", 30), icon: "estrela", d: "Anota a última magia que o alvo lançou. Ela aparece nas suas ações até o próximo descanso." }, st("copia"))],
+        () => [ac("Revisão", { k: "b", u: 1 }, eu(st("espaco", { n: "soma", f: "12" })))], () => [ac("Obra-Prima", { k: "l", u: 1, icon: "estrela", d: "Sua próxima magia improvisada tem 150 pontos e não gasta espaço de magia." }, eu(pre("Obra-Prima", { mods: [m("ptsImpro", 150, "="), m("gratis", 10)], prox: "magia" })))]],
       escola_da_cupula: [
-        () => [ac("Película Arcana", { k: "l", uc: 1, a: ali(10), icon: "escudo" }, es("10"), eu(es("10")))], () => [], () => [tx("Devolver ao Remetente", { k: "l", u: 2 })],
-        () => [ac("Cúpula Absoluta", { k: "b", u: 1, a: volta(5, "allies"), icon: "muro" }, pre("Cúpula Absoluta", { r: 2, mods: [m("dmgTaken", -50, "%")] }))]],
+        () => [reg(tg("combatStart", [...a1(es("10")), es("10", { to: "allies", r: 10, lim: 1, outros: true })]))], () => [mod(m("escudo", 50, "%"), m("atravessa", 1))], () => [ac("Devolver ao Remetente", { ...contra(2), esp: "contra", tb: ["devolver", 2] }, eu(st("anula", { volta: 1 })))],
+        () => [ac("Cúpula Absoluta", { k: "b", u: 1, a: volta(5, "allies"), icon: "muro" }, zona("cupula", 2, "Cúpula Absoluta", "#8fb7ff", "aura", "allies", { mods: [m("dmgTaken", -50, "%")], flags: { antimagia: true } }))]],
       escola_do_relogio: [
-        () => [ac("Segundo Emprestado", { k: "l", u: 3, a: ali(10), icon: "ciclo" }, ef("aceleracao", 1, 1))], () => [tx("Rebobinar", { k: "l", uc: 1, icon: "ciclo" })],
-        () => [ac("Pausa", { k: "a", uc: 1, a: area(3, 10), h: teste("int"), icon: "ciclo" }, ef("stun", 1))], () => [ac("Tempo Parado", { k: "l", u: 1, icon: "ciclo" }, eu(mais("turno")))]],
+        () => [ac("Segundo Emprestado", { k: "l", fora: 1, u: 3, a: ali(10), icon: "ciclo" }, st("vez"), ef("aceleracao", 1, 1))], () => [ac("Rebobinar", { k: "l", fora: 1, uc: 1, icon: "ciclo" }, eu(umaVez("Rebobinar", "roundEnd", a1(st("rebobina")))))],
+        () => [ac("Pausa", { k: "a", uc: 1, a: area(3, 10), h: teste("int"), icon: "ciclo" }, ef("stun", 1))], () => [ac("Tempo Parado", { k: "l", u: 1, icon: "ciclo", d: "Use no fim do seu turno: você joga outro em seguida, só com magias de nível 6 ou menor." }, eu(mais("turno"), pre("Tempo Parado", { mods: [m("magiaMax", 6, "=")], fim: ["turnEnd"] })))]],
       escola_do_teatro: [
         () => [ac("Figurino", { k: "a", u: 3, a: ini(10) }, ef("desorientado", 1))], () => [ac("Dublês", { k: "b", uc: 1 }, eu(pre("Dublês", { r: 2, mods: [m("esquiva", 50)] })))],
-        () => [tx("Ilusão que Morde", { k: "a", uc: 1 })], () => [ac("Grande Final", { k: "a", u: 1, a: area(6, 12), h: teste("int") }, ef("encantado", 2))]],
+        () => [ac("Ilusão que Morde", { k: "a", uc: 1, a: ponto(6), icon: "garra" }, peca({ name: "Ilusão que Morde", art: "lobo", hpMax: 20, move: 6, traits: [{ id: "morde", name: "Ilusão que Morde", mods: [], triggers: [tg("donoFim", [st("ataca", { nome: "Mordida", f: "4d8", n: 2, d: 10, bonus: "2", to: "perto", r: 4 })])] }] }, { rounds: 3 })), monte("ilusao", "Ilusões", "ilusão", "criatura", { alvo: ["Ilusão que Morde"], dica: "Que criatura ilusória você cria." })], () => [ac("Grande Final", { k: "a", u: 1, a: area(6, 12), h: teste("int") }, ef("encantado", 2))]],
       a_estrela_que_observa: [
-        () => [reg(tg("hitDone", [mar("Olhar Fixo", { r: 99, prox: "alvo", mods: [m("contra", 2, "+", { so: "by" }), m("dmgTaken", 2, "+", { so: "by" })] })]))], () => [ac("Luz Morta", { k: "l", u: 3, icon: "sol" }, eu(pre("Luz Morta", aoAcertar(ef("cegueira", 1, 2)))))],
-        () => [reg(tg("turnStart", a1(ef("fortalecimento", 1, 3, { exato: true })), { conds: ou(...Array.from({ length: 10 }, (_, i) => ({ t: "round", op: "=", v: 3 * i + 3 }))) }))], () => [ac("Queda da Estrela", { k: "a", u: 1, a: area(8, 20), icon: "estrela" }, dn("10d20", "luz"))]],
+        () => [reg(tg("hitDone", [mar("Olhar Fixo", { r: 99, prox: "alvo", mods: [m("contra", 2, "+", { so: "by" }), m("dmgTaken", 2, "+", { so: "by" })] })]))], () => [ac("Luz Morta", { k: "l", u: 3, icon: "sol" }, eu(pre("Luz Morta", { ...aoAcertar(ef("cegueira", 1, 2)), quando: e2(MAGIA_) })))],
+        () => [mod(m("dmg", 100, "%", { conds: e2({ t: "cada", v: 3 }, MAGIA_) }))], () => [ac("Queda da Estrela", { k: "a", u: 1, a: ponto(20), icon: "estrela" }, st("queda", { f: "10d20", dt: "luz", size: 8, nome: "Queda da Estrela", marca: chao("estrela", "Alvo da estrela", "#fff3b0", "aura", "any", {}) }))]],
       o_senhor_das_profundezas: [
         () => [ac("Tentáculo Curioso", { k: "b", u: 3, a: ini(4), icon: "espiral" }, dn("1d10", "sombra"), ef("lentidao", 1))], () => [aura(3, "enemies", false, m("ca", -2))],
         () => [ac("Afogar no Seco", { k: "a", uc: 1, a: ini(10), h: teste("con", "10+car"), icon: "gota" }, ef("silenciamento", 2), ef("paralisia", 2))],
-        () => [ac("Maré Negra", { k: "a", u: 1, a: area(6, 12), icon: "gota" }, mar("Maré Negra", { r: 3, trig: [tg("turnStart", [puro("4d12", "sombra")])] }), ef("lentidao", 3), ef("cegueira", 3, 2))]],
+        () => [ac("Maré Negra", { k: "a", u: 1, a: area(6, 12), icon: "gota" }, zona("mare_negra", 3, "Maré Negra", "#5b4a8a", "agua", "enemies", { mods: [m("move", -50, "%"), m("vision", 3, "=")], triggers: [tg("turnStart", [puro("4d12", "sombra")])] }))]],
       o_credor: [
-        () => [ac("Empréstimo", { k: "b", u: 3, a: ali(5), icon: "moeda" }, cu("2d8"))], () => juros(1),
-        () => [tx("Cobrança", { k: "l", uc: 1, a: ini(20), icon: "moeda" })], () => [ac("Quitação", { k: "b", u: 1, icon: "moeda" }, eu(st("espaco", { n: "alto", f: "2" })))]],
+        () => [ac("Empréstimo", { k: "b", u: 3, a: ali(5), icon: "moeda" }, eu(dado("2d8")), cu("dado"), { ...pre("Dívida", { f: "piso(dado/2)", conta: 1, solto: 1, trig: [tg("combatEnd", a1(puro("1", "")))] }), to: "self", conds: e2({ t: "combat" }) })], () => juros(1),
+        () => [ac("Cobrança", { k: "l", uc: 1, a: ini(30), icon: "moeda" }, puro("min(sofrido,80)", "sombra"))], () => [ac("Quitação", { k: "b", u: 1, icon: "moeda" }, eu(st("espaco", { n: "alto", f: "2" })))]],
       a_corte_do_avesso: [
-        () => [ac("Pegadinha", { k: "b", u: 3, a: ini(5) }, ef("desorientado", 1), ef("lentidao", 1))], () => [tx("Do Avesso", { k: "a", u: 2, a: ini(10) })], () => [tx("Trocar Etiquetas", { k: "a", uc: 1, a: ini(10), h: teste("car") })], () => [tx("Dia do Contrário", { k: "a", u: 1 })]],
+        () => [ac("Pegadinha", { k: "b", u: 3, a: ini(5) }, ef("desorientado", 1), ef("lentidao", 1))], () => [ac("Do Avesso", { k: "a", u: 2, a: ini(10), icon: "espiral" }, st("muta", { rounds: 2 }))], () => [ac("Trocar Etiquetas", { k: "a", uc: 1, a: ini(10), h: teste("car"), icon: "ciclo" }, st("vidas", { modo: "troca", max: 60 }))], () => [ac("Dia do Contrário", { k: "a", u: 1, a: { ...volta(99), los: false }, icon: "espiral" }, mar("Dia do Contrário", { r: 1, flags: { inverte: true } }))]],
       oficina_de_automatos: Object.assign([
-        () => [lata("1d8")], () => [esc("Melhorias do robô", "opcao", 2, { troca: true, opts: [opcao("Blindagem", "O robô passa a ter 40 de vida."), opcao("Broca", "O dano do robô vira 2d10.", ...tira("Ajudante de Lata"), lata("2d10")), opcao("Hélice", "O robô voa."), opcao("Kit médico", "O robô cura 2d8, 2 vezes por descanso.", kit())] })],
-        novoRobo, () => [ac("Colosso", { k: "b", u: 1, icon: "totem" }, eu(ef("colosso", 3), es("120"))), ac("Golpe do Colosso", { k: "a", a: varios(2, 4), se: e2(tem("colosso")), icon: "punho", d: "Os 2 ataques do robô gigante." }, dn("6d12"))]], { troca: { 2: [0, 1] } }),
+        () => [robo(15), robos(), lata("1d8")], () => [esc("Melhorias do robô", "opcao", 2, { troca: true, opts: [opcao("Blindagem", "O robô passa a ter 40 de vida. Vale da próxima vez que ele for chamado.", mod(m("invoc", 25))), opcao("Broca", "O dano do robô vira 2d10.", ...tira("Ajudante de Lata"), lata("2d10")), opcao("Hélice", "O robô voa.", mod(m("invocVoa", 1))), opcao("Kit médico", "O robô cura 2d8, 2 vezes por descanso.", kit())] })],
+        novoRobo, () => [ac("Colosso", { k: "b", u: 1, icon: "totem" }, eu(ef("colosso", 3), es("120", { rounds: 3 }))), ac("Golpe do Colosso", { k: "a", a: varios(2, 4), se: e2(tem("colosso")), icon: "punho", d: "Os 2 ataques do robô gigante." }, dn("6d12"))]], { troca: { 2: [0, 1] } }),
       traje_experimental: Object.assign([
         () => [mod(m("ca", 1)), reg(tg("combatStart", a1(es("8"))))],
         () => [esc("Módulo do traje", "opcao", 1, { troca: true, opts: [opcao("Propulsor", "Aceleração 2.", mod(m("move", 100, "%"))), opcao("Garras", "+5 de dano corpo a corpo.", g("melhora", { alvo: "*ate:1", what: "dmg", v: "5" })), opcao("Camuflagem", "Invisibilidade por 1 rodada, 2 vezes por descanso.", camufla())] })],
         () => [mod(m("ca", 1), m("move", 100, "%")), g("melhora", { alvo: "*ate:1", what: "dmg", v: "5" }), camufla(), reg(tg("combatStart", a1(es("30"))))],
-        () => [ac("Versão Final", { k: "b", u: 1 }, eu(ef("resistencia", 3, 3), ef("fortalecimento", 3, 1), ef("imparavel", 3)))]], { troca: { 2: [0, 1] } }),
+        () => [ac("Versão Final", { k: "b", u: 1 }, eu(ef("resistencia", 3, 3), ef("fortalecimento", 3, 1), ef("imparavel", 3), pre("Versão Final", { r: 3, livra: x.c.hab.mini_dispositivos.itens.map((q: Solto[]) => q[0]) })))]], { troca: { 2: [0, 1] } }),
       farmacia_duvidosa: Object.assign([
         () => [garrafa("Garrafada de cura", ali(3), cu("1d8")), garrafa("Garrafada certeira", ali(3), ef("certeiro", 2, 1)), garrafa("Garrafada veloz", ali(3), ef("aceleracao", 2, 1))],
-        () => [garrafa("Garrafada de cura", varios(2, 3, "allies"), cu("2d8")), garrafa("Garrafada certeira", varios(2, 3, "allies"), ef("certeiro", 2, 1)), garrafa("Garrafada veloz", varios(2, 3, "allies"), ef("aceleracao", 2, 1))],
-        () => [ac("Soro Instável", { k: "b", uc: 1, a: ali(3), icon: "pocao" }, ef("fortalecimento", 2, 2))], () => [ac("Fórmula Sem Nome", { k: "b", u: 1, a: varios(4, 6, "allies"), icon: "pocao" }, cu("alvo.vidamax/2"), ef("fortalecimento", 2, 1), ef("imparavel", 2))]], { troca: { 1: [0] } }),
-      rei_das_armadilhas: [
-        () => [ac("Armar armadilha", { k: "b", u: 3, a: ponto(4), icon: "corrente" }, st("blocks", { kind: "armadilha", place: "pattern", pat: ["1"], n: 1, rounds: 0 }))], () => [tx("Montar mecanismo", { k: "b", uc: 1, icon: "bomba" })],
-        () => [], () => [ac("Era Tudo Armadilha", { k: "a", u: 1, a: area(8, 15), icon: "bomba" }, dn("9d12"), ef("paralisia", 2))]],
+        () => [garrafa("Garrafada de cura", varios(2, 3, "allies"), cu("2d8")), garrafa("Garrafada certeira", varios(2, 3, "allies"), ef("certeiro", 2, 1)), garrafa("Garrafada veloz", varios(2, 3, "allies"), ef("aceleracao", 2, 1)),
+          ac("Garrafada dupla", { k: "b", u: 3, uk: "garrafada", a: ali(3), icon: "pocao", d: "Dois efeitos no mesmo aliado.", ops: ["Cura e Certeiro 1", "Cura e Aceleração 1", "Certeiro 1 e Aceleração 1"] }, ...[[0, 1], [0, 2], [1, 2]].flatMap((l, i) => op(i, ...l.map((z) => [cu("2d8"), ef("certeiro", 2, 1), ef("aceleracao", 2, 1)][z]))))],
+        () => [ac("Soro Instável", { k: "b", uc: 1, a: ali(3), icon: "pocao" }, ef("fortalecimento", 2, 2, { depois: [ef("cansado", 1, 1)] }))], () => [ac("Fórmula Sem Nome", { k: "b", u: 1, a: varios(4, 6, "allies"), icon: "pocao" }, cu("alvo.vidamax/2"), ef("fortalecimento", 2, 1), ef("imparavel", 2))]], { troca: { 1: [0] } }),
+      rei_das_armadilhas: Object.assign([
+        () => [armar("armadilha")],
+        () => [ac("Montar mecanismo", { k: "b", uc: 1, a: ponto(4), icon: "bomba", ops: ["Armadilha", "Mina de Lentidão", "Barreira de 3m"] }, op(0, poeBloco("armadilha")), op(1, poeBloco(chao("mina", "Mina de Lentidão", "#8fd6ff", "espinho", "enemies", { onEnter: [ef("lentidao", 2), st("clear", { r: 0, when: "hit" })] }))), op(2, st("muro", { forma: "linha", l: 3, hp: "20", nome: "Barreira mecânica" })))],
+        () => [armar(chao("cadeia", "Armadilha em cadeia", "#e08a3c", "espinho", "enemies", { onEnter: [dn("1d8+2d12"), ef("paralisia", 1), st("cadeia", { kind: "tz_cadeia", r: 5, f: "1d8+2d12", mais: [ef("paralisia", 1)] }), st("clear", { r: 0, when: "hit" })] }))],
+        () => [ac("Era Tudo Armadilha", { k: "a", u: 1, a: area(8, 15), icon: "bomba" }, dn("9d12"), ef("paralisia", 2))]], { troca: { 2: [0] } }),
       lamina_silenciosa: [
         () => [reg(tg("combatStart", a1(ef("escondido", 1, 1, { ...PX, exato: true }))))], () => [ac("Passo na Sombra", { k: "b", u: 3, a: ponto(6), icon: "lua" }, st("teleport"), eu(ef("escondido", 0, 1, PX)))],
-        () => [reg(tg("hitDone", a1({ ...ef("escondido", 0, 1, PX), chance: 50 }), { conds: oculto }))], () => [ac("Morte Anunciada", { k: "b", u: 1, icon: "caveira" }, eu(certoForte(3, 2, 2)))]],
+        () => [reg(tg("hitDone", a1({ ...ef("escondido", 0, 1, PX), chance: 50 }), { conds: oculto }))], () => [ac("Morte Anunciada", { k: "b", u: 1, a: ini(30), icon: "caveira" }, eu(certoForte(3, 2, 2).map((s) => ({ ...s, em: 1, quando: oculto }))))]],
       acrobata: [
         () => [ac("Pirueta", { k: "l", cd: 1, icon: "giro" }, eu(pre("Pirueta", { ...golpe("1d6"), mods: [m("atk", 2)] })))], () => [...tira("Rolamento"), nega("Rolamento", { u: 3, rk: { k: "b" } })],
-        () => [reg(tg("dodge", a1(ef("fortalecimento", 0, 1, { ...PX, acumula: 2 }))))], () => [ac("Número Final", { k: "b", u: 1, icon: "giro" }, eu(pre("Número Final", { r: 2, flags: { intocavel: true } })))]],
+        () => [reg(tg("dodge", a1(ef("fortalecimento", 0, 1, { ...PX, acumula: 2 }))))], () => [ac("Número Final", { k: "b", u: 1, icon: "giro" }, eu(pre("Número Final", { r: 2, flags: { desviatudo: true } })))]],
       quimico_de_beco: Object.assign([
         () => [frasco("Frasquinho de veneno"), ac("Frasquinho de remédio", { k: "b", u: 3, uk: "frasco", a: ali(1), icon: "pocao" }, cu("1d8"))],
         () => [frasco("Veneno com Lentidão", [ef("lentidao", 2)]), frasco("Veneno com Desorientado", [ef("desorientado", 2)]), frasco("Veneno com Cegueira", [ef("cegueira", 2, 2)]), ac("Frasquinho de remédio", { k: "b", u: 3, uk: "frasco", a: ali(1), icon: "pocao" }, cu("1d8"), tiraRuim(1))],
-        () => [...tira("Bomba de Fumaça"), ac("Bomba de Fumaça", { k: "b", u: 3, a: area(2, 6), icon: "nuvem" }, mar("Fumaça Tóxica", { r: 2, trig: [tg("turnStart", [puro("3d8", "veneno")])] }), ef("cansado", 2, 1), ef("cegueira", 2, 2))],
+        () => [...tira("Bomba de Fumaça"), ac("Bomba de Fumaça", { k: "b", u: 3, a: area(2, 6), icon: "nuvem" }, zona("fumaca", 2, "Fumaça Tóxica", "#9bd84a", "nevoa", "enemies", { mods: [m("ca", -2), m("vision", 1, "=")], triggers: [tg("turnStart", [puro("3d8", "veneno")])] }))],
         () => [ac("Dose Fatal", { k: "a", u: 1, a: ini(10), se: e2(tem("veneno", noAlvo)), icon: "veneno" }, dn("10d20", "veneno"), ef("fraqueza", 3, 2), ef("doente", 3))]], { troca: { 1: [0] } }),
       mao_leve: [
-        () => [...tira("Ladrão de Bolsos"), ac("Ladrão de Bolsos", { k: "b", u: 4, a: ini(1), h: roubaBolso, icon: "mao" }, ef("desorientado", 1))],
-        () => [ac("Roubar a Vez", { k: "l", uc: 1, a: ini(5), h: roubaBolso, icon: "mao" }, mar("Sem Ação Bônus", { r: 1, mods: [m("ak:tp_bonus", -1)] }), { ...mais("acts"), to: "self" })], () => [tx("Roubar Poder", { k: "l", uc: 2, a: ini(5), icon: "mao" })], () => [tx("O Grande Golpe", { k: "a", u: 1, a: ini(5), icon: "mao" })]],
+        () => [...tira("Ladrão de Bolsos"), ac("Ladrão de Bolsos", { k: "b", u: 4, a: ini(1), h: roubaBolso, icon: "mao" }, ...FURTO, ef("desorientado", 1), devolve({ when: "miss" }))],
+        () => [ac("Roubar a Vez", { k: "l", uc: 1, a: ini(5), h: roubaBolso, icon: "mao" }, mar("Sem Ação Bônus", { r: 1, mods: [m("ak:tp_bonus", -1)] }), { ...mais("acts"), to: "self" })], () => [ac("Roubar Poder", { k: "l", uc: 2, icon: "mao", se: e2(semNome("Roubar Poder")), d: "Vale no próximo ataque que você acertar: rouba um efeito bom do alvo por 2 rodadas. Se ele não tiver nenhum, sofre Fraqueza 1." }, eu(umaVez("Roubar Poder", "hitDone", [st("rouba", { rounds: 2, fail: [ef("fraqueza", 2, 1)] })])))], () => [tx("O Grande Golpe", { k: "a", u: 1, a: ini(5), icon: "mao" }), monte("golpe", "O que roubar", "roubo", "acao", { alvo: ["O Grande Golpe"], dica: "O que some das mãos do inimigo por 3 rodadas." })]],
       ramo_da_presa: [
         () => [...tira("Transformação"), ...transforma("b"), se("transformado", m("dmg", 2))], () => [reg(tg("effGot", a1(es("20")), { so: "Transformado" }))], () => [se("transformado", m("actions", 1))],
         () => [ac("Mil Formas", { k: "b", u: 1, icon: "garra" }, eu(ef("transformado", 3), pre("Mil Formas", { r: 3, trig: [tg("turnStart", a1(cu("3d12"), ef("fortalecimento", 1, 1, { exato: true })))] })))]],
       ramo_da_raiz: [
-        () => [ac("Raízes Teimosas", { k: "b", u: 3, a: ini(5) }, dn("1d8"), ef("lentidao", 2))], () => [ac("Jardim Hostil", { k: "a", uc: 1, a: area(3, 10) }, mar("Jardim Hostil", { r: 3, trig: [tg("turnStart", [puro("2d6")])] }), ef("lentidao", 3))],
-        () => [ac("Mata Fechada", { k: "a", uc: 1, a: volta(6) }, ef("cansado", 3, 1), ef("cegueira", 3, 2), ef("resistencia", 3, 1, { to: "allies", r: 6, when: "cast" }))], () => [ac("Abraço da Terra", { k: "a", u: 1, a: varios(3, 10) }, dn("7d12"), ef("paralisia", 2), ef("silenciamento", 2))]],
+        () => [ac("Raízes Teimosas", { k: "b", u: 3, a: ini(5) }, dn("1d8"), ef("lentidao", 2))], () => [ac("Jardim Hostil", { k: "a", uc: 1, a: area(3, 10) }, zona("jardim", 3, "Jardim Hostil", "#5fa84a", "espinho", "enemies", { mods: [m("move", -50, "%")], triggers: [tg("turnStart", [puro("2d6")])] }))],
+        () => [ac("Mata Fechada", { k: "a", uc: 1, a: area(6, 10, "any") }, zona("mata", 3, "Mata Fechada", "#2f7a3d", "aura", "any", { mods: [m("ca", 2, "+", { quem: "allies" }), m("ca", -2, "+", { quem: "enemies" }), m("vision", 3, "=", { quem: "enemies" })] }))], () => [ac("Abraço da Terra", { k: "a", u: 1, a: varios(3, 10) }, dn("7d12"), ef("paralisia", 2), ef("silenciamento", 2))]],
       ramo_do_bando: [
-        () => [ac("Ajuda Miúda", { k: "b", u: 3, a: ini(10), icon: "garra" }, mar("Atrapalhado", { r: 99, prox: "alvo", mods: [m("contra", 2), m("dmgTaken", 2)] }))], () => [], () => [],
+        () => [ac("Ajuda Miúda", { k: "b", u: 3, a: ini(10), icon: "garra" }, mar("Atrapalhado", { r: 99, prox: "alvo", mods: [m("contra", 2), m("dmgTaken", 2)] }))],
+        () => [mod(m("invoc", 25)), ac("Laço de Sangue", { k: "l", fora: 1, icon: "coracao", d: "Ligado, você e o seu Companheiro animal dividem ao meio o dano que um dos dois sofrer. Use de novo para desligar." }, liga("Laço de Sangue", { aura: { r: 99, who: "allies", notSelf: true, meu: true, absorve: 50, mods: [] } }))], () => [...tira("Companheiro animal"), bicho(2)],
         () => [ac("A Arca", { k: "b", u: 1, a: todos, icon: "garra" }, pre("A Arca", { r: 3, trig: [tg("turnEnd", [puro("3d12", "fisico", { to: "perto" })])] }))]],
       ramo_das_estacoes: Object.assign([
         () => ESTACAO.map(([n, i, q]) => ac("Estação: " + n, { k: "l", u: 1, uk: "estacao", icon: i }, eu(pre(n, { fonte: "estacao", mods: [], trig: [], ...q(1) })))),
         () => ESTACAO.map(([n, i, q]) => ac("Estação: " + n, { k: "b", icon: i }, eu(pre(n, { fonte: "estacao", mods: [], trig: [], ...q(1) }), pre(n + " em virada", { fonte: "virada", r: 1, exato: true, mods: [], trig: [], ...q(2) })))),
-        () => ESTACAO.map(([n, i, q]) => ac("Estação: " + n, { k: "b", icon: i, d: "Liga ou desliga esta estação. Deixe só duas ligadas ao mesmo tempo." }, eu(pre(n, { fonte: "estacao_" + E.slug(n), alterna: true, ...q(2) })))),
+        () => ESTACAO.map(([n, i, q]) => ac("Estação: " + n, { k: "b", icon: i, d: "Liga ou desliga esta estação. Duas podem ficar ligadas: a terceira tira a mais antiga." }, eu(pre(n, { fonte: "estacao_" + E.slug(n), alterna: true, limite: { pre: "estacao_", n: 2 }, ...q(2) })))),
         () => [recurso("ano"), ac("Ano Inteiro", { k: "a", u: 1, a: volta(6), icon: "ciclo" }, dn("6d12"), eu(va("ano", "=", "1"), pre("Ano Inteiro", { r: 4, mods: [m("dmg", 2), m("atk", 2), m("ca", 2)], trig: [tg("turnStart", [...a1(cu("2"), va("ano", "+", "1")), ...[ef("fraqueza", 1, 2, { to: "enemies", r: 6 }), ef("paralisia", 1, 1, { to: "enemies", r: 6 }), cu("4d12", { to: "allies", r: 6 })].map((s, i) => ({ ...s, conds: e2({ t: "var", k: "ano", op: "=", v: i + 2 }) }))])] })))]], { troca: { 1: [0], 2: [0, 1] } }),
       estilo_metal: [
-        () => [ac("Riff", { k: "b", u: 3, a: area(1, 5) }, dn("1d8"))], () => [ac("Volume no Máximo", { k: "l", v: { insp: 1 } }, eu(pre("Volume no Máximo", { ...PX, trig: [tg("hit", ([[1, 10, "1d8"], [11, 15, "1d10"], [16, 17, "1d12"], [18, 20, "1d20"]] as [number, number, string][]).map(([a, b, d]) => ({ ...puro("2*" + d), conds: e2({ t: "nivel", op: ">=", v: a }, { t: "nivel", op: "<=", v: b }) })))] })))],
+        () => [ac("Riff", { k: "b", u: 3, a: area(1, 5) }, dn("1d8"))], () => [ac("Volume no Máximo", { k: "l", v: { insp: 1 }, se: e2(semNome("Volume no Máximo")), d: "Gasta um Dado de Inspiração. Vale no próximo ataque que você acertar, que causa o dobro do dado a mais." }, eu(umaVez("Volume no Máximo", "hit", ([[1, 10, "1d8"], [11, 15, "1d10"], [16, 17, "1d12"], [18, 20, "1d20"]] as [number, number, string][]).map(([a, b, d]) => ({ ...puro("2*" + d), conds: e2({ t: "nivel", op: ">=", v: a }, { t: "nivel", op: "<=", v: b }) })))))],
         () => [ac("Roda Punk", { k: "a", uc: 1, a: volta(4) }, dn("5d10"), empurra(3), ef("desorientado", 2))], () => [ac("Solo Final", { k: "b", u: 1 }, eu(pre("Solo Final", { r: 3, trig: [tg("turnStart", [puro("5d12", "fisico", { to: "enemies", r: 6 }), ef("cansado", 1, 1, { to: "enemies", r: 6 })])] })))]],
       estilo_satira: [
         () => [ac("Piada Interna", { k: "b", u: 3, a: ini(10), h: teste("car") }, ef("fraqueza", 1, 1), ef("desorientado", 1))], () => [ac("Apelido Maldoso", { k: "b", uc: 1, a: ini(10) }, mar("Apelido Maldoso", { r: 99, mods: [m("ca", -2)] }))],
         () => [ac("Vergonha Alheia", { k: "a", uc: 1, a: volta(4), h: teste("car") }, ef("silenciamento", 1))], () => [ac("Cancelamento", { k: "a", u: 1, a: ini(10) }, tiraRuim("", "*good"), ef("fraqueza", 2, 2), ef("cansado", 2, 3))]],
       estilo_balada: [
         () => [], () => [...tira("Melodia Revigorante"), ...tira("Harmonia Restauradora"), ac("Melodia Revigorante", { k: "b", u: 2, a: volta(3, "allies"), icon: "coracao" }, cu("1d10")), ac("Harmonia Restauradora", { k: "b", u: 2, a: volta(3, "allies") }, tiraRuim(1))],
-        () => [ac("Nota Sustentada", { k: "r", uc: 1, a: caido(30), icon: "coracao" }, cu("1+4d12"))], () => [ac("Bis!", { k: "a", u: 1, a: volta(6, "allies"), icon: "coracao" }, cu("alvo.vidamax/2"), eu(va("insp", "+", "teto(tb_tr_bardo__insp/2)")))]],
+        () => [ac("Nota Sustentada", { k: "r", uc: 1, reage: "caiu", rk: { outro: 1 }, a: caido(30), icon: "coracao" }, cu("1+4d12"))], () => [ac("Bis!", { k: "a", u: 1, a: volta(6, "allies"), icon: "coracao" }, cu("alvo.vidamax/2"), eu(st("uso", { nomes: x.c.hab.cancoes_magicas.itens.map((q: Solto[]) => q[0]).join(",") }), va("insp", "+", "teto(tb_tr_bardo__insp/2)")))]],
       estilo_maestro: [
-        () => [ac("Entrada", { k: "l", uc: 1, a: varios(2, 20, "allies") }, ef("certeiro", 1, 1))], () => [...tira("Dueto"), ac("Trio", { k: "l", a: varios(2, 4, "allies") }, ...[ef("fortalecimento", 99, 1), ef("certeiro", 99, 1)].flatMap((s) => [s, ...eu(s)]))],
-        () => [ac("Crescendo", { k: "l", uc: 1, a: volta(4, "allies"), se: e2({ t: "round", op: ">=", v: 3 }), d: "O Fortalecimento do Dueto sobe para 2. Use perto de quem está nele." }, ef("fortalecimento", 99, 1))],
+        () => [ac("Entrada", { k: "l", fora: 1, uc: 1, a: varios(2, 20, "allies"), se: e2({ t: "round", op: "=", v: 1 }), d: "Na primeira rodada, escolha até dois aliados: eles jogam logo depois de quem está na vez e recebem Certeiro 1." }, st("vez"), ef("certeiro", 1, 1))], () => [...tira("Dueto"), trio(2)],
+        () => [...tira("Trio"), trio(2, true)],
         () => [ac("Sinfonia", { k: "a", u: 1, a: volta(10, "allies"), icon: "totem" }, ...["aceleracao", "certeiro", "resistencia", "fortalecimento"].map((q) => ef(q, 4, 1)))]],
       vocacao_da_chama: [
-        () => [reg(tg("hit", [puro("1d4", "fogo")]))], () => [reg(tg("healDone", [puro("2d8", "fogo", { to: "perto" })], { once: "turno" }))],
-        () => [ac("Meio-Dia", { k: "a", uc: 1, a: area(5, 12) }, dn("4d12", "luz"), ef("cegueira", 2, 2), tiraRuim("", "invisibilidade"))], () => [ac("Sol da Justiça", { k: "a", u: 1, a: volta(6) }, dn("10d12", "luz"), cu("5d12", { to: "allies", r: 6, when: "cast" }))]],
+        () => [reg(tg("hit", [puro("1d4", "fogo")], { conds: e2(MAGIA_) }))], () => [reg(tg("healDone", [puro("2d8", "fogo", { to: "tenemies", r: 5, lim: 1 })], { once: "turno" }))],
+        () => [ac("Meio-Dia", { k: "a", uc: 1, a: area(5, 12) }, dn("4d12", "luz"), ef("cegueira", 2, 2), tiraRuim("", "invisibilidade"), tiraRuim("", "escondido"))], () => [ac("Sol da Justiça", { k: "a", u: 1, a: volta(6) }, dn("10d12", "luz"), cu("5d12", { to: "allies", r: 6, when: "cast" }))]],
       vocacao_da_balanca: [
-        () => [ac("Medida Justa", { k: "r", u: 4, a: ini(20), icon: "alvo" }, dn("1d8"))], () => pesoDaCulpa(1),
-        () => [ac("Olho por Olho", { k: "b", uc: 1, a: todos }, pre("Olho por Olho", { r: 2, trig: [tg("dmgTaken", [puro("quantia/2")])] }))], () => [tx("Equilíbrio", { k: "a", u: 1 })]],
-      vocacao_do_hospital: [() => [], () => [], () => [ac("Plantão", { k: "r", u: 4, a: ali(8), icon: "coracao" }, cu("3d12"))], () => [ac("Alta Médica", { k: "a", u: 1, a: volta(6, "allies"), icon: "coracao" }, cu("alvo.vidamax*0.75"), tiraRuim())]],
+        () => [ac("Medida Justa", { k: "r", u: 4, reage: "aliadoDano", rk: { outro: 1 }, a: ini(20), icon: "alvo" }, puro("1d8", "luz"))], () => pesoDaCulpa(1),
+        () => [ac("Olho por Olho", { k: "b", uc: 1, a: todos }, pre("Olho por Olho", { r: 2, trig: [tg("dmgTaken", [puro("quantia/2")])] }))], () => [ac("Equilíbrio", { k: "a", u: 1, a: varios(2, 20, "any"), icon: "ciclo", d: "Escolha um aliado e um inimigo. A porcentagem de vida dos dois vira a média. O inimigo perde no máximo 120." }, eu(st("vidas", { modo: "media", max: 120 })))]],
+      vocacao_do_hospital: [() => [mod(m("curaUsos", 1))], () => [mod(m("transborda", 25))], () => [ac("Plantão", { k: "r", u: 4, reage: "aliadoDano", rk: { outro: 1, r: 8 }, a: ali(8), icon: "coracao" }, cu("3d12"))], () => [ac("Alta Médica", { k: "a", u: 1, a: volta(6, "allies"), icon: "coracao" }, cu("alvo.vidamax*0.75"), tiraRuim())]],
       vocacao_do_estandarte: Object.assign([
-        () => [bandeira(3, 1, 2)], () => [bandeira(3, 1, 2, { r: 99, mods: [m("move", 50, "%")] })], () => [bandeira(5, 2, 5, { r: 99, mods: [m("move", 50, "%")] })],
+        () => [ac("Fincar a Bandeira", { k: "b", uc: 1, a: volta(3, "allies"), icon: "totem" }, zona("bandeira", 3, "Bandeira", "#ffe28a", "aura", "allies", { mods: [m("ca", 1), m("dmg", 2)] }))], () => [bandeira(3, 1, 2, { r: 99, mods: [m("move", 50, "%")] })], () => [bandeira(5, 2, 5, { r: 99, mods: [m("move", 50, "%")] })],
         () => [ac("Exército Celeste", { k: "b", u: 1, icon: "totem" }, eu(pre("Exército Celeste", { r: 3, aura: { r: 5, who: "allies", mods: [], triggers: [tg("hit", [puro("2d12", "luz")])] } })))]], { troca: { 1: [0], 2: [0, 1] } }),
     };
     /* especialização que muda uma habilidade da classe e precisa acompanhar o nível 2 dela: [nível, qual das 4, o que dá] */
@@ -10853,7 +12390,7 @@ function vttThifreRPG(root: Solto) {
       efeito("silenciamento", "Silenciamento", "boca", "#c9c1d6", false, "Não pode usar Ações.", { flags: { semacao: true } }),
       efeito("desorientado", "Desorientado", "espiral", "#e0c48f", false, "-2 de CA de ataque.", { ...nv(1), mods: [tab("atk", "+", -2)] }),
       efeito("cansado", "Cansado", "gota", "#9fb0c9", false, "Nível 1: -2 de CA. Nível 2: -50% de CA. Nível 3: impossível de desviar.", { ...nv(3), mods: [tab("ca", "+", -2, null, null), tab("ca", "%", null, -50, -50), tab("exposto", "+", null, null, 1)] }),
-      efeito("encantado", "Encantado", "coracao", "#ff9ac1", false, "É controlado por quem causou o efeito. O mestre passa o controle."),
+      efeito("encantado", "Encantado", "coracao", "#ff9ac1", false, "É controlado por quem causou o efeito, e volta ao normal quando ele acaba.", { flags: { controla: true } }),
       efeito("veneno", "Veneno", "veneno", "#9bd84a", false, "Sofre dano no começo de cada turno.", porTurno("veneno")),
       efeito("queimadura", "Queimadura", "fogo", "#ff7a3c", false, "Sofre dano no começo de cada turno.", porTurno("fogo")),
       efeito("radiacao", "Radiação", "sol", "#d9f26b", false, "Sofre dano no começo de cada turno.", porTurno("radiacao")),
@@ -10905,7 +12442,7 @@ function vttThifreRPG(root: Solto) {
           const [a, kt] = p.split(":"), k = +kt, h = c.hab[a] || { n: "Espaços de magia", t: "Cada espaço permite criar um ataque na hora com os pontos do nível dele. Use o botão Improvisar. Voltam a cada descanso." }, soma = SOMA.includes(a);
           const itens: Solto[] = soma && a !== "tecnicas_de_combate" ? h.itens.slice(k * 2 - 2, k * 2) : h.itens || [];
           const linhas = h.nv?.length ? (soma ? [] : h.nv.slice(0, k).map((t: string, z: number) => (h.nv.length > 1 ? "Nível " + (z + 1) + ": " : "") + t)) : [];
-          const desc = [h.t, ...linhas, ...itens.map((q) => "• " + q[0] + ": " + q[1] + (q[2] ? (c.id === "monge" ? " Custa " + q[2] + " de Ki." : " " + q[2] + (+q[2] > 1 ? " usos" : " uso") + " por descanso.") : "")), h.fim].filter(Boolean).join("\n");
+          const desc = [h.t, ...linhas, ...itens.map((q) => "• " + q[0] + ": " + (q[2] ? q[1].trim().replace(/[^.!?…]$/, "$&.") : q[1]) + (q[2] ? (c.id === "monge" ? " Custa " + q[2] + " de Ki." : " " + q[2] + (+q[2] > 1 ? " usos" : " uso") + " por descanso.") : "")), h.fim].filter(Boolean).join("\n");
           x = { c, h, d: [h.t, h.nv?.[k - 1]].filter(Boolean).join("\n"), icon: c.icon };
           const muitos = Math.max(...c.niveis.join(" ").split(" ").filter((q: string) => q.startsWith(a + ":")).map((q: string) => +q.split(":")[1])) > 1;
           feats.push({ id: idF(a, k), n: nivel, name: h.n + (muitos ? " (" + k + ")" : ""), desc, g: HAB[c.id][a]?.(k) || [], ...(k > 1 && !soma ? { troca: Array.from({ length: k - 1 }, (_, z) => idF(a, z + 1)) } : {}) });
@@ -10919,6 +12456,223 @@ function vttThifreRPG(root: Solto) {
       for (const f of feats) f.g = soltaTira(f.g);
       ents.push({ id, cat: "classe", name: c.nome, icon: c.icon, desc: c.desc, niveis: 20, vida: { d: "1d8", f: "con", p: "20+con" }, cols, feats });
     }
+    /* ---------- poderes prontos, para cada pessoa escolher e mudar na ficha (vttPoderes) ---------- */
+    const PRONTOS: Record<string, Solto[]> = {};
+    const lista = (k: string, ...l: Solto[]) => { PRONTOS[k] = l.map((p) => ({ id: "pr_" + k + "_" + E.slug(p.name), ...p })); };
+    /** nv = nível da classe em que abre. sobe(2, 3, 6) = 2d6 e mais um dado a cada 3 níveis da classe. */
+    const pr = (nv: number, name: string, icon: string, desc: string, o: Solto): Solto => ({ nv, name, icon, desc, ...o }), sobe = (n: number, cada: number, d: number) => "(" + n + "+piso(nivelclasse/" + cada + "))d" + d;
+    const faz = (target: Solto, ...passos: Solto[]) => ({ acao: { target, hit: { mode: "auto" }, steps: passos.flat() } }), faTeste = (target: Solto, attr: string, dc: string, ...passos: Solto[]) => ({ acao: { target, hit: teste(attr, dc), steps: passos.flat() } });
+    /** Ação de um poder que vale o tempo todo: tem custo e usos próprios. */
+    const usar = (k: string, uses: number, o: Solto, reset = "longo") => ({ acao: { ...o.acao, cost: { k: KIND[k], ...(uses ? { uses, reset } : {}) } } });
+    const pf = (n: string, o: Solto = {}) => pre(n, { fonte: E.slug(n), ...o }), muda = (nome: string, o: Solto = {}) => st("veste", { nome, ...o }), cone = (size: number) => al("area", "enemies", 0, { shape: "cone", size }), linha = (size: number) => al("area", "enemies", size, { shape: "linha", size, width: 1 });
+    const golpeDe = (name: string, icon: string, f: string, dt = "fisico", o: Solto = {}) => { const { junto = [], ...z } = o; return E.acaoToda({ id: E.slug(name), name, icon, hit: { mode: "ca", bonus: "2+piso(nivel/4)" }, steps: [dn(f, dt), ...junto], ...z }); };
+    const muro = (nome: string, l: number, hp: string, o: Solto = {}) => st("muro", { forma: "linha", l, hp, nome, ...o }), luz = (bright: number, dim: number, rounds = 0) => st("light", { bright, dim, color: "#ffe9b0", rounds });
+    const DES = "10+int", FE = "10+max(sab,car)";
+
+    /* Bruxo */
+    const bichoDe = (nv: number, name: string, art: string, desc: string, novo: Solto = {}) => pr(nv, name, "pata", desc, { novo: { art, actions: [], traits: [], ...novo } });
+    lista("familiar",
+      bichoDe(1, "Corvo de olhos vermelhos", "corvo", "Repete em voz baixa o que ouve. Voa e enxerga longe.", { alt: 1, vision: 16 }),
+      bichoDe(1, "Gato das sombras", "gato", "Anda sem fazer barulho e enxerga no escuro.", { ca: 14, dark: 12 }),
+      bichoDe(1, "Morcego", "morcego", "Voa no escuro e percebe quem está invisível.", { alt: 1, dark: 14, traits: [{ id: "eco", name: "Eco", icon: "orelha", desc: "Percebe quem está invisível.", mods: [m("verinv", 1)], triggers: [] }] }),
+      bichoDe(1, "Coruja", "coruja", "Vê quase tudo, de dia ou de noite.", { alt: 1, vision: 20, dark: 10 }),
+      bichoDe(1, "Cobra", "cobra", "Passa por frestas. A mordida é fraca, mas tem veneno.", { move: 6, actions: [golpeDe("Mordida", "cobra", "1d4", "fisico", { junto: [dot("veneno", "1d4", 2)] })] }),
+      bichoDe(1, "Sapo", "sapo", "Parece bobo. Aguenta mais do que parece.", { hpMax: 12, move: 5 }),
+      bichoDe(1, "Aranha", "aranha", "Prende a presa com a teia.", { move: 7, dark: 8, actions: [golpeDe("Teia", "teia", "1", "fisico", { target: { range: 4 }, junto: [ef("lentidao", 1)] })] }),
+      bichoDe(1, "Olho flutuante", "olho", "Um pedaço do seu patrono. Vê o que se esconde.", { alt: 1, ca: 10, move: 6, vision: 18, traits: [{ id: "visao", name: "Olhar sem pálpebras", icon: "olho", desc: "Vê quem está invisível.", mods: [m("verinv", 1)], triggers: [] }] }));
+    lista("dadiva",
+      pr(3, "Dádiva da destruição", "explosao", "Uma vez por turno, a sua magia explode e fere também quem está perto do alvo.", { g: [reg(tg("hitDone", [puro(sobe(1, 5, 6), "fogo"), puro(sobe(1, 5, 6), "fogo", { to: "tenemies", r: 2 })], { once: "turno", conds: e2(MAGIA_) }))] }),
+      pr(3, "Dádiva da sobrevivência", "coracao", "Uma vez por batalha, quando você cairia, o patrono segura você de pé.", { g: [reg(tg("downed", a1(cu("1"), es("5+nivelclasse")), { once: "combate" }))] }),
+      pr(3, "Dádiva da percepção", "olho", "Você vê quem está invisível e enxerga mais longe.", { g: [mod(m("verinv", 1), m("vision", 4))] }),
+      pr(3, "Dádiva da corrupção", "caveira", "Enfraquece um inimigo por 2 rodadas.", usar("b", 2, faz(ini(10), ef("fraqueza", 2, 1), mar("Corrompido", { r: 2, mods: [m("ca", -2)] })))),
+      pr(3, "Dádiva da transformação", "chifre", "Por 3 rodadas, você assume uma forma sobrenatural.", usar("b", 1, faz(EU, eu(muda("Forma sobrenatural", { art: "fantasma" }), pf("Forma sobrenatural", { r: 3, mods: [m("dmg", 3), m("ca", 2), m("move", 50, "%")] }))))),
+      pr(3, "Dádiva da invocação", "pentagrama", "Chama uma criatura do patrono, que luta ao seu lado até ser derrotada.", usar("a", 1, faz(ponto(4), peca({ name: "Enviado do patrono", art: "espirito", hpF: "8+2*nivelclasse", hpMax: 10, ca: 12, move: 7, actions: [golpeDe("Toque gelado", "mao", sobe(1, 5, 8), "sombra")] }, { doDono: true })))),
+      pr(3, "Dádiva da autoridade", "colar", "Dá uma ordem a uma criatura, que obedece por 1 rodada se falhar no teste.", usar("a", 1, faTeste(ini(8), "car", "10+car", ef("encantado", 1)))),
+      pr(3, "Dádiva da transcendência", "infinito", "Por 2 rodadas, nada impede você de andar ou agir, e você voa.", usar("b", 1, faz(EU, eu(muda("Transcendência", { alt: 1 }), ef("imparavel", 2), pf("Transcendência", { r: 2, mods: [m("move", 50, "%")] }))))));
+    lista("contrato",
+      pr(5, "Sangue por força", "gota", "O patrono quer ver você vencer sozinho.", { cond: "Derrotar três inimigos sem receber nenhuma cura.", g: [mod(m("dmg", 3))], pen: [mod(m("hpMax", -10))] }),
+      pr(5, "Um segredo por visão", "olho", "O patrono coleciona segredos.", { cond: "Contar ao patrono um segredo que ninguém mais conhece.", g: [mod(m("verinv", 1), m("vision", 6))], pen: [mod(m("vision", -6))] }),
+      pr(5, "O nome na lista", "pergaminho", "O patrono escreve um nome. Você resolve.", { cond: "Derrotar quem o patrono escolheu antes do próximo descanso.", g: [mod(m("atk", 2))], pen: [mod(m("atk", -2))] }),
+      pr(5, "Dívida de vida", "cura", "Uma vida salva vale outra.", { cond: "Salvar alguém que o patrono escolher, custe o que custar.", g: [reg(tg("downed", a1(cu("vidamax/4")), { once: "combate" }))], pen: [mod(m("healTaken", -25, "%"))] }),
+      pr(5, "Tributo", "moedas", "Algo valioso some da sua mão e vira poder.", { cond: "Entregar ao patrono um objeto de muito valor para você.", g: [mod(m("ptsImpro", 5))], pen: [mod(m("ptsImpro", -5))] }),
+      pr(5, "Dia de silêncio", "mudo", "O patrono pede a sua voz por um dia.", { cond: "Passar um dia inteiro sem falar com ninguém.", g: [g("resist", { dt: "sombra", v: 50 })], pen: [g("resist", { dt: "sombra", v: 150 })] }));
+    lista("maldicao",
+      pr(9, "Definhar", "caveira", "O alvo sofre dano no começo de cada turno.", faz(ini(10), mar("Definhando", { r: 3, trig: [tg("turnStart", [puro(sobe(1, 5, 6), "sombra")])] }))),
+      pr(9, "Membros de chumbo", "ancora", "O alvo anda metade e desvia pior.", faz(ini(10), ef("lentidao", 3), mar("Membros de chumbo", { r: 3, mods: [m("ca", -2)] }))),
+      pr(9, "Língua presa", "mudo", "O alvo fica 1 rodada sem usar Ações.", faz(ini(10), ef("silenciamento", 1))),
+      pr(9, "Olhos turvos", "oculto", "O alvo só enxerga até 3m.", faz(ini(10), ef("cegueira", 3, 2))),
+      pr(9, "Azar", "dado", "Os ataques do alvo perdem um quarto da rolagem.", faz(ini(10), mar("Azar", { r: 3, mods: [m("atkTot", -25, "%")] }))),
+      pr(9, "Carne fraca", "osso", "O alvo sofre 25% a mais de dano.", faz(ini(10), mar("Carne fraca", { r: 3, mods: [m("dmgTaken", 25, "%")] }))),
+      pr(9, "Espelho da dor", "ciclo", "Quando o alvo causa dano, sofre metade dele.", faz(ini(10), mar("Espelho da dor", { r: 3, trig: [tg("dmgDealt", a1(puro("quantia/2", "sombra")))] }))),
+      pr(9, "Ferida aberta", "partido", "O alvo não pode receber cura.", faz(ini(10), ef("doente", 3))));
+    lista("manifestacao",
+      pr(11, "Asas do abismo", "asa", "Asas de sombra se abrem: por 3 rodadas, você voa e anda o dobro.", faz(EU, eu(muda("Asas do abismo", { alt: 1 }), pf("Asas do abismo", { r: 3, mods: [m("move", 100, "%")] })))),
+      pr(11, "Pele de pesadelo", "chifre", "Por 3 rodadas, você muda de forma, desvia mais e sofre menos dano.", faz(EU, eu(muda("Pele de pesadelo", { art: "fantasma" }), pf("Pele de pesadelo", { r: 3, mods: [m("ca", 4), m("dmgTaken", -25, "%")] })))),
+      pr(11, "Aura de terror", "grito", "Por 3 rodadas, os inimigos a até 4m de você acertam e desviam pior.", faz(EU, eu(pf("Aura de terror", { r: 3, aura: { r: 4, who: "enemies", mods: [m("atk", -2), m("ca", -2)] } })))),
+      pr(11, "Tentáculos", "polvo", "Tentáculos saem do chão, ferem e prendem quem está perto.", faz(volta(4), dn(sobe(2, 4, 8), "sombra"), ef("paralisia", 1))),
+      pr(11, "Servo do patrono", "pentagrama", "Uma criatura do patrono luta por você durante 5 rodadas.", faz(ponto(4), peca({ name: "Servo do patrono", art: "espirito", hpF: "20+3*nivelclasse", hpMax: 50, ca: 14, move: 8, actions: [golpeDe("Garras", "garra", sobe(2, 5, 8), "sombra")] }, { doDono: true, rounds: 5 }))));
+    lista("dominio",
+      pr(16, "Reino das sombras", "lua", "Dura 5 rodadas. Ali, você e os aliados causam mais dano, e os inimigos desviam pior.", faz(area(5, 10, "any"), zona("dom_sombras", 5, "Reino das sombras", "#6b5a9e", "aura", "any", { mods: [m("dmg", 25, "%", { quem: "allies" }), m("ca", -2, "+", { quem: "enemies" })] }))),
+      pr(16, "Pântano faminto", "gota", "Dura 5 rodadas. Os inimigos ali andam metade e sofrem dano todo turno.", faz(area(5, 10), zona("dom_pantano", 5, "Pântano faminto", "#4f7a52", "espinho", "enemies", { mods: [m("move", -50, "%")], triggers: [tg("turnStart", [puro("3d6", "veneno")])] }))),
+      pr(16, "Corte do patrono", "pentagrama", "Dura 5 rodadas. Dentro dela, magias de aliados causam o dobro do dano.", faz(area(4, 10, "allies"), zona("dom_corte", 5, "Corte do patrono", "#b04ad8", "aura", "allies", { mods: [m("dmg", 100, "%", { conds: e2(MAGIA_) })] }))),
+      pr(16, "Jardim de ossos", "osso", "Dura 5 rodadas. Os aliados recuperam vida no começo de cada turno.", faz(area(4, 10, "allies"), zona("dom_ossos", 5, "Jardim de ossos", "#d9d2bd", "aura", "allies", { triggers: [tg("turnStart", [cu("2d8")])] }))));
+    const fora = (n: string, o: Solto = {}) => pf(n, { r: 5, flags: { intocavel: true, invisible: true, semacao: true }, ...o }), volte = (n: string) => ({ junto: [{ ...usar("l", 0, faz(todos, { ...tiraRuim("", "preparo"), nome: n })).acao, name: "Voltar do plano", icon: "portal", desc: "Todos que foram com você voltam agora." }] });
+    lista("plano",
+      pr(17, "Plano das sombras", "lua", "Você some daqui por até 5 rodadas: ninguém acerta você, mas você também não age aqui.", { ...faz(EU, eu(fora("Em outro plano"))), ...volte("Em outro plano") }),
+      pr(17, "Levar o grupo", "elenco", "Até 6 aliados por perto vão com você por até 5 rodadas.", { ...faz(varios(6, 6, "allies"), fora("Em outro plano")), ...volte("Em outro plano") }),
+      pr(17, "Reino dos sonhos", "sono", "Você e até 6 aliados descansam lá: recuperam vida a cada turno enquanto estiverem fora.", { ...faz(varios(6, 6, "allies"), fora("Em outro plano", { trig: [tg("turnStart", a1(cu("vidamax/10")))] })), ...volte("Em outro plano") }),
+      pr(17, "Arrastar um inimigo", "mao", "Se falhar no teste, o alvo fica 3 rodadas preso em outro plano.", faTeste(ini(6), "car", "10+car", mar("Preso em outro plano", { r: 3, flags: { intocavel: true, stun: true } }))));
+    lista("patrono",
+      pr(20, "Entidade do fogo", "fogo", "Por 3 rodadas, os seus acertos também queimam.", faz(EU, eu(pf("Poder do patrono", { r: 3, trig: [tg("hit", [puro("3d8", "fogo"), dot("queimadura", "2d6", 2)], { once: "turno" })] })))),
+      pr(20, "Entidade da fome", "presas", "Por 3 rodadas, você recupera metade do dano que causar.", faz(EU, eu(pf("Poder do patrono", { r: 3, trig: [tg("dmgDealt", a1(cu("quantia/2")))] })))),
+      pr(20, "Entidade do medo", "fantasma", "Por 3 rodadas, quem você acertar fica fraco, e os inimigos acertam você pior.", faz(EU, eu(pf("Poder do patrono", { r: 3, mods: [m("contra", -4)], trig: [tg("hit", [ef("fraqueza", 1, 2)])] })))));
+
+    /* Artífice */
+    const torre = (nome: string, hp: string, f: string, r = 6, o: Solto = {}) => { const t = maquina(nome, 30, [st("ataca", { nome: "Tiro", f, certo: true, to: "perto", r })], { hpF: hp }, { tag: nome, ...o }); return t; };
+    lista("criacao",
+      pr(1, "Lança-chamas", "fogo", "Solta uma rajada de fogo à sua frente.", faTeste(cone(4), "des", DES, dn(sobe(2, 3, 6), "fogo"), dot("queimadura", "1d4", 2))),
+      pr(1, "Propulsor", "salto", "Por 3 rodadas, você voa e anda o dobro.", faz(EU, eu(muda("Propulsor", { alt: 1 }), pf("Propulsor", { r: 3, mods: [m("move", 100, "%")] })))),
+      pr(1, "Braço mecânico", "mao", "Agarra um alvo a até 8m e puxa para perto.", faz(al("single", "any", 8), st("push", { n: 6, dir: "pull" }))),
+      pr(1, "Gerador de escudo", "escudo", "Você e os aliados por perto ganham vida temporária.", faz(volta(2, "allies"), es("10+2*nivelclasse"))),
+      pr(1, "Óculos especiais", "oculos", "Por 10 rodadas, você vê o que está invisível e enxerga mais longe.", faz(EU, eu(pf("Óculos especiais", { r: 10, mods: [m("verinv", 1), m("vision", 6)] })))),
+      pr(1, "Gancho mecânico", "anzol", "Leva você até um ponto a 12m, mesmo no alto.", faz(ponto(12), st("teleport"))),
+      pr(1, "Mina de pressão", "bomba", "Fica no chão e explode quando um inimigo pisa.", faz(ponto(4), poeBloco(chao("mina_pressao", "Mina de pressão", "#ff9a3c", "espinho", "enemies", { onEnter: [puro("4d6", "fogo"), puro("2d6", "fogo", { to: "tallies", r: 1.5 }), st("clear", { r: 0, when: "hit" })] })))),
+      pr(1, "Drone", "besouro", "Máquina pequena que voa e mostra o que vê.", faz(ponto(3), peca({ name: "Drone", art: "automato", hpMax: 8, ca: 14, move: 10, alt: 1, vision: 16, dark: 6 }))),
+      pr(1, "Dispositivo de camuflagem", "oculto", "Você fica invisível por 3 rodadas ou até atacar.", faz(EU, eu(ef("invisibilidade", 3, 1, { fim: ["useAction"] })))),
+      pr(1, "Injetor medicinal", "curativo", "Cura um aliado e tira um efeito ruim.", faz(ali(2), cu(sobe(2, 3, 8)), tiraRuim(1))),
+      pr(8, "Torreta", "canhao", "Fica parada e atira no inimigo mais perto no fim do seu turno.", faz(ponto(4), torre("Torreta", "15+3*nivelclasse", sobe(1, 4, 8)))),
+      pr(8, "Exoesqueleto", "armadura", "Por 5 rodadas, você bate mais forte, desvia mais e anda mais.", faz(EU, eu(pf("Exoesqueleto", { r: 5, mods: [m("dmg", 25, "%"), m("ca", 3), m("move", 3)] })))),
+      pr(8, "Bobina elétrica", "raio", "Um raio passa por todos em linha e deixa tontos.", faTeste(linha(10), "des", DES, dn(sobe(2, 3, 8), "raio"), ef("desorientado", 1))),
+      pr(11, "Muralha móvel", "muro", "Uma parede de metal com bastante vida.", faz(ponto(6), muro("Muralha móvel", 6, "40+5*nivelclasse"))),
+      pr(11, "Canhão de mão", "explosao", "Um tiro enorme numa área a distância.", faTeste(area(3, 15), "des", DES, dn(sobe(3, 3, 8), "fogo"), empurra(2))),
+      pr(18, "Bobina de tempestade", "nuvem", "Raios caem numa área enorme.", faTeste(area(6, 20), "des", DES, dn("12d8", "raio"), ef("paralisia", 1))),
+      pr(18, "Relógio quebrado", "relogio", "Você volta a como estava no começo da rodada.", faz(EU, eu(st("rebobina")))));
+    const melhora = (nv: number, nome: string, icon: string, txt: string, mods: Solto[], trig: Solto[] = []) => pr(nv, nome, icon, txt, faz(EU, eu(st("aprimora", { nome, txt: txt.replace(/\.$/, ""), mods, trig }))));
+    lista("aprimorar",
+      melhora(7, "Fio especial", "espada", "+2 de dano.", [m("dmg", 2)]), melhora(7, "Mira calibrada", "alvo", "+2 de CA de ataque.", [m("atk", 2)]),
+      melhora(7, "Placas reforçadas", "escudo", "+1 de CA.", [m("ca", 1)]), melhora(7, "Molas", "salto", "+2 de deslocamento.", [m("move", 2)]),
+      melhora(7, "Núcleo elétrico", "raio", "+1d6 de raio, uma vez por turno, quando acerta.", [], [tg("hit", [puro("1d6", "raio")], { once: "turno" })]),
+      melhora(7, "Câmara de fogo", "fogo", "Queima quem for acertado, uma vez por turno.", [], [tg("hit", [dot("queimadura", "1d4", 2)], { once: "turno" })]),
+      melhora(7, "Forro amortecido", "armadura", "10 de vida temporária no começo de cada combate.", [], [tg("combatStart", a1(es("10")))]),
+      melhora(7, "Condutor arcano", "varinha", "+3 pontos em cada magia improvisada.", [m("ptsImpro", 3)]), melhora(7, "Lente reveladora", "lupa", "Mostra quem está invisível.", [m("verinv", 1)]));
+    lista("mini",
+      pr(1, "Lança-rede", "teia", "Prende um inimigo por 1 rodada.", faz(ini(5), ef("paralisia", 1))), pr(1, "Flash", "lampiao", "Deixa os inimigos de uma área enxergando só até 3m.", faz(area(2, 6), ef("cegueira", 2, 2))),
+      pr(1, "Seringa de adrenalina", "curativo", "Por 2 rodadas, um aliado bate mais forte e anda mais.", faz(ali(2), ef("fortalecimento", 2, 1), ef("aceleracao", 2, 1))), pr(1, "Despertador", "sino", "O barulho faz os inimigos por perto atacarem você.", faz(volta(5), ef("provocado", 1))),
+      pr(1, "Bolha", "bolhas", "Dá 20 de vida temporária a você.", faz(EU, eu(es("20", { rounds: 3 })))), pr(1, "Choque", "raio", "Causa 3d6 de raio num alvo perto.", faz(ini(2), dn("3d6", "raio"))));
+    lista("improviso",
+      pr(6, "Lanterna", "lampiao", "Ilumina um ponto do mapa.", faz(ponto(3), luz(4, 8))), pr(6, "Barricada", "barril", "Uma barreira simples, com 10 de vida.", faz(ponto(3), muro("Barricada", 2, "10"))),
+      pr(6, "Corda com gancho", "corda", "Leva você até um ponto a 5m.", faz(ponto(5), st("teleport"))), pr(6, "Estrepes", "engrenagem", "Espalha pregos no chão. Quem pisa fica lento.", faz(ponto(3), poeBloco(chao("mina", "Mina de Lentidão", "#8fd6ff", "espinho", "enemies", { onEnter: [ef("lentidao", 2), st("clear", { r: 0, when: "hit" })] })))),
+      pr(6, "Torniquete", "curativo", "Para o sangramento de alguém.", faz(ali(1), tiraRuim("", "sangramento"))));
+    lista("campo",
+      pr(10, "Armadilha automática", "bomba", "Fere e prende quem pisar.", faz(ponto(12), poeBloco("armadilha"))), pr(10, "Torre de defesa", "torre", "Atira no inimigo mais perto no fim do seu turno.", faz(ponto(12), torre("Torre de defesa", "15+2*nivelclasse", sobe(1, 5, 8), 8, { max: 3 }))),
+      pr(10, "Barreira mecânica", "muro", "Uma barreira de 3m de largura.", faz(ponto(12), muro("Barreira mecânica", 3, "20+2*nivelclasse"))), pr(10, "Mina de lentidão", "lesma", "Quem pisar fica lento por 2 rodadas.", faz(ponto(12), poeBloco("tz_mina"))),
+      pr(10, "Sensor de proximidade", "alerta", "Avisa na conversa quando um inimigo entra na área.", faz(area(3, 12, "any"), zona("sensor", 0, "Sensor", "#9ec6e8", "aura", "enemies", { onEnter: [st("say", { x: "O sensor apita: {alvo} chegou perto.", when: "hit", to: "target" })] }))),
+      pr(10, "Holofote", "lampiao", "Ilumina uma parte grande do mapa.", faz(ponto(12), luz(6, 12))));
+    lista("portais",
+      pr(17, "Porta particular", "portal", "Leva você a qualquer ponto do mapa.", faz(ponto(200), st("teleport"))), pr(17, "Trocar de lugar", "trocar", "Você troca de lugar com alguém que consegue ver.", faz(al("single", "any", 60), st("troca"))),
+      pr(17, "Jogar no portal", "mao", "Se falhar no teste, o alvo some por 2 rodadas.", faTeste(ini(8), "des", DES, mar("Do outro lado do portal", { r: 2, flags: { intocavel: true, stun: true } }))),
+      pr(17, "Viagem longa", "mapa", "Abre um portal para qualquer lugar de qualquer dimensão por 5 minutos. O mestre muda a cena.", faz(EU, diz("{eu} abre um portal para outro lugar. Ele fica aberto por 5 minutos."))));
+    lista("realidade",
+      pr(19, "Exército de luz", "elenco", "Três soldados de ilusão entram no mapa. Somem com um golpe, mas chamam a atenção.", faz(ponto(8), { ...peca({ name: "Soldado de luz", art: "guerreiro", hpMax: 1, ca: 14, move: 8, actions: [golpeDe("Golpe de luz", "espada", "2d8", "luz")] }), f: "3", max: 3, rounds: 5 })),
+      pr(19, "O chão é lava", "vulcao", "Por 4 rodadas, a área queima os inimigos que estiverem nela.", faz(area(5, 15), zona("lava", 4, "Lava", "#ff5a2c", "fogo", "enemies", { triggers: [tg("turnStart", [puro("5d8", "fogo")])], onEnter: [puro("2d8", "fogo")] }))),
+      pr(19, "Apagar a cena", "oculto", "Os inimigos de uma área não veem nada e erram mais por 2 rodadas.", faz(area(6, 15), ef("cegueira", 2, 3), ef("desorientado", 2))), pr(19, "Desfazer", "ciclo", "Você volta a como estava no começo da rodada.", faz(EU, eu(st("rebobina")))));
+    lista("impossivel",
+      pr(20, "Estrela de bolso", "sol", "Uma estrela acende e apaga no meio dos inimigos.", faTeste(area(6, 20), "des", DES, dn("15d12", "luz"), ef("cegueira", 2, 3))), pr(20, "Relógio parado", "ampulheta", "O tempo para: todos os inimigos perdem 1 rodada.", faz(al("enemies", "enemies", 0), ef("stun", 1))),
+      pr(20, "Vida engarrafada", "pocao", "Levanta um aliado caído com a vida cheia.", faz(caido(30), cu("alvo.vidamax"))), pr(20, "Gravidade ao contrário", "nuvem", "Os inimigos de uma área são jogados para longe e ficam presos.", faz(area(8, 20), dn("8d10"), empurra(6), ef("paralisia", 1))));
+    lista("robo",
+      bichoDe(4, "Cão de lata", "lobo", "Mais rápido que os outros.", { move: 9 }), bichoDe(4, "Aranha de metal", "aranha", "Anda baixo e é difícil de acertar.", { ca: 14, move: 5 }), bichoDe(4, "Coruja de corda", "coruja", "Voa e enxerga longe, mas quebra fácil.", { alt: 1, vision: 18, ca: 10 }), bichoDe(4, "Guarda-costas", "automato", "Pesado e resistente.", { ca: 15, move: 4 }));
+
+    /* Druida */
+    const forma = (nv: number, name: string, icon: string, art: string, desc: string, o: Solto): Solto => { const { mods = [], trig = [], flags, vida: vd, ...v } = o, n = "Forma: " + name; return pr(nv, name, icon, desc, faz(EU, eu(muda(n, { com: "transformado", ...(art ? { art } : {}), ...v }), pf(n, { r: 99, mods, trig, ...(flags ? { flags } : {}) }), ...(vd ? [es(vd)] : [])))); };
+    lista("formas",
+      forma(1, "Lobo", "lobo", "lobo", "Corre mais e morde.", { mods: [m("move", 3), m("atk", 1)], actions: [golpeDe("Mordida", "presas", sobe(1, 4, 8))] }),
+      forma(1, "Gato", "gato", "gato", "Pequeno e difícil de acertar.", { mods: [m("ca", 3), m("move", 2)], actions: [golpeDe("Arranhão", "garra", sobe(1, 5, 4))] }),
+      forma(1, "Corvo", "passaro", "corvo", "Voa e enxerga longe.", { alt: 1, mods: [m("move", 4), m("vision", 6)], actions: [golpeDe("Bicada", "pena", sobe(1, 5, 4))] }),
+      forma(1, "Cobra", "cobra", "cobra", "A mordida envenena.", { mods: [m("ca", 1)], actions: [golpeDe("Mordida venenosa", "presas", sobe(1, 5, 6), "fisico", { junto: [dot("veneno", "1d4", 2)] })] }),
+      forma(1, "Aranha", "aranha", "aranha", "Prende os inimigos na teia.", { mods: [m("ca", 2)], actions: [golpeDe("Teia", "teia", "1d4", "fisico", { target: { range: 5 }, junto: [ef("paralisia", 1)], cost: { cd: 2 } })] }),
+      forma(8, "Urso", "urso", "urso", "Aguenta muito e bate forte.", { vida: "10+2*nivelclasse", mods: [m("dmg", 2)], actions: [golpeDe("Patada", "garra", sobe(1, 3, 10))] }),
+      forma(8, "Cavalo", "cavalo", "cavalo", "Anda o dobro. O coice empurra.", { mods: [m("move", 100, "%")], actions: [golpeDe("Coice", "pata", sobe(1, 4, 8), "fisico", { junto: [empurra(2)] })] }),
+      forma(8, "Morcego", "morcego", "morcego", "Voa e percebe quem está invisível.", { alt: 1, mods: [m("verinv", 1), m("ca", 2), m("move", 4)], actions: [golpeDe("Mordida", "presas", sobe(1, 5, 6), "fisico", {})] }),
+      forma(8, "Pedra", "pedra", "pilar", "Vira um objeto: quase não sofre dano, mas não sai do lugar.", { mods: [m("move", 0, "="), m("dmgTaken", -50, "%"), m("ca", 4)] }),
+      forma(14, "Touro", "chifre", "touro", "Grande. A chifrada derruba.", { size: 2, vida: "15+2*nivelclasse", mods: [m("move", 3), m("dmg", 3)], actions: [golpeDe("Chifrada", "chifre", sobe(2, 4, 10), "fisico", { junto: [empurra(3)] })] }),
+      forma(14, "Urso-das-cavernas", "urso", "urso", "Enorme e feito para lutar.", { size: 2, vida: "20+3*nivelclasse", mods: [m("dmg", 4), m("ca", 2)], actions: [golpeDe("Garras", "garra", sobe(2, 3, 10))] }),
+      forma(19, "Ave do trovão", "raio", "passaro", "Uma ave gigante que solta raios.", { size: 3, alt: 1, vida: "60", mods: [m("move", 100, "%"), m("dmg", 5)], actions: [golpeDe("Bico", "pena", "6d10"), { ...golpeDe("Grito do trovão", "raio", "8d8", "raio", { target: { mode: "area", who: "enemies", range: 0, shape: "cone", size: 8 }, hit: teste("con", "10+sab"), cost: { cd: 2 } }) }] }),
+      forma(19, "Serpente ancestral", "cobra", "cobra", "Uma cobra enorme. O veneno derruba quase tudo.", { size: 3, vida: "80", mods: [m("dmg", 6), m("ca", 3)], actions: [golpeDe("Presas", "presas", "6d12", "fisico", { junto: [dot("veneno", "3d6", 3), ef("lentidao", 1)] })] }));
+    const garras = (n: string, f = "1d8+piso(nivel/3)", o: Solto = {}) => golpeDe(n, "garra", f, "fisico", o);
+    lista("companheiro",
+      bichoDe(5, "Lobo", "lobo", "Fiel e rápido.", { move: 10 }), bichoDe(5, "Urso", "urso", "Lento, mas bate forte.", { ca: 13, move: 6, actions: [garras("Patada", "1d12+piso(nivel/3)")] }),
+      bichoDe(5, "Águia", "passaro", "Voa e enxerga longe.", { alt: 1, move: 12, vision: 20, actions: [garras("Garras", "1d6+piso(nivel/3)")] }), bichoDe(5, "Felino", "gato", "Difícil de acertar.", { ca: 15, move: 10, actions: [garras("Arranhão", "1d6+piso(nivel/3)")] }),
+      bichoDe(5, "Cobra", "cobra", "A mordida envenena.", { move: 6, actions: [garras("Mordida", "1d6+piso(nivel/4)", { junto: [dot("veneno", "1d4", 2)] })] }), bichoDe(5, "Cavalo", "cavalo", "Muito rápido, e dá para montar.", { move: 15, size: 2, actions: [garras("Coice")] }));
+    lista("distracao", bichoDe(9, "Lebre barulhenta", "gato", "Corre em círculos e não para quieta.", {}), bichoDe(9, "Bando de corvos", "corvo", "Grita na cara dos inimigos.", { alt: 1 }), bichoDe(9, "Sapo gigante", "sapo", "Coaxa tão alto que ninguém ignora.", {}));
+    lista("hibrido",
+      pr(10, "Garras de urso", "garra", "Por 3 rodadas, os seus acertos causam mais dano.", faz(EU, eu(pf("Garras", { r: 3, trig: [tg("hit", [puro(sobe(1, 6, 8))], { once: "turno" })] })))), pr(10, "Asas", "asa", "Por 3 rodadas, você voa e anda mais.", faz(EU, eu(muda("Asas", { alt: 1 }), pf("Asas", { r: 3, mods: [m("move", 4)] })))),
+      pr(10, "Carapaça", "escudo", "Por 3 rodadas, +4 de CA.", faz(EU, eu(pf("Carapaça", { r: 3, mods: [m("ca", 4)] })))), pr(10, "Olhos de coruja", "coruja", "Por 5 rodadas, você vê mais longe e percebe quem está invisível.", faz(EU, eu(pf("Olhos de coruja", { r: 5, mods: [m("vision", 8), m("verinv", 1)] })))),
+      pr(10, "Pernas de gafanhoto", "salto", "Pula até um ponto a 8m.", faz(ponto(8), st("teleport"))), pr(10, "Língua de sapo", "boca", "Puxa um alvo a até 6m.", faz(al("single", "any", 6), st("push", { n: 5, dir: "pull" }))));
+    lista("chamado",
+      pr(18, "Fúria da tempestade", "tornado", "Raios e vento caem sobre uma área enorme.", faTeste(area(7, 25), "des", "10+sab", dn("12d10", "raio"), empurra(4))), pr(18, "Abrigo das árvores", "arvore", "As árvores protegem todos os aliados.", faz(todos, es("60"), ef("resistencia", 3, 2))),
+      pr(18, "A terra segura", "arvore", "Raízes prendem todos os inimigos por 2 rodadas.", faz(al("enemies", "enemies", 0), ef("paralisia", 2))), pr(18, "Renascer", "broto", "Todos os aliados recuperam metade da vida e perdem os efeitos ruins.", faz(todos, cu("alvo.vidamax/2"), tiraRuim())));
+    lista("comunhao",
+      pr(2, "Raízes obedientes", "broto", "As plantas seguram os pés de um inimigo: ele anda metade por 2 rodadas.", faz(ini(8), ef("lentidao", 2))), pr(2, "Vento a favor", "vento", "Um aliado anda mais por 3 rodadas.", faz(ali(8), pf("Vento a favor", { r: 3, mods: [m("move", 3)] }))),
+      pr(2, "Animais vigias", "coruja", "Os bichos avisam: por 3 rodadas, ninguém fica invisível a até 8m de você.", faz(EU, eu(pf("Animais vigias", { r: 3, mods: [m("verinv", 1)], aura: { r: 8, who: "enemies", mods: [], flags: { revela: true } } })))), pr(2, "Perguntar aos bichos", "orelha", "Um animal ou uma planta conta o que viu. O mestre responde.", faz(EU, diz("{eu} pergunta aos animais e às plantas o que eles viram."))));
+
+    /* Bardo */
+    lista("arte",
+      pr(20, "A plateia se levanta", "elenco", "Os personagens da sua história entram no mapa e lutam por 5 rodadas.", faz(ponto(8), { ...peca({ name: "Herói da história", art: "guerreiro", hpMax: 60, ca: 15, move: 8, actions: [golpeDe("Golpe heroico", "espada", "4d10")] }), f: "2", max: 2, rounds: 5 })),
+      pr(20, "Final feliz", "coracao", "Todos os aliados recuperam metade da vida e não caem por 1 rodada.", faz(todos, cu("alvo.vidamax/2"), ef("imortalidade", 1))), pr(20, "Tragédia", "mascara", "Os inimigos vivem o pior final: dano, fraqueza e cansaço.", faz(al("enemies", "enemies", 0), dn("10d10", "sombra"), ef("fraqueza", 2, 2), ef("cansado", 2, 1))),
+      pr(20, "Cenário pintado", "castelo", "O que você pinta vira muro de verdade.", faz(ponto(15), muro("Cenário pintado", 8, "120"))));
+
+    /* Clérigo e Paladino */
+    lista("canalizar",
+      pr(1, "Luz que fere", "sol", "Ajuda ofensiva. Luz divina cai sobre um inimigo.", faTeste(ini(10), "des", FE, dn(sobe(2, 3, 8), "luz"))), pr(1, "Condenação", "caveira", "Ajuda ofensiva. Por 2 rodadas, o alvo bate mais fraco e desvia pior.", faz(ini(10), ef("fraqueza", 2, 1), ef("cansado", 2, 1))),
+      pr(1, "Escudo da fé", "escudo", "Ajuda defensiva. Um aliado ganha vida temporária.", faz(ali(10), es("10+3*nivelclasse"))), pr(1, "Muralha de luz", "muro", "Ajuda defensiva. Uma barreira de 4m.", faz(ponto(8), muro("Muralha de luz", 4, "15+3*nivelclasse"))),
+      pr(1, "Mãos que curam", "cura", "Ajuda restauradora. Cura um aliado.", faz(ali(6), cu(sobe(2, 3, 8)))), pr(1, "Purificar", "gota", "Ajuda restauradora. Tira todos os efeitos ruins de um aliado.", faz(ali(6), tiraRuim())),
+      pr(1, "Passo divino", "portal", "Ajuda utilitária. Leva você a um ponto a até 12m.", faz(ponto(12), st("teleport"))), pr(1, "Olhar divino", "olho", "Ajuda utilitária. Por 3 rodadas, ninguém se esconde de você a até 10m.", faz(EU, eu(pf("Olhar divino", { r: 3, mods: [m("verinv", 1)], aura: { r: 10, who: "enemies", mods: [], flags: { revela: true } } })))),
+      pr(10, "Hora sagrada", "relogio", "Ajuda extraordinária. Um aliado ganha uma ação agora.", faz(ali(10), mais("ja"))));
+    lista("sagrada",
+      pr(11, "Asas", "asa", "Por 3 rodadas, você voa e anda o dobro.", faz(EU, eu(muda("Asas sagradas", { alt: 1 }), pf("Asas sagradas", { r: 3, mods: [m("move", 100, "%")] })))), pr(11, "Armadura celestial", "armadura", "Por 3 rodadas, +5 de CA e 25% menos dano.", faz(EU, eu(pf("Armadura celestial", { r: 3, mods: [m("ca", 5), m("dmgTaken", -25, "%")] })))),
+      pr(11, "Olhos reveladores", "olho", "Por 5 rodadas, nada se esconde de você, e os seus ataques acertam mais.", faz(EU, eu(pf("Olhos reveladores", { r: 5, mods: [m("verinv", 1), m("atk", 4)], aura: { r: 12, who: "enemies", mods: [], flags: { revela: true } } })))), pr(11, "Aura opressora", "grito", "Por 3 rodadas, os inimigos a até 5m acertam e desviam pior.", faz(EU, eu(pf("Aura opressora", { r: 3, aura: { r: 5, who: "enemies", mods: [m("atk", -3), m("ca", -2)] } })))));
+    const comArma = (...mods: Solto[]) => mod(...mods);
+    lista("reliquia",
+      pr(14, "Lança do amanhecer", "lanca", "Uma vez por turno, o seu acerto causa mais dano de luz.", { g: [reg(tg("hit", [puro("2d8", "luz")], { once: "turno" }))] }), pr(14, "Cálice sem fundo", "calice", "Cura um aliado, 3 vezes por descanso.", usar("b", 3, faz(ali(4), cu("3d10"), tiraRuim(1)))),
+      pr(14, "Manto do santo", "capa", "+2 de CA, e luz e sombra causam metade do dano em você.", { g: [comArma(m("ca", 2)), g("resist", { dt: "luz", v: 50 }), g("resist", { dt: "sombra", v: 50 })] }), pr(14, "Sino da vigília", "sino", "Os aliados a até 4m têm +2 de CA.", { g: [aura(4, "allies", true, m("ca", 2))] }),
+      pr(14, "Coroa de espinhos", "trevo", "+10 pontos em cada magia improvisada.", { g: [mod(m("ptsImpro", 10))] }), pr(14, "Livro dos nomes", "livro", "Uma vez por batalha, quando você cairia, fica com metade da vida.", { g: [reg(tg("downed", a1(cu("vidamax/2")), { once: "combate" }))] }));
+    lista("milagre",
+      pr(18, "Ressurreição", "sol", "Levanta um aliado caído com a vida cheia.", faz(caido(200), cu("alvo.vidamax"), ef("invulneravel", 1))), pr(18, "Ninguém cai hoje", "coracao", "Todos os aliados ficam com a vida cheia e não caem por 2 rodadas.", faz(todos, cu("alvo.vidamax"), tiraRuim(), ef("imortalidade", 2))),
+      pr(18, "Fogo do céu", "meteoro", "Cai sobre todos os inimigos.", faz(al("enemies", "enemies", 0), dn("20d12", "luz"))), pr(18, "O tempo obedece", "ampulheta", "Todos os inimigos perdem 2 rodadas.", faz(al("enemies", "enemies", 0), ef("stun", 2))));
+    lista("runas",
+      pr(7, "Runa de Teletransporte", "portal", "Fica no chão. Depois, a ação Ir até a runa leva você até ela.", { ...faz(ponto(6), peca({ name: "Runa de Teletransporte", art: "cristal", kind: "totem", hpMax: 1, noTurn: true })), junto: [{ cost: { k: "tp_bonus" }, target: ponto(200), hit: { mode: "auto" }, conds: e2({ t: "invoc", k: "Runa de Teletransporte" }), steps: [st("teleport"), ...eu(st("dispensa", { nome: "Runa de Teletransporte" }))], name: "Ir até a runa", icon: "portal", desc: "Clique ao lado da runa. Ela se apaga depois." }] }),
+      pr(7, "Runa da Vigilância", "olho", "Mostra o que acontece em volta dela, mesmo de longe.", faz(ponto(6), peca({ name: "Runa da Vigilância", art: "olho", kind: "totem", hpMax: 1, noTurn: true, vision: 10, dark: 10 }, { max: 2 }))),
+      pr(7, "Runa do Alívio", "cura", "Os aliados que começam o turno nela recuperam vida. Dura 3 rodadas.", faz(area(2, 10, "allies"), zona("runa_alivio", 3, "Runa do Alívio", "#8be0a4", "aura", "allies", { triggers: [tg("turnStart", [cu("2d6")])] }))),
+      pr(7, "Runa do Silêncio", "mudo", "Um inimigo que pisar nela fica 1 rodada sem usar Ações.", faz(ponto(10), poeBloco(chao("runa_silencio", "Runa do Silêncio", "#b9a7e0", "aura", "enemies", { onEnter: [ef("silenciamento", 1), st("clear", { r: 0, when: "hit" })] })))),
+      pr(17, "Runa da Prisão", "corrente", "Prende e fere quem pisar.", faz(ponto(10), poeBloco(chao("runa_prisao", "Runa da Prisão", "#ffd28a", "aura", "enemies", { onEnter: [puro("4d8", "luz"), ef("paralisia", 2), st("clear", { r: 0, when: "hit" })] })))));
+    lista("avatar",
+      pr(20, "Divindade da guerra", "espadas", "Você causa o dobro do dano e age uma vez a mais por turno.", faz(EU, eu(pf("Poder divino", { r: 2, mods: [m("dmg", 100, "%"), m("actions", 1)] })))), pr(20, "Divindade da vida", "coracao", "Os aliados por perto recuperam vida todo turno, e você não cai.", faz(EU, eu(ef("imortalidade", 2), pf("Poder divino", { r: 2, trig: [tg("turnStart", [cu("6d10", { to: "allies", r: 8 })])] })))),
+      pr(20, "Divindade da luz", "sol", "Você voa, não pode ser acertado e queima os inimigos por perto todo turno.", faz(EU, eu(muda("Poder divino", { alt: 1 }), ef("invulneravel", 2), pf("Poder divino", { r: 2, trig: [tg("turnStart", [puro("6d10", "luz", { to: "enemies", r: 6 })])] })))));
+    lista("pecador",
+      pr(13, "Luz que pune", "sol", "O primeiro golpe de cada turno contra ele causa mais 1d10 de luz.", faz(ini(10), mar("Luz que pune", { r: 3, trig: [tg("dmgTaken", a1(puro("1d10", "luz")), { once: "turno" })] }))), pr(13, "Culpa que pesa", "peso", "Todos acertam ele com +2.", faz(ini(10), mar("Culpa que pesa", { r: 3, mods: [m("contra", 2)] }))), pr(13, "Remorso", "gota", "Ele causa 25% menos dano.", faz(ini(10), mar("Remorso", { r: 3, mods: [m("dmg", -25, "%")] }))));
+    lista("juramento",
+      pr(7, "Voto de proteção", "escudo", "Os aliados a até 3m sofrem menos dano.", { g: [aura(3, "allies", true, m("dmgTaken", -2))] }), pr(7, "Voto de coragem", "bandeira", "Você não pode ser paralisado, adormecido nem encantado.", { g: [g("imune", { effs: ["paralisia", "sono", "encantado"] })] }),
+      pr(7, "Voto de caça", "alvo", "Anda mais e bate mais forte em quem está com menos da metade da vida.", { g: [mod(m("move", 2), m("dmg", 4, "+", { tc: e2(vida("<", 50, noAlvo)) }))] }), pr(7, "Voto de vida", "coracao", "No começo de cada turno, recupera um pouco de vida se estiver com menos da metade.", { g: [reg(tg("turnStart", a1(cu("1d6+piso(nivelclasse/3)")), { conds: e2(vida("<", 50)) }))] }),
+      pr(7, "Voto de vingança", "raio", "Uma vez por turno, quem ferir você sofre dano de luz.", { g: [reg(tg("dmgTaken", [puro(sobe(1, 5, 6), "luz")], { once: "turno" }))] }));
+    lista("montaria",
+      pr(3, "Grifo", "asa", "Uma montaria que voa.", faz(EU, eu(muda("No grifo", { com: "montado", alt: 1 }), pf("No grifo", { r: 99 })))), pr(3, "Lobo gigante", "lobo", "Uma vez por turno, morde junto com o seu acerto.", faz(EU, eu(pf("No lobo", { r: 99, trig: [tg("hit", [puro(sobe(1, 6, 6))], { once: "turno", conds: e2(tem("montado")) })] })))),
+      pr(3, "Cavalo de guerra", "cavalo", "Protege você: +2 de CA enquanto estiver montado.", faz(EU, eu(pf("No cavalo", { r: 99, mods: [m("ca", 2, "+", { conds: e2(tem("montado")) })] })))), pr(3, "Urso de armadura", "urso", "Dá vida temporária quando você monta.", faz(EU, eu(es("10+2*nivelclasse")))));
+    const naArma = (...l: Solto[]) => reg(tg("hit", l, { once: "turno", conds: ou(tem("mestre"), { t: "marcada" }) }));
+    lista("arma",
+      pr(16, "Chama sagrada", "fogo", "Uma vez por turno, queima quem for acertado.", { g: [naArma(puro("(2+2*piso(nivelclasse/19))d8", "fogo"), dot("queimadura", "1d6", 2))] }), pr(16, "Lâmina da vida", "coracao", "Uma vez por turno, acertar cura você.", { g: [reg(tg("hit", a1(cu("(2+2*piso(nivelclasse/19))d6")), { once: "turno", conds: ou(tem("mestre"), { t: "marcada" }) }))] }),
+      pr(16, "Peso do juízo", "martelo", "Uma vez por turno, empurra e deixa o alvo lento.", { g: [naArma(empurra(2), ef("lentidao", "1+piso(nivelclasse/19)"))] }), pr(16, "Fio da verdade", "espada", "Uma vez por turno, o alvo perde CA.", { g: [naArma(mar("Fio da verdade", { r: 2, mods: [m("ca", -3)] }))] }));
+
+    /* Ladino e Mago */
+    lista("golpe",
+      pr(20, "A arma", "espada", "Sem a arma, ele causa metade do dano.", faz(ini(5), mar("Sem a arma", { r: 3, mods: [m("dmg", -50, "%"), m("atk", -4)] }))), pr(20, "A voz", "mudo", "Ele não pode usar Ações.", faz(ini(5), ef("silenciamento", 3))), pr(20, "A visão", "oculto", "Ele não enxerga nada.", faz(ini(5), ef("cegueira", 3, 3))),
+      pr(20, "O equilíbrio", "espiral", "Ele não sai do lugar e é sempre acertado.", faz(ini(5), ef("paralisia", 3), ef("cansado", 3, 3))), pr(20, "As habilidades", "mascara", "Você usa as ações dele por 3 rodadas.", faz(ini(5), { ...pf("Habilidades roubadas", { r: 3 }), to: "self" }, st("identidade", { enq: "Habilidades roubadas" }))));
+    const contraEle = (n: string, o: Solto) => faz(ini(20), { ...pf(n, { r: 10, em: 1, ...o }), to: "self" });
+    lista("estudo",
+      pr(6, "Ponto fraco", "alvo", "Você causa mais dano nele até o fim da batalha.", contraEle("Ponto fraco", { mods: [m("dmg", 25, "%")] })), pr(6, "Ler os movimentos", "olho", "Você tem +3 para acertar ele.", contraEle("Ler os movimentos", { mods: [m("atk", 3)] })),
+      pr(6, "Achar a brecha", "quebra", "Todos acertam ele com +1 e causam +1 de dano.", faz(ini(20), mar("Brecha", { r: 10, mods: [m("contra", 1), m("dmgTaken", 1)] }))));
+    lista("ilusao",
+      bichoDe(15, "Dragão de fumaça", "passaro", "Enorme e quase de verdade.", { alt: 1, size: 2 }), bichoDe(15, "Você mesmo, só que maior", "maga", "Ninguém sabe qual dos dois é o certo.", { size: 2 }), bichoDe(15, "Caveira sorridente", "caveira", "Ri o tempo todo.", { move: 8 }), bichoDe(15, "Lobo de tinta", "lobo", "Escorre pelo chão e volta a ficar de pé.", { move: 9 }));
+
     /* os resumos de pontos ficam na descrição do recurso */
     const txtDe = (cls: string, a: string) => DADOS.find((c) => c.id === cls)!.hab[a].t, TXT: Record<string, string> = { furia: "Cada carga permite entrar em fúria uma vez.", ki: txtDe("monge", "ki"), div: txtDe("paladino", "ponto_de_divindade"), meta: "Cada metamagia dá pontos extras a um feitiço.", pc: txtDe("artifice", "pontos_de_criacao"), pt: txtDe("druida", "ponto_de_transformacao"), insp: txtDe("bardo", "dados_de_inspiracao") };
     const vars = [
@@ -10926,114 +12680,163 @@ function vttThifreRPG(root: Solto) {
       { id: "combo", name: "Combo", color: "#ffe28a", scope: "some", min: 0, max: "", start: 0, reset: "combate", desc: "Turnos seguidos acertando ataques sem levar dano.", rules: [] },
       { id: "ano", name: "Estação do ano", color: "#7fd08b", scope: "some", min: 0, max: "4", start: 0, reset: "combate", desc: "Em que rodada do Ano Inteiro o druida está.", rules: [] },
     ];
-    return { conteudo: ents.map(({ base: _b, ...e }) => e), vars, effects, blocos: [{ id: "armadilha", name: "Armadilha", color: "#c99a5b", look: "espinho", onEnter: [dn("1d8"), ef("paralisia", 1), st("clear", { r: 0, when: "hit" })] }] };
+    return { sug: PRONTOS, conteudo: ents.map(({ base: _b, ...e }) => e), vars, effects, blocos: [...blocos, { id: "armadilha", name: "Armadilha", color: "#c99a5b", look: "espinho", onEnter: [dn("1d8"), ef("paralisia", 1), st("clear", { r: 0, when: "hit" })] }] };
   };
 
   /* ---------- livro de regras ---------- */
-  const COMO = `O ThifreRPG tem 12 classes, cada uma com 4 especializações, e ataques que você mesmo cria gastando pontos.
+  const COMO = `O ThifreRPG é um RPG de mesa com 12 classes, 4 especializações em cada uma e ataques que você mesmo cria gastando pontos.
 
-## Criar o personagem
+## Quem faz o quê
 
-1. Escolha uma classe. Ela já traz os seis atributos.
-2. No nível 4, escolha uma das 4 especializações. Ela dá uma habilidade nos níveis 4, 10, 15 e 20.
-3. Crie seus ataques com os pontos do seu nível.
+- **O mestre** conta a história, controla os inimigos e decide o que não está nas regras. Nos textos das classes, ele também aparece como DM.
+- **Cada jogador** controla um personagem e diz o que ele faz.
 
-Nos níveis 5, 10, 15 e 20 você ganha +1 em algum atributo.
+## Como uma cena anda
 
-## O turno
+1. O mestre descreve o que está acontecendo.
+2. Os jogadores dizem o que os personagens fazem.
+3. Se houver risco de dar errado, alguém rola um teste.
+4. Se virar luta, começa um combate, com uma vez para cada um.
 
-Em cada turno você tem **1 Ação** e **1 Ação Bônus** e pode andar até o seu deslocamento. Habilidades de fora do turno, como negar um ataque, são reações: a mesa pergunta na hora.
+## Os dados
+
+Um dado é escrito com a letra d: d6 é o de 6 lados, e d20 é o de 20. **2d6+3** quer dizer "role dois dados de 6 lados e some 3". Quando o livro mostra um botão como [[1d20]], é só tocar para rolar.
+
+## Palavras que aparecem muito
+
+| Palavra | O que é |
+| Vida | Quanto dano você aguenta. Com 0, você cai |
+| CA | Sua defesa. É o número que o ataque do inimigo precisa alcançar |
+| CA de ataque | O que você rola para acertar |
+| Deslocamento | Quantos metros você anda no seu turno |
+| Ação e Ação Bônus | O que você gasta para agir. Você tem uma de cada por turno |
+| Pontos | O que você gasta para criar um ataque |
+| Espaço de magia | Um ataque criado na hora, com mais pontos que o normal |
+| Ponto de criação | Permite criar um objeto ou melhorar algum objeto magicamente |
+| Buff e debuff | Efeito bom e efeito ruim |
+| Rodada | Quando todos do combate já tiveram a sua vez |
+| Por descanso, por batalha | Quantas vezes dá para usar até o próximo descanso, ou em cada combate |`;
+  const CRIAR = `## Passo a passo
+
+1. **Escolha uma classe.** Ela já traz os seis atributos e diz o que você ganha em cada nível. Leia as 12 na parte Classes.
+2. **Crie seus ataques.** Cada ataque pode custar até o limite de pontos do seu nível: 25 no nível 1. Criar um ataque não gasta os pontos do outro.
+3. **No nível 4, escolha uma especialização.** São 4 por classe, no fim da página de cada uma.
+
+## O que vem em cada nível
+
+Cada classe tem uma habilidade nova em cada nível, menos nos níveis 4 e 15. Nesses, a novidade é a especialização.
+
+| Nível | Além da habilidade da classe |
+| 4 | Especialização: primeira habilidade |
+| 5 | +1 em algum atributo |
+| 10 | Especialização: segunda habilidade, e +1 em algum atributo |
+| 15 | Especialização: terceira habilidade, e +1 em algum atributo |
+| 20 | Especialização: quarta habilidade, e +1 em algum atributo |
+
+Quando uma habilidade aparece de novo em outro nível, ela melhora. O texto de cada classe mostra o que muda.
+
+## Números do começo
+
+O mestre pode mudar qualquer um destes.
+
+| O quê | Valor |
+| Vida no nível 1 | 20 + bônus de Constituição |
+| Vida em cada nível seguinte | 1d8 + bônus de Constituição |
+| CA | 10 |
+| Deslocamento | 9m |
+
+## Subir de nível
+
+O mestre avisa quando o grupo sobe. Na ficha, toque em **Subir de nível**: a mesa soma a vida, libera as habilidades e pergunta o que precisa ser escolhido.`;
+  const TESTES = `Quando algo pode dar errado, role um teste. A mesa soma tudo sozinha: escolha o atributo ou a perícia na ficha, ou aceite o pedido do mestre.
+
+| Teste | Como se rola |
+| De atributo | 1d20 + bônus do atributo |
+| De perícia | 1d20 + bônus do atributo da perícia, e +2 se você for treinado |
+| Para resistir a uma habilidade | 1d20 + atributo, contra 10 + atributo de quem usou |
+| Disputa entre dois | Cada um rola o seu, e o maior vence. No empate, vence quem se defende |
+
+Se o texto de uma habilidade disser outra dificuldade, vale a da habilidade.`;
+  const COMBATE = `## Começo
+
+Cada um rola a iniciativa: 1d20 + a iniciativa da ficha. Quem tirou mais joga primeiro.
+
+## O seu turno
+
+Você tem, em qualquer ordem:
+
+- **1 Ação**, para atacar ou usar uma habilidade que peça Ação. Ataque extra dá mais ataques.
+- **1 Ação Bônus**, para as habilidades que pedem Ação Bônus.
+- **O seu deslocamento**, que pode ser dividido: ande, ataque e ande de novo.
+
+Uma ação livre não gasta nada disso.
+
+## Fora do seu turno
+
+Algumas habilidades funcionam na vez dos outros, como negar um ataque, proteger um aliado ou cancelar uma magia. Quando chega a hora, a mesa pergunta se você quer usar.
 
 ## Atacar
 
-Role a CA de ataque. Se o resultado alcançar a CA do alvo, o ataque acerta. Não existe acerto crítico.
+1. Escolha o ataque e um alvo dentro do alcance.
+2. Role a CA de ataque.
+3. Se o resultado for igual ou maior que a CA do alvo, o ataque acerta, e você rola o dano.
 
-## O que o documento não define
+Não existe acerto crítico. Um ataque impossível de errar sempre acerta, a não ser que o alvo esteja Invulnerável. O alcance de 0,5m pega quem está do seu lado.
 
-A mesa precisa destes números para funcionar. O mestre pode mudar todos.
+## Vida, escudo e queda
 
-| O quê | Valor usado |
-| Bônus de atributo | (valor - 10) / 2, para baixo |
-| Vida | 20 + CON no nível 1, e 1d8 + CON por nível |
-| CA sem bônus | 10 |
-| Deslocamento | 9m |
-| Resistir a uma habilidade | 1d20 + atributo contra 10 + atributo de quem usou |
-| Perícias | 1d20 + atributo, e +2 se for treinada |
-| Disputa entre dois | Cada um rola o seu teste e o maior vence. No empate, vence quem se defende |`;
-  const ATAQUES = `Você tem 25 pontos para gastar no nível 1. O número sobe 2 por nível, e 3 nos níveis 10 e 20. O botão **Improvisar** faz as contas.
+- O dano tira primeiro o escudo, que aparece como vida temporária, e depois a vida.
+- Com 0 de vida, você cai e não joga até alguém levantar você.
+- Qualquer cura levanta quem caiu, e o descanso também.
 
-## Dano e cura
+## Quanto dura uma rodada
 
-Só pode haver 1 tipo de dado. A cada 2 dados, soma-se 1 ao custo total: 2d4 = 2 x 2 + 1 = 5. Para curar, multiplique o custo por 2. Uma cura só pode ser usada uma vez por descanso.
+Um efeito de 1 rodada dura até o fim do próximo turno de quem o recebeu. Alguns textos dizem "turno" no lugar de "rodada": vale a mesma conta.
 
-| Dano ou CA de ataque | Custo |
-| +1 | 2 |
-| 1d4 | 2 |
-| 1d6 | 3 |
-| 1d8 | 4 |
-| 1d10 | 5 |
-| 1d12 | 6 |
-| 1d20 | 9 |
-| Bônus de um atributo | 2 |
-| CA impossível de errar | 23 |
+## Chão, altura e montaria
 
-## Alcance
+- **Chão difícil:** água, espinhos e outros terrenos custam o dobro para andar.
+- **Altura:** quem voa ou está num telhado fica mais longe de quem está no chão, e isso conta no alcance.
+- **Montar ou carregar alguém:** gasta metade do deslocamento. Quem monta usa o deslocamento da montaria, e quem carrega anda metade.`;
+  const AUTO = `A mesa cuida das habilidades das classes. Você escolhe a habilidade e o alvo, e ela gasta o que precisa, aplica os efeitos, conta as rodadas e tira tudo na hora certa.
 
-O alcance base é 0,5m. Cada 0,5m custa 1 ponto até 4m. Depois, cada 1m até 10m. Depois, cada 2m. Alcance infinito custa 25.
+## Contramagia
 
-## Área
+Quando um inimigo que você vê lança uma magia, a mesa pergunta se você quer cancelar.
 
-| Área | Custo |
-| 0,25m | 2 |
-| 0,5m | 4 |
-| 0,75m | 6 |
-| 1m | 8 |
-| 1,5m | 10 |
-| 2m | 12 |
-| 2,5m | 14 |
-| 3m | 16 |
-| 4m | 18 |
-| 5m | 20 |
-| 6m | 22 |
-| 7m | 24 |
-| 8m | 26 |
-| 9m | 28 |
-| Infinita (acerta todos) | 30 |
+- Ela gasta um uso, um espaço de magia de até um nível abaixo do da magia, e a sua Ação. No segundo nível, gasta a Ação Bônus.
+- Se você já usou a Ação neste turno, a mesa desconta a do próximo.
+- Quem teve a magia cancelada perde o espaço de magia, mas ainda pode usar a Ação.
+- Uma contramagia também é magia, e pode ser cancelada do mesmo jeito.
+- Ataques feitos sem espaço de magia não são magias, e a contramagia não os cancela.
 
-## Número de alvos
+## Habilidades fora do turno
 
-| Alvos | Custo |
-| 1 | 0 |
-| 2 | 13 |
-| 3 | 23 |
-| 4 | 30 |
-| 5 | 35 |
-| Ilimitado | 40 |
+Negar um ataque, proteger um aliado, rolar o dado de novo ou não cair: quando chega a hora, aparece um aviso para quem controla o personagem. Vale a primeira resposta.
 
-## Efeitos
+## Invocações e barreiras
 
-O preço vale por rodada: 2 rodadas custam o dobro. Invulnerável e Imortalidade só podem durar 1 rodada. Para veneno, queimadura, radiação, sangramento e qualquer coisa fora das tabelas, fale com o mestre.
+Companheiros, robôs, reflexos e cópias entram no mapa com ficha própria e jogam logo depois do dono. Barreiras têm vida: quem está de fora não passa nem ataca através delas até quebrarem.
 
-| Efeito | Custo |
-| Fraqueza 1 / 2 | 5 / 10 |
-| Lentidão | 2 |
-| Paralisia | 5 |
-| Desorientado | 4 |
-| Cansado 1 / 2 / 3 | 3 / 8 / 13 |
-| Doente | 8 |
-| Não letal | 6 |
-| Fortalecimento 1 / 2 | 5 / 10 |
-| Aceleração 1 / 2 | 2 / 5 |
-| Resistência 1 / 2 | 6 / 9 |
-| Imune | 8 |
-| Invulnerável | 15 |
-| Imortalidade | 13 |
+## O que cada um monta
 
-## Exemplos
+Algumas habilidades são diferentes para cada personagem. Na ficha, a parte **Do seu jeito** mostra as suas. Abra uma lista, escolha um poder pronto e mude o que quiser, ou crie do zero. Depois, é só usar a habilidade: a mesa pergunta qual deles e faz o resto.
 
-- **Ataque com espada:** 2d12 de dano (13), CA 3d6+FOR (12), alcance 0,5m (0). Total 25.
-- **Raio de fogo:** 1d10 de dano (5), CA 2d10 (11), alcance 6m (9). Total 25.
-- **Toque de Cura:** cura 3d6+INT (24), alcance 1m (1). Total 25.`;
+- **Bruxo:** familiar, dádivas, contratos, maldições, manifestações, domínios, planos e o poder do patrono.
+- **Artífice:** criações mágicas, aprimoramentos, dispositivo próprio, objetos improvisados, mecanismos de campo, portais, realidades e invenções impossíveis. Na Oficina de Autômatos, também o robô.
+- **Druida:** formas, companheiro, animal de distração, partes do corpo híbrido, comunhão e pedidos à Mãe Natureza.
+- **Clérigo:** ajudas da divindade, runas próprias, manifestações, castigos do pecador, relíquia, milagre e avatar.
+- **Paladino:** ajudas da divindade, montaria, dádiva do juramento e efeito da arma ancestral.
+- **Bardo, Mago e Ladino:** obras da Arte Realista, bônus do Estudo do adversário, criatura da Ilusão que Morde e o que roubar no Grande Golpe.
+
+Usar um pronto, mesmo com outro nome e outra imagem, não precisa de aprovação. Se você inventar ou mudar o que ele faz, o mestre aprova antes. O mestre pode mudar essa regra em Mestre, Poderes dos jogadores.
+
+## O que fica com o mestre
+
+Dá para pedir algo fora das listas: escolha “Outra ideia”. A mesa gasta o uso e avisa na conversa, e o mestre decide o resultado. Ele também diz quando um contrato foi cumprido, quando um milagre volta a ser atendido e para onde um portal leva.`;
+  const ATAQUES = `Um ataque é feito de partes, e cada parte tem um preço: o dano ou a cura, a CA de ataque, o alcance, os alvos ou a área, e os efeitos. Some tudo. O total não pode passar dos pontos do seu nível.
+
+O limite vale para cada ataque. Você pode ter quantos quiser. O botão **Improvisar** faz as contas enquanto você monta.`;
   const COMBINA = `**Níveis de efeitos se somam.** Fortalecimento 1 + Fortalecimento 2 = Fortalecimento 3. O limite é o maior nível da tabela, como Fortalecimento 5 ou Cansado 3.
 
 **Porcentagens se multiplicam.** +100% e +200% = 2 x 3 = 6x o dano. Depois de somar os níveis, o Fortalecimento entra nessa conta como mais uma porcentagem.
@@ -11043,9 +12846,11 @@ O preço vale por rodada: 2 rodadas custam o dobro. Invulnerável e Imortalidade
 - Quando uma habilidade sobe de nível, o efeito novo substitui o antigo do mesmo tipo.
 
 A mesa faz essas contas sozinha.`;
-  const MAGIA = `Um espaço de magia permite criar um ataque na hora com os pontos do nível dele. Os espaços voltam a cada descanso.
+  const MAGIA = `Um espaço de magia permite criar um ataque na hora, com os pontos do nível do espaço. Espaços voltam a cada descanso. Os do Bruxo voltam em cada combate.
 
-| Nível | Pontos |
+Artífice, Bardo, Bruxo, Clérigo, Druida, Feiticeiro e Mago têm espaços. A página de cada classe mostra quantos.
+
+| Nível do espaço | Pontos |
 | 1 | 30 |
 | 2 | 35 |
 | 3 | 40 |
@@ -11057,6 +12862,8 @@ A mesa faz essas contas sozinha.`;
 | 9 | 90 |
 | 10 | 100 |
 | 11 | 1000 |
+
+Os textos abaixo dizem o que cabe na história em cada nível. Use como medida quando quiser que a magia faça algo além de dano.
 
 ## Nível 1
 
@@ -11256,6 +13063,9 @@ Não possui um limite convencional de poder. Entretanto, sua utilização depend
   };
 
   /** Uma campanha nova com o sistema inteiro. */
+  /** Poderes prontos de cada lista (vttPoderes). Ficam no programa, e não na campanha. */
+  let prontos: Solto = null;
+  root.TR_SUG = (): Record<string, Solto[]> => (prontos = prontos || monta().sug);
   root.THIFRERPG = (): Solto => {
     const base = root.BASE_RULES(), { conteudo, vars, effects, blocos } = monta();
     const sec = (id: string, kind: string, tab: string, o: Solto = {}) => ({ id, kind, title: "", tab, ...o });
@@ -11270,7 +13080,7 @@ Não possui um limite convencional de poder. Entretanto, sua utilização depend
         sec("t_acoes", "acoes", "Combate"), sec("t_esp", "espacos", "Combate"), sec("t_vars", "vars", "Combate"), sec("t_efeitos", "efeitos", "Combate"),
         sec("t_atrib", "atributos", "Personagem"), sec("t_cont", "conteudo", "Personagem"), sec("t_vant", "vantagens", "Personagem"), secPericias(),
         sec("t_bolsa", "bolsa", "Bolsa"), sec("t_notas", "notas", "Bolsa")] }],
-      settings: { ...base.settings, crit: false, sheet: "thifre", pericias: 2, reacoes: 0, playersCreate: true, novo: { ca: 10, move: 9 } },
+      settings: { ...base.settings, crit: false, sheet: "thifre", pericias: 2, trv: 3, reacoes: 0, playersCreate: true, novo: { ca: 10, move: 9 } },
       attrs: ATRIB.map(([id, name]) => ({ id, name })),
       dtypes: [...base.dtypes, { id: "radiacao", name: "Radiação", color: "#d9f26b" }],
       rest: { longo: { name: "Descanso", hp: 100, clear: "bad", revive: true, tmp: true } },
@@ -11284,14 +13094,145 @@ Não possui um limite convencional de poder. Entretanto, sua utilização depend
     const t = Array.from({ length: 18 }, (_, y) => Array.from({ length: 26 }, (_, z) => (z > 2 && z < 23 && y > 2 && y < 15 ? "p" : " ")).join(""));
     return {
       camp, chars: [], notes: [],
-      books: [{ id: "thifrerpg", name: "Regras do ThifreRPG", desc: "Como se joga, como criar ataques e todos os efeitos.", art: "coruja", color: "#6ea8fe", shared: true, t: 1 }],
+      books: [{ id: "thifrerpg", name: "Regras do ThifreRPG", desc: "Todas as regras, as 12 classes e as 48 especializações.", art: "coruja", color: "#6ea8fe", shared: true, t: 1 }],
       pages: [
-        pg("como", "Como se joga", { ord: 1, text: COMO }), pg("ataques", "Criar ataques", { ord: 2, text: ATAQUES }), pg("combina", "Combinação de efeitos", { ord: 3, text: COMBINA }),
-        pg("efeitos", "Buffs e debuffs", { ord: 4, kind: "auto", auto: "effects", text: "O número do nível diz a força do efeito." }),
-        pg("magia", "Espaços de magia", { ord: 5, text: MAGIA }), pg("recursos", "Recursos das classes", { ord: 6, kind: "auto", auto: "vars" }), pg("descanso", "Descanso", { ord: 7, kind: "auto", auto: "rests" })],
+        pg("como", "Como se joga", { ord: 1, parte: "Começar", text: COMO }), pg("criar", "Criar o personagem", { ord: 1.2, parte: "Começar", text: CRIAR }), pg("auto", "O que a mesa faz sozinha", { ord: 1.5, parte: "Começar", text: AUTO }),
+        pg("classes", "As 12 classes", { ord: 1.7, parte: "Classes", kind: "auto", auto: "classes", text: "Toque numa classe para ler tudo sobre ela: atributos, níveis, habilidades e especializações." }),
+        pg("testes", "Atributos e testes", { ord: 1.8, parte: "Regras", kind: "auto", auto: "pericias", text: TESTES }), pg("combate", "O combate", { ord: 1.9, parte: "Regras", text: COMBATE }),
+        pg("ataques", "Criar ataques", { ord: 2, parte: "Regras", kind: "auto", auto: "impro", text: ATAQUES }), pg("magia", "Espaços de magia", { ord: 2.5, parte: "Regras", text: MAGIA }),
+        pg("efeitos", "Buffs e debuffs", { ord: 4, parte: "Regras", kind: "auto", auto: "effects", text: "O número depois do nome diz a força do efeito: Fortalecimento 2 é mais forte que Fortalecimento 1." }), pg("combina", "Combinação de efeitos", { ord: 4.5, parte: "Regras", text: COMBINA }),
+        pg("descanso", "Descanso", { ord: 5, parte: "Regras", kind: "auto", auto: "rests", text: "O descanso também devolve os usos das habilidades, os espaços de magia e os recursos das classes." }),
+        pg("recursos", "Recursos das classes", { ord: 6, parte: "Consulta", kind: "auto", auto: "vars" }), pg("terrenos", "Terrenos e áreas", { ord: 7, parte: "Consulta", kind: "auto", auto: "kinds" })],
       scenes: [{ id: "sala", name: "Primeira sala", w: 26, h: 18, ambient: .3, tiles: t, img: null, walls: root.G.autoWalls(t), blocks: [], lights: [{ id: "l1", x: 12.5, y: 8.5, bright: 4, dim: 9, color: "#ffcf87", flick: true, on: true }], grid: true }],
     };
   };
+}
+
+/*
+ * Regras novas do ThifreRPG em campanhas que já existiam.
+ *
+ * Cada campanha guarda a própria cópia das habilidades. Quando o sistema muda, TR_ATUALIZA troca só o que ainda está
+ * como veio: TR_VELHAS tem a marca (um resumo do conteúdo, sem os ids de dentro) de tudo que já saiu em versões antigas.
+ * O que não bate com nenhuma foi mudado pelo mestre, e fica. As escolhas dos personagens são guardadas pelo id da
+ * escolha; por isso a versão nova herda os ids das escolhas antigas, e nada precisa mudar nas fichas.
+ * camp.settings.trv é a versão das regras que a campanha tem. Ao mudar as regras: some 1 em VERSAO e ponha em
+ * TR_VELHAS as marcas do que mudou.
+ */
+function vttRegrasNovas(root: Solto) {
+  "use strict";
+  const E = root.E, VERSAO = 3;
+  const limpo = (v: Solto, k = ""): Solto => {
+    if (Array.isArray(v)) return v.length ? v.map((q) => limpo(q, "-")) : undefined;
+    if (v && typeof v === "object") {
+      const o: Solto = {};
+      for (const q of Object.keys(v).sort()) { if (k && q === "id") continue; const n = limpo(v[q], q); if (n !== undefined && n !== null && n !== "") o[q] = n; }
+      return Object.keys(o).length ? o : undefined;
+    }
+    return v;
+  };
+  /** Resumo curto do conteúdo, sem ids de dentro, campos vazios nem a ordem dos campos. */
+  root.TR_MARCA = (e: Solto): string => {
+    const t = JSON.stringify(limpo(e)) || "";
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    return (a >>> 0).toString(36);
+  };
+  const VELHAS = new Set<string>("108uzpl 11go2wq 122dw7g 12aq02j 12sdfxq 12wrkcm 13x03lc 13xhzb5 14n38zg 1528wym 15bedjq 15grxpp 15i9lm5 166unp3 168n0fm 16yykta 1751m98 17alr2f 17ga0ix 17h647h 17idw2h 18bx0tg 18eej9a 18ysd11 1957r6d 19kdd5j 19rgh9g 19v7gn5 1a997nf 1ag7w8x 1agg1mf 1ahwsio 1arjmju 1cha8df 1em81hg 1esupt8 1faaveo 1gbq50v 1h56wpb 1hdl39g 1hhgncw 1hpuamj 1hvr0rg 1i54idw 1i9m4g1 1inpwbu 1j4r1j4 1jizxu2 1jozzu5 1k33v9v 1l0kp7h 1ltmhdk 1m1tvkv 1n5x7j4 1nf5a9r 1npomi4 1o176u9 1o5tl5k 1ospfwc 1pp8dsm 1qaacig 1qjlqcg 1rbou1r 1rncodk 1rniapj 1s3x2sy 1s858i6 1s8p4ao 1scf5b3 1tqf335 1u0qd2c 1un5oo3 1ux9x40 1v92vki 1vbnw97 1w2p5c 1w2x806 1xf0aov 1xrg15o 1xuddl3 1ykya9n 2f7g5t 2hpbvy 2jmuod 3389vg 3cjusn 3ecfo1 3xm4x3 4gvwfp 4ljwns 4vug7q 5cyi24 5fts98 5nihr5 5zme4g 6j0fps 6vxs0q 75nhcd 7h0j2b 7oblb3 7x829l 8769nq 89bg7i 8zmkq0 92p88q 9ty8vm a9kouy ad87h5 aex8hg axzvn1 azs1r9 ba1gh0 bbrrnv bec07u bnqbe9 btqdm0 buwbuo c0xlpw c3fzyu cmxsjd ddujdd df1crc dgihcm edpk45 ezj13y f05rqf gbsv08 gcisjh glvdtt hfpea2 hhu9qm i3ou9 ildekr iy830o ji1ubq jxrsll k6rbm2 k7xo7w kdnfd3 ku1dni l15bqd lcqaob lo1n1 lt9bua ltznqt mfp3b7 nrjnpy o61nrl pf1hif pprxki pvqyrh pzxvk6 qbr5uq r1irud rbaxbj rhzj62 rkb4ua rqh245 s2t1e5 s4cqbp t01vjk t0lcqh toasyo ubmvsc ug4fvt ur67kw uz580o v20mi5 vmuioh vrqzqi vsqw8n vziqdl w3784k wbpqp0 wkkcl3 wosvzg wwlh0z x1dv7e xhjkzr xq97cy xyk84s y5bt90 yoott7 yr15t2 yryed1 zfo0he zzline".split(" "));
+  root.TR_VELHAS = VELHAS;
+  /** A campanha usa o ThifreRPG e tem regras mais antigas que as de hoje? */
+  root.TR_ANTIGA = (camp: Solto): boolean => !!camp && (+camp.settings?.trv || 1) < VERSAO && (camp.conteudo || []).some((e: Solto) => e.id === "tr_guerreiro" || e.id === "tr_mago");
+
+  /* a versão nova de uma entidade, com os ids das escolhas que ela já tinha */
+  const herda = (velha: Solto, nova: Solto): Solto => {
+    const n = E.clone(nova), esc = (e: Solto): Solto[] => (e.feats || []).flatMap((f: Solto) => { let i = 0; return (f.g || []).filter((g: Solto) => g.t === "esc").map((g: Solto) => ({ g, k: f.id + "|" + (g.name || "") + "|" + i++ })); });
+    const ids = new Map<string, string>(esc(velha).map((q) => [q.k, q.g.id])), troca = new Map<string, string>(), grupos: Solto[] = (n.feats || []).flatMap((f: Solto) => f.g || []);
+    for (const { g, k } of esc(n)) { const id = ids.get(k); if (id && id !== g.id) troca.set(g.id, id); }
+    if (!troca.size) return n;
+    /* quem já usava um id herdado ganha outro, para não haver dois iguais */
+    const herdados = new Set(troca.values());
+    for (const g of grupos) { const id = troca.get(g.id); if (id) g.id = id; else if (herdados.has(g.id)) g.id = g.id + "n"; }
+    for (const g of grupos) if (g.t === "libera" && troca.has(g.esc)) g.esc = troca.get(g.esc);
+    return n;
+  };
+  /**
+   * O que muda numa campanha antiga. tudo = troca também o que o mestre mudou.
+   * Devolve {patch, paginas, mudam, entram, saem, ficam}: as listas são nomes, e ficam são as que o mestre mudou.
+   */
+  root.TR_ATUALIZA = (camp: Solto, chars: Solto[] = [], paginas: Solto[] = [], tudo = false, livros: Solto[] = []): Solto => {
+    const novo = root.THIFRERPG(), marca = root.TR_MARCA, r: Solto = { mudam: [], entram: [], saem: [], ficam: [] };
+    const junta = (velhas: Solto[], novas: Solto[], conta: boolean): Solto[] => {
+      const por = new Map<string, Solto>(novas.map((e) => [e.id, e])), tem = new Set<string>(), fim: Solto[] = [];
+      for (const v of velhas || []) {
+        const n = por.get(v.id), m = n || VELHAS.has(marca(v)) ? marca(v) : "";
+        tem.add(v.id);
+        if (!n) { fim.push(m ? { ...v, sai: 1 } : v); continue; }
+        if (m === marca(n)) { fim.push(v); continue; }
+        if (!VELHAS.has(m) && !tudo) { if (conta) r.ficam.push(v.name); fim.push(v); continue; }
+        if (conta) r.mudam.push(v.name);
+        fim.push(herda(v, n));
+      }
+      for (const n of novas) if (!tem.has(n.id)) { if (conta) r.entram.push(n.name); fim.push(E.clone(n)); }
+      return fim;
+    };
+    let conteudo = junta(camp.conteudo, novo.camp.conteudo, true);
+    /* o que saiu do sistema só some se ninguém mais usa */
+    const usados = JSON.stringify([conteudo.filter((e) => !e.sai), chars.map((c) => c.cont || null)]);
+    conteudo = conteudo.filter((e) => { if (!e.sai) return true; if (usados.includes('"' + e.id + '"')) { delete e.sai; return true; } r.saem.push(e.name); return false; });
+    r.patch = { conteudo, effects: junta(camp.effects, novo.camp.effects, false), vars: junta(camp.vars, novo.camp.vars, false).map(({ sai: _s, ...v }) => v), kinds: [...(camp.kinds || []), ...novo.camp.kinds.filter((k: Solto) => !E.byId(camp.kinds, k.id) && String(k.id).startsWith("tz_"))], settings: { ...camp.settings, trv: VERSAO } };
+    r.patch.effects = r.patch.effects.map(({ sai: _s, ...v }: Solto) => v);
+    /* livro: a página que ninguém mudou vira a nova; a que o mestre escreveu só ganha o lugar dela no índice */
+    r.paginas = novo.pages.flatMap((n: Solto) => {
+      const v = paginas.find((q) => q.id === n.id); if (!v) return [];
+      const igual = tudo || !v.text || v.text === n.text || VELHAS.has(marca({ text: v.text })), p: Solto = {};
+      for (const k of igual ? ["text", "kind", "auto"] : []) if ((v[k] ?? "") !== (n[k] ?? "")) p[k] = n[k] ?? null;
+      if (!v.parte) Object.assign(p, { parte: n.parte, ord: n.ord });
+      return Object.keys(p).length ? [{ id: n.id, ...p }] : [];
+    });
+    /* o que o mestre inventou entra escondido no livro, para não estragar surpresa: os blocos dele escondem a página de terrenos, e as classes dele, as páginas delas */
+    const suas = (l: Solto[], n: Solto[]) => (l || []).filter((e) => !n.some((q) => q.id === e.id)).map((e) => e.id), blocos = suas(camp.kinds, novo.camp.kinds), classes = suas((camp.conteudo || []).filter((e: Solto) => e.cat === "classe"), novo.camp.conteudo);
+    r.entraPg = paginas.some((q) => q.book === "thifrerpg") ? novo.pages.filter((n: Solto) => !paginas.some((q) => q.id === n.id)).map((n: Solto) => ({ ...n, ...(n.id === "tr_terrenos" && blocos.length ? { hide: true } : {}), ...(n.auto === "classes" && classes.length ? { ocultos: classes } : {}) })) : [];
+    r.escondidos = r.entraPg.some((n: Solto) => n.hide || n.ocultos?.length);
+    r.livros = livros.filter((b) => b.id === "thifrerpg" && b.desc === "Como se joga, como criar ataques e todos os efeitos.").map((b) => ({ id: b.id, desc: novo.books[0].desc }));
+    return r;
+  };
+  if (!root.D) return;
+
+  const { S, D, h, btn } = root, U = () => root.U, chave = () => "trv" + VERSAO + ":" + S.cid;
+  const lista = (t: string, l: string[]) => l.length > 0 && h("details", {}, h("summary", { class: "lk" }, t + " (" + l.length + ")"), h("p", { class: "note" }, [...new Set(l)].sort((a, b) => a.localeCompare(b, "pt")).join(", ") + "."));
+  const X: Solto = (root.REGRAS = {});
+  X.antiga = () => U().gm && !S.readonly && root.TR_ANTIGA(S.camp);
+  X.janela = () => {
+    const st = { tudo: false }, faz = () => root.TR_ATUALIZA(S.camp, Object.values<Solto>(S.chars), Object.values<Solto>(S.pages || {}), st.tudo, Object.values<Solto>(S.books || {}));
+    let indo = false;
+    D.open({
+      title: "Atualizar as regras do ThifreRPG", w: 560, draft: null,
+      body: (_d: Solto, rf: () => void) => {
+        const r = faz(), q = st.tudo ? [] : r.ficam;
+        return [
+          h("p", {}, "Esta campanha usa uma versão antiga das regras. Na nova, " + ((+S.camp.settings?.trv || 1) < 2 ? "a contramagia cancela magias de verdade, quase todas as habilidades das classes funcionam sozinhas e " : "") + "cada pessoa monta o que é só dela, como o familiar do Bruxo, as criações do Artífice e as formas do Druida. O livro de regras também ganha todas as classes e especializações."),
+          h("p", { class: "note" }, "Níveis, escolhas, itens e vida dos personagens continuam iguais. Antes de trocar, a mesa guarda uma cópia de segurança. As páginas do livro que você escreveu não mudam."),
+          lista("Habilidades que mudam", r.mudam), lista("Habilidades novas", r.entram), lista("Habilidades que saem", r.saem),
+          (q.length > 0 || st.tudo) && h("div", { class: "col" }, lista("Ficam como você deixou", q), h("label", { class: "ck" }, h("input", { type: "checkbox", checked: st.tudo, onchange: (e: Solto) => { st.tudo = e.target.checked; rf(); } }), "Trocar também as que eu mudei")),
+          r.escondidos && h("p", { class: "note" }, "As classes e os terrenos que você criou entram escondidos no livro. Quando quiser mostrar, abra o capítulo e clique em Liberar capítulo."),
+          S.camp.combat?.on && h("p", { class: "note" }, "Termine o combate antes de atualizar."),
+        ];
+      },
+      foot: (m: Solto) => [btn("Agora não", () => { S.ls.set(chave(), 1); m.close(); }), h("span", { class: "sp" }), btn("Atualizar", async () => {
+        if (indo) return;
+        if (S.camp.combat?.on) return U().toast("Termine o combate antes de atualizar.");
+        indo = true;
+        try {
+          if (root.REDE?.role === "mestre" && S.mode === "db") { await S.drain?.(); await root.REDE.copia(S.cid, "troca"); }
+        } catch (x) { indo = false; console.warn("thifreVTT: não fez a cópia de segurança.", x); return U().toast("Não consegui guardar a cópia de segurança. Nada foi mudado."); }
+        const r = faz();
+        await S.junta(async () => { S.setCamp(r.patch); for (const { id, ...p } of r.paginas) S.patch("page", id, p); for (const { id, ...b } of r.livros) S.patch("book", id, b); for (const p of r.entraPg) S.put("page", p); });
+        m.close(); U().toast("Regras atualizadas: " + (r.mudam.length + r.entram.length) + " habilidades." + (r.ficam.length ? (r.ficam.length === 1 ? " 1 ficou" : " " + r.ficam.length + " ficaram") + " como você deixou." : ""));
+      }, { c: "go", i: "ok" })],
+    });
+  };
+  /** Ao abrir a campanha, pergunta uma vez. Depois fica em Mestre, Regras. */
+  X.avisa = () => { if (X.antiga() && !S.camp.combat?.on && !S.ls.get(chave())) X.janela(); };
 }
 
 /*
@@ -14355,6 +16296,7 @@ function vttLiga() {
   vttEncontros(window);
   vttTabelas(window);
   vttImproviso(window);
+  vttCapitulos(window);
   vttCombate(window);
   vttObjetos(window);
   vttAndares(window);
@@ -14374,7 +16316,10 @@ function vttLiga() {
   vttClima(window);
   vttMasmorra(window);
   vttFabrica(window);
+  vttAutomacao(window);
+  vttPoderes(window);
   vttThifreRPG(window);
+  vttRegrasNovas(window);
   if (tela) {
     vttMostrar(window);
     vttFalas(window);
